@@ -17,7 +17,7 @@ export async function unlockAudio() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     ctx = new AudioCtx();
     master = ctx.createGain();
-    master.gain.value = 0.65;
+    master.gain.value = 0.95;
     master.connect(ctx.destination);
   }
   if (ctx.state !== 'running') {
@@ -82,10 +82,57 @@ export function stopTexture() {
   } catch {}
 }
 
-export async function playAmbient(targetLevel = 0.34, fadeTau = 0.9, isCurrent = () => true, getDescent = () => null) {
+// Generate an instant seamless 6-second 1/f pink-brown ambient rain buffer on-device (0ms latency!)
+function buildSynthRainBuffer() {
+  const sr = ctx.sampleRate || 44100;
+  const len = Math.floor(sr * 6);
+  const buf = ctx.createBuffer(2, len, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const out = buf.getChannelData(ch);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+      b6 = white * 0.115926;
+    }
+    // Cross-fade ends so loop is 100% seamless
+    const xf = Math.floor(sr * 0.25);
+    for (let i = 0; i < xf; i++) {
+      const w = i / xf;
+      out[i] = out[i] * w + out[len - xf + i] * (1 - w);
+    }
+  }
+  return buf;
+}
+
+export function isAudioRunning() {
+  return Boolean(active && ctx && ctx.state === 'running');
+}
+
+export async function playAmbient(targetLevel = 0.78, fadeTau = 0.85, isCurrent = () => true, getDescent = () => null) {
   await unlockAudio();
-  const buffer = await loadTexture('rain');
   if (!isCurrent()) return;
+
+  // Prefer pre-decoded rain.m4a if ready; otherwise use instant zero-latency 1/f synth buffer so sound ALWAYS starts immediately!
+  let buffer = null;
+  let isRecorded = false;
+  try {
+    buffer = await Promise.race([
+      loadTexture('rain'),
+      new Promise((res) => setTimeout(() => res(null), 350)),
+    ]);
+    isRecorded = Boolean(buffer);
+  } catch {
+    buffer = null;
+  }
+  if (!isCurrent()) return;
+  if (!buffer) buffer = buildSynthRainBuffer();
   stopTexture();
 
   const now = ctx.currentTime;
@@ -93,9 +140,13 @@ export async function playAmbient(targetLevel = 0.34, fadeTau = 0.9, isCurrent =
   source.buffer = buffer;
   source.loop = true;
 
+  // rain.m4a is mastered very softly (-26.4 dB RMS / -10.2 dB peak); apply clean +7.6 dB makeup gain so it is warmly audible
+  const rainGain = ctx.createGain();
+  rainGain.gain.value = isRecorded ? 2.4 : 1.0;
+
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.value = 2600;
+  filter.frequency.value = 3000;
 
   const modulation = ctx.createGain();
   modulation.gain.value = 1;
@@ -105,21 +156,21 @@ export async function playAmbient(targetLevel = 0.34, fadeTau = 0.9, isCurrent =
   pulse.frequency.value = 5.0;
 
   const depth = ctx.createGain();
-  depth.gain.value = 0.04;
+  depth.gain.value = 0.05;
   pulse.connect(depth).connect(modulation.gain);
 
   const padFilter = ctx.createBiquadFilter();
   padFilter.type = 'lowpass';
-  padFilter.frequency.value = 520;
+  padFilter.frequency.value = 540;
 
   const padGain = ctx.createGain();
-  padGain.gain.value = 0.06;
+  padGain.gain.value = 0.16;
 
   const breathLfo = ctx.createOscillator();
   breathLfo.type = 'sine';
   breathLfo.frequency.value = 0.1;
   const breathDepth = ctx.createGain();
-  breathDepth.gain.value = 0.018;
+  breathDepth.gain.value = 0.035;
   breathLfo.connect(breathDepth).connect(padGain.gain);
 
   const padOscs = PAD_CHORDS.rain.map((freq, idx) => {
@@ -135,11 +186,11 @@ export async function playAmbient(targetLevel = 0.34, fadeTau = 0.9, isCurrent =
   const fade = ctx.createGain();
   fade.gain.setValueAtTime(0.0001, now);
 
-  source.connect(filter).connect(modulation).connect(fade);
+  source.connect(rainGain).connect(filter).connect(modulation).connect(fade);
   padFilter.connect(padGain).connect(fade);
   fade.connect(master);
 
-  active = { source, filter, modulation, pulse, depth, padFilter, padGain, breathLfo, padOscs, fade };
+  active = { source, rainGain, filter, modulation, pulse, depth, padFilter, padGain, breathLfo, padOscs, fade };
 
   const d = getDescent?.();
   if (typeof d === 'number') setDescent(d);
@@ -151,7 +202,7 @@ export async function playAmbient(targetLevel = 0.34, fadeTau = 0.9, isCurrent =
   for (const osc of padOscs) osc.start(now);
 
   source.onended = () => {
-    for (const node of [source, filter, modulation, pulse, depth, padFilter, padGain, breathLfo, breathDepth, fade, ...padOscs]) {
+    for (const node of [source, rainGain, filter, modulation, pulse, depth, padFilter, padGain, breathLfo, breathDepth, fade, ...padOscs]) {
       try { node.disconnect(); } catch {}
     }
   };

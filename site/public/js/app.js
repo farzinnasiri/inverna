@@ -1,4 +1,4 @@
-import { playAmbient, playCue, setAmbientLevel, stopTexture } from './audio.js';
+import { isAudioRunning, playAmbient, playCue, setAmbientLevel, setDescent, stopTexture } from './audio.js';
 import { mountDim, mountHue, mountKumiko, mountPond, mountSettle } from './games.js';
 import { mountDescentSky, mountGlossyOrb, mountHorizonRibbon, mountMindTangle } from './visuals.js';
 
@@ -15,6 +15,7 @@ const state = {
   entered: false,
   withWave: false,
   audio: 'paused', // 'paused' | 'loading' | 'playing'
+  userMuted: false,
   reqId: 0,
   scrollFrac: 0,
   untangle: 0,     // 0 = 1:37 AM blue glare + knotted MindTangle -> 1 = calm OLED + untangled
@@ -55,7 +56,7 @@ const orbCtrl = mountGlossyOrb(
   reducedQuery,
 );
 
-mountHorizonRibbon(
+const refreshRibbon = mountHorizonRibbon(
   document.getElementById('ribbon-canvas'),
   () => state.untangle,
   reducedQuery,
@@ -86,7 +87,7 @@ function pauseAudio() {
   syncAudioUI();
 }
 
-async function startAmbient(level = 0.3, fadeTau = 0.9) {
+async function startAmbient(level = 0.78, fadeTau = 0.85) {
   const id = ++state.reqId;
   const isCurrent = () => id === state.reqId;
   state.audio = 'loading';
@@ -107,9 +108,22 @@ async function startAmbient(level = 0.3, fadeTau = 0.9) {
 }
 
 dockSoundBtn.addEventListener('click', () => {
-  if (state.audio !== 'paused') pauseAudio();
-  else startAmbient(0.32, 0.55);
+  if (state.audio !== 'paused') {
+    state.userMuted = true;
+    pauseAudio();
+  } else {
+    state.userMuted = false;
+    startAmbient(0.78, 0.5);
+  }
 });
+
+// Auto-start sound automatically on the very first user gesture after entering if browser deferred autoplay
+function ensureAutoAudio() {
+  if (!state.entered || holding || state.userMuted || state.audio !== 'paused' || isAudioRunning()) return;
+  startAmbient(0.78, 0.9);
+}
+window.addEventListener('pointerdown', ensureAutoAudio, { passive: true });
+window.addEventListener('keydown', ensureAutoAudio, { passive: true });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && state.audio !== 'paused') pauseAudio();
@@ -147,16 +161,25 @@ function enterExperience(withWave) {
   document.body.classList.remove('is-gated');
   document.body.classList.add('is-entered');
   refreshSky();
+  refreshRibbon();
   updateScroll();
+
+  // Always auto-play sound smoothly upon entering (unless user explicitly muted)
+  if (!state.userMuted) {
+    if (audioStartedDuringHold && state.audio === 'playing') {
+      setAmbientLevel(0.78, 0.9);
+    } else if (state.audio === 'paused') {
+      startAmbient(0.78, 0.9);
+    }
+  }
 
   if (withWave && !reducedQuery.matches) {
     gateScreen.classList.add('is-leaving');
     playCue('exhale').catch(() => {});
-    if (audioStartedDuringHold) setAmbientLevel(0.28, 1.4);
     setTimeout(() => {
       gateScreen.classList.add('is-gone');
       orbCtrl?.setRunning(false);
-    }, 680);
+    }, 660);
   } else {
     gateScreen.classList.add('is-gone');
     orbCtrl?.setRunning(false);
@@ -170,7 +193,7 @@ function stepHold(now) {
 
   if (holding) {
     holdVal = Math.min(1, holdVal + dt / HOLD_MS);
-    if (audioStartedDuringHold) setAmbientLevel(0.03 + holdVal * 0.24, 0.25);
+    if (audioStartedDuringHold) setAmbientLevel(0.22 + holdVal * 0.56, 0.25);
 
     const digit = holdVal < 0.34 ? 3 : holdVal < 0.67 ? 2 : 1;
     if (digit !== lastDigit) {
@@ -216,7 +239,7 @@ function beginHold(e) {
   lastHoldTs = performance.now();
   if (!audioStartedDuringHold) {
     audioStartedDuringHold = true;
-    startAmbient(0.05, 1.3);
+    startAmbient(0.22, 0.9);
   }
   cancelAnimationFrame(holdRaf);
   holdRaf = requestAnimationFrame(stepHold);
@@ -251,13 +274,14 @@ holdOrb.addEventListener('keyup', (e) => {
   }
 });
 holdOrb.addEventListener('blur', endHold);
-gateSkipBtn.addEventListener('click', () => enterExperience(false));
+gateSkipBtn.addEventListener('click', () => enterExperience(true));
 
 /* ----------------------------------------------------------- SCROLL-DRIVEN DESCENT & PROBLEM -> UNTANGLE */
 
 const problemStage = document.getElementById('problem-stage');
+const problemInner = document.getElementById('problem-inner');
 const blueGlare = document.getElementById('blue-glare');
-const feedGhosts = document.getElementById('feed-ghosts');
+const feedRow = document.getElementById('feed-row');
 const problemCopy = document.getElementById('problem-copy');
 const outcomeCopy = document.getElementById('outcome-copy');
 const glareDot = document.getElementById('glare-dot');
@@ -277,42 +301,50 @@ function updateScroll() {
   const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
   state.scrollFrac = clamp01(window.scrollY / maxScroll);
   descentFill.style.transform = `scaleY(${(0.06 + state.scrollFrac * 0.94).toFixed(4)})`;
+  if (state.audio === 'playing') setDescent(state.scrollFrac);
 
-  // Stage 1: Problem -> Untangle progress (0..1 across sticky travel)
+  // Stage 1: Untangle runs over first 58% of sticky travel; remaining 42% is a calm, weighted resting dwell!
   if (!reducedQuery.matches && problemStage) {
     const rect = problemStage.getBoundingClientRect();
     const travel = Math.max(1, rect.height - window.innerHeight);
-    const p = clamp01(-rect.top / travel);
+    const raw = clamp01(-rect.top / travel);
+    const p = clamp01(raw / 0.58);
+    const dwell = clamp01((raw - 0.62) / 0.38);
     state.untangle = p;
 
     // Cold blue glare drains smoothly away
     blueGlare.style.opacity = String(Math.max(0, 1 - p * 1.35).toFixed(3));
 
-    // Feed icons drift outward and dissolve
-    const ghostAlpha = Math.max(0, 1 - p * 1.65);
-    feedGhosts.style.opacity = ghostAlpha.toFixed(3);
-    feedGhosts.style.transform = `scale(${(1 + p * 0.14).toFixed(4)})`;
+    // Ordered brand-colored social icons softly desaturate and dissolve as you untangle
+    const rowAlpha = clamp01(1 - p * 1.75);
+    feedRow.style.opacity = rowAlpha.toFixed(3);
+    feedRow.style.transform = `translateY(${(p * 12).toFixed(1)}px) scale(${(1 - p * 0.08).toFixed(4)})`;
+    feedRow.style.filter = `saturate(${(1 - p * 0.9).toFixed(2)})`;
 
     // Cross-fade Problem copy -> Outcome copy cleanly with zero layout jump
     const probA = clamp01(1 - p * 2.1);
     const outA = clamp01((p - 0.34) * 2.1);
     problemCopy.style.opacity = probA.toFixed(3);
-    problemCopy.style.transform = `translateY(${(-p * 24).toFixed(1)}px)`;
+    problemCopy.style.transform = `translateY(${(-p * 22).toFixed(1)}px)`;
     outcomeCopy.style.opacity = outA.toFixed(3);
-    outcomeCopy.style.transform = `translateY(${((1 - outA) * 18).toFixed(1)}px)`;
+    outcomeCopy.style.transform = `translateY(${((1 - outA) * 16).toFixed(1)}px)`;
+
+    // Calm, weighted resting friction during dwell before handing off smoothly into Kumiko
+    problemInner.style.transform = `translateY(${(-dwell * 18).toFixed(1)}px) scale(${(1 - dwell * 0.035).toFixed(4)})`;
+    problemInner.style.opacity = (1 - dwell * 0.25).toFixed(3);
 
     // Glare meter dot glides from 470 nm blue -> Warm OLED
     glareDot.style.left = `${(6 + p * 88).toFixed(1)}%`;
     glareLeft.style.color = p < 0.45 ? 'rgba(156, 196, 255, 0.92)' : 'var(--c-ink-4)';
     glareRight.style.color = p > 0.55 ? 'var(--c-accent-soft)' : 'var(--c-ink-4)';
 
-    // Horizon waveform blooms gently as the mind untangles
-    horizonFoot.style.opacity = String((0.35 + 0.65 * clamp01(p * 1.4)).toFixed(3));
+    // Horizon waveform stays luminous and gently softens during dwell
+    horizonFoot.style.opacity = String(((0.48 + 0.52 * clamp01(p * 1.3)) * (1 - dwell * 0.35)).toFixed(3));
   }
 
   // Show minimal bottom thumb dock only across the games (never colliding with Stage 1 horizon cue or Floor CTA)
   const floorRect = floorEl.getBoundingClientRect();
-  const pastIntro = window.scrollY > window.innerHeight * 0.9;
+  const pastIntro = window.scrollY > window.innerHeight * 1.35;
   const nearFloor = floorRect.top < window.innerHeight * 0.94;
   thumbDock.classList.toggle('is-visible', state.entered && pastIntro && !nearFloor);
 

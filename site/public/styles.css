@@ -52,7 +52,12 @@ body.is-gated {
   overflow: hidden;
 }
 
-body.is-gated .descent-main,
+body.is-gated .descent-main {
+  opacity: 0;
+  transform: translateY(20px) scale(0.975);
+  pointer-events: none;
+}
+
 body.is-gated .descent-rail,
 body.is-gated .thumb-dock {
   opacity: 0;
@@ -61,7 +66,8 @@ body.is-gated .thumb-dock {
 
 body.is-entered .descent-main {
   opacity: 1;
-  transition: opacity 720ms var(--ease-out) 80ms;
+  transform: translateY(0) scale(1);
+  transition: opacity 780ms var(--ease-out) 140ms, transform 900ms var(--ease-out) 140ms;
 }
 
 body.is-entered .descent-rail {
@@ -183,9 +189,21 @@ h1, h2, h3, p {
 }
 
 .gate-screen.is-leaving {
-  opacity: 0;
-  transform: scale(1.04);
   pointer-events: none;
+}
+
+.gate-screen.is-leaving .gate-top,
+.gate-screen.is-leaving .gate-bottom,
+.gate-screen.is-leaving .hold-prompt {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity 340ms var(--ease-out), transform 420ms var(--ease-out);
+}
+
+.gate-screen.is-leaving .hold-orb {
+  transform: scale(1.26);
+  opacity: 0;
+  transition: transform 640ms var(--ease-out), opacity 500ms ease 80ms;
 }
 
 .gate-screen.is-gone {
@@ -374,7 +392,7 @@ h1, h2, h3, p {
 
 .problem-stage {
   position: relative;
-  height: 185svh;
+  height: 245svh;
 }
 
 .problem-sticky {
@@ -398,43 +416,17 @@ h1, h2, h3, p {
   will-change: opacity;
 }
 
-/* Ghostly late-night feed icons around the tangled mind */
-.feed-ghosts {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  display: grid;
-  place-items: center;
-  will-change: opacity, transform;
-}
-
-.feed-icon {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
-  border: 1px solid rgba(154, 194, 255, 0.22);
-  background: rgba(34, 58, 114, 0.22);
-  color: rgba(186, 214, 255, 0.72);
-  box-shadow: 0 0 28px rgba(72, 136, 255, 0.22);
-  transform:
-    translate(calc(var(--fx) * clamp(150px, 28vw, 340px)), calc(var(--fy) * clamp(148px, 24vh, 210px)))
-    rotate(var(--rot));
-  will-change: transform, opacity;
-}
-
 .problem-inner {
   position: relative;
   z-index: 2;
   align-self: center;
-  width: min(760px, calc(100% - 44px));
+  width: min(820px, calc(100% - 40px));
   margin-inline: auto;
   display: grid;
   justify-items: center;
   text-align: center;
   padding-top: max(20px, env(safe-area-inset-top));
+  will-change: opacity, transform;
 }
 
 .problem-copy,
@@ -442,7 +434,7 @@ h1, h2, h3, p {
   grid-area: 1 / 1;
   display: grid;
   justify-items: center;
-  gap: 12px;
+  gap: 14px;
   will-change: opacity, transform;
 }
 
@@ -451,28 +443,12 @@ h1, h2, h3, p {
   transform: translateY(18px);
 }
 
-.problem-time {
-  font-size: 12.5px;
-  font-weight: 520;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: rgba(142, 184, 255, 0.82);
-}
-
-.outcome-kicker {
-  font-size: 12.5px;
-  font-weight: 520;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--c-accent-soft);
-}
-
 .problem-copy h2,
 .outcome-copy h2 {
-  font-size: clamp(28px, 5vw, 54px);
+  font-size: clamp(27px, 4.6vw, 50px);
   font-weight: 420;
-  line-height: 1.09;
-  letter-spacing: -0.034em;
+  line-height: 1.12;
+  letter-spacing: -0.033em;
   color: var(--c-ink);
   text-wrap: balance;
 }
@@ -483,6 +459,44 @@ h1, h2, h3, p {
   line-height: 1.5;
   color: var(--c-ink-2);
   max-width: 40ch;
+}
+
+/* Ordered horizontal row of late-night feed apps in authentic brand colors */
+.feed-row {
+  margin-top: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  will-change: opacity, transform, filter;
+}
+
+.feed-badge {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.feed-badge.is-ig {
+  background: radial-gradient(circle at 30% 107%, #FDF497 0%, #FDF497 5%, #FD5949 45%, #D6249F 60%, #285AEB 90%);
+}
+
+.feed-badge.is-x {
+  background: #0F1115;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.feed-badge.is-tt {
+  background: #0B0B0F;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.feed-badge.is-yt {
+  background: #141418;
+  border: 1px solid rgba(255, 0, 51, 0.25);
 }
 
 /* MindTangle canvas: knotted restless loops -> one smooth untangled wave */
@@ -896,13 +910,10 @@ h1, h2, h3, p {
     border-radius: 24px;
   }
 
-  .feed-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 11px;
-    transform:
-      translate(calc(var(--fx) * 38vw), calc(var(--fy) * 35vh))
-      rotate(var(--rot));
+  .feed-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
   }
 
   .descent-rail {

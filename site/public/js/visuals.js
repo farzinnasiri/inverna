@@ -114,19 +114,17 @@ vec3 breathLight(vec2 p, vec3 base) {
 
   float amp = uWave.y;
   if (amp > 0.001) {
+    // ONE single clean organic wave (zero secondary echo wave!)
     float R = uWave.x;
-    float dw = d + (fbm(p * 3.0 + vec2(R * 1.4, uTime * 0.08)) - 0.5) * 0.07;
-    float kb = (dw - R) / 0.14;
-    float kr = (dw - R) / 0.026;
+    float dw = d + (fbm(p * 3.0 + vec2(R * 1.4, uTime * 0.08)) - 0.5) * 0.06;
+    float kb = (dw - R) / 0.15;
+    float kr = (dw - R) / 0.028;
     float band = exp(-kb * kb);
     float rim = exp(-kr * kr);
-    float R2 = R * 0.78 - 0.04;
-    float ke = (dw - R2) / 0.036;
-    float echo = R2 > 0.0 ? exp(-ke * ke) : 0.0;
-    vec3 c = mix(mix(warm, vec3(1.0), 0.3), pale, smoothstep(0.0, 1.1, dw));
-    base += c * clamp((0.36 * band + 0.48 * rim + 0.18 * echo) * amp, 0.0, 1.0);
-    float flash = exp(-uWave.z * 7.5) * exp(-d * d / 0.03);
-    base += mix(warm, vec3(1.0), 0.55) * clamp(0.8 * flash * amp, 0.0, 1.0);
+    vec3 c = mix(mix(warm, vec3(1.0), 0.35), pale, smoothstep(0.0, 1.1, dw));
+    base += c * clamp((0.36 * band + 0.50 * rim) * amp, 0.0, 1.0);
+    float flash = exp(-uWave.z * 7.5) * exp(-d * d / 0.032);
+    base += mix(warm, vec3(1.0), 0.55) * clamp(0.75 * flash * amp, 0.0, 1.0);
   }
   return base;
 }
@@ -194,6 +192,7 @@ export function mountDescentSky(canvas, getState, reducedQuery) {
   let lastDraw = 0;
   let raf = 0;
   let revealSmooth = 0;
+  let chargeSmooth = 0;
   let wasEntered = false;
   let waveStart = -1;
 
@@ -221,22 +220,26 @@ export function mountDescentSky(canvas, getState, reducedQuery) {
       else revealSmooth = 1;
     }
     if (st.entered) {
-      revealSmooth += (1 - revealSmooth) * (reducedQuery.matches ? 1 : 0.08);
+      revealSmooth += (1 - revealSmooth) * (reducedQuery.matches ? 1 : 0.085);
     } else {
       revealSmooth = 0;
     }
+
+    // Smoothly decay hold charge into the wave instead of snapping 1 -> 0 in a single frame
+    const targetCharge = st.holdProgress || 0;
+    chargeSmooth += (targetCharge - chargeSmooth) * (targetCharge > chargeSmooth ? 0.35 : 0.14);
 
     let waveR = 0;
     let waveAmp = 0;
     let waveProg = 0;
     if (waveStart >= 0) {
       const age = t - waveStart;
-      const dur = 2.1;
+      const dur = 1.15;
       if (age < dur) {
         waveProg = age / dur;
-        const eased = 1 - Math.pow(1 - waveProg, 2.2);
+        const eased = 1 - Math.pow(1 - waveProg, 2.4);
         waveR = eased * Math.hypot(1, asp) * 1.15;
-        waveAmp = Math.sin(Math.PI * Math.pow(waveProg, 0.7)) * (1 - waveProg * 0.45);
+        waveAmp = Math.sin(Math.PI * Math.pow(waveProg, 0.72)) * (1 - waveProg * 0.4);
       } else {
         waveStart = -1;
       }
@@ -250,7 +253,7 @@ export function mountDescentSky(canvas, getState, reducedQuery) {
     gl.uniform1f(u.time, t);
     gl.uniform1f(u.scroll, st.scrollFrac || 0);
     gl.uniform1f(u.reveal, revealSmooth);
-    gl.uniform4f(u.breath, ox, oy, st.holdProgress || 0, st.holdBeat || 0);
+    gl.uniform4f(u.breath, ox, oy, chargeSmooth, st.holdBeat || 0);
     gl.uniform4f(u.wave, waveR, waveAmp, waveProg, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
@@ -277,6 +280,7 @@ export function mountDescentSky(canvas, getState, reducedQuery) {
   document.addEventListener('visibilitychange', refresh);
   reducedQuery.addEventListener('change', refresh);
   resize();
+  refresh();
   return refresh;
 }
 
@@ -466,11 +470,18 @@ void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
   float x = uv.x;
   float y = uv.y;
-  float t = uTime * 0.28;
+  float t = uTime;
 
-  float w1 = 0.46 + 0.23 * sin(x * 4.45 + 0.95 + sin(t * 0.5) * 0.2) + 0.045 * cos(x * 7.6 - t * 0.36);
-  float w2 = 0.44 + 0.18 * sin(x * 4.25 - 1.38 + cos(t * 0.44) * 0.2) + 0.26 * smoothstep(0.52, 1.02, x) + 0.03 * sin(x * 6.8 + t * 0.32);
-  float w3 = 0.40 + 0.11 * sin(x * 3.8 + 0.2 - t * 0.22);
+  // Living, visibly flowing counter-drifting silk swells so the crossing golden flare glides organically!
+  float w1 = 0.46
+    + 0.21 * sin(x * 4.35 - t * 0.72 + 0.9)
+    + 0.05 * cos(x * 7.4 + t * 0.48);
+  float w2 = 0.45
+    + 0.18 * sin(x * 3.95 + t * 0.56 - 1.25)
+    + 0.20 * smoothstep(0.54, 1.02, x)
+    + 0.04 * sin(x * 6.4 - t * 0.42);
+  float w3 = 0.40
+    + 0.12 * sin(x * 3.6 - t * 0.34 + 0.4);
 
   float gap = abs(w1 - w2);
   float crossCore = exp(-gap * gap / 0.0014);
@@ -530,7 +541,7 @@ export function mountHorizonRibbon(canvas, getCalm, reducedQuery) {
   let elapsed = 0;
   let last = performance.now();
   let raf = 0;
-  let visible = false;
+  let visible = true;
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -576,6 +587,7 @@ export function mountHorizonRibbon(canvas, getCalm, reducedQuery) {
   document.addEventListener('visibilitychange', refresh);
   reducedQuery.addEventListener('change', refresh);
   resize();
+  refresh();
   return refresh;
 }
 
@@ -670,5 +682,6 @@ export function mountMindTangle(canvas, getBusy, reducedQuery) {
   document.addEventListener('visibilitychange', refresh);
   reducedQuery.addEventListener('change', refresh);
   resize();
+  refresh();
   return refresh;
 }
