@@ -1,22 +1,49 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
-<title>Inverna</title>
-<meta name="description" content="Calm games, soft sound and warm light to help you get from your phone to sleep.">
-<link rel="icon" href="/mark.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>Inverna — Sleep Games &amp; Sounds</title>
+  <meta name="description" content="Something quieter than scrolling. Wind down with quiet puzzles, slowing sound and warm light on iPhone.">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/home.css">
 </head>
 <body>
-<main>
-  <header><a href="/"><img src="/mark.svg" alt=""><span>Inverna</span></a></header>
-  <h1>Made for busy minds and night owls.</h1>
-  <p class="lead">Calm games, soft sound and warm light to help you get from your phone to sleep. For iPhone.</p>
-  <nav><a href="/support/">Help and support</a><a href="/privacy/">Privacy</a></nav>
-  <footer>Inverna is made by Farzin.</footer>
-</main>
+  <a class="skip" href="#intro">Skip to content</a>
+  <header class="wrap">
+    <a class="brand" href="/"><img src="/mark.svg" width="28" height="28" alt="">Inverna</a>
+    <nav aria-label="Main navigation"><a href="#wind-down">Wind-down</a><a href="/support/">Support</a></nav>
+  </header>
+  <main>
+    <section class="hero wrap" aria-labelledby="intro">
+      <div>
+
+        <h1 id="intro">Something<br><em>quieter</em> than<br>scrolling.</h1>
+        <p class="summary">Sleep games &amp; sounds for iPhone.</p>
+        <p class="release"><span aria-hidden="true">☾</span> Coming to the App Store</p>
+      </div>
+      <div class="scene">
+        <img class="night" src="/night.svg" width="600" height="540" alt="">
+        <div class="lens" aria-hidden="true"><img src="/mark.svg" width="100" height="100" alt=""></div>
+        <button class="sound" type="button" hidden><span class="sound-icon" aria-hidden="true">▶</span> <span class="sound-label">Listen to Waves</span></button>
+        <audio src="/waves.m4a" preload="none"></audio>
+      </div>
+    </section>
+    <section class="details wrap" id="wind-down" aria-labelledby="ritual">
+
+      <h2 id="ritual">Three quiet signals, working together.</h2>
+      <div class="features">
+        <article><img src="/waves.webp" width="48" height="48" alt=""><h3>Sound</h3><p>The pulse slows across the hour before bedtime.</p></article>
+        <article><img src="/compass.webp" width="48" height="48" alt=""><h3>Attention</h3><p>Weave a loop in Kumiko. Each tap plays in the key of your sound.</p></article>
+        <article><img src="/moon.webp" width="48" height="48" alt=""><h3>Light</h3><p>The screen warms and dims as bedtime draws near.</p></article>
+      </div>
+      <details><summary>Pull down to breathe</summary><p>Pull down from the Dynamic Island. Hold for four. As you let go, a wave of light crosses the screen and a soft chord rings out.</p></details>
+      <p class="privacy">Inverna works offline. No accounts, ads or tracking.</p>
+    </section>
+  </main>
+  <footer class="wrap"><span>Inverna is made by Farzin.</span><div><a href="/privacy/">Privacy</a><a href="/support/">Support</a></div></footer>
+  <script src="/sound.js"></script>
 </body>
 </html>
