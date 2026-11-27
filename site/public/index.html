@@ -11,8 +11,13 @@
   <meta property="og:type" content="website">
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/styles.css?v=6">
-  <script type="module" src="/js/app.js?v=6"></script>
+  <link rel="stylesheet" href="/styles.css?v=7">
+  <script>
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    window.scrollTo(0, 0);
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  </script>
+  <script type="module" src="/js/app.js?v=7"></script>
 </head>
 <body class="is-gated">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -23,32 +28,34 @@
     <div class="sky-vignette"></div>
   </div>
 
-  <!-- OPENING RITUAL: Hold for 2 seconds -> morphs smoothly into the Hero Orb and fades sound in -->
+  <!-- OPENING RITUAL: Pure pitch-black blackout with ONLY the luminous Liquid Glass Orb. Hold 2s -> brings everything in -->
   <div class="entry-veil" id="entry-veil" role="dialog" aria-modal="true" aria-label="Enter Inverna">
+    <span class="entry-wave" id="entry-wave" aria-hidden="true"></span>
     <div class="entry-core" id="entry-core">
-      <button class="hold-orb" id="hold-orb" type="button" aria-label="Press and hold for two seconds to enter Inverna with soft sound">
-        <svg class="hold-ring-svg" viewBox="0 0 180 180" aria-hidden="true">
+      <button class="hold-orb liquid-glass" data-liquid-glass="orb" id="hold-orb" type="button" aria-label="Press and hold for two seconds to enter Inverna with soft sound">
+        <canvas class="hold-orb-canvas" id="hold-orb-canvas" width="440" height="440" aria-hidden="true"></canvas>
+        <svg class="hold-ring-svg" viewBox="0 0 216 216" aria-hidden="true">
           <defs>
             <linearGradient id="hold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#C4B8FF"/>
-              <stop offset="55%" stop-color="#D4B574"/>
-              <stop offset="100%" stop-color="#EFE0BE"/>
+              <stop offset="0%" stop-color="#D8CEFF"/>
+              <stop offset="52%" stop-color="#E2C383"/>
+              <stop offset="100%" stop-color="#FFFFFF"/>
             </linearGradient>
           </defs>
-          <circle class="hold-track" cx="90" cy="90" r="82"/>
-          <circle class="hold-progress" id="hold-progress" cx="90" cy="90" r="82" pathLength="100"/>
+          <circle class="hold-track" cx="108" cy="108" r="102"/>
+          <circle class="hold-progress" id="hold-progress" cx="108" cy="108" r="102" pathLength="100"/>
         </svg>
         <span class="hold-glow" id="hold-glow" aria-hidden="true"></span>
-        <img class="hold-mark" src="/mark.svg" width="52" height="52" alt="">
+        <img class="hold-mark" src="/mark.svg" width="46" height="46" alt="">
       </button>
-      <p class="hold-label" id="hold-label">Hold for two seconds</p>
-      <button class="skip-entry" id="skip-entry" type="button">Enter without sound</button>
+      <p class="hold-label" id="hold-label">Hold to enter</p>
     </div>
+    <button class="skip-entry" id="skip-entry" type="button">Enter without sound</button>
   </div>
 
-  <!-- Floating Liquid Glass Pill Header (morphs smaller on scroll) -->
+  <!-- Floating Liquid Glass Pill Header (real optical refraction + morphs smaller on scroll) -->
   <header class="pill-header-wrap" id="top">
-    <div class="pill-header" id="pill-header">
+    <div class="pill-header liquid-glass" data-liquid-glass="pill" id="pill-header">
       <a class="brand" href="#hero" aria-label="Inverna home">
         <img src="/mark.svg" width="24" height="24" alt="" decoding="async">
         <span>Inverna</span>
@@ -147,7 +154,7 @@
           <p class="lead-line">Attention, sound, and light slowing together toward bed.</p>
         </div>
 
-        <div class="glass-shell instrument-shell">
+        <div class="glass-shell liquid-glass instrument-shell" data-liquid-glass="card">
           <div class="descent-band" id="descent-card">
             <div class="descent-labels-top">
               <span>Alert</span>
@@ -176,7 +183,7 @@
           </div>
 
           <div class="seg-control pillar-switcher" id="pillar-switcher" role="tablist" aria-label="Explore the three quiet signals">
-            <span class="seg-thumb" aria-hidden="true"></span>
+            <span class="seg-thumb liquid-glass" data-liquid-glass="thumb" aria-hidden="true"></span>
             <button class="seg-btn" type="button" role="tab" id="tab-attention" aria-selected="true" aria-controls="panel-attention" data-pillar="attention">Attention</button>
             <button class="seg-btn" type="button" role="tab" id="tab-sound" aria-selected="false" aria-controls="panel-sound" data-pillar="sound">Sound</button>
             <button class="seg-btn" type="button" role="tab" id="tab-light" aria-selected="false" aria-controls="panel-light" data-pillar="light">Light</button>
@@ -283,11 +290,11 @@
           <p class="lead-line">Every tap plays softly in your sound's musical key, and every board slows as bedtime nears.</p>
         </div>
 
-        <div class="glass-shell games-shell">
+        <div class="glass-shell liquid-glass games-shell" data-liquid-glass="card">
           <!-- Sliding Segmented Bar that ACTUALLY SWAPS LIVE PLAYABLE GAMES -->
           <div class="games-bar">
             <div class="seg-control game-switcher" id="game-switcher" role="tablist" aria-label="Try a playable preview">
-              <span class="seg-thumb" aria-hidden="true"></span>
+              <span class="seg-thumb liquid-glass" data-liquid-glass="thumb" aria-hidden="true"></span>
               <button class="seg-btn" type="button" role="tab" id="gtab-kumiko" aria-selected="true" aria-controls="gpanel-kumiko" data-game="kumiko">Kumiko</button>
               <button class="seg-btn" type="button" role="tab" id="gtab-dim" aria-selected="false" aria-controls="gpanel-dim" data-game="dim">Dim</button>
               <button class="seg-btn" type="button" role="tab" id="gtab-hue" aria-selected="false" aria-controls="gpanel-hue" data-game="hue">Hue</button>
@@ -378,7 +385,7 @@
     <!-- DOWNLOAD CLOSE -->
     <section class="section close-section scroll-stage" id="download" aria-labelledby="download-title">
       <div class="container narrow">
-        <div class="glass-shell close-shell">
+        <div class="glass-shell liquid-glass close-shell" data-liquid-glass="card">
           <div class="close-top">
             <div class="close-mark" aria-hidden="true">
               <img src="/mark.svg" width="38" height="38" alt="" loading="lazy">

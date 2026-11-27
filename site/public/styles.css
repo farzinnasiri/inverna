@@ -59,20 +59,42 @@ body {
 
 body.is-gated {
   overflow: hidden;
+  background: #000000;
+}
+
+body.is-gated .sky-stage {
+  opacity: 0;
+  transform: scale(1.06);
+}
+
+body.is-entered .sky-stage {
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 1100ms var(--ease-out), transform 1300ms var(--ease-out);
 }
 
 body.is-gated main,
-body.is-gated .pill-header-wrap,
 body.is-gated .site-footer {
   opacity: 0;
   pointer-events: none;
 }
 
+body.is-gated .pill-header-wrap {
+  opacity: 0;
+  transform: translateY(-26px) scale(0.95);
+  pointer-events: none;
+}
+
 body.is-entered main,
-body.is-entered .pill-header-wrap,
 body.is-entered .site-footer {
   opacity: 1;
-  transition: opacity 720ms var(--ease-out);
+  transition: opacity 780ms var(--ease-out) 120ms;
+}
+
+body.is-entered .pill-header-wrap {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 820ms var(--ease-out) 220ms, transform 920ms var(--ease-out) 220ms, top 420ms var(--ease-out);
 }
 
 /* Warmth veil: multiply leaves black pixels dark while warming highlights toward candlelight */
@@ -172,7 +194,7 @@ h1, h2, h3, p, ul {
   background: radial-gradient(ellipse 96% 88% at 50% 45%, transparent 40%, rgba(4, 3, 10, 0.62) 100%);
 }
 
-/* ----------------------------------------------------------- Opening Hold-to-Enter Ritual */
+/* ----------------------------------------------------------- Opening Hold-to-Enter Ritual (Total Blackout) */
 
 .entry-veil {
   position: fixed;
@@ -180,13 +202,12 @@ h1, h2, h3, p, ul {
   z-index: 200;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse 68% 60% at 50% 50%, rgba(32, 22, 68, 0.34), rgba(5, 4, 11, 0.96) 70%);
-  transition: opacity 720ms var(--ease-out), visibility 720ms;
+  background: #000000;
+  transition: background-color 860ms var(--ease-out), opacity 820ms var(--ease-out), visibility 820ms;
 }
 
 .entry-veil.is-morphing {
-  background: transparent;
-  transition: background-color 520ms var(--ease-out);
+  background: rgba(0, 0, 0, 0);
 }
 
 .entry-veil.is-gone {
@@ -195,88 +216,124 @@ h1, h2, h3, p, ul {
   pointer-events: none;
 }
 
+.entry-wave {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 240px;
+  height: 240px;
+  margin: -120px 0 0 -120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(164, 146, 255, 0.34) 0%, rgba(207, 175, 110, 0.16) 42%, transparent 72%);
+  border: 1px solid rgba(226, 218, 255, 0.45);
+  opacity: 0;
+  transform: scale(0.35);
+  pointer-events: none;
+}
+
+.entry-veil.is-morphing .entry-wave {
+  animation: dawn-burst 980ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes dawn-burst {
+  0% { opacity: 0.85; transform: scale(0.5); }
+  55% { opacity: 0.4; }
+  100% { opacity: 0; transform: scale(6.4); }
+}
+
 .entry-core {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
+  gap: 26px;
 }
 
 .hold-orb {
   position: relative;
   display: grid;
   place-items: center;
-  width: 176px;
-  height: 176px;
+  width: 204px;
+  height: 204px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(16, 13, 30, 0.42);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  backdrop-filter: blur(22px) saturate(150%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 70px rgba(0, 0, 0, 0.55);
   touch-action: none;
   user-select: none;
-  transition: transform 280ms var(--ease-out);
+  transition: transform 320ms var(--ease-spring);
 }
 
 .hold-orb.is-holding {
-  transform: scale(0.94);
+  transform: scale(0.93);
+}
+
+.hold-orb-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .hold-ring-svg {
   position: absolute;
-  inset: -4px;
-  width: calc(100% + 8px);
-  height: calc(100% + 8px);
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
   transform: rotate(-90deg);
   pointer-events: none;
+  z-index: 3;
 }
 
 .hold-track {
   fill: none;
-  stroke: rgba(210, 200, 255, 0.14);
-  stroke-width: 1.6;
+  stroke: rgba(255, 255, 255, 0.11);
+  stroke-width: 1.5;
 }
 
 .hold-progress {
   fill: none;
   stroke: url(#hold-grad);
-  stroke-width: 2.6;
+  stroke-width: 2.8;
   stroke-linecap: round;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  filter: drop-shadow(0 0 8px rgba(196, 184, 255, 0.55));
+  opacity: 0;
+  filter: drop-shadow(0 0 10px rgba(226, 212, 255, 0.85));
+  transition: opacity 160ms var(--ease-out);
 }
 
 .hold-glow {
   position: absolute;
-  inset: 0;
+  inset: -14px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(207, 175, 110, 0.34), rgba(142, 124, 255, 0.24) 55%, transparent 75%);
-  opacity: 0.18;
-  transform: scale(0.82);
+  background: radial-gradient(circle, rgba(207, 175, 110, 0.28), rgba(142, 124, 255, 0.24) 50%, transparent 74%);
+  opacity: 0.16;
+  transform: scale(0.84);
   pointer-events: none;
-  transition: opacity 120ms linear, transform 120ms linear;
+  z-index: 0;
+  transition: opacity 140ms linear, transform 140ms linear;
 }
 
 .hold-mark {
   position: relative;
-  z-index: 2;
-  opacity: 0.92;
+  z-index: 4;
+  opacity: 0.94;
   pointer-events: none;
+  filter: drop-shadow(0 2px 14px rgba(220, 210, 255, 0.35));
   transition: opacity 280ms var(--ease-out), transform 280ms var(--ease-out);
 }
 
 .hold-orb.is-holding .hold-mark {
-  transform: scale(0.95);
+  transform: scale(0.94);
 }
 
 .hold-label {
   font-size: 14.5px;
-  font-weight: 480;
-  letter-spacing: 0.01em;
-  color: var(--c-ink-2);
+  font-weight: 460;
+  letter-spacing: 0.015em;
+  color: rgba(235, 232, 248, 0.62);
   transition: opacity 320ms var(--ease-out), color 240ms var(--ease-out);
 }
 
@@ -286,31 +343,118 @@ h1, h2, h3, p, ul {
 }
 
 .skip-entry {
+  position: fixed;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
   padding: 8px 16px;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--c-ink-3);
-  font-size: 13px;
+  color: rgba(200, 195, 224, 0.36);
+  font-size: 12.5px;
   transition: color 180ms var(--ease-out), opacity 320ms var(--ease-out);
 }
 
 .skip-entry:hover {
-  color: var(--c-ink);
+  color: rgba(235, 232, 248, 0.85);
 }
 
 /* Staggered Hero Arrival once unlocked */
 @media (prefers-reduced-motion: no-preference) {
   .stagger {
     opacity: 0;
-    transform: translateY(18px);
-    transition: opacity 780ms var(--ease-out) calc(var(--i, 0) * 95ms), transform 780ms var(--ease-out) calc(var(--i, 0) * 95ms);
+    transform: translateY(24px) scale(0.985);
+    transition: opacity 860ms var(--ease-out) calc(160ms + var(--i, 0) * 105ms), transform 920ms var(--ease-out) calc(160ms + var(--i, 0) * 105ms);
   }
 
   body.is-entered .stagger {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
+}
+
+/* ----------------------------------------------------------- Real Apple Liquid Glass System */
+
+.liquid-glass {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(
+      152deg,
+      rgba(255, 255, 255, 0.095) 0%,
+      rgba(255, 255, 255, 0.025) 38%,
+      rgba(16, 12, 32, 0.08) 68%,
+      rgba(214, 200, 255, 0.065) 100%
+    );
+  -webkit-backdrop-filter: blur(16px) saturate(195%) brightness(1.12);
+  backdrop-filter: blur(16px) saturate(195%) brightness(1.12);
+  box-shadow:
+    inset 0 1.25px 0.75px rgba(255, 255, 255, 0.44),
+    inset 1px 0 1px rgba(210, 224, 255, 0.2),
+    inset 0 -1.25px 1.5px rgba(208, 188, 255, 0.22),
+    inset 0 0 22px rgba(255, 255, 255, 0.045),
+    0 22px 58px rgba(0, 0, 0, 0.44),
+    0 2px 10px rgba(0, 0, 0, 0.26);
+}
+
+.liquid-glass.has-lg-filter {
+  -webkit-backdrop-filter: var(--lg-filter);
+  backdrop-filter: var(--lg-filter);
+}
+
+/* Razor-sharp directional Fresnel specular bevel + interactive pointer glint */
+.liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  background:
+    radial-gradient(
+      240px circle at var(--lg-mx, 22%) var(--lg-my, 0%),
+      rgba(255, 255, 255, 0.85),
+      rgba(218, 204, 255, 0.22) 48%,
+      transparent 72%
+    ),
+    linear-gradient(
+      138deg,
+      rgba(255, 255, 255, 0.68) 0%,
+      rgba(220, 226, 255, 0.22) 22%,
+      rgba(255, 255, 255, 0.05) 50%,
+      rgba(206, 188, 255, 0.18) 78%,
+      rgba(240, 218, 178, 0.42) 100%
+    );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* Curved internal optical sheen across the top glass face */
+.liquid-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(
+      120% 72% at var(--lg-mx, 32%) var(--lg-my, -12%),
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.03) 42%,
+      transparent 68%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.08) 0%,
+      transparent 28%,
+      transparent 82%,
+      rgba(210, 194, 255, 0.05) 100%
+    );
+  pointer-events: none;
+  z-index: 5;
 }
 
 /* ----------------------------------------------------------- Morphing Liquid Glass Pill Header */
@@ -325,7 +469,6 @@ h1, h2, h3, p, ul {
   justify-content: center;
   padding-inline: 16px;
   pointer-events: none;
-  transition: top 420ms var(--ease-out);
 }
 
 .pill-header-wrap.is-scrolled {
@@ -342,21 +485,25 @@ h1, h2, h3, p, ul {
   height: 58px;
   padding: 0 12px 0 20px;
   border-radius: 999px;
-  background: rgba(16, 13, 32, 0.42);
-  border: 1px solid rgba(226, 218, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 40px rgba(0, 0, 0, 0.36);
-  -webkit-backdrop-filter: blur(26px) saturate(165%);
-  backdrop-filter: blur(26px) saturate(165%);
-  transition: width 480ms var(--ease-out), height 420ms var(--ease-out), padding 420ms var(--ease-out), background-color 420ms var(--ease-out), border-color 420ms var(--ease-out), box-shadow 420ms var(--ease-out);
+  transition: width 480ms var(--ease-out), height 420ms var(--ease-out), padding 420ms var(--ease-out), box-shadow 420ms var(--ease-out);
+}
+
+.pill-header > * {
+  position: relative;
+  z-index: 7;
 }
 
 .pill-header-wrap.is-scrolled .pill-header {
   width: min(560px, 100%);
   height: 46px;
   padding: 0 7px 0 15px;
-  background: rgba(13, 10, 26, 0.72);
-  border-color: rgba(226, 218, 255, 0.2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 18px 48px rgba(0, 0, 0, 0.52);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.52),
+    inset 1px 0 1px rgba(210, 224, 255, 0.25),
+    inset 0 -1.5px 2px rgba(210, 192, 255, 0.28),
+    inset 0 0 18px rgba(255, 255, 255, 0.06),
+    0 20px 54px rgba(0, 0, 0, 0.52),
+    0 2px 12px rgba(0, 0, 0, 0.34);
 }
 
 .brand {
@@ -412,9 +559,10 @@ h1, h2, h3, p, ul {
   height: 34px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--c-line);
-  background: rgba(255, 255, 255, 0.045);
-  color: var(--c-ink-2);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03));
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.34), inset 0 -1px 1px rgba(200, 188, 255, 0.14);
+  color: var(--c-ink);
   font-size: 12.5px;
   font-weight: 500;
   transition: height 360ms var(--ease-out), border-color 180ms var(--ease-out), color 180ms var(--ease-out), background-color 200ms var(--ease-out);
@@ -466,17 +614,18 @@ h1, h2, h3, p, ul {
   height: 34px;
   padding: 0 14px;
   border-radius: 999px;
-  background: var(--c-violet-wash);
-  border: 1px solid var(--c-violet-edge);
-  color: var(--c-violet-soft);
+  background: linear-gradient(180deg, rgba(196, 184, 255, 0.32), rgba(142, 124, 255, 0.16));
+  border: 1px solid rgba(235, 228, 255, 0.38);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.48), inset 0 -1px 1.5px rgba(154, 134, 255, 0.32);
+  color: #FFFFFF;
   font-size: 12.5px;
-  font-weight: 520;
+  font-weight: 540;
   white-space: nowrap;
   transition: height 360ms var(--ease-out), padding 360ms var(--ease-out), background-color 180ms var(--ease-out);
 }
 
 .header-store-pill:hover {
-  background: rgba(142, 124, 255, 0.28);
+  background: linear-gradient(180deg, rgba(212, 202, 255, 0.42), rgba(154, 136, 255, 0.24));
 }
 
 .pill-header-wrap.is-scrolled .header-store-pill {
@@ -487,12 +636,37 @@ h1, h2, h3, p, ul {
 /* ----------------------------------------------------------- Glass, Badges & Paywall Trust Pills */
 
 .glass-shell {
-  background: var(--c-glass);
-  border: 1px solid var(--c-line);
-  border-radius: 28px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 24px 60px rgba(0, 0, 0, 0.4);
-  -webkit-backdrop-filter: blur(28px) saturate(150%);
-  backdrop-filter: blur(28px) saturate(150%);
+  border-radius: 30px;
+  background:
+    linear-gradient(
+      152deg,
+      rgba(255, 255, 255, 0.048) 0%,
+      rgba(16, 12, 32, 0.16) 44%,
+      rgba(10, 8, 22, 0.24) 76%,
+      rgba(214, 200, 255, 0.04) 100%
+    );
+}
+
+.glass-shell::after {
+  background:
+    radial-gradient(
+      95% 58% at var(--lg-mx, 30%) var(--lg-my, -15%),
+      rgba(255, 255, 255, 0.075) 0%,
+      rgba(255, 255, 255, 0.015) 42%,
+      transparent 66%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.045) 0%,
+      transparent 22%,
+      transparent 84%,
+      rgba(210, 194, 255, 0.035) 100%
+    );
+}
+
+.glass-shell > * {
+  position: relative;
+  z-index: 7;
 }
 
 .appstore-badge {
@@ -571,9 +745,9 @@ h1, h2, h3, p, ul {
   grid-auto-columns: 1fr;
   padding: 4px;
   border-radius: 999px;
-  background: rgba(10, 8, 20, 0.62);
-  border: 1px solid var(--c-line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  background: rgba(6, 5, 14, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.42), inset 0 -1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .seg-thumb {
@@ -582,9 +756,11 @@ h1, h2, h3, p, ul {
   bottom: 4px;
   left: 4px;
   border-radius: 999px;
-  background: var(--c-violet-wash);
-  border: 1px solid var(--c-violet-edge);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(196, 184, 255, 0.14) 55%, rgba(255, 255, 255, 0.08) 100%);
+  box-shadow:
+    inset 0 1.25px 0.75px rgba(255, 255, 255, 0.62),
+    inset 0 -1px 1.25px rgba(196, 184, 255, 0.34),
+    0 4px 16px rgba(0, 0, 0, 0.35);
   transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring);
   pointer-events: none;
   z-index: 0;
@@ -592,7 +768,7 @@ h1, h2, h3, p, ul {
 
 .seg-btn {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   min-height: 36px;
   padding: 0 18px;
   border: 0;
@@ -610,7 +786,7 @@ h1, h2, h3, p, ul {
 }
 
 .seg-btn[aria-selected="true"] {
-  color: var(--c-violet-soft);
+  color: #FFFFFF;
 }
 
 .text-btn {

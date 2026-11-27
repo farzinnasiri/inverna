@@ -1,7 +1,23 @@
 import { playAmbient, playCue, setAmbientLevel, setDescent, stopTexture } from './audio.js';
+import { initLiquidGlass } from './liquid-glass.js';
 import { mountLivingSky, mountOrbLens, mountOscilloscope, mountSoundRibbon } from './visuals.js';
 
 const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// Ensure every reload starts cleanly at top in the pitch-black Hold ritual
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+window.scrollTo(0, 0);
+
+// Intercept in-page nav links so clicking them smooth-scrolls without leaving a #hash on reload
+for (const link of document.querySelectorAll('a[href^="#"]')) {
+  link.addEventListener('click', (e) => {
+    const id = link.getAttribute('href').slice(1);
+    const target = document.getElementById(id);
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ behavior: reducedQuery.matches ? 'auto' : 'smooth' });
+  });
+}
 
 /* ----------------------------------------------------------- Shared State */
 
@@ -25,6 +41,11 @@ const getSkyState = () => ({
 });
 
 const refreshSky = mountLivingSky(document.getElementById('sky-canvas'), getSkyState, reducedQuery);
+const refreshHoldOrb = mountOrbLens(
+  document.getElementById('hold-orb-canvas'),
+  () => ({ playing: state.holdProgress > 0.05 || state.audio === 'playing' }),
+  reducedQuery,
+);
 const refreshOrb = mountOrbLens(document.getElementById('orb-canvas'), getSkyState, reducedQuery);
 const refreshRibbon = mountSoundRibbon(document.getElementById('ribbon-canvas'), getSkyState, reducedQuery);
 
@@ -159,13 +180,15 @@ let audioStartedDuringHold = false;
 function renderHoldVisual() {
   state.holdProgress = holdValue;
   holdProgressEl.style.strokeDashoffset = String((1 - holdValue) * 100);
-  holdGlowEl.style.opacity = String(0.18 + holdValue * 0.72);
-  holdGlowEl.style.transform = `scale(${(0.82 + holdValue * 0.36).toFixed(3)})`;
-  if (holdValue > 0.08 && holdValue < 0.99) {
-    holdLabel.textContent = holdValue > 0.55 ? 'Keep holding…' : 'Breathe in…';
+  holdProgressEl.style.opacity = holdValue > 0.005 ? '1' : '0';
+  holdGlowEl.style.opacity = String(0.16 + holdValue * 0.78);
+  holdGlowEl.style.transform = `scale(${(0.84 + holdValue * 0.42).toFixed(3)})`;
+  if (holdValue > 0.06 && holdValue < 0.99) {
+    holdLabel.textContent = holdValue > 0.58 ? 'Opening…' : 'Keep holding…';
   } else if (!holding && holdValue <= 0.02) {
-    holdLabel.textContent = 'Hold for two seconds';
+    holdLabel.textContent = 'Hold to enter';
   }
+  refreshHoldOrb();
 }
 
 function finishEntry(withMorph) {
@@ -173,9 +196,10 @@ function finishEntry(withMorph) {
   state.entered = true;
   cancelAnimationFrame(holdRaf);
   state.holdProgress = 0;
+  window.scrollTo(0, 0);
 
   if (withMorph && !reducedQuery.matches) {
-    // Morph the Hold Orb cleanly onto the Hero Sound Orb's exact coordinates!
+    // Morph the Hold Orb cleanly onto the Hero Sound Orb's exact coordinates while the black void blooms open
     const from = holdOrb.getBoundingClientRect();
     const to = orbAnchor.getBoundingClientRect();
     const dx = to.left + to.width / 2 - (from.left + from.width / 2);
@@ -183,7 +207,7 @@ function finishEntry(withMorph) {
     const scale = to.width / Math.max(1, from.width);
 
     entryVeil.classList.add('is-morphing');
-    holdOrb.style.transition = 'transform 760ms cubic-bezier(0.23, 1, 0.32, 1), opacity 520ms ease 260ms';
+    holdOrb.style.transition = 'transform 820ms cubic-bezier(0.22, 1, 0.36, 1), opacity 540ms ease 300ms';
     holdOrb.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${scale.toFixed(3)})`;
     holdOrb.style.opacity = '0';
 
@@ -197,7 +221,7 @@ function finishEntry(withMorph) {
     setTimeout(() => {
       triggerOrbRipple();
       entryVeil.classList.add('is-gone');
-    }, 640);
+    }, 840);
   } else {
     document.body.classList.remove('is-gated');
     document.body.classList.add('is-entered');
@@ -668,8 +692,10 @@ function scrambleDrift(det = false) {
 document.getElementById('drift-reset').addEventListener('click', () => scrambleDrift(false));
 scrambleDrift(true);
 
-// Allow deep links (?entered=1 or hash anchors like #games) to enter cleanly once all controls are mounted
-if (window.location.search.includes('entered=1') || window.location.hash) {
+initLiquidGlass();
+
+// Only bypass the black Hold ritual if explicitly requested with ?skip=1 (never on normal reload or hash)
+if (window.location.search.includes('skip=1')) {
   finishEntry(false);
 }
 
