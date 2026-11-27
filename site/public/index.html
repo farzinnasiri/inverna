@@ -11,13 +11,13 @@
   <meta property="og:type" content="website">
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/styles.css?v=8">
+  <link rel="stylesheet" href="/styles.css?v=9">
   <script>
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     window.scrollTo(0, 0);
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   </script>
-  <script type="module" src="/js/app.js?v=8"></script>
+  <script type="module" src="/js/app.js?v=9"></script>
 </head>
 <body class="is-gated">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -29,24 +29,22 @@
     <div class="sky-vignette"></div>
   </div>
 
-  <!-- OPENING RITUAL: Pure #000000 OLED blackout with ONLY the luminous Liquid Glass Orb. Hold 2s -> breath wave dissolves darkness -->
+  <!-- OPENING RITUAL: Pure #000000 OLED blackout with ONLY the volumetric luminous Orb. Hold 2s -> breath wave dissolves darkness -->
   <div class="entry-veil" id="entry-veil" role="dialog" aria-modal="true" aria-label="Enter Inverna">
     <div class="entry-core" id="entry-core">
-      <button class="hold-orb liquid-glass" data-liquid-glass="orb" id="hold-orb" type="button" aria-label="Press and hold for two seconds to enter Inverna with soft sound">
-        <canvas class="hold-orb-canvas" id="hold-orb-canvas" width="440" height="440" aria-hidden="true"></canvas>
+      <button class="hold-orb" id="hold-orb" type="button" aria-label="Press and hold for two seconds to enter Inverna with soft sound">
+        <canvas class="hold-orb-canvas" id="hold-orb-canvas" width="560" height="560" aria-hidden="true"></canvas>
         <svg class="hold-ring-svg" viewBox="0 0 216 216" aria-hidden="true">
           <defs>
             <linearGradient id="hold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#E2E6EC"/>
-              <stop offset="52%" stop-color="#C2A15F"/>
-              <stop offset="100%" stop-color="#F2DFB6"/>
+              <stop offset="0%" stop-color="#D6CEF2"/>
+              <stop offset="52%" stop-color="#E8BE86"/>
+              <stop offset="100%" stop-color="#FFF2D6"/>
             </linearGradient>
           </defs>
           <circle class="hold-track" cx="108" cy="108" r="102"/>
           <circle class="hold-progress" id="hold-progress" cx="108" cy="108" r="102" pathLength="100"/>
         </svg>
-        <span class="hold-glow" id="hold-glow" aria-hidden="true"></span>
-        <img class="hold-mark" src="/mark.svg" width="44" height="44" alt="">
       </button>
       <p class="hold-label" id="hold-label">Hold to enter</p>
     </div>
@@ -141,7 +139,7 @@
         </div>
         <a class="scroll-cue" href="#science" aria-label="Scroll to see how Inverna works">
           <span>Scroll to unwind</span>
-          <span class="scroll-arrow" aria-hidden="true">↓</span>
+          <svg class="scroll-arrow" viewBox="0 0 18 10" width="16" height="9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 1.5L9 8.2L16 1.5"/></svg>
         </a>
       </div>
     </section>

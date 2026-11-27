@@ -183,7 +183,6 @@ document.addEventListener('visibilitychange', () => {
 const entryVeil = document.getElementById('entry-veil');
 const holdOrb = document.getElementById('hold-orb');
 const holdProgressEl = document.getElementById('hold-progress');
-const holdGlowEl = document.getElementById('hold-glow');
 const holdLabel = document.getElementById('hold-label');
 const skipEntryBtn = document.getElementById('skip-entry');
 const orbAnchor = document.getElementById('orb-anchor');
@@ -199,8 +198,6 @@ function renderHoldVisual() {
   state.holdProgress = holdValue;
   holdProgressEl.style.strokeDashoffset = String((1 - holdValue) * 100);
   holdProgressEl.style.opacity = holdValue > 0.005 ? '1' : '0';
-  holdGlowEl.style.opacity = String(0.16 + holdValue * 0.78);
-  holdGlowEl.style.transform = `scale(${(0.84 + holdValue * 0.42).toFixed(3)})`;
   if (holdValue > 0.06 && holdValue < 0.99) {
     holdLabel.textContent = holdValue > 0.58 ? 'Opening…' : 'Keep holding…';
   } else if (!holding && holdValue <= 0.02) {

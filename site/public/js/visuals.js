@@ -669,177 +669,209 @@ export function mountLivingSky(glCanvas, fxCanvas, getState, reducedQuery) {
   return refresh;
 }
 
-/* ----------------------------------------------------------- 4. Sound Orb (Faithful LensLightCanvas.tsx port) */
+/* ----------------------------------------------------------- 4. Volumetric Silk-Shell Orb (WebGL Shader) */
+
+const ORB_FRAG_SRC = `
+precision highp float;
+
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uLevel; // 0 = calm idle, 1 = playing / holding
+
+const float PI = 3.14159265;
+
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+// Translucent silk-shell membrane: crisp luminous edge + silky smoky-violet interior veil falloff
+vec2 shellLayer(vec2 p, float baseR, float amp1, float n1, float ph1, float amp2, float n2, float ph2, vec2 tilt, float veilW) {
+  vec2 q = p - tilt;
+  float ang = atan(q.y, q.x);
+  float r = length(q);
+  float bound = baseR * (1.0 + amp1 * sin(n1 * ang + ph1) + amp2 * cos(n2 * ang - ph2));
+  float d = r - bound;
+  // Crisp blown-glass edge right on the shell boundary
+  float edge = exp(-abs(d) / 0.0085);
+  // Wide soft volumetric silk membrane falling off inward from the crest
+  float veil = d < 0.0 ? exp(d / veilW) * 0.42 : exp(-d / 0.024) * 0.22;
+  return vec2(edge, veil);
+}
+
+void main() {
+  // Normalized coords centered at (0,0), outer sphere radius = 0.78 (leaving room for atmospheric outer bloom!)
+  vec2 uv = (gl_FragCoord.xy / uRes - 0.5) * 2.0;
+  float R = 0.78;
+  float r = length(uv);
+  float ang = atan(uv.y, uv.x);
+
+  float t = uTime * (0.28 + 0.34 * uLevel);
+  float breath = 1.0 + 0.014 * sin(uTime * 0.9) * (0.4 + 0.6 * uLevel);
+  float rad = R * breath;
+
+  // Palette matched precisely to reference: misty twilight periwinkle + warm champagne-gold
+  vec3 cPeriwinkle = vec3(0.58, 0.56, 0.82);
+  vec3 cLavender   = vec3(0.75, 0.73, 0.94);
+  vec3 cGold       = vec3(0.96, 0.76, 0.52);
+  vec3 cWarmWhite  = vec3(1.00, 0.93, 0.80);
+  vec3 cDeepBody   = vec3(0.14, 0.13, 0.24);
+
+  vec3 col = vec3(0.0);
+  float alpha = 0.0;
+
+  // 1. Soft atmospheric halo outside sphere (subtle warm top-left + bottom-right aura)
+  float keyTL = pow(max(0.0, cos(ang - 2.26)), 3.2);  // ~10:30 o'clock
+  float keyBR = pow(max(0.0, cos(ang + 0.62)), 3.6);  // ~4:30 o'clock
+  float warmMask = clamp(keyTL * 1.15 + keyBR * 0.92, 0.0, 1.0);
+
+  float outGlow = exp(-max(0.0, r - rad) / 0.085) * smoothstep(rad + 0.22, rad - 0.02, r);
+  col += mix(cPeriwinkle * 0.45, cGold * 0.75, warmMask) * outGlow * 0.22;
+  alpha = max(alpha, outGlow * 0.22);
+
+  // Inside the 3D sphere
+  float inSphere = 1.0 - smoothstep(rad - 0.008, rad + 0.008, r);
+  float rn = clamp(r / rad, 0.0, 1.0);
+
+  // 2. Translucent smoked crystal sphere body + 3D Fresnel edge thickness
+  float fresnel = pow(rn, 2.8);
+  vec3 bodyCol = mix(cDeepBody * 0.55, cPeriwinkle * 0.42, fresnel);
+  col += bodyCol * inSphere * (0.28 + 0.34 * fresnel);
+  alpha = max(alpha, inSphere * (0.22 + 0.46 * fresnel));
+
+  // 3. Four overlapping 3D translucent silk-glass inner shells (organic slow precession)
+  float swing = 0.06 + 0.055 * uLevel;
+
+  vec2 s1 = shellLayer(uv, rad * 0.86, swing * 1.35, 2.0, t * 0.62 + 0.8,  swing * 0.65, 3.0, t * 0.44 + 1.2, vec2( 0.06, -0.05) * rad, 0.24);
+  vec2 s2 = shellLayer(uv, rad * 0.74, swing * 1.45, 2.0, -t * 0.52 + 2.4, swing * 0.70, 3.0, t * 0.38 + 0.4, vec2(-0.07,  0.04) * rad, 0.22);
+  vec2 s3 = shellLayer(uv, rad * 0.63, swing * 1.20, 3.0, t * 0.46 + 4.1,  swing * 0.55, 2.0, -t * 0.58 + 1.9, vec2( 0.04,  0.06) * rad, 0.19);
+  vec2 s4 = shellLayer(uv, rad * 0.92, swing * 0.75, 2.0, -t * 0.34 + 3.5, swing * 0.42, 3.0, t * 0.28 + 2.7, vec2(-0.03, -0.04) * rad, 0.17);
+
+  // Soft interior silk veils (accumulated translucency)
+  float veilSum = (s1.y + s2.y * 0.95 + s3.y * 0.85 + s4.y * 0.75) * inSphere;
+  vec3 veilTint = mix(cPeriwinkle, cGold, warmMask * 0.55);
+  col += veilTint * veilSum * (0.28 + 0.08 * uLevel);
+  alpha = max(alpha, clamp(veilSum * 0.42, 0.0, 0.85));
+
+  // Crisp luminous silk-shell edges (brighter where shells cross each other or face the golden rim light!)
+  float edgeSum = (s1.x * 0.9 + s2.x * 0.85 + s3.x * 0.72 + s4.x * 0.62) * inSphere;
+  float crossBoost = (s1.x * s2.x + s2.x * s3.x + s1.x * s4.x) * 1.6 * inSphere;
+  vec3 edgeCol = mix(cLavender, cWarmWhite, clamp(warmMask * 0.7 + crossBoost, 0.0, 1.0));
+  col += edgeCol * (edgeSum * 0.34 + crossBoost * 0.45);
+  alpha = max(alpha, clamp(edgeSum * 0.48, 0.0, 0.95));
+
+  // 4. Outer glass sphere Fresnel specular rim: delicate blown-glass silk, champagne-gold at 10:30 & 4:30
+  float rimSharp = exp(-abs(r - rad) / 0.007);
+  float rimSoft  = exp(-abs(r - rad) / 0.032) * smoothstep(rad + 0.06, rad - 0.12, r);
+  float rimInner = exp(-max(0.0, rad - r) / 0.10) * inSphere;
+
+  vec3 rimCol = mix(cLavender * 0.86, cWarmWhite, clamp(warmMask * 0.92, 0.0, 1.0));
+  vec3 rimGlowCol = mix(cPeriwinkle, cGold, clamp(warmMask * 1.15, 0.0, 1.0));
+
+  col += rimCol * rimSharp * (0.28 + 0.58 * warmMask);
+  col += rimGlowCol * rimSoft * (0.14 + 0.42 * warmMask);
+  col += rimGlowCol * rimInner * (0.12 + 0.24 * warmMask);
+  alpha = max(alpha, clamp(rimSharp * 0.88 + rimSoft * 0.42, 0.0, 1.0));
+
+  // 5. Velvety warm cream-gold pearl heart in the exact center (never clips harsh white)
+  float heartPulse = 0.86 + 0.12 * sin(uTime * 1.15) * (0.4 + 0.6 * uLevel) + 0.08 * uLevel;
+  float coreTight = exp(-r * r / 0.0075);
+  float coreMid   = exp(-r * r / 0.036);
+  float coreWide  = exp(-r * r / 0.16);
+
+  col += cWarmWhite * coreTight * 0.72 * heartPulse;
+  col += cGold * coreMid * 0.46 * heartPulse;
+  col += mix(cGold, cPeriwinkle, 0.42) * coreWide * 0.16 * heartPulse;
+  alpha = max(alpha, clamp(coreTight * 0.95 + coreMid * 0.62, 0.0, 1.0));
+
+  // Subtle dither to keep dark translucency silky-smooth
+  float dither = (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
+  col = clamp(col + dither, 0.0, 1.0);
+  alpha = clamp(alpha, 0.0, 1.0);
+
+  // Output premultiplied alpha for seamless GPU compositing over the Deep Delta sky
+  gl_FragColor = vec4(col * alpha + col * (1.0 - alpha) * 0.65, alpha);
+}
+`;
 
 export function mountOrbLens(canvas, getState, reducedQuery) {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return () => {};
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
+  if (!gl) return () => {};
 
-  // Exact constants from src/ui/rn/sound/LensLightCanvas.tsx
-  const RADII = [0.18, 0.28, 0.38];
-  const SPIN = [0.5, -0.36, 0.24];
-  const SHAPE = [[3, 5], [4, 6], [5, 7]];
-  const STEPS = 120;
+  const compile = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      console.error('Orb shader error:', gl.getShaderInfoLog(s));
+      return null;
+    }
+    return s;
+  };
+  const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
+  const fs = compile(gl.FRAGMENT_SHADER, ORB_FRAG_SRC);
+  if (!vs || !fs) return () => {};
 
-  let size = 280;
-  let phase = 0;
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'aPos');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+  const uRes = gl.getUniformLocation(prog, 'uRes');
+  const uTime = gl.getUniformLocation(prog, 'uTime');
+  const uLevel = gl.getUniformLocation(prog, 'uLevel');
+
   let level = 0;
-  let lastTime = performance.now();
+  let elapsed = 2.6;
+  let last = performance.now();
   let raf = 0;
   let visible = true;
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    size = canvas.clientWidth || 280;
-    canvas.width = Math.max(1, Math.round(size * dpr));
-    canvas.height = Math.max(1, Math.round(size * dpr));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = canvas.clientWidth || 340;
+    const h = canvas.clientHeight || 340;
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+    gl.viewport(0, 0, canvas.width, canvas.height);
     render(0);
-  }
-
-  function traceRing(k, c) {
-    const base = RADII[k] * size;
-    // Exact restrained swing formula from LensLightCanvas.tsx
-    const swing = 0.018 + (0.03 + 0.025) * level;
-    const ph = phase * SPIN[k];
-    const breathe = 1 + 0.018 * Math.sin(phase * 0.5 - k * 0.7) * level;
-    const [n, m] = SHAPE[k];
-
-    ctx.beginPath();
-    for (let i = 0; i <= STEPS; i++) {
-      const th = (i / STEPS) * Math.PI * 2;
-      const r = base * breathe * (1 + swing * Math.sin(n * th + ph) + swing * 0.5 * Math.sin(m * th - ph * 1.3 + k));
-      const x = c + Math.cos(th) * r;
-      const y = c + Math.sin(th) * r;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
   }
 
   function render(dt) {
     const { playing } = getState();
-    const targetLevel = playing ? 1 : 0;
-    level += (targetLevel - level) * Math.min(1, dt * 2.6);
-    if (!reducedQuery.matches) {
-      phase += dt * (playing ? 0.92 : 0.16);
-    }
+    const target = playing ? 1 : 0;
+    level += (target - level) * Math.min(1, dt * 2.4);
+    if (!reducedQuery.matches) elapsed += dt;
 
-    const c = size / 2;
-    ctx.clearRect(0, 0, size, size);
-
-    // 1. Thick glass darkens toward its edge
-    const depth = ctx.createRadialGradient(c, c, 0, c, c, c);
-    depth.addColorStop(0, 'rgba(0,0,0,0)');
-    depth.addColorStop(0.7, 'rgba(0,0,0,0)');
-    depth.addColorStop(0.9, 'rgba(0,0,0,0.28)');
-    depth.addColorStop(1, 'rgba(0,0,0,0.52)');
-    ctx.fillStyle = depth;
-    ctx.beginPath();
-    ctx.arc(c, c, c, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 2. Light gathered on lower-left inner wall (scene bounce) + subtle antique brass heart
-    const poolAlpha = 0.35 + 0.65 * level;
-    const pool = ctx.createRadialGradient(size * 0.3, size * 0.76, 1, size * 0.3, size * 0.76, size * 0.32);
-    pool.addColorStop(0, rgba255(DELTA_BOUNCE, 0.24 * poolAlpha));
-    pool.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = pool;
-    ctx.beginPath();
-    ctx.arc(c, c, c - 1, 0, Math.PI * 2);
-    ctx.fill();
-
-    const heart = ctx.createRadialGradient(c, c, 0, c, c, size * 0.15);
-    heart.addColorStop(0, rgba255(BRASS_RGB, 0.22 * poolAlpha));
-    heart.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = heart;
-    ctx.beginPath();
-    ctx.arc(c, c, size * 0.15, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 3. Three rings as light: additive blurred glow pass + crisp fine line pass
-    const rings = [
-      { k: 2, rgb: DELTA_LIGHT, lineAlpha: 0.5, glowAlpha: 0.4, width: 1.0, blur: 8 },
-      { k: 1, rgb: BRASS_RGB, lineAlpha: 0.95, glowAlpha: 0.65, width: 1.5, blur: 6 },
-      { k: 0, rgb: DELTA_LIGHT, lineAlpha: 0.62, glowAlpha: 0.45, width: 1.0, blur: 5 },
-    ];
-    const glowFactor = 0.2 + 0.38 * level;
-    const lineFactor = 0.36 + 0.62 * level;
-
-    for (const r of rings) {
-      ctx.save();
-      traceRing(r.k, c);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.shadowColor = rgba255(r.rgb, r.glowAlpha * glowFactor);
-      ctx.shadowBlur = r.blur;
-      ctx.strokeStyle = rgba255(r.rgb, r.glowAlpha * glowFactor);
-      ctx.lineWidth = r.width * 3.4;
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.save();
-      traceRing(r.k, c);
-      ctx.strokeStyle = rgba255(r.rgb, r.lineAlpha * lineFactor);
-      ctx.lineWidth = r.width;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 4. Directional rim light at 1:30 o'clock (exact LensLightCanvas SweepGradient geometry)
-    const keyOpacity = 0.88 + 0.12 * Math.sin(phase * 0.5);
-    const keyGrad = ctx.createLinearGradient(size * 0.44, 0, size, size * 0.56);
-    keyGrad.addColorStop(0, rgba255(DELTA_LIGHT, 0));
-    keyGrad.addColorStop(0.5, rgba255(DELTA_LIGHT, 0.92 * keyOpacity));
-    keyGrad.addColorStop(1, rgba255(DELTA_LIGHT, 0));
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = keyGrad;
-    ctx.lineWidth = 3.2;
-    ctx.shadowColor = rgba255(DELTA_LIGHT, 0.45 * keyOpacity);
-    ctx.shadowBlur = 6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(c, c, c - 1.2, -Math.PI * 0.56, Math.PI * 0.04);
-    ctx.stroke();
-
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.arc(c, c, c - 0.9, -Math.PI * 0.58, Math.PI * 0.06);
-    ctx.stroke();
-
-    // Soft inner reflection band right beneath the rim
-    ctx.strokeStyle = rgba255(DELTA_LIGHT, 0.16 * keyOpacity);
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(c, c, c - size * 0.034, -Math.PI * 0.52, -Math.PI * 0.04);
-    ctx.stroke();
-
-    // Opposing scene bounce at lower-left
-    const bounceGrad = ctx.createLinearGradient(0, size * 0.56, size * 0.52, size);
-    bounceGrad.addColorStop(0, rgba255(DELTA_BOUNCE, 0));
-    bounceGrad.addColorStop(0.5, rgba255(DELTA_BOUNCE, 0.52 * poolAlpha));
-    bounceGrad.addColorStop(1, rgba255(DELTA_BOUNCE, 0));
-    ctx.strokeStyle = bounceGrad;
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.arc(c, c, c - 1.5, Math.PI * 0.54, Math.PI * 0.96);
-    ctx.stroke();
-    ctx.restore();
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(prog);
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    gl.uniform1f(uTime, elapsed);
+    gl.uniform1f(uLevel, level);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
 
   function loop(now) {
     if (!visible || document.hidden || reducedQuery.matches) return;
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
     render(dt);
     raf = requestAnimationFrame(loop);
   }
 
   function refresh() {
     cancelAnimationFrame(raf);
-    lastTime = performance.now();
+    last = performance.now();
     render(0.016);
     if (visible && !document.hidden && !reducedQuery.matches) {
       raf = requestAnimationFrame(loop);
@@ -858,79 +890,177 @@ export function mountOrbLens(canvas, getState, reducedQuery) {
   return refresh;
 }
 
-/* ----------------------------------------------------------- 5. Sound Ribbon (RibbonCanvas.tsx) */
+/* ----------------------------------------------------------- 5. Crossing Silk-Light Horizon Waveform (WebGL Shader) */
+
+const WAVE_FRAG_SRC = `
+precision highp float;
+
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uLevel;
+
+const float PI = 3.14159265;
+
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes; // x: 0..1 left->right, y: 0..1 bottom->top
+  float x = uv.x;
+  float y = uv.y;
+
+  float speed = 0.22 + 0.24 * uLevel;
+  float t = uTime * speed;
+  float ampBoost = 1.0 + 0.14 * uLevel;
+
+  // Wave 1: broad sweeping hill on left sloping smoothly through ~0.38 toward right trough
+  float w1 = 0.46
+    + 0.23 * ampBoost * sin(x * 4.45 + 0.95 + sin(t * 0.52) * 0.2)
+    + 0.05 * cos(x * 7.8 - t * 0.38);
+
+  // Wave 2: sweeping counter-curve rising from bottom-left through ~0.38 to a graceful high crest on the right!
+  float w2 = 0.44
+    + 0.18 * ampBoost * sin(x * 4.25 - 1.38 + cos(t * 0.46) * 0.2)
+    + 0.26 * smoothstep(0.52, 1.02, x)
+    + 0.035 * sin(x * 6.8 + t * 0.34);
+
+  // Wave 3: whisper-soft deeper secondary silk fold
+  float w3 = 0.40
+    + 0.12 * sin(x * 3.8 + 0.2 - t * 0.24)
+    + 0.04 * cos(x * 6.2 + t * 0.28);
+
+  // Exact caustic intersection strength wherever Wave 1 & Wave 2 cross!
+  float gap = abs(w1 - w2);
+  float crossCore = exp(-gap * gap / 0.0014);
+  float crossWide = exp(-gap * gap / 0.014);
+
+  // Horizontal edge fade so waves breathe seamlessly out to the screen edges
+  float edgeFade = smoothstep(0.0, 0.06, x) * smoothstep(1.0, 0.94, x);
+  float topFade  = smoothstep(1.0, 0.88, y);
+  float botFade  = smoothstep(0.0, 0.16, y);
+
+  vec3 cSilk   = vec3(0.24, 0.23, 0.38);
+  vec3 cCrest  = vec3(0.66, 0.64, 0.82);
+  vec3 cGold   = vec3(0.92, 0.65, 0.40);
+  vec3 cFlare  = vec3(1.00, 0.88, 0.68);
+
+  vec3 col = vec3(0.0);
+  float alpha = 0.0;
+
+  // Volumetric silk sheets falling smoothly DOWN below each wave crest (y < waveY)
+  float d1 = w1 - y;
+  float sheet1 = d1 > 0.0 ? exp(-d1 * 5.2) * 0.44 : exp(d1 * 32.0) * 0.06;
+  float crest1 = exp(-abs(d1) * 104.0);
+
+  float d2 = w2 - y;
+  float sheet2 = d2 > 0.0 ? exp(-d2 * 4.9) * 0.46 : exp(d2 * 30.0) * 0.06;
+  float crest2 = exp(-abs(d2) * 100.0);
+
+  float d3 = w3 - y;
+  float sheet3 = d3 > 0.0 ? exp(-d3 * 6.2) * 0.20 : 0.0;
+  float crest3 = exp(-abs(d3) * 116.0) * 0.32;
+
+  // Silk wave bodies (rich indigo-slate volumetric folds warming gently near the crossing)
+  vec3 body1 = mix(cSilk, cGold * 0.48, crossWide * 0.42);
+  vec3 body2 = mix(cSilk * 1.08, cGold * 0.54, crossWide * 0.46);
+
+  col += body1 * sheet1 + body2 * sheet2 + cSilk * sheet3;
+  alpha = max(alpha, clamp((sheet1 + sheet2 + sheet3) * 0.84, 0.0, 0.92));
+
+  // Fine luminous ridge filaments warming into champagne-gold near the crossing point
+  vec3 ridgeCol1 = mix(cCrest, cFlare, crossWide * 0.86);
+  vec3 ridgeCol2 = mix(cCrest, cFlare, crossWide * 0.90);
+
+  col += ridgeCol1 * crest1 * (0.30 + 0.58 * crossWide);
+  col += ridgeCol2 * crest2 * (0.34 + 0.64 * crossWide);
+  col += cCrest * crest3 * 0.24;
+  alpha = max(alpha, clamp((crest1 + crest2) * 0.82, 0.0, 1.0));
+
+  // Delicate, razor-tapered warm champagne-gold kiss right at the crossing point!
+  float dMid = abs(y - 0.5 * (w1 + w2));
+  float flareTight = exp(-dMid * dMid / 0.00055) * crossCore;
+  float flareHalo  = exp(-dMid * dMid / 0.0095) * crossWide;
+
+  col += cFlare * flareTight * (0.58 + 0.18 * uLevel);
+  col += cGold * flareHalo * (0.26 + 0.12 * uLevel);
+  alpha = max(alpha, clamp(flareTight * 0.86 + flareHalo * 0.38, 0.0, 1.0));
+
+  float mask = edgeFade * topFade * botFade;
+  float dither = (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
+  col = clamp(col * mask + dither, 0.0, 1.0);
+  alpha = clamp(alpha * mask, 0.0, 1.0);
+
+  gl_FragColor = vec4(col, alpha);
+}
+`;
 
 export function mountSoundRibbon(canvas, getState, reducedQuery) {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return () => {};
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
+  if (!gl) return () => {};
 
-  let w = 0;
-  let h = 0;
-  let phase = 0;
+  const compile = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      console.error('Wave shader error:', gl.getShaderInfoLog(s));
+      return null;
+    }
+    return s;
+  };
+  const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
+  const fs = compile(gl.FRAGMENT_SHADER, WAVE_FRAG_SRC);
+  if (!vs || !fs) return () => {};
+
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'aPos');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+  const uRes = gl.getUniformLocation(prog, 'uRes');
+  const uTime = gl.getUniformLocation(prog, 'uTime');
+  const uLevel = gl.getUniformLocation(prog, 'uLevel');
+
   let level = 0;
+  let elapsed = 0;
   let last = performance.now();
   let raf = 0;
   let visible = true;
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    w = canvas.clientWidth;
-    h = canvas.clientHeight;
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || 190;
     canvas.width = Math.max(1, Math.round(w * dpr));
     canvas.height = Math.max(1, Math.round(h * dpr));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gl.viewport(0, 0, canvas.width, canvas.height);
     draw(0);
   }
 
   function draw(dt) {
     const { playing } = getState();
     const target = playing ? 1 : 0;
-    level += (target - level) * Math.min(1, dt * 2.4);
-    if (!reducedQuery.matches) {
-      phase += dt * (playing ? 1.05 : 0.28);
-    }
+    level += (target - level) * Math.min(1, dt * 2.2);
+    if (!reducedQuery.matches) elapsed += dt;
 
-    ctx.clearRect(0, 0, w, h);
-    const mid = h / 2;
-    const band = Math.max(14, h - 24);
-    const strands = [
-      { k: 0, rgb: [188, 196, 212], width: 0.8, alpha: 0.28 },
-      { k: 1, rgb: [216, 222, 232], width: 1.0, alpha: 0.44 },
-      { k: 2, rgb: BRASS_RGB, width: 1.5, alpha: 0.92 },
-      { k: 3, rgb: [216, 222, 232], width: 1.0, alpha: 0.44 },
-      { k: 4, rgb: [188, 196, 212], width: 0.8, alpha: 0.28 },
-    ];
-
-    const step = 8;
-    const lineMult = 0.48 + 0.52 * level;
-    for (const s of strands) {
-      const grad = ctx.createLinearGradient(0, 0, w, 0);
-      const a = s.alpha * lineMult;
-      grad.addColorStop(0, rgba255(s.rgb, 0));
-      grad.addColorStop(0.2, rgba255(s.rgb, a * 0.65));
-      grad.addColorStop(0.5, rgba255(s.rgb, a));
-      grad.addColorStop(0.8, rgba255(s.rgb, a * 0.65));
-      grad.addColorStop(1, rgba255(s.rgb, 0));
-
-      const spread = (s.k - 2) * (1.8 + 2.0 * level);
-      const amp = band * (0.09 + 0.16 * level);
-      ctx.beginPath();
-      for (let x = 0; x <= w + step; x += step) {
-        const u = Math.min(1, x / Math.max(1, w));
-        const env = Math.sin(Math.PI * u);
-        const wave =
-          Math.sin(u * Math.PI * 2 * 1.15 + phase + s.k * 0.35) +
-          0.42 * Math.sin(u * Math.PI * 2 * 2.4 - phase * 0.7 + s.k * 0.6) +
-          0.16 * Math.sin(u * Math.PI * 2 * 4.0 + phase * 1.2);
-        const y = mid + spread * env + wave * amp * env;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = s.width;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-    }
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(prog);
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    gl.uniform1f(uTime, elapsed);
+    gl.uniform1f(uLevel, level);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
 
   function loop(now) {
