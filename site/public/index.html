@@ -3,75 +3,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#04070d">
   <title>Inverna · Sleep Games &amp; Sounds for iPhone</title>
-  <meta name="description" content="Swap late-night scrolling for fourteen quiet games, real-time synthesized sleep sounds, and warm night light that slow down toward bedtime. 100% offline, data not collected.">
+  <meta name="description" content="Something quieter than scrolling. Fourteen calm games, live sleep sounds, and warm light that slow down toward bedtime. Start free, pay once, 100% offline.">
   <meta property="og:title" content="Inverna · Something quieter than scrolling">
-  <meta property="og:description" content="Fourteen calm games, real-time sleep sounds, and adaptive warm OLED night light. Start free. Pay once, no subscription.">
+  <meta property="og:description" content="Fourteen calm games, real-time sleep sounds, and warm OLED night light. Start free. Pay once, no subscription.">
   <meta property="og:type" content="website">
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/styles.css?v=4">
-  <script type="module" src="/js/app.js?v=4"></script>
+  <link rel="stylesheet" href="/styles.css?v=5">
+  <script type="module" src="/js/app.js?v=5"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
+  <!-- Single continuous living atmosphere across the entire page -->
+  <div class="sky-stage" aria-hidden="true">
+    <canvas id="sky-canvas"></canvas>
+    <div class="sky-vignette"></div>
+  </div>
+
   <header class="site-header" id="top">
     <div class="container header-inner">
-      <a class="brand" href="/" aria-label="Inverna home">
-        <img src="/mark.svg" width="26" height="26" alt="" decoding="async">
+      <a class="brand" href="#hero" aria-label="Inverna home">
+        <img src="/mark.svg" width="25" height="25" alt="" decoding="async">
         <span>Inverna</span>
       </a>
       <nav class="site-nav" aria-label="Primary">
         <a href="#science">How it works</a>
-        <a href="#games">Games</a>
-        <a href="#sounds">Sounds</a>
-        <a href="#breath">Breath</a>
+        <a href="#games">Play</a>
+        <a href="#breath">Breathe</a>
       </nav>
-      <div class="header-right">
-        <button class="night-toggle" id="night-toggle" type="button" aria-pressed="false" title="Preview candlelight night light">
-          <span class="night-dot" aria-hidden="true"></span>
-          <span class="night-toggle-label">Night light</span>
-        </button>
-      </div>
+      <!-- TODO: Replace with live App Store listing URL once approved -->
+      <span class="header-cta" role="status" aria-label="Coming soon to the App Store">
+        <svg class="apple-mark" viewBox="0 0 18 22" width="13" height="16" aria-hidden="true">
+          <path fill="currentColor" d="M14.94 11.66c-.02-2.25 1.84-3.34 1.92-3.39-1.05-1.53-2.68-1.74-3.26-1.76-1.38-.14-2.71.82-3.41.82-.71 0-1.79-.8-2.95-.78-1.51.02-2.91.88-3.69 2.24-1.58 2.74-.4 6.79 1.13 9.01.75 1.09 1.64 2.31 2.82 2.26 1.13-.04 1.56-.73 2.93-.73 1.37 0 1.76.73 2.95.71 1.22-.02 1.99-1.1 2.73-2.19.86-1.26 1.22-2.48 1.24-2.54-.03-.01-2.38-.91-2.41-3.65ZM12.71 4.98c.62-.76 1.04-1.81.93-2.86-.9.04-1.99.6-2.63 1.35-.57.66-1.08 1.73-.94 2.75 1 .08 2.02-.5 2.64-1.24Z"/>
+        </svg>
+        <span>Coming soon</span>
+      </span>
     </div>
   </header>
 
   <main id="main">
-    <!-- CHAPTER 1: THE EVENING THRESHOLD -->
+    <!-- SCREEN 1: FULL-SCREEN HERO -->
     <section class="hero-section" id="hero" data-scene="waves" aria-labelledby="hero-title">
-      <div class="hero-backdrop" aria-hidden="true">
-        <canvas id="scene-canvas"></canvas>
-        <div class="hero-vignette"></div>
-      </div>
-
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">Doomscrolling in bed again?</p>
-          <h1 id="hero-title">Something quieter<br>than scrolling.</h1>
-          <p class="hero-lead">Fourteen calm games, real-time sleep sounds, and warm night light that slow down with you until you are ready to put your phone down.</p>
+          <h1 id="hero-title" class="arrive" style="--d: 0ms">Something quieter<br>than scrolling.</h1>
+          <p class="hero-lead arrive" style="--d: 90ms">Quiet games, live sleep sounds, and warm light that slow down toward bedtime.</p>
 
-          <div class="hero-actions">
+          <div class="hero-actions arrive" style="--d: 170ms">
             <!-- TODO: Replace with live App Store listing URL once approved -->
-            <span class="btn-store" role="status" aria-label="Coming soon to the App Store for iPhone and iPad">
+            <span class="btn-store" role="status">
               <svg class="apple-mark" viewBox="0 0 18 22" width="16" height="19" aria-hidden="true">
                 <path fill="currentColor" d="M14.94 11.66c-.02-2.25 1.84-3.34 1.92-3.39-1.05-1.53-2.68-1.74-3.26-1.76-1.38-.14-2.71.82-3.41.82-.71 0-1.79-.8-2.95-.78-1.51.02-2.91.88-3.69 2.24-1.58 2.74-.4 6.79 1.13 9.01.75 1.09 1.64 2.31 2.82 2.26 1.13-.04 1.56-.73 2.93-.73 1.37 0 1.76.73 2.95.71 1.22-.02 1.99-1.1 2.73-2.19.86-1.26 1.22-2.48 1.24-2.54-.03-.01-2.38-.91-2.41-3.65ZM12.71 4.98c.62-.76 1.04-1.81.93-2.86-.9.04-1.99.6-2.63 1.35-.57.66-1.08 1.73-.94 2.75 1 .08 2.02-.5 2.64-1.24Z"/>
               </svg>
               <span>Coming to the App Store</span>
             </span>
-            <a class="btn-ghost" href="#science">See how it works <span aria-hidden="true">↓</span></a>
           </div>
 
-          <p class="hero-note">For iPhone and iPad. Start free. Pay once, no subscription.</p>
+          <p class="hero-meta arrive" style="--d: 240ms">iPhone &amp; iPad · Start free · Pay once, no subscription</p>
         </div>
 
-        <div class="orb-stage" aria-label="Interactive sound preview">
-          <div class="orb-frame">
-            <button class="orb-button" id="orb-button" type="button" aria-label="Play Lunar tide" aria-pressed="false">
-              <canvas id="orb-canvas" width="520" height="520" aria-hidden="true"></canvas>
+        <div class="orb-stage arrive" style="--d: 140ms" aria-label="Interactive sound preview">
+          <div class="orb-float">
+            <button class="orb-button" id="orb-button" type="button" aria-label="Play Waves" aria-pressed="false">
+              <canvas id="orb-canvas" width="600" height="600" aria-hidden="true"></canvas>
+              <span class="orb-ripple" id="orb-ripple" aria-hidden="true"></span>
               <span class="orb-center" id="orb-icon" aria-hidden="true">
-                <svg class="icon-play" viewBox="0 0 24 24" width="28" height="28">
+                <svg class="icon-play" viewBox="0 0 24 24" width="30" height="30">
                   <path fill="currentColor" d="M8.5 5.4c0-.8.86-1.28 1.54-.86l9.6 5.95a1 1 0 0 1 0 1.7l-9.6 5.95c-.68.42-1.54-.07-1.54-.86V5.4Z"/>
                 </svg>
               </span>
@@ -80,562 +80,303 @@
 
           <p class="orb-caption" id="orb-caption">Tap to listen · Lunar tide</p>
 
-          <div class="scene-switcher" role="group" aria-label="Choose a preview sound">
-            <button class="scene-pill" type="button" data-sound="rain" aria-pressed="false">Theta rain</button>
-            <button class="scene-pill" type="button" data-sound="waves" aria-pressed="true">Lunar tide</button>
-            <button class="scene-pill" type="button" data-sound="hearth" aria-pressed="false">Hearth</button>
+          <div class="seg-control scene-switcher" id="scene-switcher" role="group" aria-label="Choose a preview sound">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button class="seg-btn" type="button" data-sound="rain" aria-pressed="false">Rain</button>
+            <button class="seg-btn" type="button" data-sound="waves" aria-pressed="true">Waves</button>
+            <button class="seg-btn" type="button" data-sound="hearth" aria-pressed="false">Hearth</button>
           </div>
           <span class="sr-only" id="audio-status" role="status" aria-live="polite"></span>
         </div>
       </div>
 
-      <div class="ribbon-wrap" aria-hidden="true">
-        <canvas id="ribbon-canvas"></canvas>
+      <div class="hero-foot">
+        <div class="ribbon-wrap" aria-hidden="true">
+          <canvas id="ribbon-canvas"></canvas>
+        </div>
+        <a class="scroll-cue" href="#science" aria-label="Scroll to see how Inverna works">
+          <span>How it works</span>
+          <span class="scroll-arrow" aria-hidden="true">↓</span>
+        </a>
       </div>
     </section>
 
-    <!-- CHAPTER 2: THE QUIET CONTRAST -->
-    <section class="section manifesto-section" aria-labelledby="manifesto-title">
-      <div class="container">
-        <div class="manifesto-head">
-          <p class="kicker">Built to end, not hook you</p>
-          <h2 id="manifesto-title">Every other app on your phone fights to keep you awake.</h2>
+    <!-- SCREEN 2: HOW IT WORKS (ONE UNIFIED INSTRUMENT) -->
+    <section class="section science-section reveal" id="science" aria-labelledby="science-title">
+      <div class="container narrow">
+        <div class="center-head">
+          <h2 id="science-title">Three quiet signals.</h2>
+          <p class="lead-line">Attention, sound, and light slowing together toward bed.</p>
         </div>
 
-        <div class="contrast-grid" role="list">
-          <div class="contrast-col contrast-other" role="listitem">
-            <p class="contrast-label">The 11:30 PM loop</p>
-            <ul>
-              <li>Endless feeds designed to keep your thumb moving</li>
-              <li>Bright mobile games with timers, ads, and streaks</li>
-              <li>Silent meditation apps that leave a racing mind alone</li>
-              <li>Yearly subscriptions that charge you to rest</li>
-            </ul>
-          </div>
-          <div class="contrast-col contrast-inverna" role="listitem">
-            <p class="contrast-label">Inverna</p>
-            <ul>
-              <li>Games engineered for low arousal that slow toward bedtime</li>
-              <li>True black OLED surfaces that warm toward candlelight</li>
-              <li>Real-time synthesized sound, locked to every gentle tap</li>
-              <li>Free to start, one-time unlock, 100% offline</li>
-            </ul>
-          </div>
-        </div>
-
-        <blockquote class="quiet-quote">
-          <p>A paper puzzle book under a dim lamp, with rain in the background.</p>
-        </blockquote>
-      </div>
-    </section>
-
-    <!-- CHAPTER 3: THREE QUIET SIGNALS (THE SCIENCE) -->
-    <section class="section science-section" id="science" aria-labelledby="science-title">
-      <div class="container">
-        <div class="section-header">
-          <p class="kicker">How Inverna works</p>
-          <h2 id="science-title">Three quiet signals, working together.</h2>
-          <p class="section-lead">An active mind rarely settles in plain silence. Inverna coordinates gentle spatial focus, slowing sound, and low-blue light across the hour before bed.</p>
-        </div>
-
-        <figure class="glass-card descent-card" id="descent-card">
-          <div class="descent-head">
-            <span class="descent-start">Alert</span>
-            <span class="descent-mid">The hour before bedtime</span>
-            <span class="descent-end">Ready for rest</span>
-          </div>
-          <svg class="descent-svg" viewBox="0 0 640 92" role="img" aria-label="A restless fast wave on the left slowing smoothly through Beta, Alpha, Theta, and Delta into a calm swell on the right">
-            <defs>
-              <linearGradient id="descent-stroke" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#808896" stop-opacity="0.7"/>
-                <stop offset="46%" stop-color="#C2A15F" stop-opacity="0.98"/>
-                <stop offset="100%" stop-color="#C2A15F" stop-opacity="0.48"/>
-              </linearGradient>
-            </defs>
-            <line class="axis-dash" x1="12" y1="50" x2="628" y2="50" stroke-dasharray="3 6"/>
-            <line class="axis-tick" x1="166" y1="16" x2="166" y2="76"/>
-            <line class="axis-tick" x1="320" y1="16" x2="320" y2="76"/>
-            <line class="axis-tick" x1="474" y1="16" x2="474" y2="76"/>
-            <path class="descent-wave" pathLength="1" d="M 12 48 C 24 14, 34 82, 46 48 C 58 16, 70 80, 84 48 C 100 20, 118 76, 138 48 C 162 24, 188 72, 220 48 C 258 28, 298 68, 348 50 C 406 36, 468 62, 536 51 C 578 46, 606 50, 628 50"/>
-          </svg>
-          <div class="descent-bands" aria-hidden="true">
-            <span>Beta</span>
-            <span>Alpha</span>
-            <span>Theta</span>
-            <span class="is-target">Delta</span>
-          </div>
-        </figure>
-
-        <div class="science-deck">
-          <div class="pillar-tabs" role="tablist" aria-label="Explore the three quiet signals">
-            <button class="pillar-tab" type="button" role="tab" id="tab-attention" aria-selected="true" aria-controls="panel-attention" data-pillar="attention">
-              <span class="pillar-num">01</span>
-              <span class="pillar-meta">
-                <strong>Attention</strong>
-                <span>Gentle play gives your mind something easy to hold, leaving less room for racing thoughts.</span>
-              </span>
-            </button>
-
-            <button class="pillar-tab" type="button" role="tab" id="tab-sound" aria-selected="false" aria-controls="panel-sound" data-pillar="sound">
-              <span class="pillar-num">02</span>
-              <span class="pillar-meta">
-                <strong>Sound</strong>
-                <span>Soft noise, chords, and an optional pulse slow gradually as bedtime gets closer.</span>
-              </span>
-            </button>
-
-            <button class="pillar-tab" type="button" role="tab" id="tab-light" aria-selected="false" aria-controls="panel-light" data-pillar="light">
-              <span class="pillar-num">03</span>
-              <span class="pillar-meta">
-                <strong>Light</strong>
-                <span>True black OLED pixels stay off while warm colours fade toward candlelight.</span>
-              </span>
-            </button>
-
-            <div class="science-sources" aria-label="Research references">
-              <p class="sources-label">Further reading</p>
-              <div class="sources-list">
-                <a href="https://en.wikipedia.org/wiki/Cognitive_shuffle" target="_blank" rel="noopener noreferrer">Cognitive shuffle ↗</a>
-                <a href="https://en.wikipedia.org/wiki/Colors_of_noise" target="_blank" rel="noopener noreferrer">1/f noise ↗</a>
-                <a href="https://en.wikipedia.org/wiki/Melanopsin" target="_blank" rel="noopener noreferrer">Melanopsin ↗</a>
-              </div>
+        <div class="glass-shell instrument-shell">
+          <!-- Animated Descent Curve -->
+          <div class="descent-band" id="descent-card">
+            <div class="descent-labels-top">
+              <span>Alert</span>
+              <span class="is-brass">Ready for rest</span>
+            </div>
+            <svg class="descent-svg" viewBox="0 0 640 78" role="img" aria-label="Wave slowing from Beta through Alpha and Theta to Delta">
+              <defs>
+                <linearGradient id="descent-grad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#9aa4b4" stop-opacity="0.72"/>
+                  <stop offset="46%" stop-color="#D4B574" stop-opacity="1"/>
+                  <stop offset="100%" stop-color="#C2A15F" stop-opacity="0.52"/>
+                </linearGradient>
+              </defs>
+              <line class="axis-dash" x1="12" y1="42" x2="628" y2="42" stroke-dasharray="3 6"/>
+              <line class="axis-tick" x1="166" y1="12" x2="166" y2="66"/>
+              <line class="axis-tick" x1="320" y1="12" x2="320" y2="66"/>
+              <line class="axis-tick" x1="474" y1="12" x2="474" y2="66"/>
+              <path class="descent-wave" pathLength="1" d="M 12 40 C 24 12, 34 68, 46 40 C 58 14, 70 66, 84 40 C 100 18, 118 62, 138 40 C 162 22, 188 58, 220 40 C 258 26, 298 54, 348 42 C 406 32, 468 50, 536 43 C 578 39, 606 42, 628 42"/>
+            </svg>
+            <div class="descent-quads" aria-hidden="true">
+              <span>Beta</span>
+              <span>Alpha</span>
+              <span>Theta</span>
+              <span class="is-brass">Delta</span>
             </div>
           </div>
 
+          <!-- Sliding Liquid Glass Segmented Switcher -->
+          <div class="seg-control pillar-switcher" id="pillar-switcher" role="tablist" aria-label="Explore the three quiet signals">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button class="seg-btn" type="button" role="tab" id="tab-attention" aria-selected="true" aria-controls="panel-attention" data-pillar="attention">Attention</button>
+            <button class="seg-btn" type="button" role="tab" id="tab-sound" aria-selected="false" aria-controls="panel-sound" data-pillar="sound">Sound</button>
+            <button class="seg-btn" type="button" role="tab" id="tab-light" aria-selected="false" aria-controls="panel-light" data-pillar="light">Light</button>
+          </div>
+
+          <!-- Unified Stage with Smooth Crossfade -->
           <div class="pillar-stage">
             <!-- PILLAR 1: ATTENTION -->
-            <article class="glass-card pillar-panel" id="panel-attention" role="tabpanel" aria-labelledby="tab-attention">
-              <div class="panel-top">
-                <p class="panel-kicker">Pillar 1 · Cognitive offloading</p>
-                <h3>Working memory over empty silence</h3>
-                <p class="panel-body">Verbal overthinking and visuospatial puzzles compete for the same working memory. A quiet spatial board occupies restless hands without timers, streaks, or failure.</p>
-              </div>
-
-              <div class="compare-well" aria-hidden="true">
-                <div class="compare-row">
-                  <div class="compare-labels">
-                    <span>Empty silence</span>
-                    <span class="compare-tag">Rumination loop</span>
-                  </div>
-                  <div class="compare-track">
-                    <span class="track-line"></span>
-                    <span class="dot-jitter dot-a"></span>
-                    <span class="dot-jitter dot-b"></span>
+            <div class="pillar-panel is-active" id="panel-attention" role="tabpanel" aria-labelledby="tab-attention">
+              <div class="panel-split">
+                <div class="panel-copy">
+                  <h3>Give a busy mind something gentle to hold.</h3>
+                  <p>Spatial play occupies the same working memory as racing thoughts. Zero timers, zero streaks, zero ads.</p>
+                  <div class="compare-mini" aria-hidden="true">
+                    <div class="compare-row">
+                      <span>Empty silence</span>
+                      <div class="compare-track"><span class="track-line"></span><span class="dot-jitter dot-a"></span><span class="dot-jitter dot-b"></span></div>
+                    </div>
+                    <div class="compare-row">
+                      <span class="is-brass">Quiet play</span>
+                      <div class="compare-track"><span class="track-line is-brass"></span><span class="dot-glide"></span></div>
+                    </div>
                   </div>
                 </div>
-                <div class="compare-divider"></div>
-                <div class="compare-row">
-                  <div class="compare-labels">
-                    <span class="is-bright">Quiet play</span>
-                    <span class="compare-tag is-brass">Visuospatial groove</span>
-                  </div>
-                  <div class="compare-track">
-                    <span class="track-line is-brass"></span>
-                    <span class="dot-glide"></span>
+                <div class="dim-wrap">
+                  <div class="dim-board" id="dim-board" role="group" aria-label="Playable Dim puzzle"></div>
+                  <div class="mini-bar">
+                    <span id="dim-status" role="status" aria-live="polite">Tap to turn off every light</span>
+                    <button class="text-btn" id="dim-reset" type="button">Reset</button>
                   </div>
                 </div>
               </div>
-
-              <div class="mini-game-box">
-                <div class="mini-game-head">
-                  <span>Try <strong>Dim</strong> · tap a tile to flip its light and neighbours</span>
-                  <button class="pill-btn" id="dim-reset" type="button">Reset</button>
-                </div>
-                <div class="dim-board" id="dim-board" role="group" aria-label="Dim playable puzzle"></div>
-                <p class="mini-game-status" id="dim-status" role="status" aria-live="polite">Turn off every light. Each tap plays in your sound's key.</p>
-              </div>
-            </article>
+            </div>
 
             <!-- PILLAR 2: SOUND -->
-            <article class="glass-card pillar-panel" id="panel-sound" role="tabpanel" aria-labelledby="tab-sound" hidden>
-              <div class="panel-top">
-                <p class="panel-kicker">Pillar 2 · Acoustic slow-down</p>
-                <h3>Sound that slows toward bedtime</h3>
-                <p class="panel-body">High frequencies soften and an optional slow pulse steps gently downward across the hour before bed. Every game tap locks to the same musical scale.</p>
-              </div>
-
-              <div class="scope-well">
-                <div class="band-tabs" role="group" aria-label="Inspect rhythm bands">
-                  <button type="button" data-band="beta" aria-pressed="false"><span>β</span> Beta</button>
-                  <button type="button" data-band="alpha" aria-pressed="true"><span>α</span> Alpha</button>
-                  <button type="button" data-band="theta" aria-pressed="false"><span>θ</span> Theta</button>
-                  <button type="button" data-band="delta" aria-pressed="false"><span>δ</span> Delta</button>
-                </div>
-
-                <div class="scope-window">
-                  <canvas id="scope-canvas" width="560" height="128" aria-hidden="true"></canvas>
-                </div>
-
-                <div class="band-info">
-                  <div class="band-info-head">
-                    <strong id="band-title">α Alpha</strong>
-                    <span class="hz-badge" id="band-hz">8–12 Hz</span>
+            <div class="pillar-panel" id="panel-sound" role="tabpanel" aria-labelledby="tab-sound" hidden>
+              <div class="panel-split">
+                <div class="panel-copy">
+                  <h3>Sound that slows toward bed.</h3>
+                  <p>Twelve on-device sounds and a 7-layer Composer. High frequencies soften and an optional pulse slows across the hour before sleep.</p>
+                  <div class="slider-wrap">
+                    <div class="slider-top">
+                      <label for="descent-slider">Bedtime slow-down</label>
+                      <output id="descent-readout" for="descent-slider">60 min before bed</output>
+                    </div>
+                    <input class="watch-slider" id="descent-slider" type="range" min="0" max="60" value="0">
+                    <div class="slider-actions">
+                      <button class="pill-btn is-accent" id="descent-play" type="button">Listen to Waves</button>
+                      <span class="tiny-note">100% synthesized offline</span>
+                    </div>
                   </div>
-                  <p id="band-desc">Relaxed wakefulness, eyes resting, inner chatter loosening. Inverna's slow-down starts near the Alpha-Theta border.</p>
+                </div>
+                <div class="scope-box">
+                  <div class="band-row" role="group" aria-label="Rhythm bands">
+                    <button type="button" data-band="beta" aria-pressed="false">β</button>
+                    <button type="button" data-band="alpha" aria-pressed="true">α</button>
+                    <button type="button" data-band="theta" aria-pressed="false">θ</button>
+                    <button type="button" data-band="delta" aria-pressed="false">δ</button>
+                  </div>
+                  <div class="scope-canvas-wrap">
+                    <canvas id="scope-canvas" width="520" height="128" aria-hidden="true"></canvas>
+                  </div>
+                  <div class="mini-bar">
+                    <strong id="band-title">Alpha · Relaxed</strong>
+                    <span class="hz-pill" id="band-hz">8–12 Hz</span>
+                  </div>
                 </div>
               </div>
-
-              <div class="slider-block">
-                <div class="slider-head">
-                  <label for="descent-slider">Hear the bedtime slow-down</label>
-                  <output id="descent-readout" for="descent-slider">60 min before bed</output>
-                </div>
-                <input class="watch-slider" id="descent-slider" type="range" min="0" max="60" value="0">
-                <div class="slider-foot">
-                  <span>60 min before bed</span>
-                  <button class="pill-btn is-accent" id="descent-play" type="button">Play Lunar tide</button>
-                  <span>Bedtime</span>
-                </div>
-              </div>
-            </article>
+            </div>
 
             <!-- PILLAR 3: LIGHT -->
-            <article class="glass-card pillar-panel" id="panel-light" role="tabpanel" aria-labelledby="tab-light" hidden>
-              <div class="panel-top">
-                <p class="panel-kicker">Pillar 3 · Low-blue OLED optics</p>
-                <h3>Less blue light after dark</h3>
-                <p class="panel-body">True #000000 black leaves OLED pixels physically off while adaptive warmth shifts ink and surfaces toward candlelight. Slide below to warm this whole page.</p>
-              </div>
-
-              <div class="spectrum-well">
-                <div class="spectrum-head">
-                  <span>460–480 nm blue-cyan peak</span>
-                  <span class="spectrum-badge">Softened</span>
+            <div class="pillar-panel" id="panel-light" role="tabpanel" aria-labelledby="tab-light" hidden>
+              <div class="panel-split">
+                <div class="panel-copy">
+                  <h3>Warm light, true black OLED.</h3>
+                  <p>Black pixels stay physically off while adaptive warmth shifts the screen toward candlelight. Drag the slider to warm this page.</p>
+                  <div class="slider-wrap">
+                    <div class="slider-top">
+                      <label for="warmth-slider">Night light warmth</label>
+                      <output id="warmth-readout" for="warmth-slider">Neutral</output>
+                    </div>
+                    <input class="watch-slider" id="warmth-slider" type="range" min="0" max="100" value="0">
+                    <div class="slider-actions">
+                      <button class="text-btn" id="warmth-reset" type="button">Reset to neutral</button>
+                      <span class="tiny-note">Automatic every evening</span>
+                    </div>
+                  </div>
                 </div>
-                <div class="spectrum-bar" role="img" aria-label="Visible light spectrum from 400 to 700 nanometres with blue-cyan range attenuated and warm amber highlighted">
-                  <span class="spectrum-cut" aria-hidden="true"></span>
-                  <span class="spectrum-marker" id="spectrum-marker" aria-hidden="true"></span>
-                </div>
-                <div class="spectrum-foot">
-                  <span>400 nm</span>
-                  <span class="is-brass">Inverna night palette · #000 OLED</span>
-                  <span>700 nm</span>
-                </div>
-              </div>
-
-              <div class="slider-block">
-                <div class="slider-head">
-                  <label for="warmth-slider">Try adaptive night light on this page</label>
-                  <output id="warmth-readout" for="warmth-slider">Neutral</output>
-                </div>
-                <input class="watch-slider" id="warmth-slider" type="range" min="0" max="100" value="0">
-                <div class="slider-foot">
-                  <span>Day · Neutral</span>
-                  <button class="pill-btn" id="warmth-reset" type="button">Reset</button>
-                  <span>Bedtime · Ember</span>
+                <div class="spectrum-box">
+                  <div class="spectrum-head">
+                    <span>460–480 nm blue peak</span>
+                    <span>Softened</span>
+                  </div>
+                  <div class="spectrum-bar" role="img" aria-label="Visible spectrum from 400 to 700 nm">
+                    <span class="spectrum-cut" aria-hidden="true"></span>
+                    <span class="spectrum-marker" id="spectrum-marker" aria-hidden="true"></span>
+                  </div>
+                  <div class="spectrum-foot">
+                    <span>400 nm</span>
+                    <span class="is-brass">Candlelight range</span>
+                    <span>700 nm</span>
+                  </div>
                 </div>
               </div>
-            </article>
+            </div>
           </div>
         </div>
 
-        <p class="science-footnote">Built on cognitive, acoustic, and circadian research to support an evening wind-down habit. Inverna is not a medical device and does not diagnose or treat sleep conditions.</p>
+        <p class="quiet-footnote">Designed for an evening wind-down habit. Not a medical device.</p>
       </div>
     </section>
 
-    <!-- CHAPTER 4: FOURTEEN QUIET GAMES -->
-    <section class="section games-section" id="games" aria-labelledby="games-title">
+    <!-- SCREEN 3: QUIET PLAY (KUMIKO + COMPACT 14-GAME STRIP) -->
+    <section class="section games-section reveal" id="games" aria-labelledby="games-title">
       <div class="container">
-        <div class="section-header">
-          <p class="kicker">Quiet play</p>
-          <h2 id="games-title">Fourteen classics, rebuilt for night.</h2>
-          <p class="section-lead">No ads, no countdown timers, no streaks, and no failure states. As bedtime gets closer, every game softens its pace.</p>
+        <div class="split-head">
+          <div>
+            <h2 id="games-title">Fourteen games, built to end.</h2>
+            <p class="lead-line">Every tap locks to your sound's key, and the pace slows as bedtime nears.</p>
+          </div>
+          <!-- TODO: Replace with live App Store listing URL once approved -->
+          <span class="btn-store is-compact" role="status">
+            <svg class="apple-mark" viewBox="0 0 18 22" width="14" height="17" aria-hidden="true">
+              <path fill="currentColor" d="M14.94 11.66c-.02-2.25 1.84-3.34 1.92-3.39-1.05-1.53-2.68-1.74-3.26-1.76-1.38-.14-2.71.82-3.41.82-.71 0-1.79-.8-2.95-.78-1.51.02-2.91.88-3.69 2.24-1.58 2.74-.4 6.79 1.13 9.01.75 1.09 1.64 2.31 2.82 2.26 1.13-.04 1.56-.73 2.93-.73 1.37 0 1.76.73 2.95.71 1.22-.02 1.99-1.1 2.73-2.19.86-1.26 1.22-2.48 1.24-2.54-.03-.01-2.38-.91-2.41-3.65ZM12.71 4.98c.62-.76 1.04-1.81.93-2.86-.9.04-1.99.6-2.63 1.35-.57.66-1.08 1.73-.94 2.75 1 .08 2.02-.5 2.64-1.24Z"/>
+            </svg>
+            <span>Start free on iPhone</span>
+          </span>
         </div>
 
-        <div class="games-layout">
-          <!-- Interactive Kumiko miniature -->
-          <div class="glass-card kumiko-card">
-            <div class="kumiko-head">
+        <div class="games-stage">
+          <!-- Playable Kumiko -->
+          <div class="glass-shell kumiko-box">
+            <div class="kumiko-top">
               <div>
-                <p class="panel-kicker">Playable preview · Free forever</p>
-                <h3>Kumiko</h3>
+                <span class="tag-brass">Try Kumiko</span>
+                <p class="kumiko-sub">Tap tiles to turn them and close the knot.</p>
               </div>
-              <button class="pill-btn" id="kumiko-reset" type="button">Shuffle</button>
+              <button class="text-btn" id="kumiko-reset" type="button">Shuffle</button>
             </div>
-            <p class="kumiko-desc">Tap any hairline tile to turn it and close the weave into a quiet knot.</p>
 
-            <div class="kumiko-board" id="kumiko-board" role="group" aria-label="Kumiko hairline loop puzzle"></div>
+            <div class="kumiko-board" id="kumiko-board" role="group" aria-label="Playable Kumiko puzzle"></div>
 
-            <div class="kumiko-foot">
+            <div class="mini-bar">
               <span id="kumiko-status" role="status" aria-live="polite">Close every open thread</span>
               <span class="kumiko-seal" id="kumiko-seal" aria-hidden="true">紋</span>
             </div>
           </div>
 
-          <!-- 14-Game Watchmaker Index -->
-          <div class="games-catalog">
-            <div class="mood-filters" role="group" aria-label="Filter games by mood">
-              <button class="filter-pill" type="button" data-mood="all" aria-pressed="true">All 14</button>
-              <button class="filter-pill" type="button" data-mood="calm" aria-pressed="false">Unwind</button>
-              <button class="filter-pill" type="button" data-mood="focus" aria-pressed="false">Focus</button>
-              <button class="filter-pill" type="button" data-mood="light" aria-pressed="false">Light</button>
+          <!-- Compact 14-Game Chip Field -->
+          <div class="catalog-side">
+            <div class="game-chips" id="game-chips" role="list"></div>
+            <div class="game-readout glass-shell" id="game-readout">
+              <div class="game-readout-top">
+                <strong id="game-name">Kumiko</strong>
+                <span id="game-classic">Endless loops</span>
+                <span class="free-dot-label" id="game-tier">Free forever</span>
+              </div>
+              <p id="game-line">Turn hairline threads to close quiet knots in an endless weave.</p>
             </div>
-
-            <div class="game-list" id="game-list" role="list"></div>
-
-            <div class="game-detail-bar" id="game-detail-bar">
-              <strong id="game-detail-name">Kumiko</strong>
-              <span id="game-detail-line">Turn hairline threads to close quiet knots in an endless weave.</span>
-            </div>
+            <p class="catalog-note">Paired with <strong>12 synthesized sounds</strong> (Theta rain, Nocturne, Lunar tide, Deep delta &amp; 8 more) and a live 7-layer Composer.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- CHAPTER 5: TWELVE SOUNDS & COMPOSER -->
-    <section class="section sounds-section" id="sounds" aria-labelledby="sounds-title">
+    <!-- SCREEN 4: BREATHE + MAKER & CLOSE -->
+    <section class="section breath-section reveal" id="breath" aria-labelledby="breath-title">
       <div class="container">
-        <div class="section-header">
-          <p class="kicker">Synthesized on-device</p>
-          <h2 id="sounds-title">Twelve sounds and a live Composer.</h2>
-          <p class="section-lead">Everything is generated in real time on your iPhone with zero audio downloads. Mix seven layers, hold soft chords underneath, and set a sleep timer that fades out on its own.</p>
-        </div>
-
-        <div class="sounds-grid">
-          <div class="glass-card composer-card">
-            <div class="composer-head">
-              <p class="panel-kicker">7-layer Sound Composer</p>
-              <span class="composer-tag">100% offline</span>
-            </div>
-
-            <div class="layer-bars" id="layer-bars" aria-label="Seven sound layers in the Composer">
-              <div class="layer-row" data-layer="rain">
-                <span class="layer-name">Rain</span>
-                <div class="layer-track"><span class="layer-fill" style="--w: 58%"></span></div>
-                <span class="layer-hint">Steady rain</span>
-              </div>
-              <div class="layer-row" data-layer="waves">
-                <span class="layer-name">Waves</span>
-                <div class="layer-track"><span class="layer-fill" style="--w: 68%"></span></div>
-                <span class="layer-hint">Slow surf</span>
-              </div>
-              <div class="layer-row" data-layer="fire">
-                <span class="layer-name">Hearth</span>
-                <div class="layer-track"><span class="layer-fill" style="--w: 24%"></span></div>
-                <span class="layer-hint">Warm embers</span>
-              </div>
-              <div class="layer-row" data-layer="wind">
-                <span class="layer-name">Wind</span>
-                <div class="layer-track"><span class="layer-fill" style="--w: 18%"></span></div>
-                <span class="layer-hint">Night air</span>
-              </div>
-              <div class="layer-row" data-layer="brown">
-                <span class="layer-name">Brown</span>
-                <div class="layer-track"><span class="layer-fill" style="--w: 44%"></span></div>
-                <span class="layer-hint">Low rumble</span>
-              </div>
-              <div class="layer-row" data-layer="pink">
-                <span class="layer-name">Pink</span>
-                <div class="layer-track"><span class="layer-fill" style="--w: 22%"></span></div>
-                <span class="layer-hint">Even hush</span>
-              </div>
-              <div class="layer-row" data-layer="white">
-                <span class="layer-name">White</span>
-                <div class="layer-track"><span class="layer-fill" style="--w: 8%"></span></div>
-                <span class="layer-hint">Soft fan</span>
-              </div>
-            </div>
-
-            <div class="composer-extras">
-              <div>
-                <strong>Soft chords</strong>
-                <span>Six harmonic keys (Wistful, Nocturne, Glow, Open, Velvet, Air). Every game tap locks to the active key.</span>
-              </div>
-              <div>
-                <strong>Sleep timer</strong>
-                <span>Fades out gently at the end of your sleep range, after a set time, or plays all night.</span>
-              </div>
-            </div>
+        <div class="breath-layout">
+          <div class="breath-copy">
+            <h2 id="breath-title">Pull down to breathe.</h2>
+            <p class="lead-line">Pull down from the Dynamic Island on any tab. Hold for four, then let go to send a wave of light and a soft chord across the screen.</p>
+            <p class="breath-tip">Drag down inside the glass, or press and hold the island.</p>
           </div>
 
-          <div class="presets-column">
-            <div class="preset-group">
-              <p class="preset-group-label">Night · Core compositions</p>
-              <div class="preset-grid">
-                <button class="preset-item is-playable" type="button" data-preview="rain">
-                  <span class="preset-top"><strong>Theta rain</strong><span class="preset-tags"><span class="preset-free">Free</span><span class="preset-badge">Listen</span></span></span>
-                  <span>Soft rain and quiet chords</span>
-                </button>
-                <div class="preset-item">
-                  <span class="preset-top"><strong>Nocturne</strong><span class="preset-free">Free</span></span>
-                  <span>Slow piano and strings</span>
-                </div>
-                <button class="preset-item is-playable" type="button" data-preview="hearth">
-                  <span class="preset-top"><strong>Hearth &amp; drift</strong><span class="preset-badge">Listen</span></span>
-                  <span>Low fire and warm cello</span>
-                </button>
-                <button class="preset-item is-playable" type="button" data-preview="waves">
-                  <span class="preset-top"><strong>Lunar tide</strong><span class="preset-tags"><span class="preset-free">Free</span><span class="preset-badge">Listen</span></span></span>
-                  <span>Slow surf and moonlit glass</span>
-                </button>
-                <div class="preset-item">
-                  <span class="preset-top"><strong>Deep delta</strong><span class="preset-free">Free</span></span>
-                  <span>Velvet dark and slow pulse</span>
-                </div>
-                <div class="preset-item">
-                  <span class="preset-top"><strong>Still horizon</strong></span>
-                  <span>Night wind and soft harp</span>
-                </div>
-              </div>
+          <div class="breath-chamber" id="breath-chamber">
+            <canvas id="breath-canvas" aria-hidden="true"></canvas>
+
+            <button class="dynamic-island" id="island-btn" type="button" aria-label="Pull down or hold to breathe" aria-describedby="breath-caption">
+              <span class="island-bar" aria-hidden="true"></span>
+              <span class="island-camera" aria-hidden="true"></span>
+            </button>
+
+            <div class="breath-readout" id="breath-readout" aria-live="polite">
+              <span class="breath-caption" id="breath-caption">Pull down to breathe</span>
+              <span class="breath-count" id="breath-count" aria-hidden="true"></span>
             </div>
 
-            <div class="preset-group">
-              <p class="preset-group-label">Reverie · Dusk &amp; chamber</p>
-              <div class="preset-grid">
-                <div class="preset-item">
-                  <span class="preset-top"><strong>Ink reverie</strong></span>
-                  <span>Soft rain and gentle keys</span>
-                </div>
-                <div class="preset-item">
-                  <span class="preset-top"><strong>Adagio dusk</strong></span>
-                  <span>Chamber strings and hush</span>
-                </div>
-                <div class="preset-item">
-                  <span class="preset-top"><strong>Starfield</strong></span>
-                  <span>Deep hum and slow orbit</span>
-                </div>
-                <div class="preset-item">
-                  <span class="preset-top"><strong>Amber study</strong></span>
-                  <span>Quiet hearth and muted keys</span>
-                </div>
-                <div class="preset-item">
-                  <span class="preset-top"><strong>Mist &amp; pine</strong></span>
-                  <span>Forest air and light rain</span>
-                </div>
-                <div class="preset-item">
-                  <span class="preset-top"><strong>Midnight cove</strong></span>
-                  <span>Deep tide and dark surf</span>
-                </div>
-              </div>
+            <div class="breath-tiles" id="breath-tiles" aria-hidden="true">
+              <div class="breath-tile">Kumiko</div>
+              <div class="breath-tile">Pond</div>
+              <div class="breath-tile">Nine</div>
+              <div class="breath-tile">Settle</div>
             </div>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- CHAPTER 6: BREATH FROM THE ISLAND -->
-    <section class="section breath-section" id="breath" aria-labelledby="breath-title">
-      <div class="container breath-grid">
-        <div class="breath-copy">
-          <p class="kicker">Available on every tab</p>
-          <h2 id="breath-title">Pull down to breathe.</h2>
-          <p class="section-lead">Pull down from the Dynamic Island to breathe in. Hold for a count of four. Let go to send a wave of light across the screen with a soft chord in the key that is playing.</p>
-          <p class="breath-hint">Drag down inside the glass, or press and hold the island (or Space).</p>
-        </div>
-
-        <div class="breath-chamber" id="breath-chamber">
-          <canvas id="breath-canvas" aria-hidden="true"></canvas>
-
-          <button class="dynamic-island" id="island-btn" type="button" aria-label="Pull down or hold to breathe" aria-describedby="breath-caption">
-            <span class="island-camera" aria-hidden="true"></span>
-            <span class="island-bar" aria-hidden="true"></span>
-          </button>
-
-          <div class="breath-readout" id="breath-readout" aria-live="polite">
-            <span class="breath-caption" id="breath-caption">Pull down to breathe</span>
-            <span class="breath-count" id="breath-count" aria-hidden="true"></span>
+        <!-- Compact Closing Card: Maker + Ownership + Download CTA -->
+        <div class="glass-shell close-card">
+          <div class="close-maker">
+            <img class="maker-img" src="/assets/maker.png" width="76" height="76" alt="Halftone portrait of Farzin" loading="lazy">
+            <div>
+              <p class="maker-quote">"I built Inverna for my own always&#8209;on ADHD mind at night. Quiet puzzles and soft sound were the only thing that helped me put my phone down."</p>
+              <p class="maker-by">Farzin · Maker of Inverna</p>
+            </div>
           </div>
 
-          <!-- Miniature glass tiles that physically lift as the breath wave crosses them -->
-          <div class="breath-tiles" id="breath-tiles" aria-hidden="true">
-            <div class="breath-tile"><span>Kumiko</span></div>
-            <div class="breath-tile"><span>Pond</span></div>
-            <div class="breath-tile"><span>Nine</span></div>
-            <div class="breath-tile"><span>Settle</span></div>
-          </div>
-        </div>
-      </div>
-    </section>
+          <div class="close-divider"></div>
 
-    <!-- CHAPTER 7: MAKER, HONEST OWNERSHIP & PRIVACY -->
-    <section class="section story-section" id="about" aria-labelledby="story-title">
-      <div class="container">
-        <div class="maker-card">
-          <div class="maker-portrait-wrap">
-            <img src="/assets/maker.png" width="132" height="132" alt="Halftone portrait of Farzin, the maker of Inverna" loading="lazy">
-          </div>
-          <div class="maker-copy">
-            <p class="kicker">Why I built Inverna</p>
-            <h2 id="story-title">Made for an always&#8209;on mind at night.</h2>
-            <p>I made Inverna because my always-on ADHD brain would not shut down at night. Plain silence made my thoughts louder, and scrolling social feeds kept me awake past midnight.</p>
-            <p>Quiet puzzles paired with soft sound were the only thing that actually helped me unwind. So I built a calm home for both, crafted like a quiet instrument instead of a growth funnel.</p>
-            <p class="maker-sign">Farzin</p>
-          </div>
-        </div>
-
-        <div class="ownership-grid">
-          <div class="glass-card tier-card">
-            <p class="tier-kicker">Ready free right now</p>
-            <h3>Start free, forever.</h3>
-            <ul>
-              <li>Four quiet games: Kumiko, Pond, Nine, and Settle</li>
-              <li>Four sleep sounds: Theta rain, Nocturne, Lunar tide, and Deep delta</li>
-              <li>One saved custom mix in the Composer</li>
-              <li>Adaptive night light, Wind-down, Sleep timer, and Evening check-in</li>
+          <div class="close-bottom">
+            <ul class="facts-row" aria-label="Key promises">
+              <li>Start free · 4 games &amp; 4 sounds</li>
+              <li>Pay once · No subscription</li>
+              <li>100% offline · No account</li>
+              <li>Data not collected</li>
             </ul>
-          </div>
 
-          <div class="glass-card tier-card is-unlock">
-            <p class="tier-kicker is-brass">Full Unlock · Pay once</p>
-            <h3>Own it once. No subscription.</h3>
-            <ul>
-              <li>All fourteen quiet games, unlocked forever</li>
-              <li>All twelve synthesized sleep sounds</li>
-              <li>Unlimited saved custom mixes in the Composer</li>
-              <li>Manual brightness and warmth sliders, plus Apple Family Sharing</li>
-            </ul>
+            <!-- TODO: Replace with live App Store listing URL once approved -->
+            <span class="btn-store" role="status">
+              <svg class="apple-mark" viewBox="0 0 18 22" width="16" height="19" aria-hidden="true">
+                <path fill="currentColor" d="M14.94 11.66c-.02-2.25 1.84-3.34 1.92-3.39-1.05-1.53-2.68-1.74-3.26-1.76-1.38-.14-2.71.82-3.41.82-.71 0-1.79-.8-2.95-.78-1.51.02-2.91.88-3.69 2.24-1.58 2.74-.4 6.79 1.13 9.01.75 1.09 1.64 2.31 2.82 2.26 1.13-.04 1.56-.73 2.93-.73 1.37 0 1.76.73 2.95.71 1.22-.02 1.99-1.1 2.73-2.19.86-1.26 1.22-2.48 1.24-2.54-.03-.01-2.38-.91-2.41-3.65ZM12.71 4.98c.62-.76 1.04-1.81.93-2.86-.9.04-1.99.6-2.63 1.35-.57.66-1.08 1.73-.94 2.75 1 .08 2.02-.5 2.64-1.24Z"/>
+              </svg>
+              <span>Coming to the App Store</span>
+            </span>
           </div>
         </div>
-
-        <ul class="promise-strip" aria-label="Privacy and offline guarantees">
-          <li>
-            <strong>100% offline</strong>
-            <span>Works in airplane mode. Zero servers.</span>
-          </li>
-          <li>
-            <strong>No account</strong>
-            <span>Open the app and start winding down.</span>
-          </li>
-          <li>
-            <strong>No ads or streaks</strong>
-            <span>Nothing nudging you to stay awake.</span>
-          </li>
-          <li>
-            <strong>Data not collected</strong>
-            <span>Your nights stay on your iPhone.</span>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- CLOSING THRESHOLD -->
-    <section class="closing-section" aria-labelledby="closing-title">
-      <div class="container closing-inner">
-        <div class="closing-mark" aria-hidden="true">
-          <img src="/mark.svg" width="44" height="44" alt="" loading="lazy">
-        </div>
-        <h2 id="closing-title">Put your phone down a little earlier tonight.</h2>
-        <p class="closing-sub">Free to start on iPhone and iPad. One-time unlock, zero subscriptions.</p>
-        <!-- TODO: Replace with live App Store listing URL once approved -->
-        <span class="btn-store" role="status">
-          <svg class="apple-mark" viewBox="0 0 18 22" width="16" height="19" aria-hidden="true">
-            <path fill="currentColor" d="M14.94 11.66c-.02-2.25 1.84-3.34 1.92-3.39-1.05-1.53-2.68-1.74-3.26-1.76-1.38-.14-2.71.82-3.41.82-.71 0-1.79-.8-2.95-.78-1.51.02-2.91.88-3.69 2.24-1.58 2.74-.4 6.79 1.13 9.01.75 1.09 1.64 2.31 2.82 2.26 1.13-.04 1.56-.73 2.93-.73 1.37 0 1.76.73 2.95.71 1.22-.02 1.99-1.1 2.73-2.19.86-1.26 1.22-2.48 1.24-2.54-.03-.01-2.38-.91-2.41-3.65ZM12.71 4.98c.62-.76 1.04-1.81.93-2.86-.9.04-1.99.6-2.63 1.35-.57.66-1.08 1.73-.94 2.75 1 .08 2.02-.5 2.64-1.24Z"/>
-          </svg>
-          <span>Coming to the App Store</span>
-        </span>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <div class="footer-brand">
-        <a class="brand" href="/">
-          <img src="/mark.svg" width="20" height="20" alt="" loading="lazy">
-          <span>Inverna</span>
-        </a>
-        <p>Made by Farzin. Zero cookies, zero analytics.</p>
-      </div>
+      <a class="brand" href="#hero">
+        <img src="/mark.svg" width="19" height="19" alt="" loading="lazy">
+        <span>Inverna</span>
+      </a>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/privacy/">Privacy</a>
         <a href="/support/">Support</a>

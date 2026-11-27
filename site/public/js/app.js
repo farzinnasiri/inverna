@@ -1,165 +1,119 @@
 import { playCue, playTexture, setDescent, stopTexture } from './audio.js';
-import { mountBreathField, mountHeroScene, mountOrbLens, mountOscilloscope, mountSoundRibbon } from './visuals.js';
+import { mountBreathField, mountLivingSky, mountOrbLens, mountOscilloscope, mountSoundRibbon } from './visuals.js';
 
 const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 /* ----------------------------------------------------------- Shared State */
 
-const SCENE_META = {
-  rain: { name: 'Theta rain', layers: { rain: 56, waves: 0, fire: 0, wind: 0, brown: 0, pink: 16, white: 0 } },
-  waves: { name: 'Lunar tide', layers: { rain: 0, waves: 68, fire: 0, wind: 15, brown: 0, pink: 0, white: 0 } },
-  hearth: { name: 'Hearth & drift', layers: { rain: 0, waves: 0, fire: 76, wind: 0, brown: 8, pink: 0, white: 0 } },
+const SCENE_NAMES = {
+  rain: 'Theta rain',
+  waves: 'Lunar tide',
+  hearth: 'Hearth & drift',
 };
 
 const state = {
   scene: 'waves',
-  audio: 'paused', // 'paused' | 'loading' | 'playing'
+  audio: 'paused',
   descent: null,
   reqId: 0,
   warmth: 0,
+  scrollFrac: 0,
 };
 
-/* ----------------------------------------------------------- Sticky Header */
+/* ----------------------------------------------------------- Scroll Choreography & Reveals */
 
 const header = document.querySelector('.site-header');
-function syncHeader() {
-  header.classList.toggle('is-scrolled', window.scrollY > 18);
+function onScroll() {
+  const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  state.scrollFrac = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+  header.classList.toggle('is-scrolled', window.scrollY > 24);
 }
-window.addEventListener('scroll', syncHeader, { passive: true });
-syncHeader();
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
 
-/* ----------------------------------------------------------- OKLab Night Light (from src/design/tokens.ts) */
-
-const BASE_TOKENS = {
-  ink: [226, 230, 236],
-  ink2: [162, 170, 182],
-  ink3: [117, 125, 139],
-  ink4: [74, 81, 94],
-  accent: [194, 161, 95],
-  accentSoft: [224, 199, 146],
-};
-
-const WARM_TOKENS = {
-  ink: [230, 206, 168],
-  ink2: [176, 153, 120],
-  ink3: [134, 116, 91],
-  ink4: [89, 77, 61],
-  accent: [201, 149, 70],
-  accentSoft: [232, 188, 124],
-};
-
-function mixColor(a, b, t) {
-  return `rgb(${Math.round(a[0] + (b[0] - a[0]) * t)}, ${Math.round(a[1] + (b[1] - a[1]) * t)}, ${Math.round(a[2] + (b[2] - a[2]) * t)})`;
+const revealObs = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        revealObs.unobserve(entry.target);
+      }
+    }
+  },
+  { threshold: 0.14 },
+);
+for (const el of document.querySelectorAll('.reveal')) {
+  if (reducedQuery.matches) el.classList.add('is-visible');
+  else revealObs.observe(el);
 }
 
-function warmthLabel(w) {
-  if (w < 0.15) return 'Neutral';
-  if (w < 0.45) return 'Soft warm';
-  if (w < 0.78) return 'Candlelight';
-  return 'Ember';
-}
+/* ----------------------------------------------------------- Sliding Liquid Glass Segmented Thumb */
 
-const nightToggle = document.getElementById('night-toggle');
-const warmthSlider = document.getElementById('warmth-slider');
-const warmthReadout = document.getElementById('warmth-readout');
-const warmthReset = document.getElementById('warmth-reset');
-const spectrumMarker = document.getElementById('spectrum-marker');
+function bindSegmented(container, selector, activeAttr) {
+  const thumb = container.querySelector('.seg-thumb');
+  const buttons = [...container.querySelectorAll(selector)];
 
-function applyWarmth(w) {
-  state.warmth = Math.max(0, Math.min(1, w));
-  const root = document.documentElement;
-  root.style.setProperty('--c-ink', mixColor(BASE_TOKENS.ink, WARM_TOKENS.ink, state.warmth));
-  root.style.setProperty('--c-ink-2', mixColor(BASE_TOKENS.ink2, WARM_TOKENS.ink2, state.warmth));
-  root.style.setProperty('--c-ink-3', mixColor(BASE_TOKENS.ink3, WARM_TOKENS.ink3, state.warmth));
-  root.style.setProperty('--c-ink-4', mixColor(BASE_TOKENS.ink4, WARM_TOKENS.ink4, state.warmth));
-  root.style.setProperty('--c-accent', mixColor(BASE_TOKENS.accent, WARM_TOKENS.accent, state.warmth));
-  root.style.setProperty('--c-accent-soft', mixColor(BASE_TOKENS.accentSoft, WARM_TOKENS.accentSoft, state.warmth));
-
-  // Multiply amber veil leaves #000000 OLED black pure #000000
-  const r = 255;
-  const g = Math.round(255 - 42 * state.warmth);
-  const b = Math.round(255 - 108 * state.warmth);
-  root.style.setProperty('--night-tint', `rgb(${r}, ${g}, ${b})`);
-  root.style.setProperty('--night-opacity', String(state.warmth * 0.55));
-
-  warmthSlider.value = String(Math.round(state.warmth * 100));
-  warmthReadout.textContent = warmthLabel(state.warmth);
-  nightToggle.setAttribute('aria-pressed', String(state.warmth > 0.15));
-  if (spectrumMarker) {
-    spectrumMarker.style.left = `${66 + state.warmth * 26}%`;
+  function positionThumb() {
+    const active = buttons.find((b) => b.getAttribute(activeAttr) === 'true') || buttons[0];
+    if (!active || !thumb) return;
+    thumb.style.width = `${active.offsetWidth}px`;
+    thumb.style.transform = `translateX(${active.offsetLeft - 4}px)`;
   }
+
+  new ResizeObserver(positionThumb).observe(container);
+  requestAnimationFrame(positionThumb);
+  return positionThumb;
 }
 
-nightToggle.addEventListener('click', () => {
-  applyWarmth(state.warmth > 0.15 ? 0 : 0.72);
-});
-warmthSlider.addEventListener('input', () => {
-  applyWarmth(Number(warmthSlider.value) / 100);
-});
-warmthReset.addEventListener('click', () => applyWarmth(0));
-applyWarmth(0);
+const syncSceneThumb = bindSegmented(document.getElementById('scene-switcher'), '.seg-btn', 'aria-pressed');
+const syncPillarThumb = bindSegmented(document.getElementById('pillar-switcher'), '.seg-btn', 'aria-selected');
 
-/* ----------------------------------------------------------- Audio & Visuals Sync */
+/* ----------------------------------------------------------- Live Audio & Atmosphere */
 
 const orbButton = document.getElementById('orb-button');
 const orbIcon = document.getElementById('orb-icon');
+const orbRipple = document.getElementById('orb-ripple');
 const orbCaption = document.getElementById('orb-caption');
 const audioStatus = document.getElementById('audio-status');
 const heroSection = document.getElementById('hero');
-const scenePills = [...document.querySelectorAll('.scene-pill')];
+const sceneBtns = [...document.querySelectorAll('#scene-switcher .seg-btn')];
 const descentSlider = document.getElementById('descent-slider');
 const descentReadout = document.getElementById('descent-readout');
 const descentPlayBtn = document.getElementById('descent-play');
-const playablePresets = [...document.querySelectorAll('.preset-item.is-playable')];
 
-const getVisualState = () => ({ scene: state.scene, playing: state.audio === 'playing' });
-const refreshScene = mountHeroScene(document.getElementById('scene-canvas'), getVisualState, reducedQuery);
-const refreshOrb = mountOrbLens(document.getElementById('orb-canvas'), getVisualState, reducedQuery);
-const refreshRibbon = mountSoundRibbon(document.getElementById('ribbon-canvas'), getVisualState, reducedQuery);
+const getSkyState = () => ({ scene: state.scene, playing: state.audio === 'playing', scrollFrac: state.scrollFrac });
+const refreshSky = mountLivingSky(document.getElementById('sky-canvas'), getSkyState, reducedQuery);
+const refreshOrb = mountOrbLens(document.getElementById('orb-canvas'), getSkyState, reducedQuery);
+const refreshRibbon = mountSoundRibbon(document.getElementById('ribbon-canvas'), getSkyState, reducedQuery);
 
-function updateLayerBars(sceneKey) {
-  const layers = SCENE_META[sceneKey]?.layers;
-  if (!layers) return;
-  for (const [id, val] of Object.entries(layers)) {
-    const row = document.querySelector(`.layer-row[data-layer="${id}"] .layer-fill`);
-    if (row) row.style.setProperty('--w', `${Math.max(4, val)}%`);
-  }
+function triggerOrbRipple() {
+  if (reducedQuery.matches) return;
+  orbRipple.classList.remove('is-pulsing');
+  void orbRipple.offsetWidth;
+  orbRipple.classList.add('is-pulsing');
 }
 
 function syncAudioUI() {
   const playing = state.audio === 'playing';
   const loading = state.audio === 'loading';
-  const meta = SCENE_META[state.scene];
+  const name = SCENE_NAMES[state.scene];
 
   heroSection.dataset.scene = state.scene;
   orbButton.setAttribute('aria-pressed', String(playing));
-  orbButton.setAttribute('aria-label', playing ? `Pause ${meta.name}` : `Play ${meta.name}`);
+  orbButton.setAttribute('aria-label', playing ? `Pause ${name}` : `Play ${name}`);
 
   orbIcon.innerHTML = playing
     ? '<svg viewBox="0 0 24 24" width="26" height="26"><rect fill="currentColor" x="6.5" y="5" width="3.8" height="14" rx="1.6"/><rect fill="currentColor" x="13.7" y="5" width="3.8" height="14" rx="1.6"/></svg>'
-    : '<svg class="icon-play" viewBox="0 0 24 24" width="28" height="28"><path fill="currentColor" d="M8.5 5.4c0-.8.86-1.28 1.54-.86l9.6 5.95a1 1 0 0 1 0 1.7l-9.6 5.95c-.68.42-1.54-.07-1.54-.86V5.4Z"/></svg>';
+    : '<svg class="icon-play" viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M8.5 5.4c0-.8.86-1.28 1.54-.86l9.6 5.95a1 1 0 0 1 0 1.7l-9.6 5.95c-.68.42-1.54-.07-1.54-.86V5.4Z"/></svg>';
 
-  orbCaption.textContent = playing
-    ? `Playing · ${meta.name}`
-    : loading
-      ? `Loading ${meta.name}…`
-      : `Tap to listen · ${meta.name}`;
+  orbCaption.textContent = playing ? `Playing · ${name}` : loading ? `Loading ${name}…` : `Tap to listen · ${name}`;
+  descentPlayBtn.textContent = playing ? `Pause ${name}` : `Listen to ${name}`;
 
-  descentPlayBtn.textContent = playing ? `Pause ${meta.name}` : `Play ${meta.name}`;
-
-  for (const pill of scenePills) {
-    pill.setAttribute('aria-pressed', String(pill.dataset.sound === state.scene));
+  for (const btn of sceneBtns) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.sound === state.scene));
   }
-
-  for (const btn of playablePresets) {
-    const active = playing && btn.dataset.preview === state.scene;
-    btn.classList.toggle('is-playing', active);
-    const badge = btn.querySelector('.preset-badge');
-    if (badge) badge.textContent = active ? 'Playing' : 'Listen';
-  }
-
-  updateLayerBars(state.scene);
-  refreshScene();
+  syncSceneThumb();
+  refreshSky();
   refreshOrb();
   refreshRibbon();
 }
@@ -181,7 +135,7 @@ async function startAudio() {
     await playTexture(state.scene, isCurrent, () => state.descent);
     if (!isCurrent()) return;
     state.audio = 'playing';
-    audioStatus.textContent = `Playing ${SCENE_META[state.scene].name}`;
+    audioStatus.textContent = `Playing ${SCENE_NAMES[state.scene]}`;
     syncAudioUI();
   } catch {
     if (!isCurrent()) return;
@@ -191,6 +145,7 @@ async function startAudio() {
 }
 
 function toggleAudio(useDescent = false) {
+  triggerOrbRipple();
   if (state.audio !== 'paused') {
     if (state.audio === 'loading' || (state.descent !== null) === useDescent) {
       pauseAudio();
@@ -204,26 +159,14 @@ function toggleAudio(useDescent = false) {
 orbButton.addEventListener('click', () => toggleAudio(false));
 descentPlayBtn.addEventListener('click', () => toggleAudio(true));
 
-for (const pill of scenePills) {
-  pill.addEventListener('click', () => {
-    const next = pill.dataset.sound;
+for (const btn of sceneBtns) {
+  btn.addEventListener('click', () => {
+    const next = btn.dataset.sound;
     if (next === state.scene) return;
     state.scene = next;
+    triggerOrbRipple();
     if (state.audio === 'paused') syncAudioUI();
     else startAudio();
-  });
-}
-
-for (const btn of playablePresets) {
-  btn.addEventListener('click', () => {
-    const next = btn.dataset.preview;
-    if (state.audio === 'playing' && state.scene === next) {
-      pauseAudio();
-      return;
-    }
-    state.scene = next;
-    state.descent = null;
-    startAudio();
   });
 }
 
@@ -243,110 +186,95 @@ document.addEventListener('visibilitychange', () => {
 
 syncAudioUI();
 
-/* ----------------------------------------------------------- Science Curve & Pillar Tabs */
+/* ----------------------------------------------------------- Science Curve & Segmented Tabs */
 
-const descentCard = document.getElementById('descent-card');
+const descentBand = document.getElementById('descent-card');
 const curveObs = new IntersectionObserver(
   ([entry]) => {
     if (entry.isIntersecting) {
-      descentCard.classList.add('is-drawn');
+      descentBand.classList.add('is-drawn');
       curveObs.disconnect();
     }
   },
   { threshold: 0.35 },
 );
-curveObs.observe(descentCard);
+curveObs.observe(descentBand);
 
-const pillarTabs = [...document.querySelectorAll('.pillar-tab')];
+const pillarBtns = [...document.querySelectorAll('#pillar-switcher .seg-btn')];
 const pillarPanels = {
   attention: document.getElementById('panel-attention'),
   sound: document.getElementById('panel-sound'),
   light: document.getElementById('panel-light'),
 };
 
-for (const tab of pillarTabs) {
-  tab.addEventListener('click', () => {
-    const key = tab.dataset.pillar;
-    for (const t of pillarTabs) {
-      const sel = t === tab;
-      t.setAttribute('aria-selected', String(sel));
-      pillarPanels[t.dataset.pillar].hidden = !sel;
+for (const btn of pillarBtns) {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.pillar;
+    for (const b of pillarBtns) {
+      const sel = b === btn;
+      b.setAttribute('aria-selected', String(sel));
+      pillarPanels[b.dataset.pillar].hidden = !sel;
     }
+    syncPillarThumb();
     if (key === 'sound') refreshScope();
-    if (window.matchMedia('(max-width: 920px)').matches) {
-      pillarPanels[key].scrollIntoView({ block: 'nearest', behavior: reducedQuery.matches ? 'instant' : 'smooth' });
-    }
   });
 }
 
 /* ----------------------------------------------------------- Oscilloscope (Pillar 2) */
 
 const BANDS = {
-  beta: {
-    title: 'β Beta',
-    hz: '13–30 Hz',
-    desc: 'Active thinking and late-night racing thoughts. Where most busy minds start at bedtime.',
-    cycles: 8.5,
-    ghost: 12.5,
-    amplitude: 16,
-    seconds: 1.4,
-  },
-  alpha: {
-    title: 'α Alpha',
-    hz: '8–12 Hz',
-    desc: 'Relaxed wakefulness, eyes resting, inner chatter loosening. Inverna begins near the Alpha-Theta border.',
-    cycles: 4.8,
-    ghost: 7,
-    amplitude: 18,
-    seconds: 2.6,
-  },
-  theta: {
-    title: 'θ Theta',
-    hz: '4–8 Hz',
-    desc: 'Twilight drift, imagery loosening, pre-sleep calm. High frequencies gently melt away.',
-    cycles: 2.8,
-    ghost: 4,
-    amplitude: 19,
-    seconds: 4.2,
-  },
-  delta: {
-    title: 'δ Delta',
-    hz: '0.5–4 Hz',
-    desc: 'The slowest rhythm, for lying in the dark once you are ready to sleep and letting sound fade on its own.',
-    cycles: 1.2,
-    ghost: 2,
-    amplitude: 20,
-    seconds: 6.4,
-  },
+  beta: { title: 'Beta · Alert thinking', hz: '13–30 Hz', cycles: 8.5, ghost: 12.5, amplitude: 16, seconds: 1.4 },
+  alpha: { title: 'Alpha · Relaxed', hz: '8–12 Hz', cycles: 4.8, ghost: 7, amplitude: 18, seconds: 2.6 },
+  theta: { title: 'Theta · Drifting off', hz: '4–8 Hz', cycles: 2.8, ghost: 4, amplitude: 19, seconds: 4.2 },
+  delta: { title: 'Delta · Deep rest', hz: '0.5–4 Hz', cycles: 1.2, ghost: 2, amplitude: 20, seconds: 6.4 },
 };
 
 let activeBand = 'alpha';
 const bandBtns = [...document.querySelectorAll('[data-band]')];
 const bandTitle = document.getElementById('band-title');
 const bandHz = document.getElementById('band-hz');
-const bandDesc = document.getElementById('band-desc');
 
-const refreshScope = mountOscilloscope(
-  document.getElementById('scope-canvas'),
-  () => BANDS[activeBand],
-  reducedQuery,
-);
-
-function selectBand(key) {
-  activeBand = key;
-  const info = BANDS[key];
-  bandTitle.textContent = info.title;
-  bandHz.textContent = info.hz;
-  bandDesc.textContent = info.desc;
-  for (const btn of bandBtns) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.band === key));
-  }
-  refreshScope();
-}
+const refreshScope = mountOscilloscope(document.getElementById('scope-canvas'), () => BANDS[activeBand], reducedQuery);
 
 for (const btn of bandBtns) {
-  btn.addEventListener('click', () => selectBand(btn.dataset.band));
+  btn.addEventListener('click', () => {
+    activeBand = btn.dataset.band;
+    bandTitle.textContent = BANDS[activeBand].title;
+    bandHz.textContent = BANDS[activeBand].hz;
+    for (const b of bandBtns) b.setAttribute('aria-pressed', String(b === btn));
+    refreshScope();
+  });
 }
+
+/* ----------------------------------------------------------- Adaptive Night Light (Pillar 3) */
+
+const warmthSlider = document.getElementById('warmth-slider');
+const warmthReadout = document.getElementById('warmth-readout');
+const warmthReset = document.getElementById('warmth-reset');
+const spectrumMarker = document.getElementById('spectrum-marker');
+
+function warmthStage(w) {
+  if (w < 0.15) return 'Neutral';
+  if (w < 0.48) return 'Soft warm';
+  if (w < 0.8) return 'Candlelight';
+  return 'Ember';
+}
+
+function applyWarmth(w) {
+  state.warmth = Math.max(0, Math.min(1, w));
+  const root = document.documentElement;
+  const g = Math.round(255 - 58 * state.warmth);
+  const b = Math.round(255 - 142 * state.warmth);
+  root.style.setProperty('--night-tint', `rgb(255, ${g}, ${b})`);
+  root.style.setProperty('--night-opacity', String(state.warmth * 0.72));
+  warmthSlider.value = String(Math.round(state.warmth * 100));
+  warmthReadout.textContent = warmthStage(state.warmth);
+  spectrumMarker.style.left = `${66 + state.warmth * 26}%`;
+}
+
+warmthSlider.addEventListener('input', () => applyWarmth(Number(warmthSlider.value) / 100));
+warmthReset.addEventListener('click', () => applyWarmth(0));
+applyWarmth(0);
 
 /* ----------------------------------------------------------- Playable Dim (Pillar 1) */
 
@@ -387,7 +315,7 @@ function renderDim() {
     tile.setAttribute('aria-pressed', String(dimLights[i]));
     if (dimLights[i]) lit++;
   });
-  dimStatus.textContent = lit === 0 ? 'All dark. Tap Reset for another board.' : `${lit} ${lit === 1 ? 'light' : 'lights'} left. Each tap plays in your sound's key.`;
+  dimStatus.textContent = lit === 0 ? 'All dark.' : `${lit} ${lit === 1 ? 'light' : 'lights'} left · tap to flip`;
 }
 
 function resetDim() {
@@ -399,26 +327,24 @@ function resetDim() {
 dimResetBtn.addEventListener('click', resetDim);
 resetDim();
 
-/* ----------------------------------------------------------- Playable Kumiko (Games Section) */
+/* ----------------------------------------------------------- Playable Kumiko (Screen 3) */
 
-// 3x3 closed Japanese hairline knot. Ports: [N, E, S, W] in base orientation (rot = 0)
 const KUMIKO_SHAPES = {
   corner: { ports: [0, 1, 1, 0], path: 'M 50 100 A 50 50 0 0 1 100 50' },
   tee: { ports: [0, 1, 1, 1], path: 'M 0 50 C 28 50 50 72 50 100 M 100 50 C 72 50 50 72 50 100 M 0 50 L 100 50' },
   weave: { ports: [1, 1, 1, 1], path: 'M 50 0 A 50 50 0 0 0 100 50 M 0 50 A 50 50 0 0 1 50 100' },
 };
 
-// Target solved orientations for a symmetric 3x3 Kumiko crest
 const KUMIKO_SPEC = [
-  { type: 'corner', target: 0 }, // (0,0) E,S
-  { type: 'tee', target: 0 },    // (0,1) E,S,W
-  { type: 'corner', target: 1 }, // (0,2) S,W
-  { type: 'tee', target: 3 },    // (1,0) N,E,S
-  { type: 'weave', target: 0 },  // (1,1) double-arc
-  { type: 'tee', target: 1 },    // (1,2) N,S,W
-  { type: 'corner', target: 3 }, // (2,0) N,E
-  { type: 'tee', target: 2 },    // (2,1) N,E,W
-  { type: 'corner', target: 2 }, // (2,2) N,W
+  { type: 'corner', target: 0 },
+  { type: 'tee', target: 0 },
+  { type: 'corner', target: 1 },
+  { type: 'tee', target: 3 },
+  { type: 'weave', target: 0 },
+  { type: 'tee', target: 1 },
+  { type: 'corner', target: 3 },
+  { type: 'tee', target: 2 },
+  { type: 'corner', target: 2 },
 ];
 
 const kumikoBoard = document.getElementById('kumiko-board');
@@ -432,7 +358,6 @@ let kumikoSolved = false;
 function rotatedPorts(type, rot) {
   const base = KUMIKO_SHAPES[type].ports;
   const r = ((rot % 4) + 4) % 4;
-  // Rotating clockwise 90 deg shifts N->E->S->W
   return [base[(4 - r) % 4], base[(5 - r) % 4], base[(6 - r) % 4], base[(7 - r) % 4]];
 }
 
@@ -463,47 +388,25 @@ function renderKumiko() {
     let openEdges = 0;
     let matchedEdges = 0;
 
-    // North
-    if (p[0]) {
-      if (r > 0 && ports[i - 3][2]) matchedEdges++;
-      else openEdges++;
-    }
-    // East
-    if (p[1]) {
-      if (c < 2 && ports[i + 1][3]) matchedEdges++;
-      else openEdges++;
-    }
-    // South
-    if (p[2]) {
-      if (r < 2 && ports[i + 3][0]) matchedEdges++;
-      else openEdges++;
-    }
-    // West
-    if (p[3]) {
-      if (c > 0 && ports[i - 1][1]) matchedEdges++;
-      else openEdges++;
-    }
+    if (p[0]) { if (r > 0 && ports[i - 3][2]) matchedEdges++; else openEdges++; }
+    if (p[1]) { if (c < 2 && ports[i + 1][3]) matchedEdges++; else openEdges++; }
+    if (p[2]) { if (r < 2 && ports[i + 3][0]) matchedEdges++; else openEdges++; }
+    if (p[3]) { if (c > 0 && ports[i - 1][1]) matchedEdges++; else openEdges++; }
 
     if (openEdges > 0) allClosed = false;
-    const svg = kumikoEls[i].querySelector('svg');
-    svg.style.transform = `rotate(${kumikoRots[i] * 90}deg)`;
+    kumikoEls[i].querySelector('svg').style.transform = `rotate(${kumikoRots[i] * 90}deg)`;
     kumikoEls[i].classList.toggle('is-linked', openEdges === 0 && matchedEdges > 0);
   }
 
   kumikoSolved = allClosed;
   kumikoBoard.classList.toggle('is-solved', allClosed);
   kumikoSeal.classList.toggle('is-lit', allClosed);
-  kumikoStatus.textContent = allClosed ? 'Knot closed. Tap Shuffle for a new weave.' : 'Tap open hairline tiles to close the knot';
+  kumikoStatus.textContent = allClosed ? 'Knot closed.' : 'Tap open tiles to close the knot';
 }
 
 function scrambleKumiko(deterministic = false) {
-  // Deterministic start leaves bottom-left tiles already linked in warm brass so the visual rule is immediately clear
   const presetOffsets = [1, 0, 1, 0, 0, 0, 0, 0, 2];
-  kumikoRots = KUMIKO_SPEC.map((spec, i) => {
-    const offset = deterministic ? presetOffsets[i] : Math.floor(Math.random() * 4);
-    return spec.target + offset;
-  });
-  // Guarantee at least 3 tiles need turning
+  kumikoRots = KUMIKO_SPEC.map((spec, i) => spec.target + (deterministic ? presetOffsets[i] : Math.floor(Math.random() * 4)));
   if (kumikoRots.every((rot, i) => (rot - KUMIKO_SPEC[i].target) % 4 === 0)) {
     kumikoRots[0] += 1;
     kumikoRots[2] += 1;
@@ -515,80 +418,63 @@ function scrambleKumiko(deterministic = false) {
 kumikoResetBtn.addEventListener('click', () => scrambleKumiko(false));
 scrambleKumiko(true);
 
-/* ----------------------------------------------------------- 14-Game Catalog */
+/* ----------------------------------------------------------- Compact 14-Game Chip Field */
 
 const GAMES = [
-  { id: 'kumiko', name: 'Kumiko', classic: 'Endless loops', mood: 'calm', free: true, line: 'Turn hairline threads to close quiet knots in an endless weave.' },
-  { id: 'pond', name: 'Pond', classic: 'Koi pond', mood: 'calm', free: true, line: 'Loop matching lotus buds so the koi paints the hidden picture.' },
-  { id: 'nine', name: 'Nine', classic: 'Sudoku', mood: 'focus', free: true, line: 'Fill every row, column, and box from one to nine at your pace.' },
-  { id: 'settle', name: 'Settle', classic: 'Falling blocks', mood: 'light', free: true, line: 'Stack falling blocks to clear rows with no timer or rush.' },
-  { id: 'hue', name: 'Hue', classic: 'Colour gradient', mood: 'calm', free: false, line: 'Swap tiles until every row and column blends smoothly.' },
-  { id: 'weave', name: 'Weave', classic: 'Nonogram', mood: 'focus', free: false, line: 'Use the number clues to uncover a hidden picture.' },
-  { id: 'ember', name: 'Ember', classic: '2048', mood: 'focus', free: false, line: 'Slide matching numbers together at a calm pace.' },
-  { id: 'thread', name: 'Thread', classic: 'Connect paths', mood: 'focus', free: false, line: 'Connect matching shapes without crossing lines.' },
-  { id: 'dim', name: 'Dim', classic: 'Lights out', mood: 'calm', free: false, line: 'Flip tiles and their neighbours until the whole board is dark.' },
-  { id: 'drift', name: 'Drift', classic: 'Sliding tiles', mood: 'calm', free: false, line: 'Slide the numbered tiles back into order.' },
-  { id: 'lanterns', name: 'Lanterns', classic: 'Memory pairs', mood: 'calm', free: false, line: 'Flip two tiles at a time to find every matching pair.' },
-  { id: 'cascade', name: 'Cascade', classic: 'Tile match', mood: 'light', free: false, line: 'Tap groups of matching stones and watch them fall away.' },
-  { id: 'chime', name: 'Chime', classic: 'Brick breaker', mood: 'light', free: false, line: 'Bounce the ball off your paddle to clear each wall of blocks.' },
-  { id: 'rally', name: 'Rally', classic: 'Table rally', mood: 'light', free: false, line: 'Bounce the ball back and forth as the pace slows for bed.' },
+  { id: 'kumiko', name: 'Kumiko', classic: 'Endless loops', free: true, line: 'Turn hairline threads to close quiet knots in an endless weave.' },
+  { id: 'pond', name: 'Pond', classic: 'Koi pond', free: true, line: 'Loop matching lotus buds so the koi paints the hidden picture.' },
+  { id: 'nine', name: 'Nine', classic: 'Sudoku', free: true, line: 'Fill every row, column, and box from one to nine at your pace.' },
+  { id: 'settle', name: 'Settle', classic: 'Falling blocks', free: true, line: 'Stack falling blocks to clear rows with no timer or rush.' },
+  { id: 'hue', name: 'Hue', classic: 'Colour gradient', free: false, line: 'Swap tiles until every row and column blends smoothly.' },
+  { id: 'weave', name: 'Weave', classic: 'Nonogram', free: false, line: 'Use the number clues to uncover a hidden picture.' },
+  { id: 'ember', name: 'Ember', classic: '2048', free: false, line: 'Slide matching numbers together at a calm pace.' },
+  { id: 'thread', name: 'Thread', classic: 'Connect paths', free: false, line: 'Connect matching shapes without crossing lines.' },
+  { id: 'dim', name: 'Dim', classic: 'Lights out', free: false, line: 'Flip tiles and their neighbours until the whole board is dark.' },
+  { id: 'drift', name: 'Drift', classic: 'Sliding tiles', free: false, line: 'Slide the numbered tiles back into order.' },
+  { id: 'lanterns', name: 'Lanterns', classic: 'Memory pairs', free: false, line: 'Flip two tiles at a time to find every matching pair.' },
+  { id: 'cascade', name: 'Cascade', classic: 'Tile match', free: false, line: 'Tap groups of matching stones and watch them fall away.' },
+  { id: 'chime', name: 'Chime', classic: 'Brick breaker', free: false, line: 'Bounce the ball off your paddle to clear each wall of blocks.' },
+  { id: 'rally', name: 'Rally', classic: 'Table rally', free: false, line: 'Bounce the ball back and forth as the pace slows for bed.' },
 ];
 
-const gameListEl = document.getElementById('game-list');
-const gameDetailName = document.getElementById('game-detail-name');
-const gameDetailLine = document.getElementById('game-detail-line');
-const filterPills = [...document.querySelectorAll('.filter-pill')];
-let activeMood = 'all';
-let activeGameId = 'kumiko';
+const gameChipsEl = document.getElementById('game-chips');
+const gameNameEl = document.getElementById('game-name');
+const gameClassicEl = document.getElementById('game-classic');
+const gameTierEl = document.getElementById('game-tier');
+const gameLineEl = document.getElementById('game-line');
 
-function renderGames() {
-  const filtered = activeMood === 'all' ? GAMES : GAMES.filter((g) => g.mood === activeMood);
-  gameListEl.innerHTML = '';
-  for (const g of filtered) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'game-row' + (g.id === activeGameId ? ' is-active' : '');
-    btn.setAttribute('role', 'listitem');
-    btn.innerHTML = `
-      <span class="game-row-main">
-        <strong>${g.name}</strong>
-        <span>${g.classic}</span>
-      </span>
-      ${g.free ? '<span class="free-tag">Free</span>' : ''}
-    `;
-    const select = () => {
-      activeGameId = g.id;
-      gameDetailName.textContent = g.name;
-      gameDetailLine.textContent = g.line;
-      for (const el of gameListEl.children) el.classList.remove('is-active');
-      btn.classList.add('is-active');
-    };
-    btn.addEventListener('click', select);
-    btn.addEventListener('mouseenter', select);
-    gameListEl.append(btn);
-  }
+for (const g of GAMES) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'game-chip' + (g.id === 'kumiko' ? ' is-active' : '');
+  btn.setAttribute('role', 'listitem');
+  btn.innerHTML = `<span>${g.name}</span>${g.free ? '<span class="free-pip" title="Free forever"></span>' : ''}`;
+  const select = () => {
+    for (const el of gameChipsEl.children) el.classList.remove('is-active');
+    btn.classList.add('is-active');
+    gameNameEl.textContent = g.name;
+    gameClassicEl.textContent = g.classic;
+    gameTierEl.textContent = g.free ? 'Free forever' : 'Full Unlock';
+    gameLineEl.textContent = g.line;
+  };
+  btn.addEventListener('click', select);
+  btn.addEventListener('mouseenter', select);
+  gameChipsEl.append(btn);
 }
 
-for (const pill of filterPills) {
-  pill.addEventListener('click', () => {
-    activeMood = pill.dataset.mood;
-    for (const p of filterPills) p.setAttribute('aria-pressed', String(p === pill));
-    renderGames();
-  });
-}
-renderGames();
-
-/* ----------------------------------------------------------- Dynamic Island Breath */
+/* ----------------------------------------------------------- Dynamic Island Breath (with weighted friction) */
 
 const chamber = document.getElementById('breath-chamber');
 const islandBtn = document.getElementById('island-btn');
+const breathReadout = document.getElementById('breath-readout');
 const breathCaption = document.getElementById('breath-caption');
 const breathCount = document.getElementById('breath-count');
+const breathTilesWrap = document.getElementById('breath-tiles');
 const breathTiles = [...document.querySelectorAll('.breath-tile')];
 
 const breathState = {
   scene: 'waves',
-  stage: 'idle', // 'idle' | 'in' | 'hold' | 'ready' | 'out'
+  stage: 'idle',
   charge: 0,
   beat: 0,
   waveStart: 0,
@@ -613,7 +499,7 @@ function applyTileLift(radius, fade, ox, oy) {
     const dist = Math.hypot(tx - ox, ty - oy);
     const k = (dist - radius) / 56;
     const lift = fade * Math.exp(-k * k);
-    tile.style.transform = lift > 0.01 ? `translateY(${(-9 * lift).toFixed(2)}px) scale(${(1 + 0.045 * lift).toFixed(3)})` : '';
+    tile.style.transform = lift > 0.01 ? `translateY(${(-10 * lift).toFixed(2)}px) scale(${(1 + 0.05 * lift).toFixed(3)})` : '';
   }
 }
 
@@ -663,25 +549,28 @@ function beginHold() {
   }, 60);
 }
 
-const breathReadout = document.getElementById('breath-readout');
-const breathTilesWrap = document.getElementById('breath-tiles');
+// Physical rubber-band friction curve
+function rubberBand(d) {
+  const c = 0.55;
+  const max = 96;
+  return (max * d * c) / (max + d * c);
+}
 
-function setPullDistance(dist) {
-  const clamped = Math.max(0, Math.min(110, dist));
-  const pullY = clamped > 72 ? 72 + (clamped - 72) * 0.22 : clamped;
+function setPullDistance(rawDist) {
+  const clamped = Math.max(0, rawDist);
+  const resisted = rubberBand(clamped);
   if (!reducedQuery.matches) {
-    // Dynamic Island stays anchored at top with subtle rubber-band stretch; content pulls down below it
-    const islandStretch = Math.min(10, pullY * 0.14);
-    islandBtn.style.transform = `translateY(${islandStretch.toFixed(1)}px) scale(${(1 + Math.min(1, clamped / 72) * 0.05).toFixed(3)})`;
-    breathReadout.style.transform = `translateY(${(pullY * 0.42).toFixed(1)}px)`;
-    breathTilesWrap.style.transform = `translateY(${(pullY * 0.36).toFixed(1)}px)`;
+    const ratio = Math.min(1, clamped / 88);
+    islandBtn.style.transform = `translateY(${(resisted * 0.14).toFixed(1)}px) scale(${(1 + ratio * 0.055).toFixed(3)})`;
+    breathReadout.style.transform = `translateY(${(resisted * 0.56).toFixed(1)}px)`;
+    breathTilesWrap.style.transform = `translateY(${(resisted * 0.44).toFixed(1)}px)`;
   }
   if (breathState.stage === 'in') {
-    breathState.charge = 0.72 * Math.min(1, clamped / 72);
+    breathState.charge = 0.72 * Math.min(1, clamped / 84);
   }
-  if (breathState.stage === 'in' && clamped >= 68) {
+  if (breathState.stage === 'in' && clamped >= 80) {
     beginHold();
-  } else if (breathState.stage === 'hold' && clamped < 38) {
+  } else if (breathState.stage === 'hold' && clamped < 44) {
     clearInterval(holdTimer);
     setBreathStage('in', 'Breathe in', '');
   }
@@ -692,7 +581,7 @@ function startBreath(meta, autoPull = false) {
   clearTimeout(resetTimer);
   clearInterval(holdTimer);
   cancelAnimationFrame(autoPullRaf);
-  dragSession = { ...meta, dist: 0, moved: false };
+  dragSession = { ...meta, moved: false };
   setBreathStage('in', 'Breathe in', '');
   breathState.charge = 0.08;
   refreshBreath();
@@ -702,7 +591,7 @@ function startBreath(meta, autoPull = false) {
     const step = (now) => {
       if (!dragSession || dragSession.moved) return;
       const p = Math.min(1, (now - t0) / 680);
-      setPullDistance(p * 74);
+      setPullDistance(p * 88);
       if (p < 1) autoPullRaf = requestAnimationFrame(step);
     };
     autoPullRaf = requestAnimationFrame(step);
@@ -728,7 +617,7 @@ function endBreath(allowExhale) {
     return;
   }
 
-  breathState.waveStrength = stage === 'ready' ? 1 : 0.6;
+  breathState.waveStrength = stage === 'ready' ? 1 : 0.65;
   breathState.waveStart = performance.now();
   setBreathStage('out', 'Breathe out', '');
   playCue(state.scene, 'exhale').catch(() => {});
@@ -736,7 +625,7 @@ function endBreath(allowExhale) {
   resetTimer = setTimeout(() => {
     breathState.waveStart = 0;
     if (!dragSession) setBreathStage('idle', 'Pull down to breathe', '');
-  }, reducedQuery.matches ? 700 : 2500);
+  }, reducedQuery.matches ? 700 : 2400);
 }
 
 chamber.addEventListener('pointerdown', (e) => {

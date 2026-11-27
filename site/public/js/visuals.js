@@ -1,57 +1,95 @@
-/* Inverna live canvas visuals — faithfully ported from src/ui/rn/sound/ & src/ui/rn/backdrop/ */
+/* Inverna live atmosphere & instruments — ported from fieldShader.ts, upper.ts, LensLightCanvas.tsx & RibbonCanvas.tsx */
 
-const PALETTES = {
-  rain: {
-    canopy: [30, 70, 122],
-    mid: [52, 100, 162],
-    caustic: [168, 208, 250],
-    detail: [214, 235, 255],
-    shape: [[3, 5], [4, 6], [5, 7]],
-  },
+const SCENES = {
   waves: {
-    canopy: [16, 80, 92],
-    mid: [35, 130, 138],
-    caustic: [148, 228, 226],
-    detail: [208, 247, 245],
+    canopy: [16, 76, 94],
+    mid: [38, 134, 148],
+    horizon: [20, 62, 86],
+    caustic: [148, 228, 232],
+    detail: [216, 248, 248],
     shape: [[2, 5], [3, 4], [5, 6]],
   },
+  rain: {
+    canopy: [28, 66, 126],
+    mid: [56, 108, 178],
+    horizon: [22, 46, 92],
+    caustic: [168, 210, 252],
+    detail: [220, 238, 255],
+    shape: [[3, 5], [4, 6], [5, 7]],
+  },
   hearth: {
-    canopy: [94, 38, 18],
-    mid: [185, 88, 31],
-    caustic: [244, 192, 124],
-    detail: [255, 229, 184],
+    canopy: [108, 42, 22],
+    mid: [196, 94, 38],
+    horizon: [134, 52, 24],
+    caustic: [248, 198, 132],
+    detail: [255, 232, 192],
     shape: [[3, 4], [5, 3], [4, 7]],
+  },
+  nocturne: {
+    canopy: [48, 36, 106],
+    mid: [94, 68, 158],
+    horizon: [68, 44, 112],
+    caustic: [228, 204, 166],
+    detail: [246, 234, 216],
   },
 };
 
-const BRASS = [194, 161, 95];
-
-const rgba = (rgb, a) => `rgba(${rgb[0] | 0}, ${rgb[1] | 0}, ${rgb[2] | 0}, ${a})`;
+const BRASS = [207, 175, 110];
+const rgba = (rgb, a) => `rgba(${rgb[0] | 0}, ${rgb[1] | 0}, ${rgb[2] | 0}, ${Math.max(0, Math.min(1, a))})`;
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerpRgb = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const h1 = (n) => {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
 
-/* ----------------------------------------------------------- 1. Hero Living Backdrop */
+/* ----------------------------------------------------------- 1. Continuous Full-Viewport Living Sky */
 
-export function mountHeroScene(canvas, getState, reducedQuery) {
+export function mountLivingSky(canvas, getState, reducedQuery) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
-
-  const seeds = Array.from({ length: 48 }, (_, i) => {
-    const hash = (s) => {
-      const v = Math.sin(i * 43.17 + s) * 43758.5453;
-      return v - Math.floor(v);
-    };
-    return { x: hash(1), y: hash(7), speed: 0.35 + hash(13) * 0.85, phase: hash(29), size: 0.7 + hash(41) * 1.4 };
-  });
 
   let w = 0;
   let h = 0;
   let raf = 0;
-  let visible = true;
   let last = 0;
-  let curCanopy = [...PALETTES.waves.canopy];
-  let curMid = [...PALETTES.waves.mid];
-  let curCaustic = [...PALETTES.waves.caustic];
+  let mx = 0;
+  let my = 0;
+  let tx = 0;
+  let ty = 0;
+
+  let curCanopy = [...SCENES.waves.canopy];
+  let curMid = [...SCENES.waves.mid];
+  let curCaustic = [...SCENES.waves.caustic];
+  let curDetail = [...SCENES.waves.detail];
+
+  // Bokeh lights for Theta rain (matching fieldShader.ts sRain, index 5 is warm streetlamp amber)
+  const bokehs = Array.from({ length: 8 }, (_, i) => ({
+    x: (0.14 + i * 0.37) % 1,
+    y: 0.12 + ((i * 0.61) % 0.78),
+    r: 0.055 + 0.055 * ((i * 0.73) % 1),
+    phase: i * 1.7,
+    warm: i === 5 || i === 2,
+  }));
+
+  // Ambient motes / sparks
+  const motes = Array.from({ length: 56 }, (_, i) => ({
+    x: h1(i + 1),
+    y: h1(i + 19),
+    speed: 0.35 + h1(i + 37) * 0.85,
+    size: 0.7 + h1(i + 53) * 1.6,
+    phase: h1(i + 71) * Math.PI * 2,
+  }));
+
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (reducedQuery.matches) return;
+      tx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 26;
+      ty = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 18;
+    },
+    { passive: true },
+  );
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -63,77 +101,189 @@ export function mountHeroScene(canvas, getState, reducedQuery) {
     draw(performance.now() / 1000, 1);
   }
 
-  function draw(t, blendSpeed = 0.06) {
-    const { scene, playing } = getState();
-    const target = PALETTES[scene] || PALETTES.waves;
-    curCanopy = lerpRgb(curCanopy, target.canopy, blendSpeed);
-    curMid = lerpRgb(curMid, target.mid, blendSpeed);
-    curCaustic = lerpRgb(curCaustic, target.caustic, blendSpeed);
+  function draw(t, blend = 0.05) {
+    const { scene, playing, scrollFrac } = getState();
+    const base = SCENES[scene] || SCENES.waves;
+    const noc = SCENES.nocturne;
 
-    ctx.clearRect(0, 0, w, h);
+    // Smoothly blend hero scene toward Nocturne violet-indigo in the mid-page, then warm back gently at the close
+    const midMix = Math.sin(Math.min(1, scrollFrac * 1.25) * Math.PI) * 0.52;
+    const targetCanopy = lerpRgb(base.canopy, noc.canopy, midMix);
+    const targetMid = lerpRgb(base.mid, noc.mid, midMix);
+    const targetCaustic = lerpRgb(base.caustic, noc.caustic, midMix);
+    const targetDetail = lerpRgb(base.detail, noc.detail, midMix);
 
-    const orbEl = document.getElementById('orb-button');
-    const cRect = canvas.getBoundingClientRect();
-    let ox = w * 0.72;
-    let oy = h * 0.48;
-    let or = Math.min(w, h) * 0.25;
-    if (orbEl && cRect.width > 0) {
-      const oRect = orbEl.getBoundingClientRect();
-      ox = oRect.left - cRect.left + oRect.width / 2;
-      oy = oRect.top - cRect.top + oRect.height / 2;
-      or = oRect.width * 0.5;
-    }
+    curCanopy = lerpRgb(curCanopy, targetCanopy, blend);
+    curMid = lerpRgb(curMid, targetMid, blend);
+    curCaustic = lerpRgb(curCaustic, targetCaustic, blend);
+    curDetail = lerpRgb(curDetail, targetDetail, blend);
 
-    const boost = playing ? 1.2 : 0.92;
-    const breath = 1 + 0.04 * Math.sin(t * 0.62);
+    mx += (tx - mx) * 0.04;
+    my += (ty - my) * 0.04;
 
-    // Primary nocturnal pool behind the Sound Orb
-    const r1 = Math.max(or * 2.5, 290) * breath;
-    const g1 = ctx.createRadialGradient(ox, oy, 8, ox, oy, r1);
-    g1.addColorStop(0, rgba(curMid, 0.28 * boost));
-    g1.addColorStop(0.42, rgba(curCanopy, 0.16 * boost));
+    // Deep luminous twilight base (never dead flat #000 void!)
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+    bgGrad.addColorStop(0, '#040710');
+    bgGrad.addColorStop(0.55, '#050811');
+    bgGrad.addColorStop(1, '#03050a');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    const heroWeight = Math.max(0.18, 1 - scrollFrac * 1.4);
+    const boost = playing ? 1.26 : 1.0;
+    const breathe = 1 + 0.045 * Math.sin(t * 0.62);
+
+    // 1. Primary atmospheric bloom (moves softly with scroll + cursor)
+    const cx = w * 0.72 + mx * 0.7;
+    const cy = h * (0.42 - scrollFrac * 0.16) + my * 0.6;
+    const rMain = Math.max(w, h) * 0.62 * breathe;
+    const g1 = ctx.createRadialGradient(cx, cy, 12, cx, cy, rMain);
+    g1.addColorStop(0, rgba(curMid, 0.34 * boost));
+    g1.addColorStop(0.42, rgba(curCanopy, 0.24 * boost));
     g1.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g1;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle upper-left canopy depth
-    const g2 = ctx.createRadialGradient(w * 0.18, h * 0.12, 0, w * 0.18, h * 0.12, Math.max(w * 0.52, 320));
-    g2.addColorStop(0, rgba(curCanopy, 0.16));
+    // 2. Secondary horizon / canopy counterbalance light (upper-left & lower-center)
+    const g2 = ctx.createRadialGradient(w * 0.18 - mx * 0.4, h * 0.16, 0, w * 0.18, h * 0.16, Math.max(w, h) * 0.56);
+    g2.addColorStop(0, rgba(curCanopy, 0.3));
+    g2.addColorStop(0.55, rgba(curCanopy, 0.09));
     g2.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, w, h);
 
-    // Delicate physical particles (rain trails, moonlit motes, hearth sparks)
-    for (const p of seeds) {
-      const isHearth = scene === 'hearth';
-      const isRain = scene === 'rain';
-      const driftY = isHearth ? -0.022 : isRain ? 0.032 : 0.004;
-      const py = (((p.y + t * driftY * p.speed) % 1) + 1) % 1 * h;
-      const px = p.x * w + Math.sin(t * 0.35 + p.phase * 6.28) * (isRain ? 2 : 12);
-      const dist = Math.hypot(px - ox, py - oy);
-      const proximity = Math.max(0.15, 1 - dist / Math.max(w * 0.72, 420));
-      const alpha = (0.08 + 0.22 * p.phase + 0.06 * Math.sin(t * 0.8 + p.phase * 10)) * proximity;
+    // Warm antique-brass lantern glow on the lower horizon as you scroll toward Games & Close
+    const warmLow = 0.08 + scrollFrac * 0.14;
+    const g3 = ctx.createRadialGradient(w * 0.5, h * 1.05, 0, w * 0.5, h * 1.05, Math.max(w * 0.65, 420));
+    g3.addColorStop(0, rgba(scene === 'hearth' ? curMid : BRASS, warmLow));
+    g3.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g3;
+    ctx.fillRect(0, 0, w, h);
 
-      if (isRain && p.speed > 0.72) {
-        ctx.strokeStyle = rgba(curCaustic, alpha * 0.85);
-        ctx.lineWidth = 0.8;
+    // 3. Scene-specific physical light structures (from upper.ts & fieldShader.ts)
+    if (scene === 'waves' && heroWeight > 0.22) {
+      // Glowing pale moon + drifting cloud veils + moonlight shimmer bands
+      const moonX = w * 0.72 + mx * 0.35;
+      const moonY = h * 0.19 + my * 0.25;
+      const mr = Math.min(w, h) * 0.032;
+      const halo = ctx.createRadialGradient(moonX, moonY, mr * 0.4, moonX, moonY, mr * 6.5);
+      halo.addColorStop(0, rgba(curDetail, 0.22 * heroWeight));
+      halo.addColorStop(0.35, rgba(curCaustic, 0.09 * heroWeight));
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, mr * 6.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle perspective moonlight water reflections in lower half
+      ctx.save();
+      for (let i = 0; i < 9; i++) {
+        const z = (i + 1) / 10;
+        const wy = h * (0.56 + z * 0.4);
+        const span = w * (0.08 + z * 0.28);
+        const shimmer = 0.5 + 0.5 * Math.sin(t * 0.7 - i * 0.85);
+        const grad = ctx.createLinearGradient(moonX - span, wy, moonX + span, wy);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(0.5, rgba(curCaustic, (0.05 + 0.07 * shimmer) * heroWeight));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1 + z * 1.4;
         ctx.beginPath();
-        ctx.moveTo(px, py - 14);
-        ctx.lineTo(px, py);
+        ctx.moveTo(moonX - span, wy);
+        ctx.lineTo(moonX + span, wy);
         ctx.stroke();
-      } else {
-        ctx.fillStyle = rgba(p.phase < 0.22 ? BRASS : curCaustic, alpha);
+      }
+      ctx.restore();
+    } else if (scene === 'rain') {
+      // Out-of-focus wet window bokeh lights + angled backlit rain streaks
+      for (const b of bokehs) {
+        const bx = (b.x * w) + Math.sin(t * 0.08 + b.phase) * 24 + mx * 0.4;
+        const by = (b.y * h) + Math.cos(t * 0.06 + b.phase) * 18 + my * 0.3;
+        const br = b.r * Math.min(w, h);
+        const col = b.warm ? [248, 198, 132] : curCaustic;
+        const g = ctx.createRadialGradient(bx, by, br * 0.1, bx, by, br);
+        g.addColorStop(0, rgba(col, 0.11 * heroWeight));
+        g.addColorStop(0.75, rgba(col, 0.055 * heroWeight));
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(px, py, p.size, 0, Math.PI * 2);
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      ctx.strokeStyle = rgba(curDetail, 0.16 * heroWeight);
+      ctx.lineWidth = 0.9;
+      for (let i = 0; i < 24; i++) {
+        const spd = h * (0.24 + 0.2 * h1(i + 3));
+        const len = 34 + 54 * h1(i + 11);
+        const ry = ((t * spd + h1(i + 5) * h * 1.3) % (h * 1.3)) - h * 0.15;
+        const rx = h1(i) * w * 1.06 + ry * 0.08;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - len * 0.08, ry - len);
+        ctx.stroke();
+      }
+    } else if (scene === 'hearth') {
+      // Warm breathing ember bed + curling translucent smoke threads
+      const bed = ctx.createRadialGradient(w * 0.55, h * 0.96, 10, w * 0.55, h * 0.96, Math.max(w * 0.6, 420) * breathe);
+      bed.addColorStop(0, rgba(curMid, 0.36 * heroWeight));
+      bed.addColorStop(0.5, rgba(curCanopy, 0.18 * heroWeight));
+      bed.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = bed;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = rgba(curDetail, 0.09 * heroWeight);
+      ctx.lineWidth = 1.1;
+      for (let k = 0; k < 4; k++) {
+        const x0 = w * (0.56 + 0.08 * k);
+        ctx.beginPath();
+        for (let j = 0; j <= 24; j++) {
+          const f = j / 24;
+          const sy = h * (0.95 - f * 0.85);
+          const sx = x0 + Math.sin(f * 6.5 + t * 0.35 + k * 2) * (10 + 36 * f * f);
+          if (j === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // 4. Nocturne faint luminous harp strings emerging smoothly in the Science mid-section
+    if (midMix > 0.08) {
+      ctx.save();
+      const strAlpha = midMix * 0.16;
+      for (let k = 0; k < 9; k++) {
+        const u = (k + 1) / 10;
+        const xb = w * (0.08 + 0.84 * u);
+        const xt = w * 0.5 + (xb - w * 0.5) * 0.72;
+        const hum = Math.sin(t * 1.4 + k * 1.7) * 2.5 * midMix;
+        ctx.strokeStyle = rgba(k % 3 === 1 ? BRASS : curDetail, strAlpha * (0.55 + 0.45 * Math.sin(t * 0.8 + k)));
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(xt, 0);
+        ctx.quadraticCurveTo((xt + xb) / 2 + hum, h * 0.5, xb, h);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 5. Delicate drifting light motes across the whole viewport
+    for (const m of motes) {
+      const dir = scene === 'hearth' ? -0.024 : 0.005;
+      const py = (((m.y + t * dir * m.speed) % 1) + 1) % 1 * h;
+      const px = m.x * w + Math.sin(t * 0.35 + m.phase) * 14 + mx * 0.25;
+      const alpha = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(t * 0.85 + m.phase));
+      ctx.fillStyle = rgba(m.phase < 1.8 ? BRASS : curCaustic, alpha);
+      ctx.beginPath();
+      ctx.arc(px, py, m.size, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
   function loop(now) {
-    if (!visible || document.hidden || reducedQuery.matches) return;
-    if (now - last >= 32) {
-      draw(now / 1000, 0.06);
+    if (document.hidden || reducedQuery.matches) return;
+    if (now - last >= 30) {
+      draw(now / 1000, 0.055);
       last = now;
     }
     raf = requestAnimationFrame(loop);
@@ -141,17 +291,13 @@ export function mountHeroScene(canvas, getState, reducedQuery) {
 
   function refresh() {
     cancelAnimationFrame(raf);
-    draw(reducedQuery.matches ? 0 : performance.now() / 1000, 0.25);
-    if (visible && !document.hidden && !reducedQuery.matches) {
+    draw(reducedQuery.matches ? 0 : performance.now() / 1000, 0.22);
+    if (!document.hidden && !reducedQuery.matches) {
       raf = requestAnimationFrame(loop);
     }
   }
 
   new ResizeObserver(resize).observe(canvas);
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    refresh();
-  }).observe(canvas);
   document.addEventListener('visibilitychange', refresh);
   reducedQuery.addEventListener('change', refresh);
   resize();
@@ -165,11 +311,11 @@ export function mountOrbLens(canvas, getState, reducedQuery) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
 
-  const RADII = [0.185, 0.29, 0.395];
-  const SPIN = [0.46, -0.34, 0.22];
-  const STEPS = 110;
+  const RADII = [0.185, 0.295, 0.40];
+  const SPIN = [0.48, -0.36, 0.24];
+  const STEPS = 112;
 
-  let size = 260;
+  let size = 280;
   let phase = 0;
   let level = 0;
   let lastTime = performance.now();
@@ -178,7 +324,7 @@ export function mountOrbLens(canvas, getState, reducedQuery) {
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    size = canvas.clientWidth || 260;
+    size = canvas.clientWidth || 280;
     canvas.width = Math.max(1, Math.round(size * dpr));
     canvas.height = Math.max(1, Math.round(size * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -187,9 +333,9 @@ export function mountOrbLens(canvas, getState, reducedQuery) {
 
   function traceRing(k, pair, c) {
     const base = RADII[k] * size;
-    const swing = 0.015 + 0.056 * level;
+    const swing = 0.02 + 0.058 * level;
     const ph = phase * SPIN[k];
-    const breathe = 1 + 0.02 * Math.sin(phase * 0.5 - k * 0.7) * level;
+    const breathe = 1 + 0.022 * Math.sin(phase * 0.55 - k * 0.7) * (0.35 + 0.65 * level);
     const [n, m] = pair[k];
 
     ctx.beginPath();
@@ -206,20 +352,21 @@ export function mountOrbLens(canvas, getState, reducedQuery) {
 
   function render(dt) {
     const { scene, playing } = getState();
-    const pal = PALETTES[scene] || PALETTES.waves;
+    const pal = SCENES[scene] || SCENES.waves;
     const targetLevel = playing ? 1 : 0;
-    level += (targetLevel - level) * Math.min(1, dt * 3.2);
-    if (playing && !reducedQuery.matches) {
-      phase += dt * 0.95;
+    level += (targetLevel - level) * Math.min(1, dt * 3.0);
+    if (!reducedQuery.matches) {
+      // Gentle living drift even at rest, fuller motion when playing
+      phase += dt * (playing ? 1.05 : 0.22);
     }
 
     const c = size / 2;
     ctx.clearRect(0, 0, size, size);
 
-    // 1. Thick glass darkens toward its outer edge
+    // 1. Glass optical depth vignette
     const depth = ctx.createRadialGradient(c, c, 0, c, c, c);
     depth.addColorStop(0, 'rgba(0,0,0,0)');
-    depth.addColorStop(0.68, 'rgba(0,0,0,0.06)');
+    depth.addColorStop(0.66, 'rgba(0,0,0,0.08)');
     depth.addColorStop(0.9, 'rgba(0,0,0,0.34)');
     depth.addColorStop(1, 'rgba(0,0,0,0.56)');
     ctx.fillStyle = depth;
@@ -227,33 +374,33 @@ export function mountOrbLens(canvas, getState, reducedQuery) {
     ctx.arc(c, c, c, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. Scene colour pooling low on the lower-left inner wall + subtle brass heart
-    const poolAlpha = 0.42 + 0.58 * level;
-    const pool = ctx.createRadialGradient(size * 0.3, size * 0.76, 2, size * 0.3, size * 0.76, size * 0.38);
-    pool.addColorStop(0, rgba(pal.caustic, 0.24 * poolAlpha));
+    // 2. Scene colour pooling low on lower-left wall + warm brass heart glow
+    const poolAlpha = 0.55 + 0.45 * level;
+    const pool = ctx.createRadialGradient(size * 0.3, size * 0.76, 2, size * 0.3, size * 0.76, size * 0.42);
+    pool.addColorStop(0, rgba(pal.caustic, 0.3 * poolAlpha));
     pool.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = pool;
     ctx.beginPath();
     ctx.arc(c, c, c - 1, 0, Math.PI * 2);
     ctx.fill();
 
-    const heart = ctx.createRadialGradient(c, c, 0, c, c, size * 0.16);
-    heart.addColorStop(0, rgba(BRASS, 0.2 * poolAlpha));
+    const heart = ctx.createRadialGradient(c, c, 0, c, c, size * 0.2);
+    heart.addColorStop(0, rgba(BRASS, 0.24 * poolAlpha));
     heart.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = heart;
     ctx.beginPath();
-    ctx.arc(c, c, size * 0.16, 0, Math.PI * 2);
+    ctx.arc(c, c, size * 0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // 3. Three closed harmonograph rings (soft additive glow + crisp hairline)
+    // 3. Three double-pass glowing harmonograph rings
     const rings = [
-      { k: 2, rgb: pal.detail, lineAlpha: 0.46, glowAlpha: 0.32, width: 1.0, blur: 9 },
-      { k: 1, rgb: BRASS, lineAlpha: 0.94, glowAlpha: 0.56, width: 1.5, blur: 6 },
-      { k: 0, rgb: pal.detail, lineAlpha: 0.58, glowAlpha: 0.38, width: 1.0, blur: 5 },
+      { k: 2, rgb: pal.detail, lineAlpha: 0.52, glowAlpha: 0.36, width: 1.05, blur: 10 },
+      { k: 1, rgb: BRASS, lineAlpha: 0.96, glowAlpha: 0.62, width: 1.65, blur: 7 },
+      { k: 0, rgb: pal.detail, lineAlpha: 0.64, glowAlpha: 0.42, width: 1.05, blur: 6 },
     ];
 
-    const glowFactor = 0.22 + 0.46 * level;
-    const lineFactor = 0.38 + 0.62 * level;
+    const glowFactor = 0.34 + 0.54 * level;
+    const lineFactor = 0.52 + 0.48 * level;
 
     for (const r of rings) {
       ctx.save();
@@ -262,7 +409,7 @@ export function mountOrbLens(canvas, getState, reducedQuery) {
       ctx.shadowColor = rgba(r.rgb, r.glowAlpha * glowFactor);
       ctx.shadowBlur = r.blur;
       ctx.strokeStyle = rgba(r.rgb, r.glowAlpha * glowFactor);
-      ctx.lineWidth = r.width * 2.6;
+      ctx.lineWidth = r.width * 2.8;
       ctx.stroke();
       ctx.restore();
 
@@ -274,40 +421,37 @@ export function mountOrbLens(canvas, getState, reducedQuery) {
       ctx.restore();
     }
 
-    // 4. Specular glass rim: faint full hairline + bright key arc at 1:30 + scene bounce at 7:30
-    ctx.strokeStyle = rgba(pal.detail, 0.11);
+    // 4. Specular rim: full faint edge + crisp key arc at 1:30 + scene bounce at 7:30
+    ctx.strokeStyle = rgba(pal.detail, 0.14);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(c, c, c - 0.8, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Key light arc (top-right, ~ -110 deg to +12 deg)
     const keyGrad = ctx.createLinearGradient(size * 0.42, 0, size, size * 0.58);
     keyGrad.addColorStop(0, rgba(pal.detail, 0));
-    keyGrad.addColorStop(0.5, rgba(pal.detail, 0.72));
+    keyGrad.addColorStop(0.5, rgba(pal.detail, 0.85));
     keyGrad.addColorStop(1, rgba(pal.detail, 0));
     ctx.save();
     ctx.strokeStyle = keyGrad;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.8;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(c, c, c - 1, -Math.PI * 0.62, Math.PI * 0.06);
+    ctx.arc(c, c, c - 1, -Math.PI * 0.62, Math.PI * 0.08);
     ctx.stroke();
 
-    // Inner specular reflection
-    ctx.strokeStyle = rgba(pal.detail, 0.14);
+    ctx.strokeStyle = rgba(pal.detail, 0.18);
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(c, c, c - size * 0.036, -Math.PI * 0.52, -Math.PI * 0.12);
     ctx.stroke();
 
-    // Opposite scene bounce arc (lower-left)
     const bounceGrad = ctx.createLinearGradient(0, size * 0.55, size * 0.55, size);
     bounceGrad.addColorStop(0, rgba(pal.caustic, 0));
-    bounceGrad.addColorStop(0.5, rgba(pal.caustic, 0.48 * poolAlpha));
+    bounceGrad.addColorStop(0.5, rgba(pal.caustic, 0.55 * poolAlpha));
     bounceGrad.addColorStop(1, rgba(pal.caustic, 0));
     ctx.strokeStyle = bounceGrad;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.arc(c, c, c - 1.2, Math.PI * 0.52, Math.PI * 0.98);
     ctx.stroke();
@@ -315,17 +459,11 @@ export function mountOrbLens(canvas, getState, reducedQuery) {
   }
 
   function loop(now) {
-    if (!visible || document.hidden) return;
+    if (!visible || document.hidden || reducedQuery.matches) return;
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     render(dt);
-    const { playing } = getState();
-    const settling = Math.abs((playing ? 1 : 0) - level) > 0.004;
-    if (!reducedQuery.matches && (playing || settling)) {
-      raf = requestAnimationFrame(loop);
-    } else {
-      raf = 0;
-    }
+    raf = requestAnimationFrame(loop);
   }
 
   function refresh() {
@@ -349,7 +487,7 @@ export function mountOrbLens(canvas, getState, reducedQuery) {
   return refresh;
 }
 
-/* ----------------------------------------------------------- 3. Sound Ribbon (RibbonCanvas) */
+/* ----------------------------------------------------------- 3. Sound Ribbon */
 
 export function mountSoundRibbon(canvas, getState, reducedQuery) {
   const ctx = canvas.getContext('2d');
@@ -375,28 +513,27 @@ export function mountSoundRibbon(canvas, getState, reducedQuery) {
 
   function draw(dt) {
     const { scene, playing } = getState();
-    const pal = PALETTES[scene] || PALETTES.waves;
+    const pal = SCENES[scene] || SCENES.waves;
     const target = playing ? 1 : 0;
-    level += (target - level) * Math.min(1, dt * 2.4);
+    level += (target - level) * Math.min(1, dt * 2.5);
     if (!reducedQuery.matches) {
-      phase += dt * (playing ? 1.15 : 0.24);
+      phase += dt * (playing ? 1.2 : 0.34);
     }
 
     ctx.clearRect(0, 0, w, h);
     const mid = h / 2;
-    const pad = 16;
-    const band = Math.max(10, h - pad * 2);
+    const band = Math.max(14, h - 22);
 
     const strands = [
-      { k: 0, rgb: pal.caustic, width: 0.8, alpha: 0.34 },
-      { k: 1, rgb: pal.caustic, width: 1.0, alpha: 0.52 },
-      { k: 2, rgb: BRASS, width: 1.5, alpha: 0.92 },
-      { k: 3, rgb: pal.caustic, width: 1.0, alpha: 0.52 },
-      { k: 4, rgb: pal.caustic, width: 0.8, alpha: 0.34 },
+      { k: 0, rgb: pal.caustic, width: 0.85, alpha: 0.36 },
+      { k: 1, rgb: pal.caustic, width: 1.05, alpha: 0.56 },
+      { k: 2, rgb: BRASS, width: 1.6, alpha: 0.96 },
+      { k: 3, rgb: pal.caustic, width: 1.05, alpha: 0.56 },
+      { k: 4, rgb: pal.caustic, width: 0.85, alpha: 0.36 },
     ];
 
     const step = 8;
-    const lineMult = 0.46 + 0.54 * level;
+    const lineMult = 0.52 + 0.48 * level;
 
     for (const s of strands) {
       const grad = ctx.createLinearGradient(0, 0, w, 0);
@@ -407,8 +544,8 @@ export function mountSoundRibbon(canvas, getState, reducedQuery) {
       grad.addColorStop(0.82, rgba(s.rgb, a * 0.65));
       grad.addColorStop(1, rgba(s.rgb, 0));
 
-      const spread = (s.k - 2) * (1.8 + 2.2 * level);
-      const amp = band * (0.09 + 0.17 * level);
+      const spread = (s.k - 2) * (2.1 + 2.2 * level);
+      const amp = band * (0.11 + 0.17 * level);
 
       ctx.beginPath();
       for (let x = 0; x <= w + step; x += step) {
@@ -458,14 +595,14 @@ export function mountSoundRibbon(canvas, getState, reducedQuery) {
   return refresh;
 }
 
-/* ----------------------------------------------------------- 4. Oscilloscope (Science Pillar 2) */
+/* ----------------------------------------------------------- 4. Oscilloscope */
 
 export function mountOscilloscope(canvas, getBandSpec, reducedQuery) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
 
-  let w = 280;
-  let h = 68;
+  let w = 260;
+  let h = 70;
   let offset = 0;
   let last = performance.now();
   let raf = 0;
@@ -473,8 +610,8 @@ export function mountOscilloscope(canvas, getBandSpec, reducedQuery) {
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    w = canvas.clientWidth || 280;
-    h = canvas.clientHeight || 68;
+    w = canvas.clientWidth || 260;
+    h = canvas.clientHeight || 70;
     canvas.width = Math.max(1, Math.round(w * dpr));
     canvas.height = Math.max(1, Math.round(h * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -501,20 +638,19 @@ export function mountOscilloscope(canvas, getBandSpec, reducedQuery) {
   function draw(dt) {
     const spec = getBandSpec();
     if (!reducedQuery.matches) {
-      offset += dt * (Math.PI * 2) / spec.seconds;
+      offset += (dt * Math.PI * 2) / spec.seconds;
     }
     ctx.clearRect(0, 0, w, h);
 
-    // Axis hairline
-    ctx.strokeStyle = 'rgba(220, 226, 235, 0.08)';
+    ctx.strokeStyle = 'rgba(230, 236, 248, 0.09)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h / 2);
     ctx.lineTo(w, h / 2);
     ctx.stroke();
 
-    drawWave(spec.ghost, spec.amplitude * 0.45, Math.PI / 3, 'rgba(162, 170, 182, 0.22)', 1.2);
-    drawWave(spec.cycles, spec.amplitude, 0, '#C2A15F', 2.1);
+    drawWave(spec.ghost, spec.amplitude * 0.45, Math.PI / 3, 'rgba(178, 187, 201, 0.25)', 1.2);
+    drawWave(spec.cycles, spec.amplitude, 0, '#CFAF6E', 2.2);
   }
 
   function loop(now) {
@@ -546,11 +682,20 @@ export function mountOscilloscope(canvas, getBandSpec, reducedQuery) {
   return refresh;
 }
 
-/* ----------------------------------------------------------- 5. Dynamic Island Breath Field */
+/* ----------------------------------------------------------- 5. Dynamic Island Breath Field (with lens rays & particle attraction) */
 
 export function mountBreathField(canvas, getState, onTileLift, reducedQuery) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
+
+  const motes = Array.from({ length: 28 }, (_, i) => ({
+    bx: h1(i + 11),
+    by: 0.2 + 0.72 * h1(i + 29),
+    x: h1(i + 11),
+    y: 0.2 + 0.72 * h1(i + 29),
+    size: 0.9 + h1(i + 47) * 1.4,
+    phase: h1(i + 61) * Math.PI * 2,
+  }));
 
   let w = 0;
   let h = 0;
@@ -569,82 +714,107 @@ export function mountBreathField(canvas, getState, onTileLift, reducedQuery) {
 
   function draw(now) {
     const st = getState();
-    const pal = PALETTES[st.scene] || PALETTES.waves;
+    const pal = SCENES[st.scene] || SCENES.waves;
     const ox = w / 2;
-    const oy = 58;
+    const oy = 56;
 
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle ambient twilight canopy at top + occasional beckon pulse rising into the island
-    const idlePulse = reducedQuery.matches ? 0.5 : 0.5 + 0.5 * Math.sin(now * 0.0014);
-    const canopy = ctx.createRadialGradient(ox, oy, 10, ox, oy, Math.max(w * 0.72, 240));
-    canopy.addColorStop(0, rgba(pal.mid, 0.26 + 0.09 * idlePulse));
-    canopy.addColorStop(0.55, rgba(pal.canopy, 0.11));
+    // 1. Atmospheric canopy + occasional upward beckon pulse
+    const idlePulse = reducedQuery.matches ? 0.5 : 0.5 + 0.5 * Math.sin(now * 0.0016);
+    const canopy = ctx.createRadialGradient(ox, oy, 8, ox, oy, Math.max(w * 0.75, 260));
+    canopy.addColorStop(0, rgba(pal.mid, 0.34 + 0.1 * idlePulse));
+    canopy.addColorStop(0.52, rgba(pal.canopy, 0.14));
     canopy.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = canopy;
     ctx.fillRect(0, 0, w, h);
 
     if (st.stage === 'idle' && st.waveStart === 0 && !reducedQuery.matches) {
-      const cycle = (now % 6400) / 6400;
-      if (cycle < 0.42) {
-        const p = cycle / 0.42;
-        const by = lerp(h * 0.86, oy + 6, 1 - Math.pow(1 - p, 2));
-        const ba = Math.sin(Math.PI * p) * 0.2;
-        const beckon = ctx.createRadialGradient(ox, by, 4, ox, by, 92);
+      const cycle = (now % 5800) / 5800;
+      if (cycle < 0.44) {
+        const p = cycle / 0.44;
+        const by = lerp(h * 0.88, oy + 4, 1 - Math.pow(1 - p, 2));
+        const ba = Math.sin(Math.PI * p) * 0.26;
+        const beckon = ctx.createRadialGradient(ox, by, 4, ox, by, 96);
         beckon.addColorStop(0, rgba(BRASS, ba));
-        beckon.addColorStop(0.6, rgba(pal.caustic, ba * 0.5));
+        beckon.addColorStop(0.55, rgba(pal.caustic, ba * 0.55));
         beckon.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = beckon;
         ctx.fillRect(0, 0, w, h);
       }
     }
 
-    // Gathering light beneath the island during pull & hold
-    const charge = st.charge;
-    if (charge > 0.005) {
+    // 2. Motes physically drawn toward the Dynamic Island while breathing in!
+    const pullForce = st.charge;
+    for (const m of motes) {
+      const targetX = pullForce > 0.02 ? lerp(m.bx, 0.5, pullForce * 0.58) : m.bx;
+      const targetY = pullForce > 0.02 ? lerp(m.by, 0.16, pullForce * 0.62) : m.by;
+      m.x += (targetX - m.x) * 0.06;
+      m.y += (targetY - m.y) * 0.06;
+      const px = m.x * w + Math.sin(now * 0.001 + m.phase) * (5 * (1 - pullForce * 0.6));
+      const py = m.y * h + Math.cos(now * 0.0008 + m.phase) * 4;
+      const alpha = (0.18 + 0.35 * pullForce) * (0.65 + 0.35 * Math.sin(now * 0.002 + m.phase));
+      ctx.fillStyle = rgba(pullForce > 0.4 ? BRASS : pal.caustic, alpha);
+      ctx.beginPath();
+      ctx.arc(px, py, m.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Gathering breath light + anamorphic horizontal lens streak + soft rays (from fieldShader.ts breathLight!)
+    if (st.charge > 0.005) {
+      const ch = st.charge;
       const beat = st.beat || 0;
-      const rad = 46 + charge * 135 + beat * 24;
-      const gather = ctx.createRadialGradient(ox, oy + 10, 4, ox, oy + 10, rad);
-      gather.addColorStop(0, rgba([255, 246, 224], Math.min(0.88, 0.34 + charge * 0.52 + beat * 0.18)));
-      gather.addColorStop(0.32, rgba(BRASS, 0.34 * charge + 0.12 * beat));
-      gather.addColorStop(0.68, rgba(pal.caustic, 0.18 * charge));
+      const rad = 52 + ch * 140 + beat * 26;
+      const gather = ctx.createRadialGradient(ox, oy + 4, 2, ox, oy + 4, rad);
+      gather.addColorStop(0, rgba([255, 250, 236], Math.min(0.95, 0.42 + ch * 0.52 + beat * 0.2)));
+      gather.addColorStop(0.28, rgba(BRASS, 0.44 * ch + 0.16 * beat));
+      gather.addColorStop(0.64, rgba(pal.caustic, 0.22 * ch));
       gather.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = gather;
       ctx.fillRect(0, 0, w, h);
+
+      // Thin horizontal anamorphic lens streak once charge builds
+      if (ch > 0.25) {
+        const shine = (ch - 0.25) / 0.75;
+        const streakW = 70 + 170 * shine + beat * 35;
+        const streak = ctx.createLinearGradient(ox - streakW, oy + 4, ox + streakW, oy + 4);
+        streak.addColorStop(0, 'rgba(255,248,230,0)');
+        streak.addColorStop(0.5, rgba([255, 248, 232], (0.38 + 0.22 * beat) * shine));
+        streak.addColorStop(1, 'rgba(255,248,230,0)');
+        ctx.fillStyle = streak;
+        ctx.fillRect(ox - streakW, oy + 2.5, streakW * 2, 3);
+      }
     }
 
-    // Expanding exhale light wave + echo ring
+    // 4. Two-crest expanding exhale ring wave
     if (st.waveStart > 0) {
-      const dur = reducedQuery.matches ? 600 : 2400;
+      const dur = reducedQuery.matches ? 600 : 2300;
       const u = (now - st.waveStart) / dur;
       if (u >= 0 && u < 1) {
         const easeU = 1 - Math.pow(1 - u, 2.2);
-        const maxR = Math.hypot(w * 0.62, h);
+        const maxR = Math.hypot(w * 0.64, h);
         const radius = easeU * maxR;
-        const fade = Math.sin(Math.PI * Math.min(1, u * 1.15)) * (1 - u * 0.45) * st.waveStrength;
+        const fade = Math.sin(Math.PI * Math.min(1, u * 1.15)) * (1 - u * 0.42) * st.waveStrength;
 
-        // Soft glowing band
-        const band = ctx.createRadialGradient(ox, oy, Math.max(0, radius - 46), ox, oy, radius + 34);
+        const band = ctx.createRadialGradient(ox, oy, Math.max(0, radius - 52), ox, oy, radius + 38);
         band.addColorStop(0, 'rgba(0,0,0,0)');
-        band.addColorStop(0.55, rgba(pal.caustic, 0.32 * fade));
-        band.addColorStop(0.75, rgba(BRASS, 0.42 * fade));
+        band.addColorStop(0.52, rgba(pal.caustic, 0.36 * fade));
+        band.addColorStop(0.75, rgba(BRASS, 0.48 * fade));
         band.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = band;
         ctx.fillRect(0, 0, w, h);
 
-        // Crisp luminous wave crest
-        ctx.strokeStyle = rgba([255, 243, 214], 0.65 * fade);
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = rgba([255, 246, 224], 0.72 * fade);
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.arc(ox, oy, radius, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Trailing echo wave
         if (radius > 44) {
-          ctx.strokeStyle = rgba(pal.caustic, 0.28 * fade);
+          ctx.strokeStyle = rgba(pal.caustic, 0.32 * fade);
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.arc(ox, oy, radius - 38, 0, Math.PI * 2);
+          ctx.arc(ox, oy, radius - 40, 0, Math.PI * 2);
           ctx.stroke();
         }
 
