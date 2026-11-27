@@ -6,10 +6,9 @@ let active;
 let tapIndex = 0;
 const decodedBuffers = new Map();
 
-// Soft chord voicings matching src/core/sound/harmonics.ts (D Dorian, C Maj9, F Lydian)
+// Soft harmonic chords in D Dorian (Nocturne/Rain calm midnight voicing)
 const PAD_CHORDS = {
   rain: [146.83, 220.0, 261.63, 329.63],
-  waves: [130.81, 196.0, 246.94, 293.66],
   hearth: [174.61, 220.0, 261.63, 329.63],
 };
 
@@ -18,7 +17,7 @@ export async function unlockAudio() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     ctx = new AudioCtx();
     master = ctx.createGain();
-    master.gain.value = 0.7;
+    master.gain.value = 0.65;
     master.connect(ctx.destination);
   }
   if (ctx.state !== 'running') {
@@ -54,13 +53,18 @@ export function setDescent(progress) {
   const endHz = firstHalf ? 5.0 : 2.4;
   const frac = smoothstep(firstHalf ? p * 2 : p * 2 - 1);
   const modHz = startHz + (endHz - startHz) * frac;
-  const cutoff = 3600 - 2850 * smoothstep(p);
-  const depthVal = (0.14 + 0.14 * smoothstep(p)) * 0.55;
+  const cutoff = 3200 - 2450 * smoothstep(p);
+  const depthVal = (0.12 + 0.14 * smoothstep(p)) * 0.5;
 
-  active.pulse.frequency.setTargetAtTime(modHz, now, 0.12);
-  active.filter.frequency.setTargetAtTime(cutoff, now, 0.12);
-  active.depth.gain.setTargetAtTime(depthVal, now, 0.12);
-  active.padFilter.frequency.setTargetAtTime(640 - 300 * smoothstep(p), now, 0.14);
+  active.pulse.frequency.setTargetAtTime(modHz, now, 0.15);
+  active.filter.frequency.setTargetAtTime(cutoff, now, 0.15);
+  active.depth.gain.setTargetAtTime(depthVal, now, 0.15);
+  active.padFilter.frequency.setTargetAtTime(580 - 260 * smoothstep(p), now, 0.16);
+}
+
+export function setAmbientLevel(level, tau = 0.35) {
+  if (!active || !ctx) return;
+  active.fade.gain.setTargetAtTime(Math.max(0.0001, level), ctx.currentTime, tau);
 }
 
 export function stopTexture() {
@@ -68,21 +72,19 @@ export function stopTexture() {
   const prev = active;
   active = undefined;
   const now = ctx.currentTime;
-  prev.fade.gain.setTargetAtTime(0, now, 0.08);
-  const stopAt = now + 0.42;
+  prev.fade.gain.setTargetAtTime(0, now, 0.1);
+  const stopAt = now + 0.48;
   try {
     prev.source.stop(stopAt);
     prev.pulse.stop(stopAt);
     prev.breathLfo.stop(stopAt);
     for (const osc of prev.padOscs) osc.stop(stopAt);
-  } catch {
-    // Already stopped
-  }
+  } catch {}
 }
 
-export async function playTexture(name, isCurrent, getDescent) {
+export async function playAmbient(targetLevel = 0.34, fadeTau = 0.9, isCurrent = () => true, getDescent = () => null) {
   await unlockAudio();
-  const buffer = await loadTexture(name);
+  const buffer = await loadTexture('rain');
   if (!isCurrent()) return;
   stopTexture();
 
@@ -93,26 +95,25 @@ export async function playTexture(name, isCurrent, getDescent) {
 
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.value = 5800;
+  filter.frequency.value = 2600;
 
   const modulation = ctx.createGain();
   modulation.gain.value = 1;
 
   const pulse = ctx.createOscillator();
   pulse.type = 'sine';
-  pulse.frequency.value = 5.2;
+  pulse.frequency.value = 5.0;
 
   const depth = ctx.createGain();
   depth.gain.value = 0.04;
   pulse.connect(depth).connect(modulation.gain);
 
-  // Subtle warm Soft Chords harmonic pad with 0.1 Hz breath swell
   const padFilter = ctx.createBiquadFilter();
   padFilter.type = 'lowpass';
-  padFilter.frequency.value = 580;
+  padFilter.frequency.value = 520;
 
   const padGain = ctx.createGain();
-  padGain.gain.value = 0.055;
+  padGain.gain.value = 0.06;
 
   const breathLfo = ctx.createOscillator();
   breathLfo.type = 'sine';
@@ -121,18 +122,18 @@ export async function playTexture(name, isCurrent, getDescent) {
   breathDepth.gain.value = 0.018;
   breathLfo.connect(breathDepth).connect(padGain.gain);
 
-  const padOscs = (PAD_CHORDS[name] || PAD_CHORDS.waves).map((freq, idx) => {
+  const padOscs = PAD_CHORDS.rain.map((freq, idx) => {
     const osc = ctx.createOscillator();
     osc.type = idx === 0 ? 'sine' : 'triangle';
     osc.frequency.value = freq;
     const voiceGain = ctx.createGain();
-    voiceGain.gain.value = idx === 0 ? 0.34 : 0.16;
+    voiceGain.gain.value = idx === 0 ? 0.36 : 0.16;
     osc.connect(voiceGain).connect(padFilter);
     return osc;
   });
 
   const fade = ctx.createGain();
-  fade.gain.value = 0.0001;
+  fade.gain.setValueAtTime(0.0001, now);
 
   source.connect(filter).connect(modulation).connect(fade);
   padFilter.connect(padGain).connect(fade);
@@ -143,7 +144,7 @@ export async function playTexture(name, isCurrent, getDescent) {
   const d = getDescent?.();
   if (typeof d === 'number') setDescent(d);
 
-  fade.gain.setTargetAtTime(0.76, now, 0.24);
+  fade.gain.setTargetAtTime(targetLevel, now, fadeTau);
   source.start(now);
   pulse.start(now);
   breathLfo.start(now);
@@ -156,9 +157,9 @@ export async function playTexture(name, isCurrent, getDescent) {
   };
 }
 
-export async function playCue(sceneName, cueName) {
+export async function playCue(cueName) {
   await unlockAudio();
-  const bank = cues[sceneName] || cues.waves;
+  const bank = cues.rain;
   const variations = bank[cueName];
   if (!variations || !variations.length) return;
   const notes = variations[cueName === 'tap' ? tapIndex++ % variations.length : 0];
@@ -175,7 +176,7 @@ export async function playCue(sceneName, cueName) {
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, start);
-    env.gain.linearRampToValueAtTime(level * 1.1, start + attack);
+    env.gain.linearRampToValueAtTime(level * 1.05, start + attack);
     env.gain.exponentialRampToValueAtTime(0.0001, end);
 
     filter.connect(env);

@@ -1,17 +1,17 @@
-/* Inverna — Watchmaker Ink & Brass for Privacy, Support, and 404 pages */
+/* Inverna — Blackish-Purple Obsidian & Liquid Glass for Privacy, Support, and 404 pages */
 :root {
   color-scheme: dark;
-  --c-bg: #000000;
-  --c-surface: rgba(14, 16, 22, 0.62);
-  --c-line: rgba(220, 226, 235, 0.09);
-  --c-line-strong: rgba(220, 226, 235, 0.16);
-  --c-ink: #E2E6EC;
-  --c-ink-2: #A2AAB6;
-  --c-ink-3: #757D8B;
-  --c-accent: #C2A15F;
-  --c-accent-soft: #E0C792;
-  --c-accent-wash: rgba(194, 161, 95, 0.12);
-  --c-accent-edge: rgba(255, 236, 200, 0.24);
+  --c-bg: #05040B;
+  --c-surface: rgba(16, 13, 30, 0.58);
+  --c-line: rgba(226, 218, 255, 0.10);
+  --c-line-strong: rgba(226, 218, 255, 0.18);
+  --c-ink: #EEEBF8;
+  --c-ink-2: #B3AEC9;
+  --c-ink-3: #7E7896;
+  --c-accent: #CFAF6E;
+  --c-accent-soft: #ECD6A4;
+  --c-accent-wash: rgba(142, 124, 255, 0.13);
+  --c-accent-edge: rgba(196, 184, 255, 0.30);
 }
 
 *, *::before, *::after {
@@ -27,7 +27,7 @@ body {
   margin: 0;
   min-height: 100svh;
   background:
-    radial-gradient(56rem 24rem at 50% -8rem, rgba(194, 161, 95, 0.08), transparent 70%),
+    radial-gradient(56rem 28rem at 50% -10rem, rgba(94, 68, 178, 0.22), transparent 72%),
     var(--c-bg);
   color: var(--c-ink-2);
   font: 16.5px/1.65 -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
@@ -111,9 +111,9 @@ p:last-child {
   border-radius: 22px;
   padding: 22px 24px;
   margin: 0 0 14px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  -webkit-backdrop-filter: blur(20px) saturate(135%);
-  backdrop-filter: blur(20px) saturate(135%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
 }
 
 .card.warm {
@@ -122,7 +122,7 @@ p:last-child {
 }
 
 a {
-  color: var(--c-accent-soft);
+  color: #C4B8FF;
   text-underline-offset: 3px;
 }
 
@@ -161,7 +161,7 @@ nav a {
 
 nav a:hover {
   border-color: var(--c-accent-edge);
-  color: var(--c-accent-soft);
+  color: #C4B8FF;
 }
 
 footer {
