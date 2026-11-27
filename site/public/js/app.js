@@ -23,6 +23,7 @@ for (const link of document.querySelectorAll('a[href^="#"]')) {
 
 const state = {
   entered: false,
+  withWave: false,
   audio: 'paused', // 'paused' | 'loading' | 'playing'
   descent: null,
   reqId: 0,
@@ -31,16 +32,33 @@ const state = {
   holdProgress: 0,
 };
 
-/* ----------------------------------------------------------- Living Sky, Orb & Ribbon */
+/* ----------------------------------------------------------- Living WebGL Sky, Orb & Ribbon */
+
+const orbAnchorEl = document.getElementById('orb-anchor');
+const holdOrbEl = document.getElementById('hold-orb');
+
+function getLiveOrbCenter() {
+  const el = state.entered ? orbAnchorEl : holdOrbEl;
+  if (!el) return { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 };
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
+}
 
 const getSkyState = () => ({
   entered: state.entered,
+  withWave: state.withWave,
   playing: state.audio === 'playing',
   scrollFrac: state.scrollFrac,
   holdProgress: state.holdProgress,
+  orbCenter: getLiveOrbCenter(),
 });
 
-const refreshSky = mountLivingSky(document.getElementById('sky-canvas'), getSkyState, reducedQuery);
+const refreshSky = mountLivingSky(
+  document.getElementById('sky-canvas'),
+  document.getElementById('fx-canvas'),
+  getSkyState,
+  reducedQuery,
+);
 const refreshHoldOrb = mountOrbLens(
   document.getElementById('hold-orb-canvas'),
   () => ({ playing: state.holdProgress > 0.05 || state.audio === 'playing' }),
@@ -194,6 +212,7 @@ function renderHoldVisual() {
 function finishEntry(withMorph) {
   if (state.entered) return;
   state.entered = true;
+  state.withWave = Boolean(withMorph);
   cancelAnimationFrame(holdRaf);
   state.holdProgress = 0;
   window.scrollTo(0, 0);
@@ -541,14 +560,14 @@ function resetDim() {
 document.getElementById('dim-reset').addEventListener('click', resetDim);
 resetDim();
 
-/* --- GAME 3: HUE (4x4 Nocturnal Twilight-to-Brass Gradient Swapper) --- */
+/* --- GAME 3: HUE (4x4 Watchmaker Ink & Brass Gradient — exact tokens.ts tones) --- */
 const hueBoard = document.getElementById('hue-board');
 const hueStatus = document.getElementById('hue-status');
 const HUE_CORNERS = {
-  tl: [50, 38, 96],    // Deep twilight indigo
-  tr: [108, 72, 134],  // Dusty dusk plum
-  bl: [92, 74, 90],    // Smoky mauve slate
-  br: [208, 174, 110], // Antique brass
+  tl: [44, 65, 92],    // Deep Navy Slate (#446582 darkened for OLED)
+  tr: [90, 82, 126],   // Smoky Indigo (#67608C)
+  bl: [122, 66, 74],   // Oxblood (#9A4C53)
+  br: [194, 161, 95],  // Antique Brass (#C2A15F)
 };
 const HUE_LOCKED = new Set([0, 3, 12, 15]);
 const HUE_COLORS = Array.from({ length: 16 }, (_, i) => {

@@ -1,17 +1,17 @@
-/* Inverna — Blackish-Purple Obsidian & Liquid Glass for Privacy, Support, and 404 pages */
+/* Inverna — Watchmaker Ink & Brass for Privacy, Support, and 404 pages */
 :root {
   color-scheme: dark;
-  --c-bg: #05040B;
-  --c-surface: rgba(16, 13, 30, 0.58);
-  --c-line: rgba(226, 218, 255, 0.10);
-  --c-line-strong: rgba(226, 218, 255, 0.18);
-  --c-ink: #EEEBF8;
-  --c-ink-2: #B3AEC9;
-  --c-ink-3: #7E7896;
-  --c-accent: #CFAF6E;
-  --c-accent-soft: #ECD6A4;
-  --c-accent-wash: rgba(142, 124, 255, 0.13);
-  --c-accent-edge: rgba(196, 184, 255, 0.30);
+  --c-bg: #000000;
+  --c-surface: rgba(14, 15, 19, 0.72);
+  --c-line: rgba(220, 226, 235, 0.09);
+  --c-line-strong: rgba(220, 226, 235, 0.17);
+  --c-ink: #E6E9EF;
+  --c-ink-2: #A8B0BC;
+  --c-ink-3: #7A8292;
+  --c-accent: #C2A15F;
+  --c-accent-soft: #DFC690;
+  --c-accent-wash: rgba(194, 161, 95, 0.12);
+  --c-accent-edge: rgba(223, 198, 144, 0.30);
 }
 
 *, *::before, *::after {
@@ -27,7 +27,7 @@ body {
   margin: 0;
   min-height: 100svh;
   background:
-    radial-gradient(56rem 28rem at 50% -10rem, rgba(94, 68, 178, 0.22), transparent 72%),
+    radial-gradient(56rem 26rem at 50% -10rem, rgba(48, 35, 107, 0.28), transparent 72%),
     var(--c-bg);
   color: var(--c-ink-2);
   font: 16.5px/1.65 -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
@@ -122,7 +122,7 @@ p:last-child {
 }
 
 a {
-  color: #C4B8FF;
+  color: var(--c-accent-soft);
   text-underline-offset: 3px;
 }
 
@@ -161,7 +161,7 @@ nav a {
 
 nav a:hover {
   border-color: var(--c-accent-edge);
-  color: #C4B8FF;
+  color: var(--c-accent-soft);
 }
 
 footer {
