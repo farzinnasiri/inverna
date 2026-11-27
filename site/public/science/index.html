@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>The Science · Inverna</title>
+  <meta name="description" content="How Inverna coordinates working memory, neuroacoustics, and circadian OLED optics across the hour before bed, with peer-reviewed literature references.">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/science/science.css?v=1">
+  <script type="module" src="/science/science.js?v=1"></script>
+</head>
+<body>
+  <main class="sci-page">
+    <header class="sci-header">
+      <a class="sci-back" href="/">
+        <span aria-hidden="true">←</span>
+        <img src="/mark.svg" width="22" height="22" alt="">
+        <span>Inverna</span>
+      </a>
+      <nav class="sci-nav" aria-label="Secondary">
+        <a href="/privacy/">Privacy</a>
+        <a href="/support/">Support</a>
+      </nav>
+    </header>
+
+    <section class="sci-hero">
+      <p class="sci-kicker">The science behind Inverna</p>
+      <h1>How Inverna works.</h1>
+      <p class="sci-lead">An active mind rarely settles in plain silence. Inverna coordinates three systems across the hour before bed: cognitive load, neuroacoustics, and circadian light.</p>
+
+      <!-- Descent Curve (from ScienceSheet.tsx) -->
+      <div class="sci-card descent-card" id="descent-card">
+        <div class="curve-head">
+          <span>Alert</span>
+          <span class="is-brass">Ready for rest</span>
+        </div>
+        <svg class="descent-svg" viewBox="0 0 640 78" role="img" aria-label="Wave slowing from Beta through Alpha and Theta to Delta">
+          <defs>
+            <linearGradient id="sci-descent-grad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#8A93A2" stop-opacity="0.72"/>
+              <stop offset="48%" stop-color="#C2A15F" stop-opacity="1"/>
+              <stop offset="100%" stop-color="#E6E9EF" stop-opacity="0.62"/>
+            </linearGradient>
+          </defs>
+          <line class="axis-dash" x1="12" y1="40" x2="628" y2="40" stroke-dasharray="3 6"/>
+          <line class="axis-tick" x1="166" y1="12" x2="166" y2="66"/>
+          <line class="axis-tick" x1="320" y1="12" x2="320" y2="66"/>
+          <line class="axis-tick" x1="474" y1="12" x2="474" y2="66"/>
+          <path class="descent-wave" pathLength="1" d="M 12 38 C 24 12, 34 66, 46 38 C 58 14, 70 64, 84 38 C 100 18, 118 60, 138 38 C 162 22, 188 56, 220 38 C 258 26, 298 52, 348 40 C 406 30, 468 48, 536 41 C 578 37, 606 40, 628 40"/>
+        </svg>
+        <div class="curve-quads" aria-hidden="true">
+          <span>Beta</span>
+          <span>Alpha</span>
+          <span>Theta</span>
+          <span class="is-brass">Delta</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- PILLAR 1: COGNITIVE PSYCHOLOGY -->
+    <article class="sci-card pillar-card" id="attention">
+      <div class="pillar-head">
+        <span class="pillar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/></svg>
+        </span>
+        <div>
+          <p class="pillar-kicker">Pillar 1 · Cognitive psychology</p>
+          <h2>Working memory over empty silence</h2>
+        </div>
+      </div>
+
+      <!-- Interactive MindTangle Visualizer -->
+      <div class="visual-well">
+        <div class="well-top">
+          <label for="mind-slider">Mental noise vs. visuospatial focus</label>
+          <output id="mind-readout" for="mind-slider">Busy mind</output>
+        </div>
+        <div class="tangle-box">
+          <canvas id="sci-tangle" width="620" height="140" aria-hidden="true"></canvas>
+        </div>
+        <input class="sci-slider" id="mind-slider" type="range" min="0" max="100" value="78">
+        <div class="well-scale">
+          <span>Quiet play</span>
+          <span>Racing thoughts</span>
+        </div>
+      </div>
+
+      <!-- Animated comparison track from ScienceSheet.tsx -->
+      <div class="visual-well compare-well" aria-hidden="true">
+        <div class="compare-row">
+          <div class="compare-head"><span>Empty silence</span><span>Rumination loop</span></div>
+          <div class="compare-track"><span class="track-line"></span><span class="dot-jitter dot-a"></span><span class="dot-jitter dot-b"></span></div>
+        </div>
+        <div class="compare-div"></div>
+        <div class="compare-row">
+          <div class="compare-head"><span class="is-bright">Quiet play</span><span class="is-brass">Visuospatial groove</span></div>
+          <div class="compare-track"><span class="track-line is-brass-line"></span><span class="dot-glide"></span></div>
+        </div>
+      </div>
+
+      <dl class="mech-list">
+        <div>
+          <dt>Mechanism</dt>
+          <dd>Studies suggest verbal overthinking and visuospatial tasks compete for limited working memory bandwidth. Gentle spatial puzzles occupy the visuospatial sketchpad, leaving less room for anxious thought loops.</dd>
+        </div>
+        <div>
+          <dt>Design effect</dt>
+          <dd>Takes the effort out of trying to fall asleep: zero timers, zero streaks, zero failure states, and zero algorithmic hooks pushing you to keep scrolling.</dd>
+        </div>
+      </dl>
+
+      <div class="sources-block">
+        <p class="sources-title">Literature &amp; references</p>
+        <ul class="source-list">
+          <li>
+            <a href="https://doi.org/10.1371/journal.pone.0004153" target="_blank" rel="noopener noreferrer">
+              <strong>Holmes, E. A. et al. (2009)</strong> · Visuospatial cognitive task interference with intrusive imagery. <span>PLoS ONE ↗</span>
+            </a>
+          </li>
+          <li>
+            <a href="https://en.wikipedia.org/wiki/Baddeley%27s_model_of_working_memory" target="_blank" rel="noopener noreferrer">
+              <strong>Baddeley, A. D. &amp; Hitch, G. (1974)</strong> · Multicomponent working memory &amp; the visuospatial sketchpad. <span>Reference ↗</span>
+            </a>
+          </li>
+          <li>
+            <a href="https://en.wikipedia.org/wiki/Cognitive_shuffle" target="_blank" rel="noopener noreferrer">
+              <strong>Beaudoin, L. P. (2014)</strong> · Serial diverse imagining (cognitive shuffle) for pre-sleep mentation. <span>Reference ↗</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </article>
+
+    <!-- PILLAR 2: NEUROACOUSTICS -->
+    <article class="sci-card pillar-card" id="sound">
+      <div class="pillar-head">
+        <span class="pillar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>
+        </span>
+        <div>
+          <p class="pillar-kicker">Pillar 2 · Neuroacoustics</p>
+          <h2>Brainwave bands, 1/f noise &amp; acoustic descent</h2>
+        </div>
+      </div>
+
+      <p class="pillar-intro">Neural oscillations shift from fast, irregular ripples when you are alert toward slow, synchronized swells as you drift off. Select a band to inspect its rhythm.</p>
+
+      <!-- Interactive Oscilloscope (from ScienceSheet.tsx) -->
+      <div class="visual-well">
+        <div class="band-tabs" role="tablist" aria-label="Oscillation bands">
+          <button type="button" role="tab" data-band="beta" aria-selected="false"><span>β</span> Beta</button>
+          <button type="button" role="tab" data-band="alpha" aria-selected="true"><span>α</span> Alpha</button>
+          <button type="button" role="tab" data-band="theta" aria-selected="false"><span>θ</span> Theta</button>
+          <button type="button" role="tab" data-band="delta" aria-selected="false"><span>δ</span> Delta</button>
+        </div>
+
+        <div class="scope-wrap">
+          <canvas id="sci-scope" width="620" height="110" aria-hidden="true"></canvas>
+        </div>
+
+        <div class="band-meta">
+          <div class="band-meta-top">
+            <strong id="band-title">α Alpha</strong>
+            <span class="hz-pill" id="band-hz">8–12 Hz</span>
+          </div>
+          <p class="band-state" id="band-state">Relaxed wakefulness, eyes resting, inner chatter loosening.</p>
+          <p class="band-role" id="band-role">Inverna's acoustic descent begins near the Alpha-Theta border (~7.8 Hz).</p>
+        </div>
+      </div>
+
+      <!-- 1/f Noise Spectral Roll-off Visual -->
+      <div class="visual-well">
+        <div class="well-top">
+          <span>Spectral energy roll-off</span>
+          <span class="is-brass">Less harsh hiss</span>
+        </div>
+        <svg class="noise-svg" viewBox="0 0 420 110" role="img" aria-label="White noise flat spectrum compared to Pink 1/f and Brown 1/f squared noise roll-off">
+          <line x1="20" y1="90" x2="400" y2="90" stroke="rgba(220,226,235,0.12)" stroke-width="1"/>
+          <line x1="20" y1="22" x2="400" y2="22" stroke="rgba(220,226,235,0.22)" stroke-width="1.3" stroke-dasharray="4 4"/>
+          <path d="M 20 26 Q 180 42 400 62" fill="none" stroke="rgba(220,226,235,0.52)" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M 20 30 Q 150 62 400 84" fill="none" stroke="#C2A15F" stroke-width="2.3" stroke-linecap="round"/>
+          <text x="342" y="17" fill="rgba(220,226,235,0.45)" font-size="10.5">White (flat)</text>
+          <text x="336" y="55" fill="rgba(220,226,235,0.72)" font-size="10.5">Pink (1/f)</text>
+          <text x="322" y="79" fill="#E0C58E" font-size="10.5" font-weight="500">Brown (1/f²)</text>
+          <text x="20" y="104" fill="rgba(220,226,235,0.42)" font-size="10">Low frequencies</text>
+          <text x="328" y="104" fill="rgba(220,226,235,0.42)" font-size="10">High frequencies</text>
+        </svg>
+      </div>
+
+      <dl class="mech-list">
+        <div>
+          <dt>1/f Pink &amp; brown noise</dt>
+          <dd>Energy rolls off at higher frequencies (-3 dB and -6 dB per octave), masking sudden room sounds without harsh treble hiss.</dd>
+        </div>
+        <div>
+          <dt>0.1 Hz breath pacing</dt>
+          <dd>Subtle ~10-second volume swells (~6 breaths/min) match the resonance frequency of slow paced breathing.</dd>
+        </div>
+        <div>
+          <dt>Harmonic key lock</dt>
+          <dd>Every game tap is quantized to your soundscape's scale (D Dorian, F Lydian, G Minor 9) so tactile cues stay musically coherent.</dd>
+        </div>
+      </dl>
+
+      <div class="sources-block">
+        <p class="sources-title">Literature &amp; references</p>
+        <ul class="source-list">
+          <li>
+            <a href="https://doi.org/10.1016/j.jtbi.2012.04.006" target="_blank" rel="noopener noreferrer">
+              <strong>Zhou, J. et al. (2012)</strong> · Pink noise: Effect on complexity synchronization of brain activity and sleep consolidation. <span>J. Theor. Biol. ↗</span>
+            </a>
+          </li>
+          <li>
+            <a href="https://doi.org/10.1016/j.neuron.2013.03.006" target="_blank" rel="noopener noreferrer">
+              <strong>Ngo, H.-V. V. et al. (2013)</strong> · Auditory closed-loop stimulation of slow oscillations during sleep. <span>Neuron ↗</span>
+            </a>
+          </li>
+          <li>
+            <a href="https://doi.org/10.3389/fpsyg.2014.00756" target="_blank" rel="noopener noreferrer">
+              <strong>Lehrer, P. M. &amp; Gevirtz, R. (2014)</strong> · Heart rate variability biofeedback &amp; 0.1 Hz respiratory resonance. <span>Front. Psychol. ↗</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </article>
+
+    <!-- PILLAR 3: CIRCADIAN OPTICS -->
+    <article class="sci-card pillar-card" id="light">
+      <div class="pillar-head">
+        <span class="pillar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </span>
+        <div>
+          <p class="pillar-kicker">Pillar 3 · Circadian optics</p>
+          <h2>Less blue light after dark &amp; true OLED black</h2>
+        </div>
+      </div>
+
+      <!-- Interactive Spectrum + Live Night Light Simulator -->
+      <div class="visual-well">
+        <div class="well-top">
+          <span>460–480 nm melanopsin peak</span>
+          <span>Attenuated</span>
+        </div>
+
+        <div class="spectrum-bar" role="img" aria-label="Visible light spectrum from 400 to 700 nm with blue-cyan zone attenuated">
+          <span class="spectrum-cut" aria-hidden="true"></span>
+          <span class="spectrum-marker" id="sci-spec-marker" aria-hidden="true"></span>
+        </div>
+
+        <div class="well-scale">
+          <span>400 nm</span>
+          <span class="is-brass">Inverna night palette + #000 OLED</span>
+          <span>700 nm</span>
+        </div>
+
+        <div class="warmth-control">
+          <div class="well-top">
+            <label for="sci-warmth">Try warm night light on this page</label>
+            <output id="sci-warmth-readout" for="sci-warmth">Neutral</output>
+          </div>
+          <input class="sci-slider" id="sci-warmth" type="range" min="0" max="100" value="0">
+          <button class="reset-btn" id="sci-warmth-reset" type="button">Reset to neutral</button>
+        </div>
+      </div>
+
+      <dl class="mech-list">
+        <div>
+          <dt>Mechanism</dt>
+          <dd>Retinal ipRGC cells express melanopsin, a photopigment peaking around 460–480 nm (blue-cyan) that signals daytime to the suprachiasmatic nucleus and suppresses melatonin secretion.</dd>
+        </div>
+        <div>
+          <dt>OLED optics</dt>
+          <dd>True #000000 OLED pixels stay physically powered off while warm, low-blue surfaces dim gradually toward bedtime, avoiding harsh glare in a dark room.</dd>
+        </div>
+      </dl>
+
+      <div class="sources-block">
+        <p class="sources-title">Literature &amp; references</p>
+        <ul class="source-list">
+          <li>
+            <a href="https://doi.org/10.1523/JNEUROSCI.21-16-06405.2001" target="_blank" rel="noopener noreferrer">
+              <strong>Brainard, G. C. et al. (2001)</strong> · Action spectrum for melatonin regulation in humans (~464 nm peak). <span>J. Neurosci. ↗</span>
+            </a>
+          </li>
+          <li>
+            <a href="https://doi.org/10.1073/pnas.1418490112" target="_blank" rel="noopener noreferrer">
+              <strong>Chang, A.-M. et al. (2015)</strong> · Evening use of light-emitting screens negatively affects sleep &amp; circadian timing. <span>PNAS ↗</span>
+            </a>
+          </li>
+          <li>
+            <a href="https://doi.org/10.1126/science.1067262" target="_blank" rel="noopener noreferrer">
+              <strong>Berson, D. M., Dunn, F. A. &amp; Takao, M. (2002)</strong> · Phototransduction by retinal ganglion cells setting the circadian clock. <span>Science ↗</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </article>
+
+    <p class="sci-footnote">Built for an evening wind-down habit. Inverna is not a medical device and does not diagnose, treat, or cure sleep disorders.</p>
+
+    <footer class="sci-footer">
+      <a class="back-pill" href="/">← Back to Inverna</a>
+      <nav class="sci-footer-links" aria-label="Footer">
+        <a href="/privacy/">Privacy</a>
+        <a href="/support/">Support</a>
+        <a href="mailto:support@inverna.app">support@inverna.app</a>
+      </nav>
+    </footer>
+  </main>
+</body>
+</html>
