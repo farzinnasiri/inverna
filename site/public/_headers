@@ -1,0 +1,17 @@
+# Cloudflare serves this site from its edge. Pages and scripts revalidate on
+# every visit (a cheap 304 when nothing changed), so a deploy shows at once
+# and scripts that import each other never mix versions. Sound and images
+# rarely change, so browsers keep them for a week.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/assets/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/*.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/mark.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400

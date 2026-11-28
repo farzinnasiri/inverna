@@ -5,7 +5,7 @@ PORT ?= 8081
 
 .PHONY: lint help install dev dev-portless expo-dev dev-client web start expo ios android check typecheck test build-web deploy doctor \
 	build-ios-dev build-ios-sim build-ios-preview build-ios-beta submit-beta build-ios-release submit-release \
-	build-ios-testflight submit-testflight submit-latest builds credentials
+	build-ios-testflight submit-testflight submit-latest builds credentials site-dev deploy-site
 
 help: ## List available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "make %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -104,11 +104,19 @@ doctor: ## Check Expo SDK & dependency health
 
 # --- Assets & Web PWA Deploy ----------------------------------------------
 
-deploy-site: ## Deploy the privacy, support and home pages to inverna.app
-	cd site && npx wrangler deploy
+# --- Website (site/) -------------------------------------------------------
+# inverna.app is its own Worker, deployed only when you run this; pushes don't.
+
+WRANGLER := npx -y wrangler@4.169.0
+
+site-dev: ## Preview the website locally at http://localhost:8787
+	cd site && $(WRANGLER) dev
+
+deploy-site: ## Deploy the website (site/) to inverna.app on Cloudflare
+	cd site && $(WRANGLER) deploy
 
 build-web: ## Export Expo web bundle + offline PWA service worker into dist/
 	pnpm run build
 
-deploy: build-web ## Build and deploy static PWA to Cloudflare Workers
-	npx wrangler deploy
+deploy: build-web ## Build and deploy the web app (PWA) to Cloudflare Workers
+	$(WRANGLER) deploy

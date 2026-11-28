@@ -22,6 +22,8 @@ Open any game directly on web: `http://localhost:8081/game/<id>`, where the id i
 make check        # typecheck (app + zero-DOM src/core) + all Vitest suites
 make build-web    # export static Expo web bundle + offline PWA service worker into dist/
 make deploy       # build-web + deploy static PWA to Cloudflare Workers
+make site-dev     # preview the website (site/) locally
+make deploy-site  # deploy the website to inverna.app (never on push)
 make doctor       # run expo-doctor dependency health check
 ```
 

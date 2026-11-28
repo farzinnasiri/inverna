@@ -25,7 +25,6 @@ const state = {
 
 const gateScreen = document.getElementById('gate-screen');
 const holdOrb = document.getElementById('hold-orb');
-const holdProgressEl = document.getElementById('hold-progress');
 const holdCountEl = document.getElementById('hold-count');
 const holdPromptEl = document.getElementById('hold-prompt');
 const gateSkipBtn = document.getElementById('gate-skip');
@@ -210,8 +209,6 @@ function stepHold(now) {
 
   state.holdProgress = holdVal;
   state.holdBeat = Math.max(0, state.holdBeat - dt / 420);
-  holdProgressEl.style.strokeDashoffset = String((1 - holdVal) * 100);
-  holdProgressEl.style.opacity = holdVal > 0.01 ? '1' : '0';
 
   if (holdVal >= 1) {
     enterExperience(true);

@@ -1,7 +1,7 @@
 {
-  // Inverna's privacy, support and home pages: static files on a Worker at
-  // inverna.app (and www). inverna.farzin.space stays as an old address.
-  // Deploy from this folder: `npx wrangler deploy` (or `make deploy-site`).
+  // inverna.app: the website, privacy and support pages, as static files on
+  // its own Worker (and www; inverna.farzin.space stays as an old address).
+  // Deployed only by hand: `make deploy-site`. Caching is in public/_headers.
   "name": "inverna-site",
   "compatibility_date": "2026-11-01",
   "assets": {
