@@ -60,7 +60,7 @@ interface PondSave {
   /** Pictures seen lately, so the next pond is a different one. */
   recent: string[]
   /** Pictures (the 18, at your difficulty) or Endless (new patterns, adapting to you). */
-  mode?: PondMode
+  mode: PondMode
   /** Endless: the level it has settled at for you, 0..1. */
   level?: number
 }
@@ -72,7 +72,7 @@ function isValidSave(v: unknown): v is PondSave {
     isNumber(v.teach) &&
     isNumber(v.plays) &&
     isArrayOf(isString)(v.recent) &&
-    (v.mode === undefined || isOneOf(['pictures', 'endless'])(v.mode)) &&
+    isOneOf(['pictures', 'endless'])(v.mode) &&
     (v.level === undefined || isNumber(v.level))
   )
 }
@@ -262,7 +262,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
     if (w <= 0 || h <= 0) return null
     const chrome = chromeRef.current
     const sv = savedRef.current
-    const mode = sv.mode ?? 'pictures'
+    const mode = sv.mode
     const base = mode === 'endless' ? (sv.level ?? LEVEL[difficultyRef.current]) : LEVEL[difficultyRef.current]
     return createPond({
       mode,
@@ -273,7 +273,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
       top: (chrome.top + 8) / w,
       bottom: (chrome.bottom + 24) / w,
       teach: savedRef.current.teach,
-      recent: savedRef.current.recent ?? [],
+      recent: savedRef.current.recent,
     })
   }, [])
 
@@ -298,7 +298,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
       ...prev,
       state: fresh,
       plays: prev.plays + 1,
-      recent: [fresh.picture, ...(prev.recent ?? []).filter((id) => id !== fresh.picture)].slice(0, RECENT_KEEP),
+      recent: [fresh.picture, ...prev.recent.filter((id) => id !== fresh.picture)].slice(0, RECENT_KEEP),
     }))
   }, [clearLater, makePond, publish, resetView, setSaved])
 
@@ -612,7 +612,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
         <Segmented
           label={pondCopy.mode}
           options={MODE_OPTIONS}
-          value={saved.mode ?? 'pictures'}
+          value={saved.mode}
           onChange={(m) => setSaved((prev) => ({ ...prev, mode: m }))}
         />
       }

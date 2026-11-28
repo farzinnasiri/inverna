@@ -23,7 +23,7 @@ interface DimSave {
   version: 1
   state: DimState
   completed: number
-  undoStack?: number[][]
+  undoStack: number[][]
 }
 
 const BOARD_INSET = 8
@@ -41,7 +41,7 @@ function isValidSave(value: unknown): value is DimSave {
   const n = s.size * s.size
   const isLights = (a: unknown) => Array.isArray(a) && a.length === n && a.every((v) => v === 0 || v === 1)
   // Undo entries are light arrays of the same board; anything else isn't loaded.
-  const undoOk = v.undoStack === undefined || (Array.isArray(v.undoStack) && v.undoStack.every(isLights))
+  const undoOk = Array.isArray(v.undoStack) && v.undoStack.every(isLights)
   return (
     undoOk &&
     isLights(s.lights) &&
@@ -183,7 +183,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
   }))
   const [save, setSave] = useGameSave('dim', fallback, isValidSave)
   const state = save.state
-  const undoStack = useMemo(() => save.undoStack ?? [], [save.undoStack])
+  const undoStack = useMemo(() => save.undoStack, [save.undoStack])
 
   const [paused, setPaused] = useState(false)
   const [showCompletion, setShowCompletion] = useState(state.solved)

@@ -42,8 +42,6 @@ describe('freemium access boundaries', () => {
       expect(fallbackFreePreset(id, false)).toBe(DEFAULT_PRESET_ID)
       expect(fallbackFreePreset(id, true)).toBe(id)
     }
-    // Legacy alias resolves to theta-rain and remains free.
-    expect(canPlayPreset('rainfall', false)).toBe(true)
   })
 
   it('caps saved custom sounds at 1 when locked and removes the cap when unlocked', () => {

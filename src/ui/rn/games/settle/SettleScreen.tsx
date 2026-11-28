@@ -90,7 +90,9 @@ function isValidSettleState(v: unknown): v is SettleState {
     typeof s.rngState === 'number' &&
     typeof s.lines === 'number' &&
     typeof s.pieces === 'number' &&
-    Array.isArray(s.clearingRows)
+    Array.isArray(s.clearingRows) &&
+    (s.mode === 'endless' || s.mode === 'classic') &&
+    typeof s.gameOver === 'boolean'
   )
 }
 
@@ -230,7 +232,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
 
   const [state, setState] = useState<SettleState>(() => {
     if (isValidSettleState(saved.state)) {
-      return { ...saved.state, mode: saved.state.mode ?? 'endless', gameOver: saved.state.gameOver ?? false }
+      return saved.state
     }
     return createSettle({ seed: Date.now() >>> 0, calm })
   })

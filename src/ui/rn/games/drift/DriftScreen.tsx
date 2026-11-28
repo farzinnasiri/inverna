@@ -37,7 +37,7 @@ interface DriftSave {
   version: 1
   state: DriftState
   completed: number
-  undoStack?: DriftUndoEntry[]
+  undoStack: DriftUndoEntry[]
 }
 
 interface PositionedTile {
@@ -73,7 +73,7 @@ function isValidSave(value: unknown): value is DriftSave {
   return (
     isBoard(s.tiles, s.size) &&
     isBoard(s.initialTiles, s.size) &&
-    (v.undoStack === undefined || Array.isArray(v.undoStack)) &&
+    Array.isArray(v.undoStack) &&
     typeof s.moves === 'number' &&
     typeof s.puzzleNumber === 'number' &&
     typeof s.solved === 'boolean' &&
@@ -188,7 +188,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
   const state = save.state
   const undoStack = useMemo(
     () =>
-      (save.undoStack ?? []).filter(
+      save.undoStack.filter(
         (u) => u && typeof u.moves === 'number' && isBoard(u.tiles, state.size),
       ),
     [save.undoStack, state.size],

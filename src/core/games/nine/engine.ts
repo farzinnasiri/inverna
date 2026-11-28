@@ -7,9 +7,9 @@ export const MAX_UNDO = 15
 export interface NineSnapshot {
   values: number[]
   notes: number[][]
-  /** Counters before the step (missing in saves from before undo restored them). */
-  moves?: number
-  hintsUsed?: number
+  /** Counters before the step. */
+  moves: number
+  hintsUsed: number
 }
 
 export type NineDifficulty = 'easy' | 'medium' | 'hard' | 'expert'
@@ -586,8 +586,8 @@ export function undoNine(state: NineState): NineState {
     ...state,
     values: prev.values.slice(),
     notes: cloneNotes(prev.notes),
-    moves: prev.moves ?? state.moves,
-    hintsUsed: prev.hintsUsed ?? state.hintsUsed,
+    moves: prev.moves,
+    hintsUsed: prev.hintsUsed,
     undoStack: state.undoStack.slice(0, -1),
   }
 }

@@ -30,7 +30,7 @@ const MODE_OPTIONS: readonly { value: ChimeMode; label: string }[] = [
 interface ChimeSave {
   version: 1
   /** Endless flows straight into the next wall; Classic stops to show each cleared wall. */
-  mode?: ChimeMode
+  mode: ChimeMode
   state: ChimeState | null
   bestScore: number
   boardsCleared: number
@@ -53,7 +53,7 @@ function isValidSave(v: unknown): v is ChimeSave {
     isNumber(v.bestScore) &&
     isNumber(v.boardsCleared) &&
     isNumber(v.plays) &&
-    (v.mode === undefined || isOneOf(['endless', 'classic'])(v.mode))
+    isOneOf(['endless', 'classic'])(v.mode)
   )
 }
 
@@ -63,6 +63,7 @@ const DEFAULT_SAVE: ChimeSave = {
   bestScore: 0,
   boardsCleared: 0,
   plays: 1,
+  mode: 'endless',
 }
 
 
@@ -238,7 +239,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
   // save timer until the next wall starts.
   // A save of a cleared wall loads settled, or the loop would wait for debris that's gone (ISS-09).
   const [settled, setSettled] = useState(() => initialStateRef.current!.solved)
-  const mode: ChimeMode = saved.mode ?? 'endless'
+  const mode: ChimeMode = saved.mode
   // The ball resting on the paddle with nothing else moving: the frame loop
   // sleeps (the paddle is redrawn by its own touch handlers) until launch.
   const [resting, setResting] = useState(false)

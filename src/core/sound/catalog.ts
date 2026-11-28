@@ -480,14 +480,9 @@ export const PRESETS: readonly Preset[] = [
   },
 ]
 
-const LEGACY_PRESET_MAP: Record<string, string> = {
-  rainfall: DEFAULT_PRESET_ID,
-}
-
 export function presetById(id: string | null | undefined): Preset | undefined {
   if (!id) return undefined
-  const resolved = LEGACY_PRESET_MAP[id] ?? id
-  return PRESETS.find((p) => p.id === resolved)
+  return PRESETS.find((p) => p.id === id)
 }
 
 export function isSilent(mix: Mix): boolean {

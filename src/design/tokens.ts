@@ -233,9 +233,6 @@ export function applyTokens(opts?: { warmth?: number; root?: HTMLElement; force?
     const set = (k: string, v: string) => root.style.setProperty(k, v)
     for (const [k, v] of Object.entries(resolved.color)) set(`--c-${kebab(k)}`, v)
     for (const [k, v] of Object.entries(resolved.pieces)) set(`--p-${k}`, v)
-    for (const [legacy, stone] of Object.entries(legacyPieceMap)) {
-      if (!(legacy in resolved.pieces)) set(`--p-${legacy}`, resolved.pieces[stone])
-    }
     set('--font-ui', font.ui)
     for (const [k, v] of Object.entries(radius)) set(`--r-${k}`, `${v}px`)
     for (const [k, v] of Object.entries(ease)) set(`--ease-${kebab(k)}`, v)

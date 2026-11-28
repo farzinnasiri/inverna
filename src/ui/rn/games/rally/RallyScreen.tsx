@@ -135,7 +135,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
       setSaved((prev) => ({
         state: next,
         difficulty: next.difficulty,
-        bestRally: Math.max(prev.bestRally ?? 0, next.bestRally),
+        bestRally: Math.max(prev.bestRally, next.bestRally),
       }))
     },
     [setSaved],

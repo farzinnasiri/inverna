@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { FADE_SECONDS, sessionDone, sessionEnd, sessionLevels, sessionProgress, type Session } from './session'
 
 describe('wind-down session curve', () => {
-  const s: Session = { startedAt: 1_000_000, minutes: 15, presetId: 'rainfall' }
+  const s: Session = { startedAt: 1_000_000, minutes: 15, presetId: 'theta-rain' }
 
   it('starts warm and gentle and ends faded to black', () => {
     const start = sessionLevels(s, s.startedAt)
