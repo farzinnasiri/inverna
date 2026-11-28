@@ -105,7 +105,7 @@ function DimStone({
   }, [pressedAt, squeeze, reduceMotion])
 
   useEffect(() => {
-    // Rests behind Pause too, not only when the hint is gone (ISS-17).
+    // Rests behind Pause too, not only when the hint is gone.
     if (!hinted || disabled) {
       cancelAnimation(ring)
       ring.set(withTiming(0, { duration: 160 }))

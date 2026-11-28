@@ -242,7 +242,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
   const playing = started && !paused && !state.gameOver
 
   // Every setState also sets this ref; copying `state` into it on each render
-  // would rewind the gravity and lock timers the loop keeps here (ISS-17).
+  // would rewind the gravity and lock timers the loop keeps here.
   const stateRef = useRef(state)
   const playingRef = useRef(playing)
   playingRef.current = playing
@@ -392,7 +392,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
   }, [resetBoard])
 
   // A mode picked on the door or New game sheet waits for a new game; Continue
-  // keeps the board as it was (ISS-09). An untouched board just takes it.
+  // keeps the board as it was. An untouched board just takes it.
   const [pendingMode, setPendingMode] = useState<SettleMode | null>(null)
   const pendingModeRef = useRef(pendingMode)
   pendingModeRef.current = pendingMode

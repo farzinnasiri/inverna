@@ -91,9 +91,6 @@ export function isCustomSound(v: unknown): v is CustomSound {
   )
 }
 
-/** Saved sounds have ids that can never clash with a preset's. */
-export const isCustomSoundId = (id: string | null | undefined): boolean => Boolean(id?.startsWith('mine-'))
-
 export interface LayerMeta {
   id: LayerId
   name: string

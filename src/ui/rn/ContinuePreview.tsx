@@ -110,7 +110,7 @@ export function ContinuePreview({ id, demo, size = 48 }: { id: GameId; demo?: bo
   }
 
   if (id === 'cascade') {
-    // The board is rows of standing tiles (or gaps); there was never a `tiles` list (ISS-17).
+    // The board is rows of standing tiles (or gaps); there was never a `tiles` list.
     const save = readJSON<{
       state?: { cols?: number; rows?: number; board?: ({ row: number; col: number; color: string } | null)[][] }
     }>('game:cascade', {})

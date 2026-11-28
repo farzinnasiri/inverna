@@ -106,7 +106,7 @@ function playQuantizedNote(
 ): void {
   if (activeCueVoices >= MAX_ACTIVE_CUE_VOICES) return
   activeCueVoices += 1
-  // The count goes back down in cleanup; if building the voice fails first, here (ISS-20).
+  // The count goes back down in cleanup; if building the voice fails first, here.
   try {
 
     const start = ctx.currentTime + note.delay

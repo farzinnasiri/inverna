@@ -9,7 +9,7 @@ describe('game shell', () => {
     expect(SHELL_START.sheet).toBe('door')
   })
 
-  // ISS-08: Help from the door used to drop the door and leave start-gated games stuck.
+  // Help from the door used to drop the door and leave start-gated games stuck.
   it('closing Help opened from the door goes back to the door', () => {
     const s = run([{ type: 'open', sheet: 'help', paused: true }, { type: 'close' }])
     expect(s.sheet).toBe('door')

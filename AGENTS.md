@@ -1,8 +1,8 @@
 # Inverna — agent guide
 
-Inverna is an offline-first **Expo SDK 58 + React Native** app (iOS, Android, and Web PWA): 13 quiet classic games, procedural sleep sounds, and a low-blue night light built to replace late-night doomscrolling. Zero backend, no accounts, no ads, no streaks, no leaderboards.
+Inverna is an offline-first **Expo SDK 58 + React Native** app (iOS, Android, and Web PWA): 14 quiet classic games, procedural sleep sounds, and a low-blue night light built to replace late-night doomscrolling. Zero backend, no accounts, no ads, no streaks, no leaderboards.
 
-Read `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, and `docs/REDESIGN_V2.md` before making major UI changes.
+Read `docs/ARCHITECTURE.md` and `docs/DESIGN.md` before making major UI changes.
 
 Names: [`GLOSSARY.md`](GLOSSARY.md) has one name for each thing in Inverna. Use it in code, copy and docs.
 

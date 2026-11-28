@@ -14,7 +14,7 @@
 ### v1.0 — Trust, Ratings & Word-of-Mouth (Now)
 - **Goal:** Land the first real user base, honest feedback, and a strong **4.8★+** rating foundation.
 - **Model:** Generous free taste (4 games, 4 sounds, 1 custom sound in Composer, Adaptive night light, Wind-down) → single one-time Full Unlock (**`$6.99` US** + 4-tier PPP, Family Sharing on).
-- **Shipped craft:** All 13 quiet classics, 12 procedural presets + 7-layer Composer, harmonic game-to-sound key lock, adaptive warm OLED night light, native StoreKit 2, and gentle `SKStoreReviewController` prompt.
+- **Shipped craft:** All 14 quiet classics, 12 procedural presets + 7-layer Composer, harmonic game-to-sound key lock, adaptive warm OLED night light, native StoreKit 2, and gentle `SKStoreReviewController` prompt.
 - **Distribution:** Lock positioning (`Inverna: Sleep Games & Sounds`), nocturnal icon refresh, crisp App Store screenshots + hero banner, and authentic founder launch posts (`r/ADHD`, `r/nosurf`, `r/iosgaming`, X).
 
 ### v1.1 — Deep Apple-Ecosystem Delight

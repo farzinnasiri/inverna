@@ -25,8 +25,6 @@ export interface SessionLevels {
   fade: number
 }
 
-export const SESSION_LENGTHS = [15, 30, 45, 60] as const
-
 /** Seconds of the final fade-to-black. */
 export const FADE_SECONDS = 24
 

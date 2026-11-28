@@ -452,7 +452,7 @@ describe('createNeuroSoundEngine — the sleep fade', () => {
     expect(sleepFadeGain(ctx, ctx.currentTime + 60)).toBeDefined()
   })
 
-  // ISS-03.3: the deadline stops everything from the audio thread, even if JS timers sleep.
+  // The deadline stops everything from the audio thread, even if JS timers sleep.
   it('stops, suspends and says so when the fade reaches its end', () => {
     const idle = vi.fn()
     const expired = vi.fn()
@@ -498,7 +498,7 @@ describe('createNeuroSoundEngine — the sleep fade', () => {
     expect(expired).not.toHaveBeenCalled()
   })
 
-  // ISS-03.1: an edit during the last 12 s used to swell the sound back to full.
+  // An edit during the last 12 s used to swell the sound back to full.
   it('editing the mix during the fade keeps fading', () => {
     const { engine, contexts } = makeTestEngine({ initialState: 'running' })
     engine.setMix(PRESETS[0]!.mix, 0.2)
@@ -751,7 +751,7 @@ describe('createNeuroSoundEngine — scale-quantized harmonic game cues', () => 
 })
 
 describe('createNeuroSoundEngine — edits', () => {
-  // ISS-18: a fader drag re-sent every layer, the pad and the pulse a dozen times a second.
+  // A fader drag re-sent every layer, the pad and the pulse a dozen times a second.
   it('a fader moving changes only its own layer', () => {
     const { engine, contexts } = makeTestEngine({ initialState: 'running' })
     const base = PRESETS[0]!.mix

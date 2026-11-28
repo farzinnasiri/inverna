@@ -54,7 +54,7 @@ describe('noise buffers', () => {
     expect(isPrecomputed('pink')).toBe(true)
   })
 
-  // ISS-11: two warmers used to work the same texture out twice.
+  // Two warmers used to work the same texture out twice.
   it('never works out a texture that already has a buffer', () => {
     const bank = createNoiseBufferBank(fakeContext())
     bank.get('brown')

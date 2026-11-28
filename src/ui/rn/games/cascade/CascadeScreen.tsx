@@ -300,7 +300,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
       if (pausedRef.current) return
       const prev = stateRef.current
       // Wait only while the board's tiles slide into place (a fraction of a
-      // second); cleared tiles tumbling away don't block the next tap (ISS-10).
+      // second); cleared tiles tumbling away don't block the next tap.
       if (boardSettling(prev)) return
       const next = tapCell(prev, row, col)
       if (next === prev) return

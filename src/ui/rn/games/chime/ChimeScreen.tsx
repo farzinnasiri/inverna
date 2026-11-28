@@ -237,7 +237,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
   const playing = started && !paused
   // After a wall clears and its debris has fallen, stop the frame loop and the
   // save timer until the next wall starts.
-  // A save of a cleared wall loads settled, or the loop would wait for debris that's gone (ISS-09).
+  // A save of a cleared wall loads settled, or the loop would wait for debris that's gone.
   const [settled, setSettled] = useState(() => initialStateRef.current!.solved)
   const mode: ChimeMode = saved.mode
   // The ball resting on the paddle with nothing else moving: the frame loop

@@ -14,13 +14,12 @@ make ios          # Launch on iOS Simulator
 make android      # Launch on Android Emulator
 ```
 
-Open any game directly on web: `http://localhost:8081/game/settle` (`settle`, `cascade`, `hue`, `thread`, `kindle`, `pond`, `drift`, `nine`, `weave`, `patience`, `lanterns`, `rally`, `chime`).
+Open any game directly on web: `http://localhost:8081/game/<id>`, where the id is one of `kumiko`, `pond`, `hue`, `thread`, `drift`, `nine`, `weave`, `dim`, `lanterns`, `settle`, `kindle` (Ember), `cascade`, `chime`, `rally`.
 
 ## Commands
 
 ```bash
 make check        # typecheck (app + zero-DOM src/core) + all Vitest suites
-make sounds       # regenerate procedural bundled WAV loops & cues in assets/sounds/
 make build-web    # export static Expo web bundle + offline PWA service worker into dist/
 make deploy       # build-web + deploy static PWA to Cloudflare Workers
 make doctor       # run expo-doctor dependency health check
@@ -28,29 +27,32 @@ make doctor       # run expo-doctor dependency health check
 
 ## What's inside
 
-### 13 quiet classic games
-1. **Settle** — Classic falling blocks (Tetris) with Game Boy split thumb controls; never speeds up, and bottom rows dissolve gently instead of game over.
-2. **Cascade** — Tactile cluster-collapse mosaic with 2D rigid-body tumbling tiles.
-3. **Hue** — Perceptual OKLab 2D colour gradient puzzle across 14 Watchmaker nocturnal palettes.
-4. **Thread** — Connect the Dots across 21 curated puzzles with distinct geometric endpoint shapes.
-5. **Kindle** — 2048 in a machined Slate→Brass→Ivory ramp with 12-step undo and gentle `Make room`.
-6. **Pond** — Ambient moonlit koi pond with an articulated 10-segment koi, ripples, and lantern motes.
-7. **Drift** — 15-puzzle sliding machined plates with multi-tile slide and brass home markers.
-8. **Nine** — Classic 9×9 Sudoku with verified unique solutions, pencil notes, and peer pruning.
-9. **Weave** — Classic Nonogram / Picross across 20 curated silhouettes with drag-painting.
-10. **Patience** — Classic Draw-1 Klondike Solitaire with bespoke Watchmaker cards, `smartMove`, and auto-complete.
-11. **Lanterns** — Memory pairs with 12 engraved Watchmaker geometric sigils.
-12. **Rally** — Vertical Pong with Easy, Medium, and Hard AI.
-13. **Chime** — Classic Breakout / Brick Breaker with 8 architectural formations and cracking brass bricks.
+### 14 quiet classic games
+Each game opens on a door that offers a short walkthrough the first time, and eases off as bedtime gets closer.
+
+1. **Kumiko** (endless loops): turn hairline pieces to close loops, room by room, until tonight's cloth is finished.
+2. **Pond** (koi pond): loop families of lotus buds to reveal a hidden picture.
+3. **Hue** (colour gradient): swap tiles until every row and column blends.
+4. **Thread** (connect paths): join matching shapes and cover the board.
+5. **Drift** (sliding tiles): slide the numbered tiles back into order.
+6. **Nine** (Sudoku): 9×9 Sudoku with unique solutions and notes.
+7. **Weave** (nonogram): use the number clues to uncover a picture.
+8. **Dim** (lights out): flip squares until the board is dark.
+9. **Lanterns** (light paths): turn pipes to carry light up a tower of floors.
+10. **Settle** (falling blocks): stack blocks and clear rows at your own pace.
+11. **Ember** (2048): slide matching numbers together.
+12. **Cascade** (tile match): clear groups of matching stones.
+13. **Chime** (brick breaker): bounce the ball to clear each wall.
+14. **Rally** (table rally): keep a slow rally going.
 
 ### On-device sleep tools
 - **Wind-down sessions** (`10 / 15 / 20 / 30 min`) — progressively warm and dim the screen, soften audio, ease game pacing (`calm: 0 → 1`), and end with a quiet fade to black.
-- **Universal audio engine** — live procedural Web Audio API synthesis on Web; multi-layer `expo-audio` playback with bundled procedural WAV loops and lock-screen background playback on iOS/Android.
+- **One synthesis engine** — every sound and game cue is synthesized live on the device (Web Audio on the web, `react-native-audio-api` on iOS and Android), with lock-screen playback; no audio files are bundled.
 - **Native device polish** — `expo-haptics` tactile engine on iOS/Android, `expo-notifications` daily on-device bedtime wind-down reminders (with `.ics` fallback on Web), `expo-sqlite` synchronous local persistence, and `expo-keep-awake` during sessions.
 
 ## Architecture
 
-All 13 game engines, RNG, session curves, bedtime schedules, sound catalog, and OKLab Watchmaker tokens live in `src/core/` and `src/design/` with **zero DOM and zero React dependencies** (enforced by `tsconfig.core.json`).
+All 14 game engines, RNG, session curves, bedtime schedules, sound catalog, and OKLab Watchmaker tokens live in `src/core/` and `src/design/` with **zero DOM and zero React dependencies** (enforced by `tsconfig.core.json`).
 
 ## Vision, Naming & Distribution
 

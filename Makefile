@@ -69,7 +69,7 @@ build-ios-testflight: build-ios-beta ## Alias: TestFlight builds are Inverna Bet
 submit-testflight: submit-beta ## Alias: TestFlight uploads are Inverna Beta now
 
 # A named build, never "the latest": the newest finished build can be from
-# another branch or commit than the one meant for review (ISS-07).
+# another branch or commit than the one meant for review.
 submit-latest:
 	@test -n "$(PROFILE)" || { echo "PROFILE is required"; exit 1; }
 	@test -n "$(BUILD)" || { echo "BUILD is required: pick the build id from 'make builds' (check its commit)"; exit 1; }
@@ -103,9 +103,6 @@ doctor: ## Check Expo SDK & dependency health
 	pnpm run doctor
 
 # --- Assets & Web PWA Deploy ----------------------------------------------
-
-sounds: ## Regenerate procedural bundled WAV loops & cues for native iOS/Android
-	pnpm run sounds
 
 deploy-site: ## Deploy the privacy, support and home pages to inverna.app
 	cd site && npx wrangler deploy

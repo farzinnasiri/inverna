@@ -25,7 +25,7 @@ export function useNightFilterMetrics({ owner = true }: { owner?: boolean } = {}
   const schedule = useCurrentSchedule(new Date(now))
 
   // Only what changes with time needs a clock: Adaptive light, or a wind-down.
-  // The manual sliders don't (ISS-18: every sheet ran its own 30 s timer).
+  // The manual sliders don't (every sheet ran its own 30 s timer).
   useEffect(() => {
     if (!effectiveAdaptive && !session) return
     setNow(Date.now())

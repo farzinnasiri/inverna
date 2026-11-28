@@ -167,7 +167,7 @@ export function createPlatformSoundEngine(): SoundEngine {
           )
           subs.push(
             // Headphones or a speaker went away: pause, as Music does, instead
-            // of carrying on out loud from the phone (ISS-15.4).
+            // of carrying on out loud from the phone.
             AudioManager.addSystemEventListener('routeChange', (ev) => {
               if (ev.reason === 'OldDeviceUnavailable' && isPlaying()) onPause()
             }),

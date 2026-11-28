@@ -66,7 +66,7 @@ export default function SettingsScreen() {
   // Erase everything and start again from the first onboarding page.
   const eraseAll = () => {
     feel('commit')
-    // Nothing of theirs stays on the lock screen or can be resumed from it (ISS-04).
+    // Nothing of theirs stays on the lock screen or can be resumed from it.
     useSound.getState().reset()
     useSession.getState().dismiss()
     useHighScores.getState().clearAll()

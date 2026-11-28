@@ -417,7 +417,7 @@ half4 main(float2 fc) {
     return half4(breathLight(p, pal[4].rgb, pal[5].rgb, still));
   }
   // Mid-change: each pixel only works out the scene(s) it actually shows.
-  // Inside the front it's all the new scene, outside all the old (ISS-18).
+  // Inside the front it's all the new scene, outside all the old.
   float2 o = float2(0.5, 0.3 * asp);
   float d = length(p - o) + (fbm(p * 3.0 + 7.0) - 0.5) * 0.25;
   float m = 1.0 - smoothstep(edge - 0.22, edge + 0.22, d);

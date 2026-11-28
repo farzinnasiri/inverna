@@ -142,7 +142,7 @@ export function createClassicalMotifController(
   let darkness = 0.4
   let phraseIdx = 0
   let timer: ReturnType<typeof setTimeout> | null = null
-  /** Bumped on every switch, so a phrase timed for the old motif never plays in the new one (ISS-20). */
+  /** Bumped on every switch, so a phrase timed for the old motif never plays in the new one. */
   let generation = 0
 
   const clearTimer = () => {

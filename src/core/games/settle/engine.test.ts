@@ -51,7 +51,7 @@ function stateWithActive(
 }
 
 describe('settle lock delay', () => {
-  // ISS-17: with every reset used, stepping off a ledge zeroed the lock delay,
+  // With every reset used, stepping off a ledge zeroed the lock delay,
   // so moving between ledges at one height never locked.
   it('keeps the lock delay while airborne once every reset is used', () => {
     const lifted = stateWithActive('T', { lockResets: MAX_LOCK_RESETS, lockTimerMs: 400 }, { x: 3, y: 5 })

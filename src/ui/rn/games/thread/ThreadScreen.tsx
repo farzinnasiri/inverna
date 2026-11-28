@@ -374,7 +374,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
           hapticRef.current('complete')
           scheduleCompletionRef.current()
         } else if (pair && !isPairConnected(pair, prev.paths[active]) && isPairConnected(pair, next.paths[active])) {
-          // A pair joined is a small clear, like the other games (ISS-17).
+          // A pair joined is a small clear, like the other games.
           cueRef.current('clear', 0.85)
           hapticRef.current('reward')
         } else {

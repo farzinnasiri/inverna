@@ -52,7 +52,7 @@ jobs:
         shell: bash
         env:
           # Through the environment, never pasted into the script: a quote in
-          # the input could otherwise run as shell (ISS-07).
+          # the input could otherwise run as shell.
           PLAN_JSON: ${{ inputs.config_json }}
         run: |
           set -euo pipefail
@@ -69,7 +69,7 @@ jobs:
                   continue
               text = str(value)
               # Later steps paste these into scripts: plain characters only, so
-              # no value can close a quote or start a command (ISS-07).
+              # no value can close a quote or start a command.
               if not re.fullmatch(r"[A-Za-z0-9 ._:/@+=,~-]*", text):
                   raise SystemExit(f"plan value for {key} has characters a build plan never needs")
               print(f"{key}={text}")
@@ -104,7 +104,7 @@ jobs:
           # config is read: an app.config.js branching on APP_VARIANT resolves at
           # prebuild time, and missing it silently ships the wrong icon and API host.
           # Read from the eas.json in this commit, not from the dispatch input,
-          # and only plain NAME=value lines (ISS-07).
+          # and only plain NAME=value lines.
           python3 - <<'PY' >> "$GITHUB_ENV"
           import json, os, re
           with open('eas.json') as fh:
@@ -193,7 +193,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Always the same command: nothing from the dispatch input is run (ISS-07).
+          # Always the same command: nothing from the dispatch input is run.
           if [ -d ios ] || [ -d android ]; then
             echo "Native directories are committed — skipping prebuild."
           else
@@ -802,7 +802,7 @@ jobs:
           set -euo pipefail
           cd android
           SIGNING_ARGS=()
-          # A store build never falls back to the debug key (ISS-07).
+          # A store build never falls back to the debug key.
           if [ -z "${KEYSTORE:-}" ] && [ '${{ steps.plan.outputs.distribution }}' = 'store' ]; then
             echo "::error::Store builds need the EAS_ANDROID_KEYSTORE secrets; refusing to sign with the debug key."
             exit 1

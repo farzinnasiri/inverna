@@ -337,12 +337,6 @@ export const HOLD_SLACK = 0.02
 /** How long a bud or sleeper that spoiled a loop pulses, so you can see why. */
 export const CULPRIT_MS = 1_800
 
-export function polygonArea(poly: readonly Vec2[]): number {
-  let s = 0
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) s += (poly[j]!.x + poly[i]!.x) * (poly[j]!.y - poly[i]!.y)
-  return Math.abs(s / 2)
-}
-
 export function pathLength(path: readonly Vec2[], closed = false): number {
   let len = 0
   for (let i = 1; i < path.length; i++) len += dist(path[i]!, path[i - 1]!)

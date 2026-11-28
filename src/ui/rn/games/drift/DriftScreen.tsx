@@ -373,7 +373,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
   doMoveDirRef.current = doMoveDir
 
   // The slide is decided when the finger lifts, from the whole swipe, so a
-  // swipe that starts one way and settles another goes where it ended (ISS-17).
+  // swipe that starts one way and settles another goes where it ended.
   const [panResponder] = useState(() => {
     // PanResponder zeroes dx/dy when it takes over from the tile press: keep what came before.
     let lead = { dx: 0, dy: 0 }

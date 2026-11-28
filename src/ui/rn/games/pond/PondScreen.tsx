@@ -314,7 +314,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
       const aspect = height / width
       const current = stateRef.current ?? (isPondState(savedRef.current.state) ? savedRef.current.state : null)
       // Keep the pond (finished or not) while its whole play area is still on
-      // screen; a small change of layout used to deal a new one (ISS-09).
+      // screen; a small change of layout used to deal a new one.
       const visibleBottom = aspect - (chromeRef.current.bottom + 24) / width
       const fits = current !== null && current.aspect - current.bottom <= visibleBottom + 0.005
       if (fits) {

@@ -61,7 +61,7 @@ describe('reminders', () => {
     expect(centre.scheduled.size).toBe(0)
   })
 
-  // ISS-06.2: ids came from UTC days, so across the spring change two nights
+  // Ids came from UTC days, so across the spring change two nights
   // could share one id and one reminder was lost.
   it('every night keeps its own reminder across daylight saving', async () => {
     vi.stubEnv('TZ', 'Europe/Rome')
@@ -74,7 +74,7 @@ describe('reminders', () => {
     }
   })
 
-  // ISS-06.1: turning reminders off while a plan was still running used to
+  // Turning reminders off while a plan was still running used to
   // lose, and the plan scheduled the week anyway.
   it('turning reminders off wins over a plan still running', async () => {
     const plan = planReminders(schedule, MESSAGES, { now: new Date(2026, 10, 2, 12, 0) })

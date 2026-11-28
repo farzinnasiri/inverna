@@ -181,7 +181,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
 
       const didSolve = !curr.solved && next.solved
       stateRef.current = next
-      // Mid-stroke cells wait: the stroke is written once, when it ends or solves (ISS-17).
+      // Mid-stroke cells wait: the stroke is written once, when it ends or solves.
       setSave(
         (prev) => ({
           version: 1,
@@ -435,7 +435,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
         strokeTo(stroke, g.dx, g.dy)
       },
       onPanResponderRelease: (_, g) => {
-        // The last move before lifting can skip cells: paint up to where the finger ended (ISS-17).
+        // The last move before lifting can skip cells: paint up to where the finger ended.
         const stroke = dragRef.current
         if (stroke && !pausedRef.current && !stateRef.current.solved) strokeTo(stroke, g.dx, g.dy)
         endStroke()

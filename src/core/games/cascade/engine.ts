@@ -685,7 +685,7 @@ export function tickCascade(state: CascadeState, dtMs: number, calm: number): Ca
         }
       }
 
-      // Copy only the rows that move: the board's other rows stay shared (ISS-10).
+      // Copy only the rows that move: the board's other rows stay shared.
       if (!nextBoard) nextBoard = state.board.slice()
       if (nextBoard[r] === state.board[r]) nextBoard[r] = state.board[r]!.slice()
       nextBoard[r]![col] = {

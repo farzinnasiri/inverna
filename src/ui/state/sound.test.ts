@@ -152,7 +152,7 @@ describe('sound store: the lock screen and interruptions', () => {
     expect(useSound.getState().stopAt).not.toBeNull()
   })
 
-  // ISS-03.2: a call keeps the deadline; afterwards the sound comes back with
+  // A call keeps the deadline; afterwards the sound comes back with
   // what's left of the timer, not a fresh one.
   it('resuming after an interruption keeps the original deadline', () => {
     useSound.getState().playPreset(preset.id, 30)
@@ -191,7 +191,7 @@ describe('sound store: the lock screen and interruptions', () => {
     expect(useSound.getState()).toMatchObject({ playing: false, interrupted: false, stopAt: null })
   })
 
-  // ISS-15.3: setTimer used to rename a saved sound to "Your mix" on the lock screen.
+  // SetTimer used to rename a saved sound to "Your mix" on the lock screen.
   it("changing the timer keeps a saved sound's name", () => {
     useSound.getState().playMix(RAIN, undefined, { title: 'Mine', hint: 'Rain', icon: 'rain' })
     useSound.getState().setTimer(60)
@@ -200,7 +200,7 @@ describe('sound store: the lock screen and interruptions', () => {
 })
 
 describe("sound store: when the engine can't start", () => {
-  // ISS-15.5: no audio context meant "playing" with nothing heard.
+  // No audio context meant "playing" with nothing heard.
   it('stays stopped', () => {
     const real = Object.getOwnPropertyDescriptor(engine.sound, 'isRunning')!
     Object.defineProperty(engine.sound, 'isRunning', { get: () => false, configurable: true })
@@ -230,7 +230,7 @@ describe('sound store: one deadline', () => {
     expect(useSound.getState().stopAt).toBeNull()
   })
 
-  // ISS-04: Erase all data leaves nothing to show or resume on the lock screen.
+  // Erase all data leaves nothing to show or resume on the lock screen.
   it('reset forgets what was loaded', () => {
     useSettings.setState({ customSounds: [{ id: 'mine-1', name: 'Mine', hint: '', icon: 'rain', mix: RAIN, createdAt: 1 }] })
     useSound.getState().playMix(RAIN, undefined, { id: 'mine-1', title: 'Mine', hint: '', icon: 'rain' })

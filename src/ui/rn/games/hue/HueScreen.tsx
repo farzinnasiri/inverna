@@ -368,7 +368,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
   }, [cancelDrag, clearHint, selectTile, setSave, cue, haptic])
 
   // A difficulty tapped mid-puzzle waits for the next one; on an untouched
-  // board there's nothing to lose, so it deals straight away (ISS-09).
+  // board there's nothing to lose, so it deals straight away.
   const [pendingDifficulty, setPendingDifficulty] = useState<HueDifficulty | null>(null)
   const pendingDifficultyRef = useRef(pendingDifficulty)
   pendingDifficultyRef.current = pendingDifficulty
@@ -424,7 +424,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
     return row * stateRef.current.cols + col
   }
 
-  /** The slot whose centre is nearest: a drop in the thin gap between tiles still lands (ISS-17). */
+  /** The slot whose centre is nearest: a drop in the thin gap between tiles still lands. */
   const nearestSlot = (x: number, y: number): number | null => {
     const { gridW, gridH, pitch, cellSize } = metricsRef.current
     const { cols, rows } = stateRef.current

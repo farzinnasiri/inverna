@@ -673,7 +673,7 @@ export function createNeuroSoundEngine({
     }
 
     // An edit (a fader moving) changes only what moved: every update queues
-    // events on the audio thread, and a drag sends a dozen a second (ISS-18).
+    // events on the audio thread, and a drag sends a dozen a second.
     const edit = !starting && prevMix !== null
     const keyOf = (m: Mix) => m.harmonicKey ?? activeKey
     const padSame =
@@ -882,10 +882,4 @@ export function createNeuroSoundEngine({
       return running
     },
   }
-}
-
-export function disposeAudioGraphSafety(node: { stop?: () => void; disconnect?: () => void } | null): void {
-  if (!node) return
-  if (node.stop) safeStop(node as { stop: () => void })
-  if (node.disconnect) safeDisconnect(node as { disconnect: () => void })
 }

@@ -291,7 +291,7 @@ describe('nine difficulty with calm', () => {
 })
 
 describe('nine undo', () => {
-  // ISS-17: undo put the digits back but left the move and hint counts as they were.
+  // Undo put the digits back but left the move and hint counts as they were.
   it('takes back the move and hint counts with the step', async () => {
     const { createNine, selectCell, inputDigit, hintNine, undoNine } = await import('./engine')
     let s = createNine({ seed: 9, calm: 0.3, difficulty: 'easy' })

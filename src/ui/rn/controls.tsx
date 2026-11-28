@@ -278,7 +278,7 @@ export function PillSlider({
   // incoming value is a delayed echo of an earlier emit: applying it would pull
   // the thumb back and then forward again.
   useEffect(() => {
-    // Our own value coming back is skipped; anything else is an outside change (ISS-19).
+    // Our own value coming back is skipped; anything else is an outside change.
     if (draggingSV.get() !== 0 || value === lastEmittedRef.current) return
     const nextB = Math.min(1, Math.max(0, value))
     brightnessSV.set(disabled ? withTiming(nextB, { duration: 600, reduceMotion: ReduceMotion.System }) : nextB)
@@ -465,7 +465,7 @@ export function Slider({
   const lastEmittedRef = useRef<number | null>(null)
   const [liveVal, setLiveVal] = useState(() => Math.min(1, Math.max(0, value)))
 
-  // Outside changes only: our own value coming back is skipped (ISS-19).
+  // Outside changes only: our own value coming back is skipped.
   useEffect(() => {
     if (draggingSV.get() !== 0 || value === lastEmittedRef.current) return
     valSV.set(Math.min(1, Math.max(0, value)))
@@ -735,7 +735,7 @@ export function Sheet({
   }, [open, translateY, backdropOpacity])
 
   // Dragging it down runs exactly what tapping outside runs: the latest
-  // onClose, not the one from the first render (ISS-15.2).
+  // onClose, not the one from the first render.
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const dismissResponder = useRef(

@@ -12,7 +12,7 @@ src/
     reminderOffer.ts    When to offer the bedtime reminder
     sound/              Presets and layers (catalog), the descent arc, the
                         SoundEngine contract
-    games/catalog.ts    The 13 games (metadata, difficulty kind)
+    games/catalog.ts    The 14 games (metadata, how to play, walkthrough)
     games/shell.ts      The game lifecycle GameShell runs on (door, sheets, pause)
     games/<id>/         One engine per game + tests
     backdrop/           The scene simulation (worklets)
@@ -118,8 +118,7 @@ on water, Chladni sand, ...). `AmbientBackdrop` stacks two layers:
   difficulty, sound order, default sound, volume, wind-down length); Play
   learns favourites from what is actually played (`core/games/arrange.ts`
   gives them the wide tiles); tonight's check-in overrides one night only.
-- **Words** live in `ui/copy.ts`. Voice rules and the full copy deck:
-  `design/copy/VOICE.md`, `design/copy/copy.json`.
+- **Words** live in `ui/copy.ts`. Voice rules: `design/copy/VOICE.md`.
 - **Games** open on a door (difficulty, Continue / New game) in `GameShell`.
   Shared Easy / Medium / Hard feeds `useCalm(gameId)`; Nine, Rally and Hue
   keep their own difficulty. At bedtime a game asks once whether to stop,

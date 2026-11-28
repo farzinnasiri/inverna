@@ -28,7 +28,7 @@ export interface PondColors {
 
 /**
  * A finished stroke's points never move, so they're worked out once per
- * stroke and screen width instead of every frame (ISS-18).
+ * stroke and screen width instead of every frame.
  */
 const strokeCache = new WeakMap<object, { u: number; pts: number[] }>()
 function finishedStroke(family: object, u: number, make: () => number[]): number[] {

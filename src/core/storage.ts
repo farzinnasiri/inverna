@@ -69,10 +69,6 @@ export function writeJSON(key: string, value: unknown): void {
   }
 }
 
-export function removeKey(key: string): void {
-  active.removeItem(NAMESPACE + key)
-}
-
 /** Wipes every Inverna key. Used by Settings → "Forget everything". */
 export function clearAll(): void {
   for (const k of active.keys()) if (k.startsWith(NAMESPACE)) active.removeItem(k)

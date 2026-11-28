@@ -177,7 +177,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
             }
           } else if (next.event === 'scorePlayer') {
             cue('clear', 0.85)
-            // Felt only if they played the point: a point won with no touch isn't theirs (ISS-17).
+            // Felt only if they played the point: a point won with no touch isn't theirs.
             if (hitThisPointRef.current) haptic('reward')
             hitThisPointRef.current = false
             persist(next)
@@ -310,7 +310,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
         },
         onPanResponderRelease: (_, { dx, dy }) => {
           gestureRef.current = null
-          // A tap serves a waiting ball; moving the paddle into place doesn't (ISS-17).
+          // A tap serves a waiting ball; moving the paddle into place doesn't.
           if (Math.hypot(dx, dy) < 10) touchRef.current.handleServeNow()
         },
         onPanResponderTerminate: () => {

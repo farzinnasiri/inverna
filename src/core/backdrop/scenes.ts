@@ -42,8 +42,6 @@ export const SCENE = {
   cove: 11,
 } as const
 
-export const SCENE_COUNT = BACKDROP_IDS.length
-
 export interface AtmosphericPalette {
   canopy: string
   mid: string

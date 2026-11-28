@@ -438,7 +438,7 @@ export function KindleScreen({ onExit }: GameScreenProps) {
 
       if (next.justReached2048) {
         cue('chime', 0.95)
-        // Felt once a round: undoing and merging 2048 again doesn't repeat it (ISS-17).
+        // Felt once a round: undoing and merging 2048 again doesn't repeat it.
         if (!celebratedRef.current) haptic('complete')
         celebratedRef.current = true
         showMilestone()

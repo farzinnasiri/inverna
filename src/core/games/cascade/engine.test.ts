@@ -405,7 +405,7 @@ describe('Cascade engine', () => {
 })
 
 describe('cascade taps after a clear', () => {
-  // ISS-10: taps were blocked for ~1.6 s until every cleared tile had tumbled away.
+  // Taps were blocked for ~1.6 s until every cleared tile had tumbled away.
   it('the board takes taps again once its tiles have landed, while debris still falls', async () => {
     const { boardSettling, createCascade, findCluster, tapCell, tickCascade } = await import('./engine')
     let s = createCascade({ seed: 7, calm: 0.7 })
