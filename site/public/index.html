@@ -1,22 +1,277 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
-<title>Inverna</title>
-<meta name="description" content="Calm games, soft sound and warm light to help you get from your phone to sleep.">
-<link rel="icon" href="/mark.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Inverna · Something quieter than scrolling</title>
+  <meta name="description" content="Put your phone down a little earlier tonight. Calm games, live sleep sounds, and warm OLED light for iPhone. Start free. Pay once, no subscription.">
+  <meta property="og:title" content="Inverna · Something quieter than scrolling">
+  <meta property="og:description" content="Put your phone down a little earlier tonight. Calm games, real-time sleep sounds, and warm OLED night light for iPhone.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css?v=11">
+  <script>
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    window.scrollTo(0, 0);
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  </script>
+  <script type="module" src="/js/app.js?v=11"></script>
 </head>
-<body>
-<main>
-  <header><a href="/"><img src="/mark.svg" alt=""><span>Inverna</span></a></header>
-  <h1>Made for busy minds and night owls.</h1>
-  <p class="lead">Calm games, soft sound and warm light to help you get from your phone to sleep. For iPhone.</p>
-  <nav><a href="/support/">Help and support</a><a href="/privacy/">Privacy</a></nav>
-  <footer>Inverna is made by Farzin.</footer>
-</main>
+<body class="is-gated">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- Single lightweight WebGL field: breath-hold light + cold blue glare -> deep obsidian -> warm candlelight -->
+  <div class="sky-stage" aria-hidden="true">
+    <canvas id="sky-canvas"></canvas>
+    <div class="sky-vignette"></div>
+  </div>
+
+  <!-- Silent stillness & warmth hairline along right edge (no competing clock timestamps) -->
+  <aside class="descent-rail" aria-hidden="true">
+    <span class="descent-track"><span class="descent-fill" id="descent-fill"></span></span>
+  </aside>
+
+  <!-- STAGE 0: PITCH-BLACK HOLD GATE (always resets here on reload) -->
+  <section class="gate-screen" id="gate-screen" aria-label="Enter Inverna">
+    <div class="gate-top">
+      <div class="gate-brand">
+        <img src="/mark.svg" width="26" height="26" alt="">
+        <span>Inverna</span>
+      </div>
+      <h1 class="gate-headline">Put your phone down a little earlier tonight.</h1>
+    </div>
+
+    <div class="gate-center">
+      <button class="hold-orb" id="hold-orb" type="button" aria-label="Press and hold the orb to begin with soft sound">
+        <canvas class="orb-gl" id="hold-orb-canvas" width="520" height="520" aria-hidden="true"></canvas>
+        <svg class="hold-ring-svg" viewBox="0 0 220 220" aria-hidden="true">
+          <defs>
+            <linearGradient id="hold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#D8D2F4"/>
+              <stop offset="52%" stop-color="#E5BC84"/>
+              <stop offset="100%" stop-color="#FFF2D6"/>
+            </linearGradient>
+          </defs>
+          <circle class="hold-progress" id="hold-progress" cx="110" cy="110" r="103" pathLength="100"/>
+        </svg>
+        <span class="hold-count" id="hold-count" aria-live="polite"></span>
+      </button>
+      <p class="hold-prompt" id="hold-prompt">Press and hold to begin</p>
+    </div>
+
+    <div class="gate-bottom">
+      <!-- Official Apple App Store Badge Geometry (TODO: replace with live App Store link & "Download on the" once live) -->
+      <span class="appstore-badge" role="status" aria-label="Coming soon to the App Store for iPhone">
+        <svg viewBox="0 0 180 54" width="168" height="50" aria-hidden="true">
+          <rect x="0.75" y="0.75" width="178.5" height="52.5" rx="11.5" fill="rgba(6, 7, 10, 0.88)" stroke="rgba(226, 230, 238, 0.32)" stroke-width="1.2"/>
+          <g transform="translate(17, 11.5)" fill="#F2F4F8">
+            <path d="M18.67 14.58c-.03-2.81 2.3-4.17 2.4-4.24-1.31-1.91-3.35-2.17-4.07-2.2-1.73-.18-3.39 1.03-4.27 1.03-.88 0-2.24-1-3.68-.98-1.89.03-3.64 1.1-4.61 2.8-1.98 3.43-.5 8.49 1.41 11.27.94 1.36 2.05 2.88 3.52 2.83 1.41-.06 1.95-.91 3.66-.91 1.71 0 2.2.91 3.69.88 1.52-.03 2.49-1.37 3.41-2.74 1.08-1.58 1.52-3.1 1.55-3.18-.04-.01-2.97-1.14-3.01-4.56ZM15.89 6.23c.77-.95 1.3-2.26 1.16-3.58-1.12.05-2.49.75-3.29 1.69-.71.82-1.35 2.16-1.18 3.44 1.25.1 2.53-.63 3.31-1.55Z"/>
+          </g>
+          <text x="51" y="21" fill="rgba(226, 230, 238, 0.78)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="10.2" font-weight="500" letter-spacing="0.01em">Coming soon to the</text>
+          <text x="50.5" y="40" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="19.5" font-weight="600" letter-spacing="-0.02em">App Store</text>
+        </svg>
+      </span>
+      <button class="gate-skip" id="gate-skip" type="button">or tap to enter</button>
+    </div>
+  </section>
+
+  <!-- MAIN DESCENT (Revealed smoothly on hold completion) -->
+  <main id="main" class="descent-main">
+
+    <!-- STAGE 1: SELL THE PROBLEM -> UNTANGLE -> DESIRED OUTCOME (with weighted resting dwell at end) -->
+    <section class="problem-stage" id="problem-stage" aria-label="Why Inverna exists">
+      <div class="problem-sticky" id="problem-sticky">
+        <!-- Cold 470nm blue glare layer that visibly drains away as you glide in -->
+        <div class="blue-glare" id="blue-glare" aria-hidden="true"></div>
+
+        <div class="problem-inner" id="problem-inner">
+          <!-- Copy Phase A: The Problem -->
+          <div class="problem-copy" id="problem-copy">
+            <h2>You went to bed at 11. It's 1:37 AM.<br>You're still scrolling.</h2>
+            <p class="problem-sub">You aren't even enjoying it anymore.</p>
+          </div>
+
+          <!-- Copy Phase B: The Outcome (cross-fades in as MindTangle untangles & blue glare clears) -->
+          <div class="outcome-copy" id="outcome-copy">
+            <h2>Something quieter<br>than scrolling.</h2>
+            <p class="outcome-sub">Calm games, live sleep sounds, and warm OLED light that slow down with you.</p>
+          </div>
+
+          <!-- Real MindTangle (from src/ui/rn/MindTangle.tsx): knotted restless loops -> one slow untangled wave -->
+          <div class="tangle-wrap" aria-hidden="true">
+            <canvas id="tangle-canvas"></canvas>
+          </div>
+
+          <!-- Spectrum strip showing cold 470nm blue glare draining away into warm candlelight -->
+          <div class="glare-meter" id="glare-meter" aria-hidden="true">
+            <span class="glare-label-left" id="glare-left">470 nm glare</span>
+            <span class="glare-bar"><span class="glare-dot" id="glare-dot"></span></span>
+            <span class="glare-label-right" id="glare-right">Warm OLED</span>
+          </div>
+
+          <!-- Ordered horizontal row of late-night feed apps in authentic brand colors (dissolves as you untangle) -->
+          <div class="feed-row" id="feed-row" aria-hidden="true">
+            <!-- Instagram -->
+            <span class="feed-badge is-ig">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.1" fill="#FFFFFF" stroke="none"/></svg>
+            </span>
+            <!-- X -->
+            <span class="feed-badge is-x">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="#FFFFFF"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+            </span>
+            <!-- TikTok -->
+            <span class="feed-badge is-tt">
+              <svg viewBox="0 0 24 24" width="19" height="19">
+                <path fill="#25F4EE" transform="translate(-0.7,-0.6)" d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3Z"/>
+                <path fill="#FE2C55" transform="translate(0.7,0.6)" d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3Z"/>
+                <path fill="#FFFFFF" d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3Z"/>
+              </svg>
+            </span>
+            <!-- YouTube -->
+            <span class="feed-badge is-yt">
+              <svg viewBox="0 0 24 24" width="22" height="22"><rect x="1.5" y="4.5" width="21" height="15" rx="4.2" fill="#FF0033"/><path d="M10 9l5.5 3-5.5 3V9z" fill="#FFFFFF"/></svg>
+            </span>
+          </div>
+        </div>
+
+        <!-- Crossing silk-light horizon waveform at base of Stage 1 -->
+        <div class="horizon-foot" id="horizon-foot">
+          <div class="ribbon-wrap" aria-hidden="true">
+            <canvas id="ribbon-canvas"></canvas>
+          </div>
+          <div class="scroll-cue" aria-hidden="true">
+            <span>Go in</span>
+            <svg class="scroll-arrow" viewBox="0 0 18 10" width="16" height="9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 1.5L9 8.2L16 1.5"/></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 2: GOING IN — 5 SIGNATURE GAMES (Kumiko -> Pond -> Settle -> Hue -> Dim) -->
+    <div class="games-stream" id="games-stream">
+
+      <!-- 1. KUMIKO -->
+      <section class="game-chapter" id="kumiko" data-chapter="kumiko" aria-labelledby="g-kumiko-title">
+        <div class="chapter-grid">
+          <div class="chapter-copy">
+            <span class="chapter-name">Kumiko</span>
+            <h2 id="g-kumiko-title">Close one knot. The weave climbs on.</h2>
+            <p class="chapter-hint">Tap any tile to turn it in key.</p>
+          </div>
+          <div class="chapter-stage">
+            <canvas class="game-canvas" id="canvas-kumiko" width="880" height="880" role="img" aria-label="Interactive Kumiko weave preview. Tap a tile to turn it and close the knot."></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. POND -->
+      <section class="game-chapter" id="pond" data-chapter="pond" aria-labelledby="g-pond-title">
+        <div class="chapter-grid">
+          <div class="chapter-copy">
+            <span class="chapter-name">Pond</span>
+            <h2 id="g-pond-title">Circle the lotus buds. An ink painting appears.</h2>
+            <p class="chapter-hint">Tap a cluster to guide the koi.</p>
+          </div>
+          <div class="chapter-stage">
+            <canvas class="game-canvas" id="canvas-pond" width="880" height="880" role="img" aria-label="Interactive Pond preview. A koi swims around lotus buds and draws brush strokes."></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. SETTLE -->
+      <section class="game-chapter" id="settle" data-chapter="settle" aria-labelledby="g-settle-title">
+        <div class="chapter-grid">
+          <div class="chapter-copy">
+            <span class="chapter-name">Settle</span>
+            <h2 id="g-settle-title">One unhurried turn. One quiet row.</h2>
+            <p class="chapter-hint">Tap the board to turn the falling piece.</p>
+          </div>
+          <div class="chapter-stage">
+            <canvas class="game-canvas" id="canvas-settle" width="880" height="880" role="img" aria-label="Interactive Settle preview. Slow blocks drift into place and clear softly."></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. HUE -->
+      <section class="game-chapter" id="hue" data-chapter="hue" aria-labelledby="g-hue-title">
+        <div class="chapter-grid">
+          <div class="chapter-copy">
+            <span class="chapter-name">Hue</span>
+            <h2 id="g-hue-title">Trade two tones until the seam disappears.</h2>
+            <p class="chapter-hint">Tap any two tiles to swap them.</p>
+          </div>
+          <div class="chapter-stage">
+            <canvas class="game-canvas" id="canvas-hue" width="880" height="880" role="img" aria-label="Interactive Hue gradient preview. Tap two tiles to trade places."></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. DIM -->
+      <section class="game-chapter" id="dim" data-chapter="dim" aria-labelledby="g-dim-title">
+        <div class="chapter-grid">
+          <div class="chapter-copy">
+            <span class="chapter-name">Dim</span>
+            <h2 id="g-dim-title">One last tap. The whole room goes dark.</h2>
+            <p class="chapter-hint">Tap the lit square to turn out the lights.</p>
+          </div>
+          <div class="chapter-stage">
+            <canvas class="game-canvas" id="canvas-dim" width="880" height="880" role="img" aria-label="Interactive Dim lights-out preview. Tap a square to extinguish the final lights."></canvas>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- STAGE 3: THE QUIET FLOOR (Minimal final CTA + Science link + Legal) -->
+    <footer class="floor" id="floor" aria-label="Download and details">
+      <div class="floor-inner">
+        <span class="appstore-badge" role="status" aria-label="Coming soon to the App Store for iPhone">
+          <svg viewBox="0 0 180 54" width="176" height="53" aria-hidden="true">
+            <rect x="0.75" y="0.75" width="178.5" height="52.5" rx="11.5" fill="rgba(6, 7, 10, 0.9)" stroke="rgba(226, 230, 238, 0.34)" stroke-width="1.2"/>
+            <g transform="translate(17, 11.5)" fill="#F2F4F8">
+              <path d="M18.67 14.58c-.03-2.81 2.3-4.17 2.4-4.24-1.31-1.91-3.35-2.17-4.07-2.2-1.73-.18-3.39 1.03-4.27 1.03-.88 0-2.24-1-3.68-.98-1.89.03-3.64 1.1-4.61 2.8-1.98 3.43-.5 8.49 1.41 11.27.94 1.36 2.05 2.88 3.52 2.83 1.41-.06 1.95-.91 3.66-.91 1.71 0 2.2.91 3.69.88 1.52-.03 2.49-1.37 3.41-2.74 1.08-1.58 1.52-3.1 1.55-3.18-.04-.01-2.97-1.14-3.01-4.56ZM15.89 6.23c.77-.95 1.3-2.26 1.16-3.58-1.12.05-2.49.75-3.29 1.69-.71.82-1.35 2.16-1.18 3.44 1.25.1 2.53-.63 3.31-1.55Z"/>
+            </g>
+            <text x="51" y="21" fill="rgba(226, 230, 238, 0.8)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="10.2" font-weight="500" letter-spacing="0.01em">Coming soon to the</text>
+            <text x="50.5" y="40" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="19.5" font-weight="600" letter-spacing="-0.02em">App Store</text>
+          </svg>
+        </span>
+
+        <p class="floor-promise">Start free on iPhone · Pay once · Offline · No ads · No data collected</p>
+
+        <a class="science-door" href="/science/">
+          <span>Read the science behind Inverna</span>
+          <span class="science-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <p class="floor-more">Plus Nine, Weave, Ember, Thread, Lanterns, Cascade, Chime, Rally, and a 7-layer Sound Composer.</p>
+
+        <p class="idle-whisper" id="idle-whisper" aria-live="polite">You can put it down now.</p>
+
+        <nav class="floor-nav" aria-label="Footer">
+          <a href="/science/">Science</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="/support/">Support</a>
+          <a href="mailto:support@inverna.app">support@inverna.app</a>
+        </nav>
+      </div>
+    </footer>
+
+  </main>
+
+  <!-- Minimal thumb-zone bottom pill (only Sound toggle + App Store status; zero sticky top header) -->
+  <div class="thumb-dock" id="thumb-dock" aria-label="Quick controls">
+    <div class="dock-pill">
+      <button class="dock-sound" id="dock-sound" type="button" aria-pressed="false" aria-label="Toggle ambient sound">
+        <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="dock-sound-label" id="dock-sound-label">Sound</span>
+      </button>
+      <span class="dock-div" aria-hidden="true"></span>
+      <!-- TODO: swap to live App Store URL once published -->
+      <a class="dock-cta" href="#floor">App Store · Soon</a>
+    </div>
+  </div>
+  <span class="sr-only" id="audio-status" role="status" aria-live="polite"></span>
 </body>
 </html>
