@@ -64,7 +64,6 @@ export function ReminderOfferSheet() {
       ) : (
         <>
           <Text style={[styles.body, { color: color.ink2 }]}>{copy.body}</Text>
-          <Text style={[styles.detail, { color: color.ink3 }]}>{copy.detail}</Text>
           <View style={styles.actions}>
             <Button variant="primary" block onPress={() => void accept()}>
               {copy.yes}
@@ -97,11 +96,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 23,
     marginTop: 8,
-  },
-  detail: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 10,
   },
   actions: {
     gap: 8,

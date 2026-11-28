@@ -578,9 +578,8 @@ export const paywall = {
 
 /** Now and then, while reminders are off: would they like one? */
 export const reminderOffer = {
-  title: 'Want a nudge before bed?',
-  body: 'Evenings slip away fast. I can send one quiet reminder an hour before your bedtime, so you start winding down in time.',
-  detail: 'No sound, one a night. Tap it and I’ll ask how your day was and set up your night.',
+  title: 'Want a reminder before bed?',
+  body: 'I’ll let you know an hour before your bedtime.',
   yes: 'Remind me',
   notNow: 'Not now',
   denied: 'Notifications are off for Inverna. You can turn them on in iPhone Settings.',
@@ -627,10 +626,31 @@ export const pondCopy = {
   painting: (name: string, season: string) => `Tonight's painting, ${name}. ${season}`,
 }
 
+/** The first-time walkthrough every game offers, and its steps over the board. */
+export const walkthroughCopy = {
+  ask: 'New to this one? I can walk you through it while you play.',
+  yes: 'Show me how',
+  no: 'Just play',
+  again: 'Walk me through it',
+  next: 'Next',
+  done: 'Got it',
+  skip: 'Skip',
+  step: (i: number, n: number) => `${i}/${n}`,
+}
+
+/** Lanterns: carry light up a tower of floors. */
+export const lanternsCopy = {
+  doorHint: 'Turn the pipes until light reaches every lantern.',
+  hint: 'Hint',
+  floors: 'Floors',
+  landing: (n: number) => `Landing ${n}`,
+  boardLabel: (lit: number, total: number) => `Lanterns tower, ${lit} of ${total} lanterns lit on this floor`,
+  pieceLabel: (row: number, col: number, lit: boolean) => `Turn row ${row}, column ${col}${lit ? ', lit' : ''}`,
+}
+
 /** Kumiko's door hint, crest discovery and quiet sleep-timer handoff. */
 export const kumikoCopy = {
-  doorHint: 'Tap open hairline threads to turn them and close quiet knots. The weave slows as you get sleepy.',
-  boardLabel: 'Kumiko endless joinery weave. Tap any open tile to rotate it and close a loop.',
+  doorHint: 'Tap a piece to turn it. Join the ends to close the loop.',
   handoffTitle: 'Slowing down. Start a sleep timer and put your phone down?',
   handoffWithTimer: (mins: number) => `Your sound fades out in ${mins} min. Put your phone down whenever you’re ready.`,
   sleepTimerPill: (mins: number) => `Sleep timer · ${mins}m`,
@@ -638,7 +658,13 @@ export const kumikoCopy = {
   putPhoneDown: 'Put phone down',
   slowerPace: 'Slower pace',
   keepPlaying: 'Keep playing',
+  hint: 'Hint',
   restNote: 'You can put your phone down',
+  nightDone: 'Tonight’s cloth is finished.',
+  keepWeaving: 'Keep weaving',
+  roomMarks: (step: number, length: number) => `Panel ${step} of ${length} in this room`,
+  /** Spoken by VoiceOver when a crest closes. */
+  crestClosed: (name: string, kanji: string) => `${name} crest, ${kanji}`,
 }
 
 /** The maker's note at the bottom of Settings, in Farzin's own words. */

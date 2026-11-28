@@ -85,7 +85,7 @@ function inferIcon(mix: typeof SILENT_MIX): SoundIconId {
  * - Spacious Volume slider above the native Liquid Glass tab bar.
  */
 export default function SoundsScreen() {
-  const { insets, isCompact, sideMargin, height } = useResponsiveLayout()
+  const { insets, isCompact, sideMargin, height, width } = useResponsiveLayout()
   const { color } = useTokenColors()
 
   const playing = useSound((s) => s.playing)
@@ -133,6 +133,11 @@ export default function SoundsScreen() {
   const [pageIdx, setPageIdx] = useState<number>(() => presetById(activePresetId ?? savedPreset)?.page ?? 0)
   const [pagerWidth, setPagerWidth] = useState(0)
   const pagerRef = useRef<ComponentRef<typeof ScrollView>>(null)
+  // The pager runs out to the screen edges, so a card slides off the screen
+  // whole. Stopped at the grid's edge, the glass was cut flat there while the
+  // words carried on past it. Each page keeps the grid's width inside.
+  const pagerBleed = pagerWidth > 0 ? Math.max(0, (width - pagerWidth) / 2) : 0
+  const pageStride = pagerWidth + pagerBleed * 2
 
   // What's on screen: what's playing, or while stopped what they picked last
   // (so Play after swiping plays the one they swiped to).
@@ -193,7 +198,7 @@ export default function SoundsScreen() {
 
   const goToPage = (idx: number) => {
     setPageIdx(idx)
-    if (pagerWidth > 0) pagerRef.current?.scrollTo({ x: idx * pagerWidth, animated: true })
+    if (pageStride > 0) pagerRef.current?.scrollTo({ x: idx * pageStride, animated: true })
   }
 
   const openStudio = (target: StudioTarget) => {
@@ -263,13 +268,13 @@ export default function SoundsScreen() {
   useEffect(() => {
     if (shownPage < 0) return
     setPageIdx(shownPage)
-    if (pagerWidth > 0) pagerRef.current?.scrollTo({ x: shownPage * pagerWidth, animated: false })
+    if (pageStride > 0) pagerRef.current?.scrollTo({ x: shownPage * pageStride, animated: false })
     // Only when the sound on screen moves to another page, or the pager first gets its width.
-  }, [shownPage, pagerWidth])
+  }, [shownPage, pageStride])
 
   const onPagerScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (pagerWidth <= 0) return
-    const idx = Math.min(pages.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / pagerWidth)))
+    if (pageStride <= 0) return
+    const idx = Math.min(pages.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / pageStride)))
     if (idx !== pageIdx) setPageIdx(idx)
   }
 
@@ -486,6 +491,7 @@ export default function SoundsScreen() {
               <ScrollView
                 ref={pagerRef}
                 horizontal
+                style={{ marginHorizontal: -pagerBleed }}
                 pagingEnabled
                 showsHorizontalScrollIndicator={false}
                 onMomentumScrollEnd={onPagerScrollEnd}
@@ -496,7 +502,10 @@ export default function SoundsScreen() {
                     <GlassGroup
                       key={pi}
                       spacing={0}
-                      style={[styles.gridPage, { width: pagerWidth || '100%', gap: isCompact ? 9 : 10 }]}
+                      style={[
+                        styles.gridPage,
+                        { width: pageStride || '100%', paddingHorizontal: pagerBleed, gap: isCompact ? 9 : 10 },
+                      ]}
                     >
                       {pageItems.map((item) => {
                         const locked = !item.custom && !canPlayPreset(item.id, unlocked)

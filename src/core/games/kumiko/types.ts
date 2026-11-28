@@ -6,7 +6,7 @@
  */
 import type { EveningKind } from '../../evening'
 import type { NightIntent } from '../catalog'
-import type { Difficulty, PhoneHabit, SleepFactor } from '../../profile'
+import type { PhoneHabit, SleepFactor } from '../../profile'
 import type { DayAnswer, NowAnswer } from '../../tonight'
 
 /** Cardinal port bitmask on a tile: North=1, East=2, South=4, West=8. */
@@ -27,12 +27,10 @@ export type TileKind = 'arc' | 'miter' | 'twin'
 export type DuskTone = 'ochre' | 'straw' | 'sage' | 'clay' | 'rosewood' | 'stone' | 'bone'
 
 export interface KumikoTile {
-  /** Local row within its band (0 = top/north of band). */
+  /** Local row within its panel (0 = top/north of panel). */
   r: number
-  /** Column on the 5-column tapestry (0..4). */
+  /** Column on the shared 5-column loom (0..4). */
   c: number
-  /** Unbounded world row (increases upward into the endless scroll). */
-  worldRow: number
   kind: TileKind
   /** Unrotated port bitmask (always 15 for `twin`). */
   baseMask: number
@@ -42,18 +40,6 @@ export interface KumikoTile {
   canonicalParity: 0 | 1
   /** Current quarter-turns clockwise (0..3). */
   turns: number
-  /** Cumulative clockwise degrees for smooth unbroken rotation animation. */
-  targetDeg: number
-  /** True once part of a closed knot. */
-  solved: boolean
-  /** Monotonic knot id when solved (used to highlight the latest closure in brass). */
-  knotId: number
-  /** True if solved as part of a canonical Japanese crest discovery. */
-  isCrest: boolean
-  /** How many times the player tapped this tile while it was open (for overshoot sensing). */
-  taps: number
-  /** Minimum quarter-turns from its initial scrambled state to a matching orientation. */
-  minTurnsToSolve: number
 }
 
 export interface KumikoBand {
@@ -63,12 +49,26 @@ export interface KumikoBand {
   tone: DuskTone
   tiles: KumikoTile[]
   solved: boolean
-  /** Optional curated Japanese crest id woven into this band. */
+  /** Optional curated Japanese crest id woven into this panel. */
   crestId: string | null
   crestName: string | null
   crestKanji: string | null
-  /** True when the player closed this band in its canonical crest geometry. */
+  /** True when the player closed this panel in its canonical crest geometry. */
   crestDiscovered: boolean
+  /** Strand indices already counted by the pacing model in this panel. */
+  creditedStrands?: number[]
+  /** Columns where this panel's threads carry up into the next panel (north ports of its top row). */
+  sockets: number[]
+  /** Columns where the previous panel's threads come in (south ports of its bottom row). */
+  anchors: number[]
+  /** The room this panel belongs to. A crest closes a room; the next one weaves in a new style. */
+  room: number
+  /** The crest that opened this panel's room (none before the first crest). It names the room and sets its lattice. */
+  roomCrest?: string
+  /** Panels in this panel's room, its crest included: chosen as the room starts, so its end can be shown. */
+  roomLength: number
+  /** Which panel of its room this is, from 1 (the crest is the last). */
+  roomStep: number
 }
 
 export interface TapSample {
@@ -79,13 +79,15 @@ export interface TapSample {
 }
 
 export interface PacingState {
-  /** Rolling window of recent tap samples (up to 16). */
+  /** Rolling window of recent manual tap samples (up to 16). */
   taps: TapSample[]
   /** Rolling window of recent inter-knot durations (up to 6). */
   knotGapsMs: number[]
-  /** Player's personal opening baseline tap cadence (ms), learned from early taps. */
+  /** Rolling timestamps of recent Hint presses (kept separate from manual tap cadence). */
+  recentHintsMs?: number[]
+  /** Player's personal opening baseline tap cadence (ms), learned from early manual taps. */
   baselineTapMs: number | null
-  /** Play-clock timestamp (ms) of the last tap. */
+  /** Play-clock timestamp (ms) of the last manual tap. */
   lastTapMs: number
   /** Play-clock timestamp (ms) of the last completed knot. */
   lastKnotMs: number
@@ -93,9 +95,9 @@ export interface PacingState {
   pace: number
   /** 0..1 continuous drowsiness estimate combining behavior + night context. */
   sleepySignal: number
-  /** Consecutive knots resolved while `sleepySignal >= 0.68`. */
+  /** Consecutive knots resolved while `sleepySignal >= 0.66`. */
   sleepyKnots: number
-  /** 0..1 procedural band complexity target. */
+  /** 0..1 procedural panel complexity target. */
   challenge: number
   /** Whether the quiet sleep-handoff strip has already been offered or dismissed tonight. */
   handoffOffered: boolean
@@ -108,9 +110,8 @@ export interface PacingState {
  * Keeps `src/core/` completely decoupled from Zustand stores and wall clocks.
  */
 export interface KumikoNightContext {
-  /** Combined calm from `useCalm('kumiko')` (difficulty + wind-down session). */
+  /** Calm supplied by the active wind-down session. */
   calm: number
-  difficulty: Difficulty
   eveningKind: EveningKind
   /** 0..1 through the wind-down window before bedtime. */
   windowProgress: number
@@ -131,48 +132,45 @@ export interface KumikoNightContext {
   bedtimeNudgeAlreadyShown: boolean
 }
 
-export type KumikoEvent =
-  /** Tile turned, no new neighbor joint aligned yet. */
-  | { type: 'turn'; bandId: number; r: number; c: number }
-  /** Tile turn clicked one or more neighbor joints into alignment. */
-  | { type: 'align'; bandId: number; r: number; c: number; joints: number }
-  /** A closed local knot lit up in brass. */
-  | { type: 'knot'; knotId: number; cx: number; cy: number; tileCount: number }
-  /** A hand-authored Japanese crest was discovered in its canonical geometry. */
-  | { type: 'crest'; knotId: number; crestId: string; name: string; kanji: string; firstTime: boolean; cx: number; cy: number }
-  /** Sustained drowsiness detected: offer the quiet sleep-handoff strip. */
-  | { type: 'handoff' }
-  /** Idle auto-settle softly finished a knot while the player rested. */
-  | { type: 'idleSettle'; bandId: number }
+export interface KumikoEvent {
+  type: 'turn' | 'align' | 'knot' | 'crest' | 'handoff'
+  /** True when initiated by the Hint button (drops plain tick haptic, softens cue). */
+  hinted?: boolean
+  /** Panel id where the interaction landed. */
+  bandId?: number
+  /** Index of the tile turned (for anchoring traveling closure light at the touched joint). */
+  tileIndex?: number
+  /** Strand indices that transitioned from open to closed on this turn. */
+  closedStrands?: number[]
+  /** Crest metadata on `crest` events, and on the `knot` that closes a crest's panel another way. */
+  crestId?: string
+  name?: string
+  kanji?: string
+  /** True on first-ever canonical discovery of this crest; false on repeat solves. */
+  firstTime?: boolean
+}
 
 export interface KumikoState {
-  version: 1
+  version: 2
   seed: number
-  /** Seeded counter for deterministic band generation. */
   rngStep: number
-  /** Active visible/upcoming bands, bottom-to-top. */
+  /** `[activePanel, upcomingPanel]`. */
   bands: KumikoBand[]
+  /** Completed panels from tonight's cloth, oldest first (up to 16 retained). */
+  recentBands: KumikoBand[]
   nextWorldRow: number
   nextBandId: number
-  /** Target scroll row (bottom reference). */
-  targetScrollRow: number
-  /** Smoothly interpolated scroll row. */
-  scrollRow: number
+  patternsAdvanced: number
+  /** Rooms passed tonight: each crest woven is a checkpoint into the next room. */
+  room: number
+  /** Rooms in tonight's cloth: when the last one's crest closes, the night's weave is finished. */
+  nightRooms: number
   knotsClosed: number
-  latestKnotId: number
-  /** Hand-authored crest ids discovered in canonical geometry (persisted locally). */
   discoveredCrests: string[]
-  /** Recently dealt crest ids to prevent back-to-back repeats. */
   recentCrests: string[]
-  /** Bands elapsed since the last curated crest band. */
   bandsSinceCrest: number
-  /** Monotonic play time in milliseconds. */
   elapsedMs: number
-  /** Time since last player touch (for gentle idle handoff). */
-  idleMs: number
-  /** True once the player chose to put the phone down or idle handoff rested the weave. */
   resting: boolean
   pacing: PacingState
-  /** Transient event queue drained by the UI screen for haptics, cues and animations. */
   events: KumikoEvent[]
 }

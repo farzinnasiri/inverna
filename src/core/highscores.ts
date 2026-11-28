@@ -18,7 +18,7 @@ export interface HighScoreEntry {
 
 /**
  * Keyed by game, or `game:variant` for games whose boards differ in size
- * (Drift 3×3 and 4×4, Lanterns 6 and 8 pairs), so one size's record never
+ * (Drift 3×3 and 4×4), so one size's record never
  * stands for another's.
  */
 export type HighScoreTable = Partial<Record<string, HighScoreEntry>>
@@ -44,7 +44,7 @@ export const HIGH_SCORE_SPECS: Record<GameId, HighScoreSpec> = {
   nine: { mode: 'higher', label: 'Puzzles solved', unit: 'solved' },
   weave: { mode: 'higher', label: 'Puzzles solved', unit: 'solved' },
   dim: { mode: 'higher', label: 'Boards cleared', unit: 'cleared' },
-  lanterns: { mode: 'lower', label: 'Fewest moves', unit: 'moves', unitSingular: 'move' },
+  lanterns: { mode: 'higher', label: 'Floors climbed', unit: 'floors', unitSingular: 'floor' },
   rally: { mode: 'higher', label: 'Best rally', unit: 'hits', unitSingular: 'hit' },
   chime: { mode: 'higher', label: 'Best score', unit: 'pts', unitSingular: 'pt' },
 }

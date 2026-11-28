@@ -110,7 +110,7 @@ export default function HomeScreen() {
   const unlocked = useIsUnlocked()
 
   // Re-read the clock the moment a wind down starts or ends, not at the next tick.
-  // Only while Play is the tab on screen (ISS-18); coming back reads it at once.
+  // Only while Play is the tab on screen; coming back reads it at once.
   const clockFocused = useIsFocused()
   useEffect(() => {
     if (!clockFocused) return
@@ -580,8 +580,8 @@ function GamePeek({ id, pick, locked = false, onPlay }: { id: GameId; pick: bool
         </View>
       </View>
 
-      <Text style={[styles.peekGoal, { color: color.ink }]}>{meta.rules.goal}</Text>
-      <Text style={[styles.peekLine, { color: color.ink2 }]}>{meta.rules.play}</Text>
+      <Text style={[styles.peekGoal, { color: color.ink }]}>{meta.line}</Text>
+      <Text style={[styles.peekLine, { color: color.ink2 }]}>{meta.howTo[0]}</Text>
 
       <View style={styles.peekFacts}>
         {facts.map((f) => (

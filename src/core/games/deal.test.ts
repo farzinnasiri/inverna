@@ -25,7 +25,7 @@ const DEALS: [string, (seed: number) => unknown][] = [
   ['hue', (seed) => createHue({ seed, calm: 0.2 })],
   ['kindle', (seed) => createKindle({ seed, calm: 0.2 })],
   ['kumiko', (seed) => createKumiko({ seed, calm: 0.2 })],
-  ['lanterns', (seed) => createLanterns({ seed, calm: 0.2 })],
+  ['lanterns', (seed) => createLanterns({ seed, windDown: 0.2 })],
   ['nine', (seed) => createNine({ seed, calm: 0.2 })],
   ['settle', (seed) => createSettle({ seed, calm: 0.2 })],
   ['thread', (seed) => createThread({ seed, calm: 0.2 })],

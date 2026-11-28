@@ -37,18 +37,16 @@ See also: [`VISION.md`](VISION.md) (2027 Editors' Choice roadmap) · [`GLOSSARY.
 
 ## 3. v1.0 Monetization & Freemium Boundary
 
-Reconciles earlier drafts in [`docs/research/PRICING.md`](docs/research/PRICING.md) (`$14.99` hard paywall) and [`docs/research/PAYWALL.md`](docs/research/PAYWALL.md) (`$9.99` hard paywall):
-
 - **v1.0 Goal:** Build early users, 4.8★+ ratings, word-of-mouth, and honest feedback — not squeeze `$3` more from the first 20 strangers.
 - **Model:** **Freemium ("Free Taste → Full Unlock")** backed by one StoreKit 2 non-consumable IAP (`com.oooflabs.inverna.unlock`, Family Sharing ON).
 - **US Launch Price:** **`$6.99` once** (target; update App Store Connect SKU from `$9.99` → `$6.99` + apply 4-tier PPP regional pricing: 100% / ~75% / ~50% / ~35–40%). Revisit upward to `$9.99` sequentially once 50–100+ strong ratings exist.
 - **What's Free Forever (`src/core/access.ts`):**
-  - **4 Games** across every mood: **Pond** (Koi pond), **Hue** (Colour gradient), **Nine** (Sudoku), **Settle** (Falling blocks).
+  - **4 Games** across every mood: **Kumiko** (Endless loops), **Pond** (Koi pond), **Nine** (Sudoku), **Settle** (Falling blocks).
   - **4 Sounds** across every family + brown noise: **Theta rain**, **Nocturne**, **Lunar tide**, **Deep delta**.
   - **Sound Composer:** Build, play, edit, and save **1 custom sound** (`FREE_CUSTOM_SOUND_LIMIT = 1`).
   - **Core nightly ritual:** **Adaptive night light & colour**, **Wind-down**, **Sleep timer**, **Evening check-in**, and **Bedtime reminders**.
 - **What Full Unlock Adds:**
-  - All **13 games** (unlocks the other 9 classics: *Weave, Thread, Drift, Dim, Lanterns, Ember, Cascade, Chime, Rally*).
+  - All **14 games** (unlocks the other 10: *Hue, Weave, Thread, Drift, Dim, Lanterns, Ember, Cascade, Chime, Rally*).
   - All **12 sound presets** (unlocks the other 8 presets).
   - **Unlimited custom sounds** saved in the Composer.
   - **Manual brightness & warmth** sliders in Settings (`Light & colour`).
@@ -99,11 +97,11 @@ Not quite. Inverna isn't a meditation lecture, a sleep tracker, or a loud arcade
 • Circadian-friendly light: True #000000 OLED surfaces stay physically off while adaptive warmth dims harsh blue light toward candlelight.
 
 13 QUIET CLASSICS, REBUILT FOR NIGHT
-Koi pond (Pond) · Colour gradient (Hue) · Sudoku (Nine) · Falling blocks (Settle) · Nonogram (Weave) · 2048 (Ember) · Connect paths (Thread) · Lights out (Dim) · Sliding tiles (Drift) · Memory pairs (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
+Koi pond (Pond) · Colour gradient (Hue) · Sudoku (Nine) · Falling blocks (Settle) · Nonogram (Weave) · 2048 (Ember) · Connect paths (Thread) · Lights out (Dim) · Sliding tiles (Drift) · Light paths (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
 
 TRY FREE. OWN IT ONCE.
 • Free forever: Pond, Hue, Nine, and Settle; Theta rain, Nocturne, Lunar tide, and Deep delta; 1 saved custom sound in the Composer; Adaptive night light, Wind-down, and Sleep timer.
-• Full Unlock (one-time purchase, Family Sharing included): all 13 games, all 12 sound presets, unlimited custom sounds in the Composer, and manual brightness & warmth controls.
+• Full Unlock (one-time purchase, Family Sharing included): all 14 games, all 12 sound presets, unlimited custom sounds in the Composer, and manual brightness & warmth controls.
 
 100% OFFLINE & PRIVATE
 Everything is synthesized right on your iPhone and iPad. Zero tracking, zero cloud, zero data collected.
@@ -116,12 +114,12 @@ Inverna is designed to support an evening wind-down and relaxation habit. It is 
 ### App Review Notes (Freemium + StoreKit 2 Sandbox)
 
 ```text
-Inverna is an offline evening wind-down app: 13 quiet games, real-time on-device sound synthesis, and a warm low-blue night light. No account, login, or network is needed.
+Inverna is an offline evening wind-down app: 14 quiet games, real-time on-device sound synthesis, and a warm low-blue night light. No account, login, or network is needed.
 
 MONETIZATION & TESTING (com.oooflabs.inverna.unlock)
 Inverna is free to download and use with 4 free games (Pond, Hue, Nine, Settle), 4 free sleep sounds (Theta rain, Nocturne, Lunar tide, Deep delta), 1 saved custom sound in the Composer, Adaptive night light, Wind-down, and Sleep timer.
 
-A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 13 games, all 12 sound presets, unlimited custom sounds, and manual night light controls.
+A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 14 games, all 12 sound presets, unlimited custom sounds, and manual night light controls.
 
 To test the purchase and restore flow:
 1. Complete onboarding (final step shows Free vs. Full Unlock) or tap Start free / Skip to enter Play.
@@ -167,17 +165,11 @@ All lines grounded in real shipped mechanics — zero fake clinical claims, zero
 - **Circadian-friendly `#000000` OLED** — true black pixels stay physically off while adaptive warmth softens blue light.
 
 ### Founder Story Post Hook *(`r/ADHD`, `r/nosurf`, `r/iosgaming`, X)*
-> *"My always-on ADHD brain hated lying in silence at midnight, so I'd doomscroll until 2 AM — or play Sudoku/2048 and get trapped in 'just one more round' on a bright screen. So I built Inverna: 13 quiet classic games that actually slow down toward bedtime, harmonically locked to real-time synthesized sleep sounds, on a true black OLED screen that warms to candlelight. Free to try, `$6.99` once if you want everything — no streaks, no ads, no subscription, 100% offline, zero data collected."*
+> *"My always-on ADHD brain hated lying in silence at midnight, so I'd doomscroll until 2 AM — or play Sudoku/2048 and get trapped in 'just one more round' on a bright screen. So I built Inverna: 14 quiet classic games that actually slow down toward bedtime, harmonically locked to real-time synthesized sleep sounds, on a true black OLED screen that warms to candlelight. Free to try, `$6.99` once if you want everything — no streaks, no ads, no subscription, 100% offline, zero data collected."*
 
 ---
 
 ## 6. App Store Screenshots, Hero Banner & Reference Pack
-
-### Competitor Visual References (Saved in [`docs/distribution/references/`](docs/distribution/references/))
-Inspect these before designing the final screenshot deck:
-- **Craft & Atmospheric Depth:** [`comp-portal-1.jpg`](docs/distribution/references/comp-portal-1.jpg) (editorial typography, edge of Slide 2 peeking in to invite swiping) · [`comp-dark-noise-1.jpg`](docs/distribution/references/comp-dark-noise-1.jpg) (crisp 5-word headline, deep purple contrast behind black phone, clean widget showcase).
-- **Direct Sleep-Game Comps (what to beat):** [`ref-loona-store.jpg`](docs/distribution/references/ref-loona-store.jpg) & [`comp-loona-1.jpg`](docs/distribution/references/comp-loona-1.jpg) (purple twilight cue + Q&A copy, but fairy-tale/over-animated) · [`comp-lunare-1.jpg`](docs/distribution/references/comp-lunare-1.jpg) (flat/empty dark screen) · [`comp-sleepy-arcade-1.jpg`](docs/distribution/references/comp-sleepy-arcade-1.jpg) & [`ref-sleepy-arcade-desc.jpg`](docs/distribution/references/ref-sleepy-arcade-desc.jpg) (strong problem-first copy, harsh red horror-arcade aesthetic) · [`ref-scroll-to-sleep.jpg`](docs/distribution/references/ref-scroll-to-sleep.jpg) (warm founder note + video previews, bright daytime visuals).
-- **Tactile & Scientific Authority:** [`ref-energy-loops.jpg`](docs/distribution/references/ref-energy-loops.jpg) (gorgeous deep violet concentric radial texture behind luminous minimal lines — 8.4K ratings with almost zero text!) · [`ref-chromatic.jpg`](docs/distribution/references/ref-chromatic.jpg) (raw puzzle clarity — 4.7K ratings) · [`ref-endel-science.jpg`](docs/distribution/references/ref-endel-science.jpg) (`Before / With` diptych & crisp scientific framing — borrow the clarity, skip Endel's hyped `7x`/`71%` claims) · [`ref-noise-machine.jpg`](docs/distribution/references/ref-noise-machine.jpg) (deep midnight indigo + warm amber orb cue).
 
 ### Visual Language Rules for Inverna's Screenshots
 1. **Canvas vs. Phone contrast:** Never drop a `#000000` phone onto a `#000000` canvas (edges melt into Apple's dark-mode App Store). Frame Inverna's true-black OLED device over a **deep twilight indigo-to-obsidian backdrop (`#1A1538 → #080712`)** with a **soft warm brass/candlelight halo (`#C2A15F`)** behind the phone — immediately signals *"sleep / calm"* on both Light and Dark App Store themes while preserving Inverna's Watchmaker Ink & Brass UI inside the phone.

@@ -14,7 +14,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useHighScores } from '@/ui/state/highscores'
 import { useSession } from '@/ui/state/session'
 import { currentSchedule, useSettings, type Difficulty } from '@/ui/state/settings'
-import { bedtimeNudge as nudgeCopy, gameDoor as doorCopy } from '@/ui/copy'
+import { bedtimeNudge as nudgeCopy, gameDoor as doorCopy, walkthroughCopy } from '@/ui/copy'
 import { sound as soundEngine } from '@/platform'
 import { useAmbientToggle, useSound } from '@/ui/state/sound'
 import { isAppUnlocked } from '@/ui/state/unlock'
@@ -46,6 +46,22 @@ export interface Immersive {
   backdrop: (chrome: { top: number; bottom: number }) => ReactNode
   /** Top bar opacity, 0..1, driven by the game. */
   chromeOpacity?: SharedValue<number>
+  /** Keep the stats row (with the sound and best pills) under the top bar. */
+  telemetry?: boolean
+}
+
+/** The shell's padding around the stage: the home indicator below, the side margins. */
+function shellPads(insets: { top: number; bottom: number }, isCompact: boolean) {
+  return { top: insets.top + (isCompact ? 2 : 6), bottom: Math.max(insets.bottom, isCompact ? 6 : 10) }
+}
+
+/**
+ * How far past the stage an immersive game (one with no control bar) can draw
+ * to reach the screen's edges: its side margins and the space under it.
+ */
+export function useStageBleed(): { side: number; bottom: number } {
+  const { insets, isCompact, sideMargin } = useResponsiveLayout()
+  return { side: sideMargin, bottom: shellPads(insets, isCompact).bottom }
 }
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
@@ -67,7 +83,7 @@ const GameShellContext = createContext<GameShellApi>({ openNewGame: () => {} })
 export const useGameShell = () => useContext(GameShellContext)
 
 /**
- * Shared slimmed Liquid Glass Watchmaker frame for all 13 games.
+ * Shared slimmed Liquid Glass Watchmaker frame for every game.
  * - Clean OLED #000000 stage (zero background rain noise behind boards)
  * - Compact floating Liquid Glass top bar with live audio indicator
  * - Inline minimal telemetry bar that hides "Best" until a record exists (or when hideBest is set)
@@ -99,7 +115,7 @@ export function GameShell({
   commitScore?: boolean
   /** Hide personal-best pill/records (e.g. calm non-competitive Pond). */
   hideBest?: boolean
-  /** Board size, for games whose sizes keep separate records (Drift, Lanterns). */
+  /** Board size, for games whose sizes keep separate records (Drift). */
   scoreVariant?: string
   /** Set false on games that show a forgiving pre-game start/difficulty card. */
   ready?: boolean
@@ -183,8 +199,27 @@ export function GameShell({
   }
 
   const newGame = onNewGame ?? onRestart
+
+  // The walkthrough: asked once per game on its door, and on hand from How to play.
+  // Its steps sit over the board while you play, one at a time.
+  const offered = useSettings((s) => s.walkthroughsOffered.includes(gameId))
+  const offerWalkthrough = !offered
+  const markOffered = () => {
+    const st = useSettings.getState()
+    if (!st.walkthroughsOffered.includes(gameId)) st.set({ walkthroughsOffered: [...st.walkthroughsOffered, gameId] })
+  }
+  const [walkStep, setWalkStep] = useState<number | null>(null)
+  const startWalkthrough = () => {
+    if (shellRef.current.sheet === 'door' || shellRef.current.returnTo === 'door') enter(false)
+    else {
+      setShell({ sheet: null, returnTo: 'play' })
+      onPauseChange(false)
+    }
+    setWalkStep(0)
+  }
   /** From the door: carry on, or a fresh game (also when this is the first one and the difficulty moved). */
   const enter = (fresh: boolean) => {
+    markOffered()
     const changed = fresh || !hadSave ? commitDifficulty() : (setStaged(null), false)
     go({ type: 'enter' })
     if (fresh || changed) setDeal({ same: false })
@@ -312,12 +347,11 @@ export function GameShell({
 
   const showBestPill = !hideBest && Boolean(formattedBest)
   const hasStats = Boolean(stats && stats.length > 0)
-  const showTelemetryRow = !immersive && (hasStats || showBestPill || Boolean(activeSoundName))
+  const showTelemetryRow = (!immersive || immersive.telemetry) && (hasStats || showBestPill || Boolean(activeSoundName))
   const fullOpacity = useSharedValue(1)
   const chromeOpacity = immersive?.chromeOpacity ?? fullOpacity
   const chromeStyle = useAnimatedStyle(() => ({ opacity: chromeOpacity.get() }))
-  const padTop = insets.top + (isCompact ? 2 : 6)
-  const padBottom = Math.max(insets.bottom, isCompact ? 6 : 10)
+  const { top: padTop, bottom: padBottom } = shellPads(insets, isCompact)
 
   return (
     <GameShellContext.Provider value={{ openNewGame: () => openSheet('new') }}>
@@ -426,20 +460,6 @@ export function GameShell({
             </View>
 
             <View style={styles.telemetryRight}>
-              {activeSoundName ? (
-                <Pressable
-                  onPress={() => openSheet('audio')}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Now playing ${activeSoundName}`}
-                  style={[styles.nowPlayingPill, { borderColor: 'rgba(194, 161, 95, 0.28)' }]}
-                >
-                  <View style={[styles.nowDot, { backgroundColor: color.accent }]} />
-                  <Text style={[styles.nowText, { color: color.ink2 }]} numberOfLines={1}>
-                    {activeSoundName}
-                  </Text>
-                </Pressable>
-              ) : null}
-
               {showBestPill ? (
                 <View
                   style={[
@@ -462,6 +482,21 @@ export function GameShell({
                   </Text>
                 </View>
               ) : null}
+              {/* The sound pill always sits at the right edge, the same in every game. */}
+              {activeSoundName ? (
+                <Pressable
+                  onPress={() => openSheet('audio')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Now playing ${activeSoundName}`}
+                  style={[styles.nowPlayingPill, { borderColor: 'rgba(194, 161, 95, 0.28)' }]}
+                >
+                  <View style={[styles.nowDot, { backgroundColor: color.accent }]} />
+                  <Text style={[styles.nowText, { color: color.ink2 }]} numberOfLines={1}>
+                    {activeSoundName}
+                  </Text>
+                </Pressable>
+              ) : null}
+
             </View>
           </View>
         )}
@@ -488,7 +523,34 @@ export function GameShell({
       </Animated.View>
       </EdgeSwipeBack>
 
-      {/* Identical Audio Sheet across all 13 games */}
+      {/* The walkthrough: one step at a time over the board, while the game plays on underneath. */}
+      {walkStep !== null && sheet === null && !paused ? (
+        <View
+          pointerEvents="box-none"
+          style={[styles.walkWrap, { top: padTop + TOP_BAR_HEIGHT + 8, left: sideMargin, right: sideMargin }]}
+        >
+          <GlassSurface variant="card" radius={16} style={styles.walkCard}>
+            <Text style={[styles.walkText, { color: color.ink }]} accessibilityLiveRegion="polite">
+              <Text style={{ color: color.ink3 }}>{walkthroughCopy.step(walkStep + 1, meta.walkthrough.length)}  </Text>
+              {meta.walkthrough[walkStep]}
+            </Text>
+            {walkStep < meta.walkthrough.length - 1 ? (
+              <Button variant="ghost" size="sm" onPress={() => setWalkStep(null)}>
+                {walkthroughCopy.skip}
+              </Button>
+            ) : null}
+            <Button
+              variant="primary"
+              size="sm"
+              onPress={() => setWalkStep((i) => (i === null || i >= meta.walkthrough.length - 1 ? null : i + 1))}
+            >
+              {walkStep < meta.walkthrough.length - 1 ? walkthroughCopy.next : walkthroughCopy.done}
+            </Button>
+          </GlassSurface>
+        </View>
+      ) : null}
+
+      {/* Identical Audio Sheet across every game */}
       <GameAudioSheet open={audioOpen} onClose={closeSheet} />
 
       {/* Rules: the same three lines for every game. */}
@@ -497,20 +559,10 @@ export function GameShell({
         <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
 
         <View style={styles.rules}>
-          {(
-            [
-              ['Goal', meta.rules.goal],
-              ['Play', meta.rules.play],
-              ['Tip', meta.rules.tip],
-            ] as const
-          ).map(([label, text], i) => (
-            <View
-              key={label}
-              style={[styles.ruleRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line }]}
-            >
-              <Text style={[styles.ruleLabel, { color: label === 'Goal' ? color.accent : color.ink3 }]}>{label}</Text>
-              <Text style={[styles.ruleText, { color: label === 'Goal' ? color.ink : color.ink2 }]}>{text}</Text>
-            </View>
+          {meta.howTo.map((text, i) => (
+            <Text key={i} style={[styles.ruleText, { color: i === 0 ? color.ink : color.ink2 }]}>
+              {text}
+            </Text>
           ))}
         </View>
 
@@ -524,6 +576,9 @@ export function GameShell({
           <Button variant="primary" block onPress={closeSheet}>
             Got it
           </Button>
+          <Button variant="quiet" block onPress={startWalkthrough}>
+            {walkthroughCopy.again}
+          </Button>
           {showBestPill && (
             <Button variant="ghost" size="sm" block onPress={() => clearGameBest(gameId)}>
               Reset best
@@ -536,7 +591,7 @@ export function GameShell({
       <Sheet open={doorOpen} onClose={() => enter(false)} label={meta.name}>
         <Text style={[styles.kicker, { color: color.ink3 }]}>{meta.classic}</Text>
         <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
-        <Text style={[styles.doorGoal, { color: color.ink2 }]}>{readyHint ?? meta.rules.goal}</Text>
+        <Text style={[styles.doorGoal, { color: color.ink2 }]}>{offerWalkthrough ? walkthroughCopy.ask : (readyHint ?? meta.line)}</Text>
         {meta.difficulty === 'shared' ? (
           <View style={styles.doorPicker}>
             <Segmented label={doorCopy.difficulty} options={DIFFICULTIES} value={shownDifficulty} onChange={setStaged} />
@@ -544,7 +599,17 @@ export function GameShell({
         ) : null}
         {readyExtra ? <View style={styles.doorPicker}>{readyExtra}</View> : null}
         <View style={styles.sheetActions}>
-          {hadSave ? (
+          {offerWalkthrough ? (
+            <>
+              <Button variant="primary" block onPress={startWalkthrough}>
+                <Play size={15} strokeWidth={2} color={color.accentInk} fill={color.accentInk} />
+                <Text style={[styles.readyBtnText, { color: color.accentInk }]}>{walkthroughCopy.yes}</Text>
+              </Button>
+              <Button variant="quiet" block onPress={() => enter(false)}>
+                {walkthroughCopy.no}
+              </Button>
+            </>
+          ) : hadSave ? (
             <>
               <Button variant="primary" block onPress={() => enter(false)}>
                 <Play size={15} strokeWidth={2} color={color.accentInk} fill={color.accentInk} />
@@ -1007,24 +1072,30 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   rules: {
-    marginTop: 18,
+    marginTop: 14,
+    gap: 12,
   },
-  ruleRow: {
+  walkWrap: {
+    position: 'absolute',
+    alignItems: 'center',
+    zIndex: 20,
+  },
+  walkCard: {
+    width: '100%',
+    maxWidth: 420,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 14,
-    paddingVertical: 13,
+    alignItems: 'center',
+    paddingLeft: 14,
+    paddingRight: 8,
+    paddingVertical: 8,
+    gap: 4,
   },
-  ruleLabel: {
-    width: 38,
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    marginTop: 3,
+  walkText: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 19,
   },
   ruleText: {
-    flex: 1,
     fontSize: 16,
     lineHeight: 23,
   },

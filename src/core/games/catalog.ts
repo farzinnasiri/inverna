@@ -36,20 +36,14 @@ export interface GameMeta {
   status: GameStatus
   /**
    * `shared`: the Easy / Medium / Hard on the door, kept in settings (read
-   * through `useCalm(id)`). `own`: the game picks its own (Nine, Hue, Rally).
+   * through `useCalm(id)`). `own`: the game picks or learns its own (Nine, Hue,
+   * Rally, Kumiko, Lanterns).
    */
   difficulty: 'shared' | 'own'
-  /** How to play, the same three short lines for every game. */
-  rules: GameRules
-}
-
-export interface GameRules {
-  /** What you're trying to do. One sentence. */
-  goal: string
-  /** How your hands do it. */
-  play: string
-  /** One thing worth knowing. */
-  tip: string
+  /** How to play, in one or two short paragraphs of plain speech. */
+  howTo: readonly string[]
+  /** The first-time walkthrough: a few short steps shown over the board while you try them. */
+  walkthrough: readonly string[]
 }
 
 export const GAMES: readonly GameMeta[] = [
@@ -57,16 +51,21 @@ export const GAMES: readonly GameMeta[] = [
     id: 'kumiko',
     name: 'Kumiko',
     classic: 'Endless loops',
-    line: 'Turn hairline threads to close quiet knots in an endless weave.',
+    line: 'Turn hairline threads to close quiet loops, room by room, into tonight’s cloth.',
     effect: 'Quiet rhythm',
     mood: 'calm',
     status: 'ready',
-    difficulty: 'shared',
-    rules: {
-      goal: 'Close each hairline pattern into a quiet loop as the tapestry glides upward.',
-      play: 'Tap any open tile to turn it. Matched edges warm together; closing a whole knot lights it in brass and scrolls onward.',
-      tip: 'Some double-curved tiles close in more than one way. Finding the traditional crest reveals its seal. Nothing is timed, and the weave slows as you get sleepy.',
-    },
+    difficulty: 'own',
+    howTo: [
+      'Tap a piece to turn it. Turn the pieces until every line meets another and nothing is left loose. A closed loop lights up: brass for a small one, vermilion for a long one, and moon blue for a thread that carries on into the next panel. When the whole panel is closed, the weave moves on.',
+      'Each room ends with a crest, a traditional Japanese pattern, and the marks at the bottom count down to it. Close the crest to stamp its seal and open the next room. After a few rooms, tonight’s cloth is finished. Nothing is timed, and the weave slows down as you get sleepy.',
+    ],
+    walkthrough: [
+      'Tap any piece to turn it a quarter turn.',
+      'Turn pieces so their ends meet. A line with no loose ends lights up.',
+      'Close everything in the panel and the next one slides in.',
+      'The marks at the bottom count down to the room’s crest. Close it to finish the room.',
+    ],
   },
   {
     id: 'pond',
@@ -77,11 +76,15 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'calm',
     status: 'ready',
     difficulty: 'shared',
-    rules: {
-      goal: 'Reveal the picture hidden in the lotus buds, one stroke at a time.',
-      play: 'Draw a loop around one whole family of matching buds and the koi swims it: that stroke of the picture draws itself. A stroke takes one clean loop.',
-      tip: 'A loop that holds two families, or a dim sleeping bud, opens nothing, so thread your loop between them. Nothing is timed. Endless brings new patterns and gets harder as you get better.',
-    },
+    howTo: [
+      'Lotus buds float on the pond in families of the same colour. Draw a loop with your finger around every bud of one family, and nothing else, and the koi swims along it. Each loop paints one stroke of a hidden picture.',
+      'A loop that also catches a bud from another family, or a dim sleeping bud, opens nothing, so thread your way between them. Nothing is timed. Endless keeps bringing new ponds and gets a little harder as you get better.',
+    ],
+    walkthrough: [
+      'Find the buds that share a colour. That’s one family.',
+      'Draw one loop around the whole family, without catching any other bud.',
+      'The koi swims your loop and a stroke of the picture appears. Keep going until it’s complete.',
+    ],
   },
   {
     id: 'hue',
@@ -92,11 +95,15 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'calm',
     status: 'ready',
     difficulty: 'own',
-    rules: {
-      goal: 'Arrange the colour tiles so every row and column blends smoothly from corner to corner.',
-      play: 'Tap two tiles to swap them, or drag one onto another. Tiles with a small diamond dot are locked in place.',
-      tip: 'Start near the locked tiles and work inward. Tap Hint to light up one helpful swap.',
-    },
+    howTo: [
+      'The board is a colour gradient that’s been shuffled. Swap tiles until every row and every column blends smoothly from one corner’s colour to the next.',
+      'Tap two tiles to swap them, or drag one onto another. Tiles with a small diamond are fixed in place, so start from them and work inward. Hint shows one swap that helps.',
+    ],
+    walkthrough: [
+      'Tiles with a small diamond are already right. Use them as your guide.',
+      'Tap a tile, then another, to swap them. You can also drag one onto another.',
+      'Keep swapping until each row and column fades evenly from corner to corner.',
+    ],
   },
   {
     id: 'thread',
@@ -107,11 +114,15 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'focus',
     status: 'ready',
     difficulty: 'shared',
-    rules: {
-      goal: 'Connect every matching pair of shapes with a line and cover every square on the board.',
-      play: 'Drag from a shape to its match. Lines cannot cross, so drawing over another line cuts it back.',
-      tip: 'Every square must be used. If empty squares remain, take a longer route with one of your lines.',
-    },
+    howTo: [
+      'Join each pair of matching shapes with a line. Drag from one shape to its twin. Lines can’t cross, and drawing over a line cuts it back.',
+      'The puzzle is solved when every pair is joined and every square on the board is covered. If some squares are still empty, one of your lines needs to take the long way round.',
+    ],
+    walkthrough: [
+      'Drag from a shape to its match to join them.',
+      'Lines can’t cross. Drawing over a line cuts it back.',
+      'Cover every square. If any are empty, reroute a line through them.',
+    ],
   },
   {
     id: 'drift',
@@ -122,11 +133,15 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'calm',
     status: 'ready',
     difficulty: 'shared',
-    rules: {
-      goal: 'Put the numbered tiles in order from 1, starting at the top left, with the empty space at the bottom right.',
-      play: 'Tap any tile in the same row or column as the empty space to slide it over, or swipe the board.',
-      tip: 'A small gold dot marks tiles in the right spot. Solve the top row first, then work down.',
-    },
+    howTo: [
+      'Put the numbered tiles in order, with 1 at the top left and the empty space ending at the bottom right. Tap a tile in the same row or column as the gap to slide it across, or swipe the board.',
+      'A small gold dot marks a tile that’s in its right place. It’s easiest to finish the top row first, then the next, and work your way down.',
+    ],
+    walkthrough: [
+      'Tap a tile in line with the gap to slide it over.',
+      'A gold dot means a tile is in its right place.',
+      'Finish the top row first, then work down row by row.',
+    ],
   },
   {
     id: 'nine',
@@ -137,11 +152,15 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'focus',
     status: 'ready',
     difficulty: 'own',
-    rules: {
-      goal: 'Fill the grid so every row, column, and 3x3 box holds the numbers 1 to 9 with no repeats.',
-      play: 'Tap an empty square, then tap a number below. Turn on Notes to jot down possible numbers inside a square.',
-      tip: 'Notes clear themselves as soon as you place a matching number in the same row, column, or box.',
-    },
+    howTo: [
+      'Fill the grid so every row, every column and every 3×3 box has the numbers 1 to 9, each once. Tap an empty square, then tap a number below to place it.',
+      'Turn on Notes to pencil in the numbers a square could still be. Notes clear themselves when you place that number in the same row, column or box, and numbers that clash are marked.',
+    ],
+    walkthrough: [
+      'Tap an empty square to select it.',
+      'Tap a number below to place it. Each row, column and box needs 1 to 9 once.',
+      'Not sure yet? Turn on Notes and jot down the options.',
+    ],
   },
   {
     id: 'weave',
@@ -152,11 +171,15 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'focus',
     status: 'ready',
     difficulty: 'shared',
-    rules: {
-      goal: 'Fill the right squares to uncover a hidden picture.',
-      play: 'Side numbers show groups of filled squares in order (2 1 means two filled, a gap, then one). Drag to fill, or Mark empties.',
-      tip: 'Start with the biggest numbers first, since they leave the fewest choices. Tap Hint if a row feels stuck.',
-    },
+    howTo: [
+      'Fill in squares to reveal a hidden picture. The numbers beside each row and above each column are the runs of filled squares in that line, in order: 3 1 means three filled squares, a gap, then one more.',
+      'Drag to fill squares, or switch to Mark to cross out squares you know are empty. Start with the biggest numbers, since they leave the fewest choices. Hint helps when a line feels stuck.',
+    ],
+    walkthrough: [
+      'The numbers by each row and column are the runs of filled squares in that line, in order.',
+      'Drag across squares to fill them.',
+      'Switch to Mark to cross out squares you’re sure are empty.',
+    ],
   },
   {
     id: 'dim',
@@ -167,26 +190,34 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'calm',
     status: 'ready',
     difficulty: 'shared',
-    rules: {
-      goal: 'Turn off every lit square until the whole board is dark.',
-      play: 'Tap any square to flip its light, along with the squares directly above, below, left, and right of it.',
-      tip: 'Tapping a dark square can still help by flipping its lit neighbours. Tap Hint to highlight one helpful move.',
-    },
+    howTo: [
+      'Switch off every light on the board. Tapping a square flips it and the squares directly above, below, left and right of it, so lit ones go dark and dark ones light up.',
+      'Tapping a square that’s already dark can still help, because it flips its lit neighbours. Hint shows one move that gets you closer.',
+    ],
+    walkthrough: [
+      'Tap a square. It flips, along with the four squares around it.',
+      'Lit squares go dark, and dark ones light up.',
+      'Keep going until the whole board is dark.',
+    ],
   },
   {
     id: 'lanterns',
     name: 'Lanterns',
-    classic: 'Memory pairs',
-    line: 'Flip two tiles at a time to find every matching pair.',
-    effect: 'Soft recall',
+    classic: 'Light paths',
+    line: 'Turn the pipes to carry light up the tower to every lantern.',
+    effect: 'Soft focus',
     mood: 'calm',
     status: 'ready',
-    difficulty: 'shared',
-    rules: {
-      goal: 'Find every matching pair of hidden symbols on the board.',
-      play: 'Tap two tiles to flip them over. Matching pairs stay open; two different tiles flip back after a moment.',
-      tip: 'You do not have to wait for a mismatch to close. Just tap your next tile right away.',
-    },
+    difficulty: 'own',
+    howTo: [
+      'Light rises into each floor of the tower from the lantern below. Tap a piece to turn it, and the light flows through every pipe it can reach. A floor is done when every lantern on it glows and no pipe is left open. Then the light climbs into the next floor.',
+      'Every five floors the light changes colour. The tower grows as you get better and gets gentler as you get sleepy. Nothing is timed.',
+    ],
+    walkthrough: [
+      'Light comes in from the lantern at the bottom.',
+      'Tap a piece to turn it and lead the light to every lantern.',
+      'When every lantern glows and no pipe is open, the light climbs to the next floor.',
+    ],
   },
   {
     id: 'settle',
@@ -197,11 +228,15 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'light',
     status: 'ready',
     difficulty: 'shared',
-    rules: {
-      goal: 'Stack the falling blocks to make full horizontal rows so they clear away.',
-      play: 'Tap the board to rotate, drag sideways to move, swipe down to drop, and swipe up to hold. Or use the buttons.',
-      tip: 'In Endless mode, if the stack reaches the top, the bottom four rows clear away so you can keep playing.',
-    },
+    howTo: [
+      'Blocks fall one at a time. Fit them together to fill whole rows across the board, and full rows clear away.',
+      'Tap the board to rotate a block, drag sideways to move it, swipe down to drop it, and swipe up to hold it for later. The buttons do the same. In Endless, if the stack reaches the top, the bottom four rows clear so you can keep going.',
+    ],
+    walkthrough: [
+      'Drag sideways to move the falling block. Tap to rotate it.',
+      'Swipe down to drop it, or swipe up to hold it for later.',
+      'Fill a whole row and it clears away.',
+    ],
   },
   {
     id: 'kindle',
@@ -212,11 +247,15 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'focus',
     status: 'ready',
     difficulty: 'shared',
-    rules: {
-      goal: 'Combine matching numbers to build higher tiles and reach 2048.',
-      play: 'Swipe up, down, left, or right to slide all tiles at once. Matching tiles that touch merge into double their number.',
-      tip: 'Keep your biggest number in one corner. If the board fills up, tap Undo or Make room to clear two small tiles.',
-    },
+    howTo: [
+      'Swipe up, down, left or right and every tile slides that way. Two tiles with the same number that run into each other merge into one with double the number. Try to build up to 2048.',
+      'Keeping your biggest tile in one corner leaves room for the rest. If the board fills up, Undo takes back your last move, and Make room clears two small tiles.',
+    ],
+    walkthrough: [
+      'Swipe in any direction. Every tile slides that way.',
+      'Matching numbers that meet merge and double.',
+      'Keep your biggest tile in a corner and build towards it.',
+    ],
   },
   {
     id: 'cascade',
@@ -227,11 +266,15 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'light',
     status: 'ready',
     difficulty: 'shared',
-    rules: {
-      goal: 'Clear groups of matching stones from the board.',
-      play: 'Tap any group of two or more touching stones of the same colour to drop them away. Bigger groups score more points.',
-      tip: 'Leave one colour alone while you clear others around it, so it gathers into one big group.',
-    },
+    howTo: [
+      'Tap a group of two or more touching stones of the same colour to clear it. Bigger groups score more.',
+      'Try leaving one colour alone while you clear around it, so it gathers into one big group before you take it.',
+    ],
+    walkthrough: [
+      'Tap two or more touching stones of the same colour to clear them.',
+      'The stones above fall into the space.',
+      'Bigger groups score more, so let a colour gather before you clear it.',
+    ],
   },
   {
     id: 'chime',
@@ -242,11 +285,15 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'light',
     status: 'ready',
     difficulty: 'shared',
-    rules: {
-      goal: 'Bounce the ball off your paddle to break every block in the wall.',
-      play: 'Tap to launch the ball, then drag the bar below to move your paddle. Hitting near an edge changes the angle.',
-      tip: 'Blocks with a gold border take two hits. If you miss the ball, it simply comes back to your paddle.',
-    },
+    howTo: [
+      'Bounce the ball off your paddle to break every block in the wall. Tap to launch the ball, then drag the bar below the board to move the paddle. Hitting the ball near the paddle’s edge sends it off at a sharper angle.',
+      'Blocks with a gold border take two hits. If you miss, the ball simply comes back to your paddle.',
+    ],
+    walkthrough: [
+      'Tap to launch the ball.',
+      'Drag the bar below to move your paddle.',
+      'Hit near the paddle’s edge to change the angle.',
+    ],
   },
   {
     id: 'rally',
@@ -257,11 +304,15 @@ export const GAMES: readonly GameMeta[] = [
     mood: 'light',
     status: 'ready',
     difficulty: 'own',
-    rules: {
-      goal: 'Keep the ball bouncing back and forth across the court as long as you can.',
-      play: 'Drag the bar below the court to move your paddle. Hit the ball near an edge to send it at a sharper angle.',
-      tip: 'As bedtime gets closer, the ball slows down and your paddle grows a little wider.',
-    },
+    howTo: [
+      'Keep the ball going back and forth across the court for as long as you can. Drag the bar below the court to move your paddle. Hitting the ball near the paddle’s edge sends it at a sharper angle.',
+      'As bedtime gets closer, the ball slows down and your paddle gets a little wider.',
+    ],
+    walkthrough: [
+      'Drag the bar below the court to move your paddle.',
+      'Hit the ball back. Near the paddle’s edge sends it at an angle.',
+      'Keep the rally going as long as you can.',
+    ],
   },
 ]
 

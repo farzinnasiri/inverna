@@ -42,7 +42,7 @@ export const useHighScores = create<HighScoresState>()(
     {
       name: 'highscores',
       storage: kvStorage,
-      version: 1,
+      version: 3,
       // Records keep only well-formed entries; anything else is dropped.
       merge: (saved, current) =>
         pickValid(saved, current, {

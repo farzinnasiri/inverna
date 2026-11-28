@@ -373,15 +373,26 @@ export function IslandBreath({ breath }: { breath: IslandBreathHandle }) {
   const { color } = useTokenColors()
   const { pull, phase, wordsFade, stage, count, originY, pageTop } = breath
   const inviting = stage === 'invite'
+  const wordsH = useSharedValue(0)
 
   const style = useAnimatedStyle(() => {
     const ph = phase.get()
     const p = pull.get()
-    // In the gap the pull opens between the island and the page, a little below its middle.
-    const gapEnd = pageTop + p
+    // Centred in the gap the pull opens between the island and the page.
+    const gap = Math.max(0, pageTop + p - originY)
     const pulled = ph === IN || ph === HOLD || ph === READY
-    const y = pulled ? originY + 0.42 * Math.max(0, gapEnd - originY) : originY + 18
-    const opacity = ph === IN ? Math.min(1, Math.max(0, (p - 14) / 36)) : pulled ? 1 : wordsFade.get()
+    const inGap = originY + Math.max(0, (gap - wordsH.get()) / 2)
+    // Breathing out, the words ride up with the page as it springs back and are
+    // gone by the time it settles, so they never sit on the page's title.
+    const y = pulled || ph === OUT ? inGap : originY + 18
+    const opacity =
+      ph === IN
+        ? Math.min(1, Math.max(0, (p - 14) / 36))
+        : pulled
+          ? 1
+          : ph === OUT
+            ? wordsFade.get() * Math.min(1, p / 18)
+            : wordsFade.get()
     return { opacity, transform: [{ translateY: y }] }
   })
 
@@ -404,9 +415,10 @@ export function IslandBreath({ breath }: { breath: IslandBreathHandle }) {
       accessibilityElementsHidden={!inviting}
       importantForAccessibility={inviting ? 'yes' : 'no-hide-descendants'}
       accessibilityLiveRegion={inviting ? 'polite' : 'none'}
+      onLayout={(e) => wordsH.set(e.nativeEvent.layout.height)}
       style={[styles.words, style]}
     >
-      <Text style={[styles.caption, { color: stage === 'ready' || inviting ? color.accent : color.ink2 }]}>{caption}</Text>
+      <Text style={[styles.caption, { color: stage === 'ready' || inviting ? color.accent : color.ink }]}>{caption}</Text>
       {stage === 'hold' ? <Text style={[styles.count, { color: color.ink }]}>{count}</Text> : null}
     </Animated.View>
   )
@@ -445,16 +457,17 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: 'center',
   },
+  // Over the brightest light in the scene: full ink and a size up, so the
+  // light behind never washes them out.
   caption: {
-    fontSize: 13,
-    fontWeight: '500',
-    letterSpacing: 1.4,
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
   count: {
-    marginTop: 2,
-    fontSize: 30,
-    fontWeight: '200',
+    fontSize: 40,
+    fontWeight: '300',
     fontVariant: ['tabular-nums'],
   },
 })

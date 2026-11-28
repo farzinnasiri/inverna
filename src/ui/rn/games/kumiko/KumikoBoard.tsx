@@ -1,325 +1,358 @@
 /**
- * Pure React Native + SVG renderer for Kumiko.
+ * KumikoBoard: one continuous 5-column loom of panels, drawn on one Skia
+ * canvas (KumikoLoom), with an invisible touch target over each piece you can
+ * turn (also what VoiceOver and the keyboard reach).
  *
- * Watchmaker Ink & Brass OLED aesthetic:
- * - True `#000000` OLED ground, zero shadows, zero gradients, zero busy background rings
- * - Subtle drafting corner hairpins framing only the active band
- * - Three joinery stroke styles: quarter-circle arcs, 45° wooden miters, and shippō twin-arcs
- * - Live joint alignment warmth, antique brass closure sweep & expanding hairline ripple
+ * - Panels touch: a thread that leaves the top of one carries straight into the next.
+ * - One camera rolls the whole cloth; finished panels stay in it and dim with age.
+ * - The crest being woven shows its traditional shape as a faint outline, so
+ *   the authored weave can be learned by eye.
+ * - Each room (between crests) has the lattice of the crest that opened it, faint behind the weave.
+ * - A closed crest is stamped with its seal, which stays on the cloth as the weave moves on.
  */
-import { memo, useMemo } from 'react'
-import { StyleSheet, View } from 'react-native'
-import Svg, { Circle, G, Line, Path } from 'react-native-svg'
-import {
-  countAlignedJoints,
-  KUMIKO_COLS,
-  PORT_E,
-  PORT_N,
-  PORT_S,
-  PORT_W,
-  type DuskTone,
-  type KumikoBand,
-  type KumikoState,
-  type KumikoTile,
-} from '@/core/games/kumiko/engine'
-import type { ResolvedTokens } from '@/design/tokens'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Easing, useSharedValue, withTiming } from 'react-native-reanimated'
+import { analyzeBand, closedLoopPaths, KUMIKO_COLS, threadBelow, type KumikoBand } from '@/core/games/kumiko/engine'
+import { useTokenColors } from '@/ui/hooks/useTokenColors'
+import { useStageBleed } from '@/ui/rn/GameShell'
+import { useKeys } from '@/ui/rn/hooks'
+import { KumikoLoom } from './KumikoLoom'
+import type { LivePiece, LoomPanelData, RoomLattice } from './KumikoLoomCanvas'
+import { KumikoSeals, type SealData } from './KumikoSeals'
+import { latticePath, lookOf, loomPalette, placePanel, roomLattice, sealSpot, strandPath, tileMasks, type PlacedStrand } from './loomGeometry'
 
-export interface KumikoRipple {
-  id: number
-  /** Column coordinate (0..5). */
-  cx: number
-  /** World row coordinate. */
-  cy: number
-  /** 0..1 animation progress. */
-  progress: number
-  isCrest: boolean
-}
+const EASE_SILK = Easing.bezier(0.22, 1, 0.36, 1)
+/** Pulling back and coming back in ease at both ends: a fast start reads as a jump. */
+const EASE_ZOOM = Easing.inOut(Easing.cubic)
+const ZOOM_OUT_MS = 900
+const ZOOM_IN_MS = 1000
+/** Finished panels, newest first. */
+const HISTORY_OPACITIES = [0.62, 0.42, 0.28, 0.18, 0.1, 0.05] as const
 
-export interface KumikoBoardLayout {
-  width: number
-  height: number
-  cell: number
-  gridX: number
-  baseBottomY: number
-}
-
-export function computeBoardLayout(
-  width: number,
-  height: number,
-  chromeTop: number,
-  chromeBottom: number,
-): KumikoBoardLayout {
-  const usableW = Math.max(240, Math.min(width - 24, 410))
-  const cell = Math.floor(usableW / KUMIKO_COLS)
-  const gridX = Math.floor((width - cell * KUMIKO_COLS) / 2)
-  const baseBottomY = height - Math.max(chromeBottom, 28) - Math.round(cell * 0.9)
-  return { width, height, cell, gridX, baseBottomY: Math.max(chromeTop + cell * 4, baseBottomY) }
-}
-
-export function worldRowToY(worldRow: number, scrollRow: number, layout: KumikoBoardLayout): number {
-  return layout.baseBottomY - (worldRow - scrollRow) * layout.cell
-}
-
-/** Build the crisp SVG path string for a tile centered at (0,0) of width `cell`. */
-function buildTilePath(tile: Pick<KumikoTile, 'kind' | 'baseMask' | 'canonicalParity'>, cell: number): string {
-  const h = cell / 2
-  const parts: string[] = []
-
-  if (tile.kind === 'twin') {
-    // Two non-crossing quarter-arcs (shippō joinery): parity 0 pairs N↔E & S↔W, parity 1 pairs E↔S & W↔N.
-    if (tile.canonicalParity === 0) {
-      parts.push(`M 0 ${-h} A ${h} ${h} 0 0 0 ${h} 0`)
-      parts.push(`M 0 ${h} A ${h} ${h} 0 0 0 ${-h} 0`)
-    } else {
-      parts.push(`M ${h} 0 A ${h} ${h} 0 0 0 0 ${h}`)
-      parts.push(`M ${-h} 0 A ${h} ${h} 0 0 0 0 ${-h}`)
-    }
-    return parts.join(' ')
-  }
-
-  const m = tile.baseMask
-  const hasN = (m & PORT_N) !== 0
-  const hasE = (m & PORT_E) !== 0
-  const hasS = (m & PORT_S) !== 0
-  const hasW = (m & PORT_W) !== 0
-  const deg = (hasN ? 1 : 0) + (hasE ? 1 : 0) + (hasS ? 1 : 0) + (hasW ? 1 : 0)
-
-  const corner = (x1: number, y1: number, x2: number, y2: number) =>
-    tile.kind === 'miter'
-      ? `M ${x1} ${y1} L ${x2} ${y2}`
-      : `M ${x1} ${y1} A ${h} ${h} 0 0 0 ${x2} ${y2}`
-
-  if (deg === 2) {
-    if (hasN && hasS) parts.push(`M 0 ${-h} L 0 ${h}`)
-    else if (hasE && hasW) parts.push(`M ${-h} 0 L ${h} 0`)
-    else if (hasN && hasE) parts.push(corner(0, -h, h, 0))
-    else if (hasE && hasS) parts.push(corner(h, 0, 0, h))
-    else if (hasS && hasW) parts.push(corner(0, h, -h, 0))
-    else if (hasW && hasN) parts.push(corner(-h, 0, 0, -h))
-  } else if (deg === 3) {
-    if (hasN && hasE) parts.push(corner(0, -h, h, 0))
-    if (hasE && hasS) parts.push(corner(h, 0, 0, h))
-    if (hasS && hasW) parts.push(corner(0, h, -h, 0))
-    if (hasW && hasN) parts.push(corner(-h, 0, 0, -h))
-  } else if (deg === 4) {
-    parts.push(`M 0 ${-h} L 0 ${h}`)
-    parts.push(`M ${-h} 0 L ${h} 0`)
-  }
-  return parts.join(' ')
-}
-
-function toneHex(tone: DuskTone, pieces: ResolvedTokens['pieces']): string {
-  return pieces[tone]
+/** Loom-world top pixel Y of a panel (newer panels sit higher). Panels touch, so threads run on. */
+function panelTopY(band: KumikoBand, cell: number): number {
+  return -(band.worldRowBase + band.tall) * cell
 }
 
 export interface KumikoBoardProps {
-  state: KumikoState
-  layout: KumikoBoardLayout
-  chromeTop: number
-  visualDegs: Readonly<Record<string, number>>
-  ripples: readonly KumikoRipple[]
-  focusedKey: string | null
-  color: ResolvedTokens['color']
-  pieces: ResolvedTokens['pieces']
+  activeBand: KumikoBand
+  settledBand: KumikoBand
+  upcomingBand: KumikoBand | null
+  recentBands: readonly KumikoBand[]
+  lastTurnTile: number | null
+  sweepKey: number
+  sweepingStrands: ReadonlySet<number>
+  hintedTileIndex: number | null
+  shojiColor: string
+  calmness: number
+  glideMs: number
+  reduced: boolean
+  enabled: boolean
+  /** True during Tonight's Cloth rest finale: camera pulls back to reveal the whole tapestry. */
+  showingCloth: boolean
+  /** A room just finished: the camera pulls back to show that room's panels (by room number). */
+  reviewRoom: number | null
+  onTurn: (index: number) => void
 }
 
-export const KumikoBoard = memo(function KumikoBoard({
-  state,
-  layout,
-  chromeTop,
-  visualDegs,
-  ripples,
-  focusedKey,
-  color,
-  pieces,
+export function KumikoBoard({
+  activeBand,
+  settledBand,
+  upcomingBand,
+  recentBands,
+  lastTurnTile,
+  sweepKey,
+  sweepingStrands,
+  hintedTileIndex,
+  shojiColor,
+  calmness,
+  glideMs,
+  reduced,
+  enabled,
+  showingCloth,
+  reviewRoom,
+  onTurn,
 }: KumikoBoardProps) {
-  const { width, height, cell, gridX } = layout
-  const h = cell / 2
+  // Pulled back to look at the cloth: all of tonight's, or one finished room's.
+  const framing = showingCloth || reviewRoom !== null
+  const inFrame = useCallback((b: KumikoBand) => showingCloth || b.room === reviewRoom, [showingCloth, reviewRoom])
+  const tokens = useTokenColors()
+  // The loom draws past the stage to the screen's edges; touch stays on the stage.
+  const bleed = useStageBleed()
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  const [focus, setFocus] = useState<number | null>(null)
 
-  const focusBandId = useMemo(() => {
-    for (const b of state.bands) {
-      if (!b.solved) return b.id
+  const cell =
+    size.w > 0 && size.h > 0 ? Math.floor(Math.min(70, (size.w - 28) / KUMIKO_COLS, (size.h - 24) / 7.8)) : 0
+  const gridW = cell * KUMIKO_COLS
+  const gridX = Math.floor((size.w - gridW) / 2)
+  const palette = useMemo(() => loomPalette(tokens, shojiColor), [tokens, shojiColor])
+
+  // --- Camera: the active panel sits a little above the middle; the cloth pulls back at rest.
+  const activeTop = panelTopY(activeBand, cell)
+  const restCamY = size.h * 0.48 - (activeTop + (activeBand.tall * cell) / 2)
+  const clothTarget = useMemo(() => {
+    if (!framing || cell <= 0) return { camY: restCamY, zoom: 1 }
+    let minY = activeTop
+    let maxY = activeTop + activeBand.tall * cell
+    for (const b of recentBands) {
+      if (!inFrame(b)) continue
+      const t = panelTopY(b, cell)
+      minY = Math.min(minY, t)
+      maxY = Math.max(maxY, t + b.tall * cell)
     }
-    return -1
-  }, [state.bands])
+    const span = Math.max(cell * 4, maxY - minY)
+    return { camY: size.h * 0.5 - (minY + maxY) / 2, zoom: Math.max(0.32, Math.min(0.82, (size.h * 0.72) / span)) }
+  }, [framing, inFrame, cell, recentBands, activeBand.tall, activeTop, restCamY, size.h])
 
-  // Subtle watchmaker drafting hairpins around only the lowest open band's corners.
-  const hairpins = useMemo(() => {
-    const band = state.bands.find((b) => b.id === focusBandId)
-    if (!band) return []
-    const pts = new Map<string, { x: number; y: number }>()
-    for (const t of band.tiles) {
-      const cy = worldRowToY(t.worldRow, state.scrollRow, layout)
-      if (cy < chromeTop - cell || cy > height + cell) continue
-      const cx = gridX + (t.c + 0.5) * cell
-      for (const dx of [-h, h]) {
-        for (const dy of [-h, h]) {
-          const x = Math.round(cx + dx)
-          const y = Math.round(cy + dy)
-          pts.set(`${x},${y}`, { x, y })
-        }
+  const cameraY = useSharedValue(restCamY)
+  const zoom = useSharedValue(1)
+  const mounted = useRef(false)
+  const wasFraming = useRef(framing)
+  useEffect(() => {
+    if (cell <= 0) return
+    const y = framing ? clothTarget.camY : restCamY
+    const z = framing ? clothTarget.zoom : 1
+    const zooming = framing !== wasFraming.current
+    wasFraming.current = framing
+    if (!mounted.current || reduced) {
+      mounted.current = true
+      cameraY.set(y)
+      zoom.set(z)
+      return
+    }
+    const timing = zooming
+      ? { duration: framing ? ZOOM_OUT_MS : ZOOM_IN_MS, easing: EASE_ZOOM }
+      : { duration: glideMs, easing: EASE_SILK }
+    cameraY.set(withTiming(y, timing))
+    zoom.set(withTiming(z, timing))
+  }, [cell, restCamY, framing, clothTarget, glideMs, reduced, cameraY, zoom])
+
+  // --- The live panel: pieces turn with the active band; looks wait for the turn to seat (settledBand).
+  const analysis = useMemo(() => analyzeBand(settledBand, lastTurnTile ?? undefined), [settledBand, lastTurnTile])
+  const [hintCount, setHintCount] = useState(0)
+  useEffect(() => {
+    if (hintedTileIndex !== null) setHintCount((n) => n + 1)
+  }, [hintedTileIndex])
+  const live = useMemo<LivePiece[]>(() => {
+    if (cell <= 0) return []
+    let si = 0
+    return activeBand.tiles.map((tile, i) => {
+      const strands = tileMasks(tile).map((mask) => {
+        const index = si++
+        const strand = analysis.strands[index]
+        const look = strand && settledBand.id === activeBand.id ? lookOf(strand) : 'loose'
+        // A closing loop lights all at once, not piece by piece.
+        const flashDelay = (strand && sweepingStrands.has(index) && strand.closed) || hintedTileIndex === i ? 0 : null
+        return { d: strandPath(mask, tile.kind), look, flashDelay }
+      })
+      return {
+        key: `${activeBand.id}:${tile.r}:${tile.c}`,
+        x: (tile.c + 0.5) * cell,
+        y: activeTop + (tile.r + 0.5) * cell,
+        turns: tile.turns,
+        strands,
       }
-    }
-    return Array.from(pts.values())
-  }, [state.bands, state.scrollRow, focusBandId, layout, chromeTop, cell, height, gridX, h])
+    })
+  }, [activeBand, settledBand.id, analysis, sweepingStrands, hintedTileIndex, cell, activeTop])
 
-  if (width <= 0 || height <= 0) return null
+  // --- Everything else: finished panels (dimming with age) and the next panel, veiled.
+  const visibleHistory = useMemo(() => (framing ? recentBands : recentBands.slice(-6)), [framing, recentBands])
+  const panels = useMemo<LoomPanelData[]>(() => {
+    if (cell <= 0) return []
+    const out: LoomPanelData[] = visibleHistory.map((band, idx) => {
+      const age = visibleHistory.length - 1 - idx
+      return {
+        key: `h${band.id}`,
+        // Older panels only come into view when pulling back: they fade in rather than pop.
+        fadeIn: age >= 6,
+        alpha: framing
+          ? inFrame(band)
+            ? Math.max(0.35, 0.82 - age * 0.03)
+            : 0.08
+          : (HISTORY_OPACITIES[age] ?? 0.05),
+        strands: placePanel(band, cell, panelTopY(band, cell)),
+      }
+    })
+    if (upcomingBand && !framing) {
+      out.push({
+        key: `u${upcomingBand.id}`,
+        fadeIn: true,
+        alpha: 0.5,
+        strands: placePanel(upcomingBand, cell, panelTopY(upcomingBand, cell), 'ghost'),
+      })
+    }
+    return out
+  }, [visibleHistory, upcomingBand, framing, inFrame, cell])
+
+  // A loop that closes through threads lights in the earlier panels it runs through too.
+  const echo = useMemo<PlacedStrand[]>(() => {
+    if (cell <= 0 || sweepingStrands.size === 0 || settledBand.id !== activeBand.id) return []
+    const chain = [...visibleHistory, settledBand]
+    const out: PlacedStrand[] = []
+    for (const [bi, idx] of threadBelow(chain, [...sweepingStrands])) {
+      const band = chain[bi]!
+      const placed = placePanel(band, cell, panelTopY(band, cell))
+      for (const k of idx) if (placed[k]) out.push(placed[k])
+    }
+    return out
+  }, [sweepingStrands, visibleHistory, settledBand, activeBand.id, cell])
+
+  const guide = useMemo<LoomPanelData | null>(
+    () =>
+      activeBand.crestId && cell > 0 && !settledBand.solved
+        ? { key: `g${activeBand.id}`, alpha: 0.55, strands: placePanel(activeBand, cell, activeTop, 'guide', true) }
+        : null,
+    [activeBand, settledBand.solved, cell, activeTop],
+  )
+
+  // One lattice per room across all its panels, so the pattern runs on unbroken; each is clipped to its own panels.
+  const lattice = useMemo<RoomLattice[]>(() => {
+    if (cell <= 0) return []
+    const reach = (framing ? size.w : 0) + bleed.side
+    const box = { x0: -gridX - reach, x1: size.w - gridX + reach }
+    const rooms: RoomLattice[] = []
+    for (const b of [...visibleHistory, activeBand, ...(upcomingBand && !framing ? [upcomingBand] : [])]) {
+      const top = panelTopY(b, cell)
+      const key = b.roomCrest ?? ''
+      const last = rooms.at(-1)
+      // Newer panels sit higher: extend the room upward.
+      if (last && last.key === key && Math.abs(last.y0 - (top + b.tall * cell)) < 1) last.y0 = top
+      else rooms.push({ key, y0: top, y1: top + b.tall * cell, d: '' })
+    }
+    return rooms
+      .map((r) => ({ ...r, key: `${r.key}:${r.y1}`, d: latticePath(roomLattice(r.key || undefined), { ...box, y0: r.y0, y1: r.y1 }, cell) }))
+      .filter((r) => r.d)
+  }, [visibleHistory, activeBand, upcomingBand, framing, cell, gridX, size.w, bleed.side])
+
+  // Seals on every closed crest still on the cloth. Each is worked out once per panel.
+  const sealSpots = useRef(new Map<string, SealData>())
+  const seals = useMemo<SealData[]>(() => {
+    if (cell <= 0) return []
+    const sealOf = (band: KumikoBand, alpha: number): SealData | null => {
+      if (!band.crestId || !band.crestKanji) return null
+      const cacheKey = `${band.id}:${cell}`
+      let seal = sealSpots.current.get(cacheKey)
+      if (!seal) {
+        const chars = [...band.crestKanji]
+        const spot = sealSpot(band, cell, panelTopY(band, cell), chars.length)
+        seal = { key: band.id, chars, name: band.crestName ?? '', x: spot.x, y: spot.y, scale: spot.scale, alpha }
+        sealSpots.current.set(cacheKey, seal)
+      }
+      return { ...seal, alpha }
+    }
+    const out = visibleHistory.map((band, idx) => {
+      const age = visibleHistory.length - 1 - idx
+      return sealOf(band, framing ? 0.85 : Math.min(1, 0.3 + (HISTORY_OPACITIES[age] ?? 0.05)))
+    })
+    if (settledBand.solved && settledBand.id === activeBand.id) out.push(sealOf(settledBand, 1))
+    return out.filter((x): x is SealData => x !== null)
+  }, [visibleHistory, settledBand, activeBand.id, framing, cell])
+
+  const shoji = useMemo(() => ({ paths: closedLoopPaths(settledBand), top: activeTop }), [settledBand, activeTop])
+
+  useKeys(
+    {
+      ArrowRight: () => setFocus((f) => (f === null ? 0 : (f + 1) % activeBand.tiles.length)),
+      ArrowDown: () => setFocus((f) => (f === null ? 0 : (f + 1) % activeBand.tiles.length)),
+      ArrowLeft: () => setFocus((f) => (f === null ? 0 : (f - 1 + activeBand.tiles.length) % activeBand.tiles.length)),
+      ArrowUp: () => setFocus((f) => (f === null ? 0 : (f - 1 + activeBand.tiles.length) % activeBand.tiles.length)),
+      ' ': () => {
+        if (focus !== null) onTurn(focus)
+      },
+      Enter: () => {
+        if (focus !== null) onTurn(focus)
+      },
+    },
+    enabled && !framing,
+  )
+
+  // Touch targets sit where the active panel rests.
+  const restTop = size.h * 0.48 - (activeBand.tall * cell) / 2
+  const interactive = enabled && !framing
 
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color.bg }]}>
-      <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-        {/* Quiet drafting hairpins around the active open weave */}
-        <G opacity={0.22}>
-          {hairpins.map((pt, i) => (
-            <G key={i}>
-              <Line x1={pt.x - 2.5} y1={pt.y} x2={pt.x + 2.5} y2={pt.y} stroke={color.ink4} strokeWidth={0.9} />
-              <Line x1={pt.x} y1={pt.y - 2.5} x2={pt.x} y2={pt.y + 2.5} stroke={color.ink4} strokeWidth={0.9} />
-            </G>
-          ))}
-        </G>
-
-        {/* Endless vertical Kumiko bands */}
-        {state.bands.map((band: KumikoBand) => {
-          const isFocusBand = band.id === focusBandId
-          const bandTone = toneHex(band.tone, pieces)
-          return (
-            <G key={band.id}>
-              {band.tiles.map((tile) => {
-                const ty = worldRowToY(tile.worldRow, state.scrollRow, layout)
-                if (ty < chromeTop - cell * 0.8 || ty > height + cell * 0.8) return null
-
-                const tx = gridX + (tile.c + 0.5) * cell
-                const key = `${band.id}:${tile.r}:${tile.c}`
-                const deg = visualDegs[key] ?? tile.targetDeg
-
-                // Soft OLED fade at top and bottom viewport edges.
-                let alpha = 1
-                const topFadeStart = chromeTop + cell * 0.9
-                if (ty < topFadeStart) {
-                  alpha = Math.max(0, Math.min(1, (ty - (chromeTop - 10)) / (topFadeStart - (chromeTop - 10))))
-                }
-                const botFadeStart = height - cell * 1.05
-                if (ty > botFadeStart) {
-                  alpha = Math.min(alpha, Math.max(0, Math.min(1, (height - 8 - ty) / (height - 8 - botFadeStart))))
-                }
-
-                const isLatestKnot = tile.solved && tile.knotId === state.latestKnotId
-                if (tile.solved && !isLatestKnot) alpha *= 0.44
-                if (alpha <= 0.01) return null
-
-                const aligned = !tile.solved ? countAlignedJoints(band, tile) : 0
-                const stroke = tile.solved
-                  ? isLatestKnot || tile.isCrest
-                    ? color.accent
-                    : bandTone
-                  : aligned > 0
-                    ? isFocusBand
-                      ? color.ink
-                      : color.ink2
-                    : isFocusBand
-                      ? color.ink2
-                      : color.ink3
-
-                const strokeWidth = tile.solved
-                  ? isLatestKnot
-                    ? 2.4
-                    : 1.85
-                  : aligned > 0
-                    ? 2.2
-                    : isFocusBand
-                      ? 2.0
-                      : 1.75
-
-                const d = buildTilePath(tile, cell)
-                const isFocused = focusedKey === key
-
-                return (
-                  <G key={key} opacity={alpha} transform={`translate(${tx}, ${ty})`}>
-                    {isFocused && !tile.solved ? (
-                      <Circle cx={0} cy={0} r={h * 0.48} fill="none" stroke={color.accentDim} strokeWidth={1} opacity={0.65} />
-                    ) : null}
-
-                    {/* Subtle brass halo wash strictly on the single newest brass knot */}
-                    {isLatestKnot ? (
-                      <G transform={`rotate(${deg})`} opacity={0.18}>
-                        <Path
-                          d={d}
-                          fill="none"
-                          stroke={color.accent}
-                          strokeWidth={6.5}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </G>
-                    ) : null}
-
-                    {/* Main crisp watchmaker hairline joinery */}
-                    <G transform={`rotate(${deg})`}>
-                      <Path
-                        d={d}
-                        fill="none"
-                        stroke={stroke}
-                        strokeWidth={strokeWidth}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                      {/* Small center collar on 4-way hubs and shippō twin-arc crossovers */}
-                      {tile.kind === 'twin' ? (
-                        <Circle
-                          cx={0}
-                          cy={0}
-                          r={3.2}
-                          fill={color.bg}
-                          stroke={tile.solved ? stroke : color.accentDim}
-                          strokeWidth={1.1}
-                          opacity={tile.solved ? 0.85 : 0.7}
-                        />
-                      ) : tile.baseMask === 15 ? (
-                        <Circle cx={0} cy={0} r={2.6} fill={color.bg} stroke={stroke} strokeWidth={1.1} />
-                      ) : null}
-                    </G>
-                  </G>
-                )
-              })}
-            </G>
-          )
-        })}
-
-        {/* Expanding antique brass hairline ripples on knot / crest closure */}
-        <G>
-          {ripples.map((rp) => {
-            const rx = gridX + rp.cx * cell
-            const ry = worldRowToY(rp.cy, state.scrollRow, layout)
-            const eased = 1 - Math.pow(1 - rp.progress, 3)
-            const radius = 10 + eased * (rp.isCrest ? cell * 2.2 : cell * 1.45)
-            const opacity = (1 - rp.progress) * (rp.isCrest ? 0.65 : 0.45)
-            return (
-              <G key={rp.id}>
-                <Circle
-                  cx={rx}
-                  cy={ry}
-                  r={radius}
-                  fill="none"
-                  stroke={color.accent}
-                  strokeWidth={rp.isCrest ? 1.5 : 1.1}
-                  opacity={opacity}
-                />
-                {rp.isCrest ? (
-                  <Circle
-                    cx={rx}
-                    cy={ry}
-                    r={radius * 0.68}
-                    fill="none"
-                    stroke={color.accent}
-                    strokeWidth={1}
-                    opacity={opacity * 0.7}
-                  />
-                ) : null}
-              </G>
-            )
-          })}
-        </G>
-      </Svg>
+    <View
+      style={styles.stage}
+      onLayout={(e) => {
+        const { width: w, height: h } = e.nativeEvent.layout
+        setSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
+      }}
+    >
+      {cell > 0 ? (
+        <>
+          <View pointerEvents="none" style={[styles.bleed, { left: -bleed.side, right: -bleed.side, bottom: -bleed.bottom }]}>
+            <KumikoLoom
+              width={size.w + bleed.side * 2}
+              height={size.h + bleed.bottom}
+              cell={cell}
+              gridX={gridX + bleed.side}
+              cameraY={cameraY}
+              zoom={zoom}
+              palette={palette}
+              lattice={lattice}
+              panels={panels}
+              guide={guide}
+              shoji={shoji}
+              live={live}
+              echo={echo}
+              flashKey={sweepKey * 1000 + hintCount}
+              calmness={calmness}
+              reduced={reduced}
+            />
+            <KumikoSeals
+              seals={seals}
+              cell={cell}
+              gridX={gridX + bleed.side}
+              cameraY={cameraY}
+              zoom={zoom}
+              color={palette.line.big}
+              activeId={activeBand.id}
+              reduced={reduced}
+            />
+          </View>
+          <View pointerEvents={interactive ? 'box-none' : 'none'} style={StyleSheet.absoluteFill}>
+            {activeBand.tiles.map((tile, i) => (
+              <Pressable
+                key={`${activeBand.id}:${tile.r}:${tile.c}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Turn row ${tile.r + 1}, column ${tile.c + 1}`}
+                disabled={!interactive}
+                onPress={() => onTurn(i)}
+                onFocus={() => setFocus(i)}
+                onBlur={() => setFocus(null)}
+                style={[
+                  styles.target,
+                  {
+                    left: gridX + tile.c * cell,
+                    top: restTop + tile.r * cell,
+                    width: cell,
+                    height: cell,
+                    borderColor: focus === i ? tokens.color.accentDim : 'transparent',
+                  },
+                ]}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
     </View>
   )
+}
+
+const styles = StyleSheet.create({
+  stage: {
+    flex: 1,
+    width: '100%',
+  },
+  bleed: {
+    position: 'absolute',
+    top: 0,
+  },
+  target: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderRadius: 10,
+  },
 })

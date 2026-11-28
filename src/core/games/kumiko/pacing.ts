@@ -12,6 +12,8 @@ import type { KumikoNightContext, PacingState, TapSample } from './types'
 
 const MAX_TAP_SAMPLES = 16
 const MAX_KNOT_GAPS = 6
+const MAX_HINT_SAMPLES = 8
+const HINT_WINDOW_MS = 90_000
 /** Minimum taps before trusting the player's personal opening cadence baseline. */
 const BASELINE_MIN_TAPS = 6
 /** Minimum knots resolved before a sleep handoff may be offered. */
@@ -24,7 +26,6 @@ const clamp01 = (v: number) => clamp(v, 0, 1)
 
 export const DEFAULT_NIGHT_CONTEXT: KumikoNightContext = {
   calm: 0.25,
-  difficulty: 'medium',
   eveningKind: 'none',
   windowProgress: 0,
   minutesToBedtime: null,
@@ -75,9 +76,8 @@ export function contextSleepPrior(ctx: KumikoNightContext): number {
 
 /** Initial challenge level (0..1) matched to how wired or sleepy tonight starts. */
 export function initialChallenge(ctx: KumikoNightContext): number {
-  const diffBase = ctx.difficulty === 'hard' ? 0.78 : ctx.difficulty === 'easy' ? 0.28 : 0.52
   const prior = contextSleepPrior(ctx)
-  let c = diffBase - prior * 0.55
+  let c = 0.36 - prior * 0.55
   if (ctx.tonightNow === 'overthinking' || ctx.tonightNow === 'wide_awake') c += 0.14
   if (ctx.tonightIntent === 'focus') c += 0.08
   if (ctx.tonightIntent === 'melt') c -= 0.1
@@ -151,11 +151,18 @@ export function evaluatePacing(
   const medGapMs = recentGaps.length >= 2 ? median(recentGaps) : 0
   const pauseScore = medGapMs > 0 ? clamp01((medGapMs - 6_500) / 11_000) : 0
 
-  // Blend behavioral drowsiness (0..1) with night-context prior + manual slow offset.
+  // Leaning repeatedly on the Hint button is a gentle, non-judgmental signal of drowsiness.
+  const latestRefMs = Math.max(pacing.lastTapMs, pacing.lastKnotMs, pacing.recentHintsMs?.at(-1) ?? 0)
+  const activeHints = (pacing.recentHintsMs ?? []).filter((ms) => latestRefMs - ms <= HINT_WINDOW_MS)
+  const hintScore = clamp01(Math.max(0, activeHints.length - 1) / 5)
+
+  // Blend behavioral drowsiness (0..1) with night-context prior + hint reliance + manual slow offset.
   const behavioral = cadenceScore * 0.48 + overshootScore * 0.32 + pauseScore * 0.2
   const hasBehavior = intervals.length >= 4
   const sleepySignal = clamp01(
-    (hasBehavior ? behavioral * 0.68 + prior * 0.52 : prior * 0.85) + pacing.manualSlowOffset * 0.35,
+    (hasBehavior ? behavioral * 0.68 + prior * 0.52 : prior * 0.85) +
+      hintScore * 0.24 +
+      pacing.manualSlowOffset * 0.35,
   )
 
   // Alertness / pace (1 = brisk, 0 = drifting off).
@@ -188,6 +195,20 @@ export function recordTap(
   return evaluatePacing({ ...pacing, taps, lastTapMs: atMs }, ctx, knotsClosed)
 }
 
+/**
+ * Record an assisted Hint turn without altering manual tap cadence or baseline.
+ * Repeated hint use gently nudges drowsiness up and complexity down.
+ */
+export function recordHint(
+  pacing: PacingState,
+  atMs: number,
+  ctx: KumikoNightContext,
+  knotsClosed: number,
+): PacingState {
+  const recentHintsMs = [...(pacing.recentHintsMs ?? []), atMs].slice(-MAX_HINT_SAMPLES)
+  return evaluatePacing({ ...pacing, recentHintsMs }, ctx, knotsClosed)
+}
+
 export function recordKnotClosed(
   pacing: PacingState,
   atMs: number,
@@ -218,20 +239,21 @@ export function recordKnotClosed(
 
 /**
  * Effective animation & gameplay kinetics derived from live `pace`, `sleepySignal`
- * and `ctx.calm`. Higher drowsiness physically lengthens rotation & scroll glides.
+ * and `ctx.calm`. Higher drowsiness physically lengthens quarter-turns.
  */
 export function kumikoKinetics(pacing: PacingState, calm: number) {
   const softness = clamp01(Math.max(calm, pacing.sleepySignal))
   return {
     /** Tile 90° rotation duration (ms). */
-    rotateMs: Math.round(170 + softness * 250),
-    /** Scroll glide rate (exponential ease factor per second). */
-    scrollRate: 4.4 - softness * 2.5,
+    rotateMs: Math.round(165 + softness * 225),
+    /** Smooth band glide duration (ms) when a closed weave drifts into history. */
+    glideMs: Math.round(460 + softness * 360),
     /** Effective calm fed into haptic gating (suppresses `tick` above 0.7). */
     effectiveCalm: softness,
-    /** Whether hidden curated Japanese crests should be woven in right now. */
-    allowCrests: pacing.sleepySignal < 0.52 && calm < 0.78,
-    /** Idle milliseconds before the loom softly finishes the nearest open knot on its own. */
-    idleHandoffMs: Math.round(48_000 - softness * 16_000),
+    /**
+     * Deal only the smaller crests. Crests keep coming when sleepy (switching
+     * them off took the kanji away exactly at bedtime); they just get gentler.
+     */
+    gentleCrests: pacing.sleepySignal >= 0.55 || calm >= 0.78,
   }
 }

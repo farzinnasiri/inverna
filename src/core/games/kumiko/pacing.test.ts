@@ -72,7 +72,7 @@ describe('Kumiko night-aware pacing and drowsiness sensing', () => {
     expect(p.sleepySignal).toBeGreaterThanOrEqual(0.68)
     // Offered once, never spammed on later knots.
     expect(offeredCount).toBe(1)
-    expect(kumikoKinetics(p, ctx.calm).allowCrests).toBe(false)
+    expect(kumikoKinetics(p, ctx.calm).gentleCrests).toBe(true)
     expect(kumikoKinetics(p, ctx.calm).rotateMs).toBeGreaterThan(330)
   })
 

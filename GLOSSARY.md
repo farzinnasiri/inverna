@@ -28,7 +28,13 @@ here, and a new idea gets a row here first.
 |---|---|---|---|
 | **Game** | One of the 14 games. | `GameId`, `src/core/games/catalog.ts` | level, activity |
 | **Kumiko** | The endless Japanese hairline loop-weaving game that adapts to your pace and offers a quiet sleep timer when you slow down. | `'kumiko'`, `src/core/games/kumiko/` | Comico, loops |
-| **Crest** | A traditional Japanese geometric motif hidden inside Kumiko that reveals its kanji seal when closed in its canonical weave. | `CrestPattern`, `src/core/games/kumiko/patterns.ts` | secret level, bonus |
+| **Panel** | One woven section in Kumiko; panels stack into one weave. | `KumikoBand`, `src/core/games/kumiko/` | band (that's Pulse), card, post |
+| **Room** | A run of Kumiko panels ending on a crest. Its length shows as marks below the weave; finishing it pulls back to show the room. | `roomLength`, `roomStep`, `src/core/games/kumiko/` | level, chapter |
+| **Tonight's cloth** | Kumiko's night: a few rooms (fewer on a short sleep timer). When the last crest closes, the cloth is finished and the game offers rest. | `nightRooms`, `finishesNight`, `src/core/games/kumiko/` | session, run |
+| **Lanterns** | The game where you turn pipe pieces to carry light up a tower of floors until every lantern glows. | `'lanterns'`, `src/core/games/lanterns/` | memory pairs (the game it replaced), pipes |
+| **Floor** | One section of the Lanterns tower; its light leaves through the top into the next floor. | `LanternFloor`, `src/core/games/lanterns/` | level, stage |
+| **Landing** | Every five floors of the Lanterns tower; at each one the light and the lamp change colour. | `landingOf`, `LANDING_FLOORS`, `src/core/games/lanterns/` | checkpoint, world |
+| **Crest** | A traditional Japanese geometric motif woven into Kumiko. Closing its panel stamps its kanji seal on the weave and opens a room named for it, with the crest's lattice behind the weave; closing it in its canonical weave counts as discovering it. | `CrestPattern`, `src/core/games/kumiko/patterns.ts` | secret level, bonus |
 | **Door** | The screen before a game starts: continue, new game, difficulty, mode. | `gameDoor`, `GameShell` | lobby, menu |
 | **Round** | One play of a game, from start to its end. | engine state | match, run |
 | **Mode** | A game's way of playing (Classic, Endless, Pictures). | per engine | variant |

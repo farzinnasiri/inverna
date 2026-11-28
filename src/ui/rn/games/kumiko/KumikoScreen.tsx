@@ -1,79 +1,87 @@
 /**
  * Kumiko: endless Japanese hairline joinery weave.
  *
- * - Full-bleed `#000000` OLED `GameShell` (`immersive`, `hideBest`)
- * - Pure `react-native-svg` vector joinery rendered on demand (0 FPS at rest)
- * - Night-aware adaptive pacing fed by Inverna's bedtime clock, evening check-in,
- *   sleep profile, active wind-down/sleep timer, and rolling tap telemetry
- * - One quiet, non-disruptive Liquid Glass sleep-timer handoff when drowsy
+ * - Sound-aware atmosphere: its own dark room with one soft lamp of the playing sound's colour
+ *   behind the active panel (not the shared ring backdrop, whose circles read as part of the
+ *   weave), and closed woodwork lit from inside via **Shoji Light**
+ * - Quiet bottom-right Liquid Glass **Hint** button (1 real quarter-turn per tap, rate-limited)
+ * - Crests are stamped with a vermilion seal on the cloth (KumikoSeals), and each names the room it
+ *   opens: its kanji written faintly in the room's light, behind the weave
+ * - **Tonight's Cloth** pullback finale on Sleep timer / Put phone down before fading to `#000000`
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
+import { Lightbulb } from 'lucide-react-native'
 import { fallbackFreePreset } from '@/core/access'
+import { paletteFamily, resolveBackdrop, SCENE_PALETTES } from '@/core/backdrop/scenes'
 import { isArrayOf, isRecord, isString } from '@/core/decode'
 import { eveningState, windowProgress } from '@/core/evening'
 import {
+  advancePattern,
   createKumiko,
+  crestById,
+  extendNight,
+  finishesNight,
+  nightProgress,
   DEFAULT_NIGHT_CONTEXT,
-  isKumikoState,
+  hintTile,
   kumikoKinetics,
-  needsAnimation,
   respondToHandoff,
+  restoreKumiko,
   takeEvents,
   tapTile,
-  tickKumiko,
   wakeKumiko,
+  type KumikoBand,
+  type KumikoEvent,
   type KumikoNightContext,
   type KumikoState,
 } from '@/core/games/kumiko/engine'
-import { microseasonFor } from '@/core/games/pond/microseasons'
 import { nightKey } from '@/core/night'
 import { profileWindDownMinutes } from '@/core/profile'
 import { kumikoCopy } from '@/ui/copy'
 import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
+import { useCovered } from '@/ui/rn/ambientClock'
+import { IconButton } from '@/ui/rn/controls'
 import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
-import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
+import { useAppActive, useCalm, useFeedback, useGameSave, useReducedMotion } from '@/ui/rn/hooks'
 import { useSession } from '@/ui/state/session'
 import { currentSchedule, useSettings } from '@/ui/state/settings'
 import { useSound } from '@/ui/state/sound'
 import { isAppUnlocked } from '@/ui/state/unlock'
-import { computeBoardLayout, KumikoBoard, worldRowToY, type KumikoRipple } from './KumikoBoard'
+import { RoomCaption, RoomLamp } from '../RoomLamp'
+import { KumikoBoard } from './KumikoBoard'
 
-interface KumikoSave {
-  state: KumikoState | null
+interface Save {
+  state: unknown
   discoveredCrests: string[]
+  offeredNight?: string
 }
 
-const DEFAULT_SAVE: KumikoSave = { state: null, discoveredCrests: [] }
+const EMPTY_SAVE: Save = { state: null, discoveredCrests: [] }
 
-function isValidSave(v: unknown): v is KumikoSave {
-  return (
-    isRecord(v) &&
-    (v.state === null || isKumikoState(v.state)) &&
-    isArrayOf(isString)(v.discoveredCrests)
-  )
-}
-
-interface TileAnim {
-  from: number
-  to: number
-  elapsed: number
-  duration: number
-}
-
-interface CrestToast {
-  kanji: string
-  name: string
-  season: string
-}
+const isSave = (v: unknown): v is Save =>
+  isRecord(v) &&
+  isArrayOf(isString)(v.discoveredCrests) &&
+  (v.offeredNight === undefined || isString(v.offeredNight))
 
 const CHROME_PLAYING = 0.28
 const CHROME_RETURN_MS = 3500
 const TICK_CALM_LIMIT = 0.7
-const CREST_DISPLAY_MS = 3800
+const KNOT_HOLD_MS = 760
+const CREST_HOLD_MS = 960
+const CLOTH_PREVIEW_MS = 2300
+/** How long a finished room is shown, pulled back, before the next room begins. */
+const ROOM_REVIEW_MS = 2600
 const REST_NOTE_MS = 5200
 
 function pickTimerChoices(defaultMinutes: number): { primary: number; others: readonly [number, number] } {
@@ -83,33 +91,38 @@ function pickTimerChoices(defaultMinutes: number): { primary: number; others: re
 }
 
 export function KumikoScreen({ onExit }: GameScreenProps) {
-  const { color, pieces } = useTokenColors()
-  const calm = useCalm('kumiko')
+  const { color } = useTokenColors()
+  const calm = useCalm()
   const reduced = useReducedMotion()
+  const appActive = useAppActive()
+  const covered = useCovered()
   const { cue, haptic } = useFeedback()
-  const [saved, setSaved, flushSave] = useGameSave('kumiko', DEFAULT_SAVE, isValidSave)
+  const [saved, setSaved, flushSave] = useGameSave('kumiko', EMPTY_SAVE, isSave)
 
-  const [paused, setPaused] = useState(false)
-  const [size, setSize] = useState({ w: 0, h: 0 })
-  const [chrome, setChrome] = useState({ top: 56, bottom: 24 })
+  const offeredNight = useRef(saved.offeredNight)
+  const [paused, setPaused] = useState(true)
   const [handoffOpen, setHandoffOpen] = useState(false)
-  const [crestToast, setCrestToast] = useState<CrestToast | null>(null)
-  const [focusedKey, setFocusedKey] = useState<string | null>(null)
-  const [ripples, setRipples] = useState<KumikoRipple[]>([])
-  const [visualDegs, setVisualDegs] = useState<Record<string, number>>({})
+  const [showingCloth, setShowingCloth] = useState(false)
+  // A room just finished: the camera pulls back to show it, then the next room begins.
+  const [reviewRoom, setReviewRoom] = useState<number | null>(null)
+  // Tonight's cloth is finished: the whole cloth shows, and the weave waits for a choice.
+  const [nightDone, setNightDone] = useState(false)
+  const [lastTurnTile, setLastTurnTile] = useState<number | null>(null)
+  const [sweepKey, setSweepKey] = useState(0)
+  const [sweepingStrands, setSweepingStrands] = useState<ReadonlySet<number>>(() => new Set())
+  const [hintedTileIndex, setHintedTileIndex] = useState<number | null>(null)
 
   const chromeOpacity = useSharedValue(1)
   const restVeil = useSharedValue(0)
   const restNoteOpacity = useSharedValue(0)
+
   const chromeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const crestTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const seatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hintLockUntilRef = useRef(0)
+  const hintFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clothTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const restNoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const animsRef = useRef<Map<string, TileAnim>>(new Map())
-  const ripplesRef = useRef<KumikoRipple[]>([])
-  const rippleIdRef = useRef(1)
-
-  /** Build live snapshot of Inverna's night signals for Kumiko's pure pacing model. */
   const readNightContext = useCallback((): KumikoNightContext => {
     const now = new Date()
     const st = useSettings.getState()
@@ -118,12 +131,14 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
     const ev = eveningState(currentSchedule(now), now)
     const checkedInTonight = st.checkInAnsweredNight === today
     const stopAt = soundSt.stopAt
-    const minsLeft = stopAt !== null && stopAt > now.getTime() ? Math.max(1, Math.round((stopAt - now.getTime()) / 60_000)) : null
+    const minsLeft =
+      stopAt !== null && stopAt > now.getTime()
+        ? Math.max(1, Math.round((stopAt - now.getTime()) / 60_000))
+        : null
 
     return {
       ...DEFAULT_NIGHT_CONTEXT,
       calm,
-      difficulty: st.difficulty.kumiko ?? st.defaultDifficulty,
       eveningKind: ev.kind,
       windowProgress: windowProgress(ev, now),
       minutesToBedtime: ev.minutesToBedtime,
@@ -136,29 +151,60 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       profileFactors: st.profile?.factors ?? [],
       hasActiveTimer: minsLeft !== null,
       timerMinutesLeft: minsLeft,
-      bedtimeNudgeAlreadyShown: st.bedtimeNudgeNight === today,
+      bedtimeNudgeAlreadyShown: st.bedtimeNudgeNight === today || offeredNight.current === today,
     }
   }, [calm])
 
   const [state, setState] = useState<KumikoState>(() => {
-    if (saved.state && isKumikoState(saved.state)) {
-      return { ...saved.state, resting: false, events: [] }
+    const restored = restoreKumiko(saved.state)
+    if (restored) {
+      return {
+        ...restored,
+        resting: false,
+        pacing: { ...restored.pacing, handoffOffered: offeredNight.current === nightKey(new Date()) },
+      }
     }
     return createKumiko({
-      seed: Date.now() & 0x7fffffff,
-      calm,
+      seed: Date.now() >>> 0,
       context: readNightContext(),
       discoveredCrests: saved.discoveredCrests,
     })
   })
 
-  const stateRef = useRef(state)
-  stateRef.current = state
+  const liveRef = useRef(state)
+  liveRef.current = state
 
-  const layout = useMemo(
-    () => computeBoardLayout(size.w, size.h, chrome.top, chrome.bottom),
-    [size.w, size.h, chrome.top, chrome.bottom],
+  const activeBand = state.bands[0]!
+  const upcomingBand = state.bands[1] ?? null
+  const recentBands = state.recentBands
+  // `settledBand` waits briefly for a turning tile to seat before lighting warmth & brass.
+  const [settledBand, setSettledBand] = useState<KumikoBand>(activeBand)
+  const kinetics = useMemo(() => kumikoKinetics(state.pacing, calm), [state.pacing, calm])
+
+  // Sound-aware Shoji Light caustic colour from the playing sound or saved night preset.
+  const presetId = useSound((s) => s.presetId)
+  const mix = useSound((s) => s.mix)
+  const sessionPreset = useSettings((s) => s.sessionPreset)
+  const palette = useMemo(
+    () => SCENE_PALETTES[paletteFamily(resolveBackdrop(presetId ?? sessionPreset, mix))],
+    [presetId, sessionPreset, mix],
   )
+  const shojiColor = palette.caustic
+
+  const visible = appActive && !covered && !paused && !state.resting && !showingCloth
+  const enabled = visible && !handoffOpen && reviewRoom === null && !nightDone
+
+  // Track active play-clock elapsed time (pauses cleanly when covered/paused).
+  const activeClock = useRef({ total: state.elapsedMs, since: null as number | null })
+  useEffect(() => {
+    if (!enabled || activeBand.solved) return
+    const clock = activeClock.current
+    clock.since = performance.now()
+    return () => {
+      if (clock.since !== null) clock.total += performance.now() - clock.since
+      clock.since = null
+    }
+  }, [enabled, activeBand.solved])
 
   const touchChrome = useCallback(() => {
     if (chromeTimerRef.current) clearTimeout(chromeTimerRef.current)
@@ -171,14 +217,16 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
   useEffect(() => {
     return () => {
       if (chromeTimerRef.current) clearTimeout(chromeTimerRef.current)
-      if (crestTimerRef.current) clearTimeout(crestTimerRef.current)
+      if (seatTimerRef.current) clearTimeout(seatTimerRef.current)
+      if (hintFlashTimerRef.current) clearTimeout(hintFlashTimerRef.current)
+      if (clothTimerRef.current) clearTimeout(clothTimerRef.current)
       if (restNoteTimerRef.current) clearTimeout(restNoteTimerRef.current)
     }
   }, [])
 
-  // Fade the rest veil smoothly when entering/waking from rest mode.
+  // Fade the `#000000` OLED rest veil after Tonight's Cloth finishes its quiet pullback.
   useEffect(() => {
-    restVeil.set(withTiming(state.resting ? 1 : 0, { duration: reduced ? 160 : 900, easing: Easing.out(Easing.quad) }))
+    restVeil.set(withTiming(state.resting ? 1 : 0, { duration: reduced ? 160 : 950, easing: Easing.out(Easing.quad) }))
     if (state.resting) {
       restNoteOpacity.set(withTiming(1, { duration: 500 }))
       if (restNoteTimerRef.current) clearTimeout(restNoteTimerRef.current)
@@ -186,255 +234,205 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
         restNoteOpacity.set(withTiming(0, { duration: 1400 }))
       }, REST_NOTE_MS)
     } else {
-      restNoteOpacity.set(withTiming(0, { duration: 200 }))
+      restNoteOpacity.set(withTiming(0, { duration: 180 }))
     }
   }, [state.resting, reduced, restVeil, restNoteOpacity])
 
-  const commitState = useCallback(
-    (rawNext: KumikoState, persist: boolean) => {
+  const playFeedback = useCallback(
+    (events: readonly KumikoEvent[], nextPacing: KumikoState['pacing']) => {
+      const kin = kumikoKinetics(nextPacing, calm)
+      for (const ev of events) {
+        const vol = ev.hinted ? 0.72 : 1
+        if (ev.type === 'crest') {
+          cue('chime', vol)
+          haptic('complete')
+          if (ev.kanji && ev.name) AccessibilityInfo.announceForAccessibility(kumikoCopy.crestClosed(ev.name, ev.kanji))
+        } else if (ev.type === 'knot') {
+          cue('clear', vol)
+          haptic('reward')
+          // A crest's panel closed another way is still stamped with its seal.
+          if (ev.kanji && ev.name) AccessibilityInfo.announceForAccessibility(kumikoCopy.crestClosed(ev.name, ev.kanji))
+        } else if (ev.type === 'align') {
+          cue('place', 0.9 * vol)
+          haptic('settle')
+        } else if (ev.type === 'turn') {
+          cue('tap', 0.85 * vol)
+          if (!ev.hinted && kin.effectiveCalm < TICK_CALM_LIMIT) haptic('tick')
+        }
+      }
+    },
+    [calm, cue, haptic],
+  )
+
+  const commit = useCallback(
+    (rawNext: KumikoState, defer = true, seatDelayMs = 0) => {
       const { state: clean, events } = takeEvents(rawNext)
-      stateRef.current = clean
+      liveRef.current = clean
       setState(clean)
 
-      const kinetics = kumikoKinetics(clean.pacing, calm)
-      let pushedRipple = false
+      const primary = events.find((e) => e.type !== 'handoff')
+      if (primary?.tileIndex !== undefined) setLastTurnTile(primary.tileIndex)
 
-      for (const ev of events) {
-        switch (ev.type) {
-          case 'turn':
-            cue('tap', 0.85)
-            if (kinetics.effectiveCalm < TICK_CALM_LIMIT) haptic('tick')
-            break
-          case 'align':
-            cue('place', 0.92)
-            haptic('settle')
-            break
-          case 'knot':
-            cue('clear', 1)
-            haptic('reward')
-            ripplesRef.current.push({
-              id: rippleIdRef.current++,
-              cx: ev.cx,
-              cy: ev.cy,
-              progress: 0,
-              isCrest: false,
-            })
-            pushedRipple = true
-            break
-          case 'crest': {
-            cue('chime', 1)
-            haptic('complete')
-            ripplesRef.current.push({
-              id: rippleIdRef.current++,
-              cx: ev.cx,
-              cy: ev.cy,
-              progress: 0,
-              isCrest: true,
-            })
-            pushedRipple = true
-            const now = new Date()
-            const season = microseasonFor(now.getMonth() + 1, now.getDate())
-            setCrestToast({ kanji: ev.kanji, name: ev.name, season: season.english })
-            if (crestTimerRef.current) clearTimeout(crestTimerRef.current)
-            crestTimerRef.current = setTimeout(() => setCrestToast(null), CREST_DISPLAY_MS)
-            break
-          }
-          case 'handoff':
-            setHandoffOpen(true)
-            chromeOpacity.set(withTiming(1, { duration: 400 }))
-            break
-          case 'idleSettle':
-            // Silent by design (nothing felt for events the player didn't cause).
-            break
+      const nextActive = clean.bands[0]!
+      const finishSeat = () => {
+        setSettledBand(nextActive)
+        if (primary?.closedStrands && primary.closedStrands.length > 0) {
+          setSweepingStrands(new Set(primary.closedStrands))
+          setSweepKey((k) => k + 1)
+        } else if (primary?.type === 'turn' || primary?.type === 'align') {
+          setSweepingStrands(new Set())
+        }
+        playFeedback(events, clean.pacing)
+        if (events.some((e) => e.type === 'handoff')) {
+          offeredNight.current = nightKey(new Date())
+          setHandoffOpen(true)
+          chromeOpacity.set(withTiming(1, { duration: 360 }))
         }
       }
 
-      if (pushedRipple) setRipples([...ripplesRef.current])
-      if (persist) {
-        setSaved({ state: clean, discoveredCrests: clean.discoveredCrests }, { defer: true })
+      if (seatTimerRef.current) clearTimeout(seatTimerRef.current)
+      if (seatDelayMs > 0 && !reduced) {
+        seatTimerRef.current = setTimeout(finishSeat, seatDelayMs)
+      } else {
+        finishSeat()
       }
+
+      setSaved(
+        { state: clean, discoveredCrests: clean.discoveredCrests, offeredNight: offeredNight.current },
+        { defer },
+      )
     },
-    [calm, cue, haptic, setSaved, chromeOpacity],
+    [chromeOpacity, playFeedback, reduced, setSaved],
   )
 
-  const handleTapTile = useCallback(
-    (bandId: number, r: number, c: number) => {
-      const cur = stateRef.current
-      if (cur.resting) {
-        commitState(wakeKumiko(cur), false)
-        return
-      }
-      const band = cur.bands.find((b) => b.id === bandId)
-      const tile = band?.tiles.find((t) => t.r === r && t.c === c)
-      if (!tile || tile.solved) return
-
-      const ctx = readNightContext()
-      const next = tapTile(cur, bandId, r, c, ctx)
+  const handleTurn = useCallback(
+    (index: number) => {
+      const cur = liveRef.current
+      const band = cur.bands[0]!
+      if (!enabled) return
+      const tile = band.tiles[index]
+      if (!tile) return
+      const now = performance.now()
+      const clock = activeClock.current
+      const activeMs = clock.total + (clock.since === null ? 0 : now - clock.since)
+      const next = tapTile(cur, band.id, tile.r, tile.c, readNightContext(), activeMs)
       if (next === cur) return
-
-      // Schedule smooth rotation animation on this tile (or instant for reduced motion).
-      const key = `${bandId}:${r}:${c}`
-      const updatedBand = next.bands.find((b) => b.id === bandId)
-      const updatedTile = updatedBand?.tiles.find((t) => t.r === r && t.c === c)
-      if (updatedTile) {
-        if (reduced) {
-          animsRef.current.delete(key)
-          setVisualDegs((prev) => ({ ...prev, [key]: updatedTile.targetDeg }))
-        } else {
-          const kinetics = kumikoKinetics(next.pacing, ctx.calm)
-          const existing = animsRef.current.get(key)
-          const currentDeg = existing
-            ? existing.from + (existing.to - existing.from) * (1 - Math.pow(1 - Math.min(1, existing.elapsed / existing.duration), 3))
-            : tile.targetDeg
-          animsRef.current.set(key, {
-            from: currentDeg,
-            to: updatedTile.targetDeg,
-            elapsed: 0,
-            duration: kinetics.rotateMs,
-          })
-        }
-      }
-
+      const seatMs = Math.min(210, Math.round(kumikoKinetics(next.pacing, calm).rotateMs * 0.72))
       touchChrome()
-      commitState(next, true)
+      commit(next, true, seatMs)
     },
-    [commitState, readNightContext, reduced, touchChrome],
+    [calm, commit, enabled, readNightContext, touchChrome],
   )
 
-  // Determine whether the frame loop needs to run (0 FPS when completely still!).
-  const loopActive =
-    !paused &&
-    (animsRef.current.size > 0 ||
-      ripplesRef.current.length > 0 ||
-      needsAnimation(state) ||
-      (!state.resting && (state.pacing.sleepySignal >= 0.55 || calm >= 0.65)))
+  const handleHint = useCallback(() => {
+    if (!enabled) return
+    const now = performance.now()
+    if (now < hintLockUntilRef.current) return
 
-  useGameLoop((dtMs) => {
-    const cur = stateRef.current
+    const cur = liveRef.current
     const ctx = readNightContext()
+    const clock = activeClock.current
+    const activeMs = clock.total + (clock.since === null ? 0 : now - clock.since)
+    const next = hintTile(cur, ctx, activeMs)
+    if (next === cur) return
 
-    // 1. Step smooth tile rotations.
-    if (animsRef.current.size > 0) {
-      const nextDegs: Record<string, number> = {}
-      for (const [key, anim] of animsRef.current.entries()) {
-        anim.elapsed += dtMs
-        const t = Math.min(1, anim.elapsed / Math.max(1, anim.duration))
-        const eased = 1 - Math.pow(1 - t, 3)
-        nextDegs[key] = anim.from + (anim.to - anim.from) * eased
-        if (t >= 1) animsRef.current.delete(key)
-      }
-      setVisualDegs((prev) => ({ ...prev, ...nextDegs }))
+    // If Hint advanced a solved holding panel straight to the next panel, settle immediately.
+    if (next.bands[0]?.id !== cur.bands[0]?.id) {
+      setHintedTileIndex(null)
+      setSweepingStrands(new Set())
+      hintLockUntilRef.current = now + Math.min(480, kumikoKinetics(next.pacing, calm).glideMs)
+      commit(next, false, 0)
+      return
     }
 
-    // 2. Step expanding brass ripples.
-    if (ripplesRef.current.length > 0) {
-      const dur = 680 + Math.max(calm, cur.pacing.sleepySignal) * 520
-      ripplesRef.current = ripplesRef.current
-        .map((rp) => ({ ...rp, progress: rp.progress + dtMs / dur }))
-        .filter((rp) => rp.progress < 1)
-      setRipples([...ripplesRef.current])
+    const hintEvent = next.events.find((e) => e.hinted)
+    const rotMs = kumikoKinetics(next.pacing, calm).rotateMs
+    hintLockUntilRef.current = now + Math.max(240, rotMs + 60)
+
+    if (hintEvent?.tileIndex !== undefined) {
+      setHintedTileIndex(hintEvent.tileIndex)
+      if (hintFlashTimerRef.current) clearTimeout(hintFlashTimerRef.current)
+      hintFlashTimerRef.current = setTimeout(() => setHintedTileIndex(null), rotMs + 140)
     }
 
-    // 3. Step scroll glide & high-calm idle handoff.
-    const stepped = tickKumiko(cur, dtMs, ctx)
-    if (stepped !== cur) {
-      commitState(stepped, stepped.latestKnotId !== cur.latestKnotId)
-    }
-  }, loopActive)
+    touchChrome()
+    commit(next, true, Math.min(210, Math.round(rotMs * 0.72)))
+  }, [calm, commit, enabled, readNightContext, touchChrome])
 
-  // Hit-test pointer taps directly against visible open tiles.
-  const handlePressBoard = useCallback(
-    (x: number, y: number) => {
-      const cur = stateRef.current
-      if (cur.resting) {
-        commitState(wakeKumiko(cur), false)
+  const advance = useCallback(() => {
+    const cur = liveRef.current
+    const band = cur.bands[0]
+    if (!band?.solved) return
+    const next = advancePattern(cur, band.id, readNightContext())
+    if (next !== cur) {
+      setSweepingStrands(new Set())
+      commit(next, false, 0)
+    }
+  }, [commit, readNightContext])
+
+  // Brief celebratory brass sweep & hold once solved, then glide smoothly as one loom.
+  // A crest finishes its room: the camera pulls back to show the room first. The night's
+  // last crest finishes tonight's cloth instead. Reopening any tile during the hold cancels this.
+  useEffect(() => {
+    if (!enabled || !settledBand.solved || settledBand.id !== activeBand.id) return
+    const delay = activeBand.crestDiscovered ? CREST_HOLD_MS : KNOT_HOLD_MS
+    const id = setTimeout(() => {
+      const cur = liveRef.current
+      const band = cur.bands[0]
+      if (band?.id !== activeBand.id || !band.solved) return
+      if (finishesNight(cur)) {
+        setNightDone(true)
+        setShowingCloth(true)
+        chromeOpacity.set(withTiming(1, { duration: 480 }))
+        AccessibilityInfo.announceForAccessibility(kumikoCopy.nightDone)
         return
       }
-      if (paused) return
-      let best: { bandId: number; r: number; c: number; dist: number } | null = null
-      const maxDist = layout.cell * 0.58
-
-      for (const band of cur.bands) {
-        if (band.solved) continue
-        for (const tile of band.tiles) {
-          if (tile.solved) continue
-          const tx = layout.gridX + (tile.c + 0.5) * layout.cell
-          const ty = worldRowToY(tile.worldRow, cur.scrollRow, layout)
-          const d = Math.hypot(x - tx, y - ty)
-          if (d < maxDist && (!best || d < best.dist)) {
-            best = { bandId: band.id, r: tile.r, c: tile.c, dist: d }
-          }
-        }
+      if (band.crestId && !reduced) {
+        setReviewRoom(band.room)
+        return
       }
-      if (best) {
-        setFocusedKey(null)
-        handleTapTile(best.bandId, best.r, best.c)
-      }
-    },
-    [commitState, handleTapTile, layout, paused],
-  )
+      advance()
+    }, delay)
+    return () => clearTimeout(id)
+  }, [activeBand.id, activeBand.crestDiscovered, settledBand.id, settledBand.solved, enabled, reduced, advance, chromeOpacity])
 
-  // Web keyboard navigation across open tiles in the focus band.
-  const moveFocus = useCallback((delta: number) => {
-    const cur = stateRef.current
-    const focusBand = cur.bands.find((b) => !b.solved)
-    if (!focusBand) return
-    const openTiles = focusBand.tiles.filter((t) => !t.solved)
-    if (openTiles.length === 0) return
-    const currentIdx = focusedKey
-      ? openTiles.findIndex((t) => `${focusBand.id}:${t.r}:${t.c}` === focusedKey)
-      : -1
-    const next = openTiles[(currentIdx + delta + openTiles.length) % openTiles.length]!
-    setFocusedKey(`${focusBand.id}:${next.r}:${next.c}`)
-  }, [focusedKey])
+  useEffect(() => {
+    if (reviewRoom === null) return
+    const id = setTimeout(() => {
+      setReviewRoom(null)
+      advance()
+    }, ROOM_REVIEW_MS)
+    return () => clearTimeout(id)
+  }, [reviewRoom, advance])
 
-  const rotateFocused = useCallback(() => {
-    const cur = stateRef.current
-    const focusBand = cur.bands.find((b) => !b.solved)
-    if (!focusBand) return
-    const openTiles = focusBand.tiles.filter((t) => !t.solved)
-    if (openTiles.length === 0) return
-    const currentIdx = focusedKey
-      ? openTiles.findIndex((t) => `${focusBand.id}:${t.r}:${t.c}` === focusedKey)
-      : -1
-    const target = openTiles[Math.max(0, currentIdx)]!
-    setFocusedKey(`${focusBand.id}:${target.r}:${target.c}`)
-    handleTapTile(focusBand.id, target.r, target.c)
-  }, [focusedKey, handleTapTile])
-
-  useKeys(
-    {
-      ArrowRight: () => moveFocus(1),
-      ArrowDown: () => moveFocus(1),
-      ArrowLeft: () => moveFocus(-1),
-      ArrowUp: () => moveFocus(-1),
-      ' ': rotateFocused,
-      Enter: rotateFocused,
-      Escape: () => {
-        if (handoffOpen) setHandoffOpen(false)
-      },
-    },
-    !paused,
-  )
+  const keepWeaving = useCallback(() => {
+    setNightDone(false)
+    setShowingCloth(false)
+    liveRef.current = extendNight(liveRef.current)
+    advance()
+  }, [advance])
 
   const handleNewGame = useCallback(() => {
-    animsRef.current.clear()
-    ripplesRef.current = []
-    setRipples([])
-    setVisualDegs({})
-    setCrestToast(null)
+    activeClock.current.total = 0
+    if (activeClock.current.since !== null) activeClock.current.since = performance.now()
     setHandoffOpen(false)
+    setShowingCloth(false)
+    setReviewRoom(null)
+    setNightDone(false)
+    setSweepingStrands(new Set())
+    setHintedTileIndex(null)
     const fresh = createKumiko({
-      seed: (Date.now() ^ Math.floor(Math.random() * 1e9)) & 0x7fffffff,
-      calm,
+      seed: (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
       context: readNightContext(),
-      discoveredCrests: stateRef.current.discoveredCrests,
+      discoveredCrests: liveRef.current.discoveredCrests,
     })
-    commitState(fresh, true)
-    flushSave()
-  }, [calm, commitState, flushSave, readNightContext])
+    commit(fresh, false, 0)
+  }, [commit, readNightContext])
 
-  /** Accept sleep handoff: arm or preserve Sleep timer, log lightsOut, fade into rest stillness. */
+  /**
+   * Sleep timer / Put phone down: arm sound timer, reveal Tonight's Cloth pullback
+   * if panels were woven tonight, then settle softly into pure `#000000` OLED rest.
+   */
   const acceptRest = useCallback(
     (timerMinutes?: number) => {
       feel('commit')
@@ -449,71 +447,72 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
           soundSt.setTimer(timerMinutes)
         } else {
           useSession.getState().dismiss()
-          soundSt.playPreset(fallbackFreePreset(st.sessionPreset ?? 'theta-rain', isAppUnlocked()), timerMinutes)
+          soundSt.playPreset(
+            fallbackFreePreset(st.sessionPreset ?? 'theta-rain', isAppUnlocked()),
+            timerMinutes,
+          )
         }
       }
 
       setHandoffOpen(false)
-      const next = respondToHandoff(stateRef.current, 'rest', readNightContext())
-      commitState(next, true)
-      flushSave()
+      chromeOpacity.set(withTiming(0, { duration: 480 }))
+
+      const hasCloth = liveRef.current.recentBands.length >= 2 && !reduced
+      if (hasCloth) {
+        setShowingCloth(true)
+        if (clothTimerRef.current) clearTimeout(clothTimerRef.current)
+        clothTimerRef.current = setTimeout(() => {
+          commit(respondToHandoff(liveRef.current, 'rest', readNightContext()), false, 0)
+        }, CLOTH_PREVIEW_MS)
+      } else {
+        commit(respondToHandoff(liveRef.current, 'rest', readNightContext()), false, 0)
+      }
     },
-    [commitState, flushSave, readNightContext],
+    [chromeOpacity, commit, readNightContext, reduced],
   )
 
   const chooseSlower = useCallback(() => {
     setHandoffOpen(false)
-    const next = respondToHandoff(stateRef.current, 'slower', readNightContext())
-    commitState(next, true)
-  }, [commitState, readNightContext])
+    commit(respondToHandoff(liveRef.current, 'slower', readNightContext()), false, 0)
+  }, [commit, readNightContext])
 
-  const liveSoundStopAt = useSound((s) => s.stopAt)
-  const sessionMinutes = useSettings((s) => s.sessionMinutes)
+  const wakeFromRest = useCallback(() => {
+    if (clothTimerRef.current) clearTimeout(clothTimerRef.current)
+    setShowingCloth(false)
+    chromeOpacity.set(withTiming(1, { duration: 400 }))
+    commit(wakeKumiko(liveRef.current), false, 0)
+  }, [chromeOpacity, commit])
+
+  const stopAt = useSound((s) => s.stopAt)
   const profile = useSettings((s) => s.profile)
-  const defaultTimer = profile ? profileWindDownMinutes(profile) : sessionMinutes || 30
-  const timerChoices = useMemo(() => pickTimerChoices(defaultTimer), [defaultTimer])
-  const timerMinsLeft =
-    liveSoundStopAt !== null && liveSoundStopAt > Date.now()
-      ? Math.max(1, Math.round((liveSoundStopAt - Date.now()) / 60_000))
-      : null
+  const sessionMinutes = useSettings((s) => s.sessionMinutes)
+  const choices = useMemo(
+    () => pickTimerChoices(profile ? profileWindDownMinutes(profile) : sessionMinutes || 30),
+    [profile, sessionMinutes],
+  )
+  const remainingMins =
+    stopAt !== null && stopAt > Date.now() ? Math.max(1, Math.ceil((stopAt - Date.now()) / 60_000)) : null
 
-  const restVeilStyle = useAnimatedStyle(() => ({
-    opacity: restVeil.get(),
-  }))
-  const restNoteStyle = useAnimatedStyle(() => ({
-    opacity: restNoteOpacity.get(),
-  }))
-
-  const onLayoutStage = useCallback((e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout
-    if (width > 0 && height > 0) setSize({ w: width, h: height })
-  }, [])
-
+  // Kumiko's own room over GameShell's shared backdrop: black, with one still lamp
+  // of the playing sound's colour behind the panel you're weaving. Each crest
+  // opens a new room named for it, and the lamp turns to another of the sound's colours.
+  const room = activeBand.room
+  const progress = nightProgress(state)
+  const lampColor = [palette.mid, palette.horizon, palette.canopy][room % 3]!
+  const roomCrest = crestById(activeBand.roomCrest ?? null)
   const immersive = useMemo(
     () => ({
       chromeOpacity,
-      backdrop: (c: { top: number; bottom: number }) => {
-        if (c.top !== chrome.top || c.bottom !== chrome.bottom) {
-          queueMicrotask(() => setChrome(c))
-        }
-        return (
-          <View style={StyleSheet.absoluteFill} onLayout={onLayoutStage}>
-            <KumikoBoard
-              state={state}
-              layout={layout}
-              chromeTop={c.top}
-              visualDegs={visualDegs}
-              ripples={ripples}
-              focusedKey={focusedKey}
-              color={color}
-              pieces={pieces}
-            />
-          </View>
-        )
-      },
+      backdrop: () => (
+        <KumikoRoom color={lampColor} crest={roomCrest ? { kanji: roomCrest.kanji, name: roomCrest.name } : null} />
+      ),
     }),
-    [chromeOpacity, chrome.top, chrome.bottom, onLayoutStage, state, layout, visualDegs, ripples, focusedKey, color, pieces],
+    [chromeOpacity, lampColor, roomCrest],
   )
+
+  const restVeilStyle = useAnimatedStyle(() => ({ opacity: restVeil.get() }))
+  const restNoteStyle = useAnimatedStyle(() => ({ opacity: restNoteOpacity.get() }))
+  const hintChromeStyle = useAnimatedStyle(() => ({ opacity: chromeOpacity.get() }))
 
   return (
     <GameShell
@@ -533,30 +532,73 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       readyHint={kumikoCopy.doorHint}
       immersive={immersive}
     >
-      <Pressable
-        style={styles.touchLayer}
-        accessibilityRole="button"
-        accessibilityLabel={kumikoCopy.boardLabel}
-        onPress={(e) => handlePressBoard(e.nativeEvent.locationX, e.nativeEvent.locationY)}
-      >
-        {/* Whisper-quiet Japanese crest discovery seal */}
-        {crestToast && !state.resting ? (
-          <View pointerEvents="none" style={[styles.crestSeal, { bottom: Math.max(chrome.bottom, 24) + 18 }]}>
-            <Text style={[styles.crestKanji, { color: color.accent }]}>{crestToast.kanji}</Text>
-            <Text style={[styles.crestName, { color: color.ink }]}>{crestToast.name}</Text>
-            <Text style={[styles.crestSeason, { color: color.ink3 }]}>{crestToast.season}</Text>
+      <View style={styles.stage}>
+        <KumikoBoard
+          activeBand={activeBand}
+          settledBand={settledBand.id === activeBand.id ? settledBand : activeBand}
+          upcomingBand={upcomingBand}
+          recentBands={recentBands}
+          lastTurnTile={lastTurnTile}
+          sweepKey={sweepKey}
+          sweepingStrands={sweepingStrands}
+          hintedTileIndex={hintedTileIndex}
+          shojiColor={shojiColor}
+          calmness={kinetics.effectiveCalm}
+          glideMs={kinetics.glideMs}
+          reduced={reduced}
+          enabled={enabled}
+          showingCloth={showingCloth}
+          reviewRoom={reviewRoom}
+          onTurn={handleTurn}
+        />
+
+        {/* How far through the room: a mark a panel, the crest last. */}
+        {!state.resting && !showingCloth ? (
+          <RoomMarks
+            step={reviewRoom !== null ? progress.length + 1 : progress.step}
+            length={progress.length}
+            done={color.ink3}
+            todo={color.ink4}
+            current={color.ink2}
+          />
+        ) : null}
+
+        {/* Tonight's cloth is finished: the whole cloth shows, and it waits for a choice. */}
+        {nightDone && !state.resting ? (
+          <View style={styles.handoffWrap}>
+            <GlassSurface variant="card" radius={18} style={styles.handoffCard}>
+              <Text style={[styles.handoffTitle, { color: color.ink }]}>{kumikoCopy.nightDone}</Text>
+              <View style={styles.handoffActions}>
+                <Pressable
+                  onPress={() => {
+                    setNightDone(false)
+                    acceptRest()
+                  }}
+                  style={styles.pillPress}
+                >
+                  <GlassSurface variant="pill" radius={12} tint={GLASS_TINT.suggested} style={styles.pill}>
+                    <Text style={[styles.pillText, { color: color.ink }]}>{kumikoCopy.putPhoneDown}</Text>
+                  </GlassSurface>
+                </Pressable>
+                <Pressable onPress={keepWeaving} style={styles.pillPress}>
+                  <GlassSurface variant="pill" radius={12} style={styles.pill}>
+                    <Text style={[styles.pillText, { color: color.ink2 }]}>{kumikoCopy.keepWeaving}</Text>
+                  </GlassSurface>
+                </Pressable>
+              </View>
+            </GlassSurface>
           </View>
         ) : null}
 
-        {/* Quiet once-per-night sleep-handoff & Sleep timer strip */}
+        {/* Quiet once-per-night Liquid Glass sleep-timer handoff strip */}
         {handoffOpen && !state.resting ? (
-          <View style={[styles.handoffWrap, { top: chrome.top + 10 }]}>
+          <View style={styles.handoffWrap}>
             <GlassSurface variant="card" radius={18} style={styles.handoffCard}>
               <Text style={[styles.handoffTitle, { color: color.ink }]}>
-                {timerMinsLeft !== null ? kumikoCopy.handoffWithTimer(timerMinsLeft) : kumikoCopy.handoffTitle}
+                {remainingMins !== null ? kumikoCopy.handoffWithTimer(remainingMins) : kumikoCopy.handoffTitle}
               </Text>
               <View style={styles.handoffActions}>
-                {timerMinsLeft !== null ? (
+                {remainingMins !== null ? (
                   <>
                     <Pressable onPress={() => acceptRest()} style={styles.pillPress}>
                       <GlassSurface variant="pill" radius={12} tint={GLASS_TINT.suggested} style={styles.pill}>
@@ -571,14 +613,14 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
                   </>
                 ) : (
                   <>
-                    <Pressable onPress={() => acceptRest(timerChoices.primary)} style={styles.pillPress}>
+                    <Pressable onPress={() => acceptRest(choices.primary)} style={styles.pillPress}>
                       <GlassSurface variant="pill" radius={12} tint={GLASS_TINT.suggested} style={styles.pill}>
                         <Text style={[styles.pillText, { color: color.ink }]}>
-                          {kumikoCopy.sleepTimerPill(timerChoices.primary)}
+                          {kumikoCopy.sleepTimerPill(choices.primary)}
                         </Text>
                       </GlassSurface>
                     </Pressable>
-                    {timerChoices.others.map((m) => (
+                    {choices.others.map((m) => (
                       <Pressable key={m} onPress={() => acceptRest(m)} style={styles.pillPress}>
                         <GlassSurface variant="pill" radius={12} style={styles.pillCompact}>
                           <Text style={[styles.pillText, { color: color.ink2 }]}>{kumikoCopy.shortMin(m)}</Text>
@@ -587,7 +629,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
                     ))}
                     <Pressable onPress={chooseSlower} style={styles.pillPress}>
                       <GlassSurface variant="pill" radius={12} style={styles.pillCompact}>
-                        <Text style={[styles.pillText, { color: color.ink3 }]}>{kumikoCopy.keepPlaying}</Text>
+                        <Text style={[styles.pillText, { color: color.ink3 }]}>{kumikoCopy.slowerPace}</Text>
                       </GlassSurface>
                     </Pressable>
                   </>
@@ -597,57 +639,147 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
           </View>
         ) : null}
 
-        {/* Pure OLED fade-to-black rest veil once the player sets the phone down */}
+        {/* Quiet 44pt Liquid Glass Hint button at bottom right (1 quarter-turn per tap) */}
+        {!handoffOpen && !state.resting && !showingCloth ? (
+          <Animated.View style={[styles.hintWrap, hintChromeStyle]}>
+            <GlassSurface variant="chrome" radius={22} style={styles.hintGlass}>
+              <IconButton label={kumikoCopy.hint} onPress={handleHint} style={styles.hintBtn}>
+                <Lightbulb size={18} strokeWidth={1.65} color={color.ink2} />
+              </IconButton>
+            </GlassSurface>
+          </Animated.View>
+        ) : null}
+
+        {/* Pure `#000000` OLED fade-to-black rest veil while audio keeps playing */}
         <Animated.View
           pointerEvents={state.resting ? 'auto' : 'none'}
           style={[StyleSheet.absoluteFill, styles.restVeil, restVeilStyle]}
         >
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Wake Kumiko"
             style={styles.restTouch}
-            onPress={() => commitState(wakeKumiko(stateRef.current), false)}
-            accessibilityLabel={kumikoCopy.restNote}
+            onPress={wakeFromRest}
           >
             <Animated.Text style={[styles.restText, { color: color.ink3 }, restNoteStyle]}>
               {kumikoCopy.restNote}
             </Animated.Text>
           </Pressable>
         </Animated.View>
-      </Pressable>
+      </View>
     </GameShell>
   )
 }
 
+/**
+ * The room's marks, low in the middle: one a panel, filled as they're woven,
+ * the crest's a small diamond at the end. Seeing the end is what makes a
+ * room something you finish.
+ */
+function RoomMarks({ step, length, done, todo, current }: { step: number; length: number; done: string; todo: string; current: string }) {
+  return (
+    <View
+      pointerEvents="none"
+      accessible
+      accessibilityLabel={kumikoCopy.roomMarks(Math.min(step, length), length)}
+      style={styles.marks}
+    >
+      {Array.from({ length }, (_, i) => {
+        const n = i + 1
+        const tint = n < step ? done : n === step ? current : todo
+        const crest = n === length
+        return (
+          <View
+            key={i}
+            style={[
+              crest ? styles.markCrest : styles.mark,
+              n < step ? { backgroundColor: tint } : { borderColor: tint, borderWidth: 1 },
+            ]}
+          />
+        )
+      })}
+    </View>
+  )
+}
+
+/**
+ * A dark room lit by one soft lamp behind the loom, in the playing sound's
+ * colour. Still; when the colour changes (a new room) the lamps crossfade.
+ * A room opened by a crest carries its name: the kanji, written large and
+ * faint in the lamp's light above the weave for as long as you're in the
+ * room, and its English name underneath for a moment as you arrive.
+ */
+function KumikoRoom({ color, crest }: { color: string; crest: { kanji: string; name: string } | null }) {
+  const { color: tokens } = useTokenColors()
+  const chars = crest ? [...crest.kanji] : []
+  const size = chars.length > 2 ? 58 : 68
+  return (
+    <RoomLamp color={color}>
+      {crest ? (
+        <Animated.View
+          key={`${crest.kanji}${color}`}
+          entering={FadeIn.delay(500).duration(2400)}
+          exiting={FadeOut.duration(1600)}
+          style={styles.roomName}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          <View style={styles.roomKanji}>
+            {chars.map((ch, i) => (
+              <Text key={i} allowFontScaling={false} style={{ color, fontSize: size, lineHeight: size * 1.08, fontWeight: '300' }}>
+                {ch}
+              </Text>
+            ))}
+          </View>
+          <RoomCaption name={crest.name} color={tokens.ink3} />
+        </Animated.View>
+      ) : null}
+    </RoomLamp>
+  )
+}
+
 const styles = StyleSheet.create({
-  touchLayer: {
+  marks: {
+    position: 'absolute',
+    bottom: 26,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+  },
+  mark: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  markCrest: {
+    width: 7,
+    height: 7,
+    transform: [{ rotate: '45deg' }],
+  },
+  roomName: {
+    position: 'absolute',
+    top: '11%',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    gap: 12,
+  },
+  roomKanji: {
+    alignItems: 'center',
+    opacity: 0.16,
+  },
+  stage: {
     flex: 1,
     width: '100%',
-    height: '100%',
-  },
-  crestSeal: {
-    position: 'absolute',
-    left: 24,
-    right: 24,
-    alignItems: 'center',
-    gap: 2,
-  },
-  crestKanji: {
-    fontSize: 22,
-    fontWeight: '400',
-    letterSpacing: 2,
-  },
-  crestName: {
-    fontSize: 14,
-    fontWeight: '500',
-    letterSpacing: -0.1,
-  },
-  crestSeason: {
-    fontSize: 12,
-    fontWeight: '400',
   },
   handoffWrap: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    top: 8,
+    left: 4,
+    right: 4,
     alignItems: 'center',
     zIndex: 8,
   },
@@ -682,6 +814,24 @@ const styles = StyleSheet.create({
   pillText: {
     fontSize: 13,
     fontWeight: '500',
+  },
+  hintWrap: {
+    position: 'absolute',
+    right: 6,
+    bottom: 10,
+    zIndex: 7,
+  },
+  hintGlass: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hintBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   restVeil: {
     backgroundColor: '#000000',

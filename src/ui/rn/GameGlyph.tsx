@@ -159,17 +159,14 @@ export function GameGlyph({ id, size = 30 }: { id: GameId; size?: number }) {
         </Svg>
       )
     case 'lanterns':
-      // Memory pairs: two cards turned up and matching, two still face down.
+      // Light rising through a pipe from the lantern below to two lanterns above.
       return (
         <Svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-          <Rect x="3" y="3" width="12" height="12" rx="2.4" fill={color.surface3} stroke={color.ink4} strokeWidth={0.8} />
-          <Rect x="17" y="3" width="12" height="12" rx="2.4" fill={pieces.rosewood} />
-          <Rect x="3" y="17" width="12" height="12" rx="2.4" fill={pieces.rosewood} />
-          <Rect x="17" y="17" width="12" height="12" rx="2.4" fill={color.surface3} stroke={color.ink4} strokeWidth={0.8} />
-          <Path d="M23 6.2 C25.2 8.2 25.2 10.4 23 12.4 C20.8 10.4 20.8 8.2 23 6.2 Z" fill={pieces.bone} />
-          <Path d="M9 20.2 C11.2 22.2 11.2 24.4 9 26.4 C6.8 24.4 6.8 22.2 9 20.2 Z" fill={pieces.bone} />
-          <Circle cx="9" cy="9" r="1.2" fill={color.ink4} />
-          <Circle cx="23" cy="23" r="1.2" fill={color.ink4} />
+          <Path d="M16 27 V16 M16 16 H9 V9 M16 16 H23 V7" stroke={color.ink4} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M16 27 V16 M16 16 H9 V9" stroke={color.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+          <Circle cx="16" cy="27" r="2.6" fill={color.ink} />
+          <Circle cx="9" cy="8" r="2.6" fill={color.accent} />
+          <Circle cx="23" cy="6.5" r="2.6" fill={color.surface3} stroke={color.ink4} strokeWidth={1.2} />
         </Svg>
       )
     case 'rally':

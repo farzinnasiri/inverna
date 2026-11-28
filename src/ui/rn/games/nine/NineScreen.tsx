@@ -126,7 +126,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
   const calm = useCalm()
   const { cue, haptic } = useFeedback()
 
-  // A fresh puzzle is only generated when there's no save to continue (ISS-17).
+  // A fresh puzzle is only generated when there's no save to continue.
   const [save, setSave] = useGameSave(
     'nine',
     (): NineSave => ({ version: 1, state: createNine({ seed: Date.now() >>> 0, calm, difficulty: 'medium' }), completed: 0 }),
@@ -493,6 +493,14 @@ export function NineScreen({ onExit }: GameScreenProps) {
 
                   const isBoxRight = col === 2 || col === 5
                   const isBoxBottom = row === 2 || row === 5
+                  // Corner cells follow the board's rounded corner (inside its 1px edge), and so does the selection ring.
+                  const inner = radius.md - 1
+                  const corner = {
+                    borderTopLeftRadius: row === 0 && col === 0 ? inner : 0,
+                    borderTopRightRadius: row === 0 && col === 8 ? inner : 0,
+                    borderBottomLeftRadius: row === 8 && col === 0 ? inner : 0,
+                    borderBottomRightRadius: row === 8 && col === 8 ? inner : 0,
+                  }
 
                   const cellBg = isSelected
                     ? color.surface3
@@ -513,6 +521,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
                       accessibilityState={{ selected: isSelected }}
                       style={[
                         styles.cell,
+                        corner,
                         {
                           width: cellSize,
                           height: cellSize,
@@ -585,7 +594,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
                       {isSelected ? (
                         <View
                           pointerEvents="none"
-                          style={[styles.selectedRing, { borderColor: color.accent }]}
+                          style={[styles.selectedRing, corner, { borderColor: color.accent }]}
                         />
                       ) : null}
                     </Pressable>
@@ -698,7 +707,7 @@ const styles = StyleSheet.create({
   },
 })
 
-/** The same New game sheet as the top bar's button (ISS-08: this used to leave the board behind a door that never opened). */
+/** The same New game sheet as the top bar's button (this used to leave the board behind a door that never opened). */
 function NewPuzzleButton({ disabled, color }: { disabled: boolean; color: string }) {
   const { openNewGame } = useGameShell()
   return (

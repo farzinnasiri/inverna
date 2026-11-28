@@ -6,7 +6,6 @@ import { GAMES, type GameId, type NightIntent } from '@/core/games/catalog'
 import { PHONE_HABITS, SLEEP_FACTORS, type Difficulty, type SleepProfile } from '@/core/profile'
 import type { DayAnswer, NowAnswer } from '@/core/tonight'
 import {
-  DEFAULT_RANGE_MIN,
   DEFAULT_SCHEDULE,
   effectiveSchedule,
   isBedtimeOverride,
@@ -17,7 +16,7 @@ import {
 } from '@/core/night'
 import { learnedRange, recordSignal, type SleepSignal, type SleepSignalKind } from '@/core/sleepRange'
 import type { ModulationDepth } from '@/core/sound/arc'
-import { DEFAULT_PRESET_ID, isCustomSound, isMix, normalizeBand, SILENT_MIX, type CustomSound, type Mix } from '@/core/sound/catalog'
+import { DEFAULT_PRESET_ID, isCustomSound, isMix, SILENT_MIX, type CustomSound, type Mix } from '@/core/sound/catalog'
 import { kvStorage } from './storage'
 
 export type { NightIntent }
@@ -96,6 +95,8 @@ export interface SettingsState {
   profile: SleepProfile | null
   /** Times each game was opened; Play gives the favourites the wide tiles. */
   plays: Partial<Record<GameId, number>>
+  /** Games whose first-time walkthrough has been offered (taken or not), so it's asked once. */
+  walkthroughsOffered: GameId[]
   /** Play's tile layout, set once a night so tiles never move while in use. */
   playLayout: PlayLayout | null
   /** Sound volume, 0..1, kept between launches. */
@@ -187,6 +188,7 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   defaultDifficulty: isDifficulty,
   profile: isNullable(isProfile),
   plays: (v) => isRecord(v) && Object.entries(v).every(([k, n]) => isGameId(k) && isNumber(n)),
+  walkthroughsOffered: isArrayOf(isGameId),
   playLayout: isNullable(isPlayLayout),
   volume: isUnit,
   bedtimeNudgeNight: isNullable(isString),
@@ -234,6 +236,7 @@ export const useSettings = create<SettingsState>()(
       defaultDifficulty: 'medium',
       profile: null,
       plays: {},
+      walkthroughsOffered: [],
       playLayout: null,
       volume: 0.85,
       bedtimeNudgeNight: null,
@@ -272,95 +275,6 @@ export const useSettings = create<SettingsState>()(
         // Their own sounds are kept one by one: a damaged one never costs the rest.
         const sounds = isRecord(saved) ? saved.customSounds : undefined
         return Array.isArray(sounds) ? { ...next, customSounds: sounds.filter(isCustomSound) } : next
-      },
-      migrate: (persisted, version) => {
-        if (!persisted || typeof persisted !== 'object') return persisted
-        const p = persisted as Record<string, unknown>
-        let next = { ...p }
-        if (version < 2) {
-          const warmth = typeof next.warmth === 'number' ? next.warmth : 0.3
-          const dim = typeof next.dim === 'number' ? next.dim : 0
-          const light = Math.min(1, Math.max(0, Math.max(warmth, dim / 0.6)))
-          const rawMix = next.mix as Mix | undefined
-          const mix = rawMix ? { ...rawMix, band: normalizeBand(rawMix.band) } : SILENT_MIX
-          const { warmth: _w, dim: _d, ...rest } = next
-          next = {
-            ...rest,
-            light,
-            mix,
-            hasCustomMix: false,
-            onboarded: false,
-            lastGame: null,
-          }
-        }
-        if (version < 3) {
-          const prevPreset = next.sessionPreset
-          next = {
-            ...next,
-            sessionPreset: prevPreset === 'rainfall' || !prevPreset ? DEFAULT_PRESET_ID : prevPreset,
-            modulationDepth: 'subtle',
-            autoDescent: true,
-          }
-        }
-        if (version < 5 && next.profile && typeof next.profile === 'object') {
-          // Onboarding asks different things now: keep what still applies.
-          const old = next.profile as Record<string, unknown>
-          next = {
-            ...next,
-            profile: {
-              factors: [],
-              mind: typeof old.mind === 'number' ? old.mind : 0.4,
-              styles: [],
-              liked: old.liked && typeof old.liked === 'object' ? old.liked : {},
-              volume: typeof old.volume === 'number' ? old.volume : 0.8,
-            },
-          }
-        }
-        if (version < 6 && next.schedule && typeof next.schedule === 'object') {
-          // Bedtime became a range: what they set is its early edge.
-          const sched = next.schedule as Schedule
-          next = {
-            ...next,
-            schedule: { ...sched, rangeMinutes: sched.rangeMinutes ?? DEFAULT_RANGE_MIN },
-            sleepSignals: [],
-            rangeLearnedNights: null,
-          }
-        }
-        if (version < 7) {
-          // One night-light slider became Warmth and Brightness, and following
-          // bedtime became Adaptive light & colour.
-          const light = typeof next.light === 'number' ? Math.min(1, Math.max(0, next.light)) : 0.3
-          const { light: _l, followBedtime, ...rest } = next
-          next = {
-            ...rest,
-            warmth: light,
-            brightness: 1 - light * 0.85,
-            adaptiveLight: followBedtime !== false,
-          }
-        }
-        if (version < 8 && next.profile && typeof next.profile === 'object') {
-          // "Which game style helps" became "what do you do on your phone in bed".
-          const { styles: _s, ...profile } = next.profile as Record<string, unknown>
-          next = { ...next, profile: { ...profile, habits: Array.isArray(profile.habits) ? profile.habits : [] } }
-        }
-        if (version < 4) {
-          // The check-in asks different questions now.
-          next = { ...next, tonightDay: null, tonightNow: null, tonightIntent: null, lastCheckInDate: null }
-          delete next.usualIntent
-        }
-        if (version < 9) {
-          // One date stamp meant both "asked" and "answered"; dismissing the
-          // check-in re-dated the night before's answers. Now there are two.
-          const { lastCheckInDate, ...rest } = next
-          const stamp = typeof lastCheckInDate === 'string' ? lastCheckInDate : null
-          next = { ...rest, checkInAskedNight: stamp, checkInAnsweredNight: rest.tonightIntent ? stamp : null }
-        }
-        if (version < 10) {
-          // Reminders became opt-in, offered now and then. Someone already set
-          // up keeps their choice; the offer may show them from tomorrow on.
-          next = { ...next, onboardedNight: next.onboarded ? '1970-01-01' : null, reminders: next.reminders === true }
-        }
-        return next
       },
     },
   ),
