@@ -118,17 +118,45 @@ export interface QuantizedNote {
 const MOTIF = [0, 2, 1, 3, 2, 4, 3, 5, 4, 2, 3, 1] as const
 const clamp01 = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0))
 
+/**
+ * Game cues over a sound that's playing. The sound's own melody (the classical
+ * motif) plays this same scale in this same octave, and a tap used to walk a
+ * little tune of its own, so every move added a stray note against the music.
+ * Over music, cues sit an octave above it and quieter, like chimes over the
+ * room, and a plain turn ticks on the root or the fifth instead of a tune.
+ */
+const OVER_MUSIC_GAIN = 0.5
+const TAP_OVER_MUSIC = [0, 3] as const
+
 export function resolveGameNotes(
   cue: CueName,
   keyId: HarmonicKeyId = DEFAULT_HARMONIC_KEY,
   stepIndex = 0,
   darkness = 0,
+  overMusic = false,
+): QuantizedNote[] {
+  const notes = gameNotes(cue, keyId, overMusic && cue === 'tap' ? TAP_OVER_MUSIC[Math.abs(Math.floor(stepIndex)) % 2]! : null, stepIndex, darkness)
+  if (!overMusic || cue === 'exhale') return notes
+  return notes.map((n) => ({
+    ...n,
+    freq: n.freq * 2,
+    ...(n.endFreq ? { endFreq: n.endFreq * 2 } : {}),
+    gain: n.gain * OVER_MUSIC_GAIN,
+  }))
+}
+
+function gameNotes(
+  cue: CueName,
+  keyId: HarmonicKeyId,
+  fixedDegree: number | null,
+  stepIndex: number,
+  darkness: number,
 ): QuantizedNote[] {
   const key = harmonicKeyMeta(keyId)
   const scale = key.scaleHz
   const d = clamp01(darkness)
   const idx = Math.abs(Math.floor(stepIndex)) % MOTIF.length
-  const deg = MOTIF[idx]!
+  const deg = fixedDegree ?? MOTIF[idx]!
 
   const cutoffScale = 1 - d * 0.44
   const velScale = 1 - d * 0.24

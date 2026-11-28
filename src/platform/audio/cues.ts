@@ -210,10 +210,11 @@ export function playHarmonicCue(
   keyId: HarmonicKeyId = DEFAULT_HARMONIC_KEY,
   stepIndex = 0,
   darkness = 0,
+  overMusic = false,
 ): void {
   const vol = clamp(volume, 0, 1)
   if (vol <= 0.001) return
-  const notes = resolveGameNotes(name, keyId, stepIndex, darkness)
+  const notes = resolveGameNotes(name, keyId, stepIndex, darkness, overMusic)
   for (const note of notes) {
     playQuantizedNote(ctx, destination, note, vol)
   }

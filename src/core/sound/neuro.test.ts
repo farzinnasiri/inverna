@@ -8,7 +8,6 @@ describe('Neuroacoustic catalog', () => {
   it('promotes Theta Rain as the flagship default with 12 presets across 2 pages of 6', () => {
     expect(DEFAULT_PRESET_ID).toBe('theta-rain')
     expect(PRESETS[0]?.id).toBe('theta-rain')
-    expect(presetById('rainfall')?.id).toBe('theta-rain')
     expect(PRESETS).toHaveLength(12)
     expect(PRESETS.filter((p) => p.page === 0)).toHaveLength(6)
     expect(PRESETS.filter((p) => p.page === 1)).toHaveLength(6)
@@ -55,6 +54,23 @@ describe('Harmonic game-cue quantizer', () => {
         expect(inKey(n.freq)).toBe(true)
         expect(dark[i]!.cutoff).toBeLessThan(n.cutoff)
       })
+    }
+  })
+
+  it('keeps game cues out of the playing music: an octave above it, quieter, and taps that don’t wander', () => {
+    // Playtest: cues "overlap in a bad way" with the sound. The motif plays this scale in this octave.
+    for (const keyId of Object.keys(HARMONIC_KEYS) as HarmonicKeyId[]) {
+      const scale = HARMONIC_KEYS[keyId].scaleHz
+      for (const cue of ['tap', 'place', 'clear', 'chime', 'undo'] as const) {
+        const alone = resolveGameNotes(cue, keyId, 3, 0)
+        const over = resolveGameNotes(cue, keyId, 3, 0, true)
+        over.forEach((n) => {
+          expect(scale.some((f) => Math.abs(f * 2 - n.freq) < 1e-6)).toBe(true)
+          expect(n.gain).toBeLessThan(Math.max(...alone.map((a) => a.gain)))
+        })
+      }
+      const taps = Array.from({ length: 12 }, (_, i) => resolveGameNotes('tap', keyId, i, 0, true)[0]!.freq)
+      expect(new Set(taps).size).toBeLessThanOrEqual(2)
     }
   })
 

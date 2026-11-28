@@ -801,7 +801,7 @@ export function createNeuroSoundEngine({
       const emit = () => {
         if (!cuesEnabled || g.ctx.state !== 'running') return
         try {
-          playHarmonicCue(g.ctx, g.cueBloom.input, name, volume, activeKey, step, descent.cueDarkness)
+          playHarmonicCue(g.ctx, g.cueBloom.input, name, volume, activeKey, step, descent.cueDarkness, running)
         } catch {
           // Never throw from feedback cues.
         }
