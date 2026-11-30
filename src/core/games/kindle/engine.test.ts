@@ -5,7 +5,6 @@ import {
   createKindle,
   fourSpawnProbability,
   isStuck,
-  kindleReducer,
   makeRoom,
   move,
   undoKindle,
@@ -357,12 +356,12 @@ describe('Kindle engine — calm spawn probability', () => {
   })
 })
 
-describe('Kindle engine — reducer & JSON serialisation round-trip', () => {
+describe('Kindle engine — JSON serialisation round-trip', () => {
   it('round-trips full state through JSON.stringify/parse with deterministic continuation', () => {
     let s = createKindle({ seed: 9001, calm: 0.4 })
-    s = kindleReducer(s, { type: 'move', dir: 'left', calm: 0.4 })
-    s = kindleReducer(s, { type: 'move', dir: 'down', calm: 0.4 })
-    s = kindleReducer(s, { type: 'move', dir: 'right', calm: 0.4 })
+    s = move(s, 'left', 0.4)
+    s = move(s, 'down', 0.4)
+    s = move(s, 'right', 0.4)
 
     const restored: KindleState = JSON.parse(JSON.stringify(s))
     expect(restored).toEqual(s)

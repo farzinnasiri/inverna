@@ -7,6 +7,7 @@ import { isHueState } from '@/core/games/hue/engine'
 import { isKindleState } from '@/core/games/kindle/engine'
 import { isThreadState } from '@/core/games/thread/engine'
 import { loadSaved } from '@/core/storage'
+import { GameGlyph } from './GameGlyph'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 
 const KINDLE_RAMP: Record<number, string> = {
@@ -33,7 +34,7 @@ function savedState<T>(id: GameId, isState: (v: unknown) => v is T): T | null {
 }
 
 /** Static native SVG miniature preview of a saved board (Play's lead tile). */
-export function ContinuePreview({ id, demo, size = 48 }: { id: GameId; demo?: boolean; size?: number }) {
+export function ContinuePreview({ id, size }: { id: GameId; size: number }) {
   const { color, pieces } = useTokenColors()
 
   const stoneColor = (key: string): string => {
@@ -53,24 +54,12 @@ export function ContinuePreview({ id, demo, size = 48 }: { id: GameId; demo?: bo
     return map[key] ?? pieces.clay
   }
 
-  if (demo || id === 'kindle') {
+  const glyph = <GameGlyph id={id} size={size} />
+  if (id === 'kindle') {
     const grid = Array<number>(16).fill(0)
-    if (demo) {
-      grid[5] = 4
-      grid[6] = 16
-      grid[9] = 8
-      grid[10] = 64
-      grid[12] = 2
-      grid[13] = 32
-      grid[14] = 128
-      grid[15] = 16
-    } else {
-      const tiles = savedState('kindle', isKindleState)?.tiles
-      if (!tiles || tiles.length === 0) return null
-      for (const t of tiles) {
-        if (t.row >= 0 && t.row < 4 && t.col >= 0 && t.col < 4) grid[t.row * 4 + t.col] = t.value
-      }
-    }
+    const tiles = savedState('kindle', isKindleState)?.tiles
+    if (!tiles?.length) return glyph
+    for (const tile of tiles) grid[tile.row * 4 + tile.col] = tile.value
     return (
       <View style={[styles.wrap, { width: size, height: size, backgroundColor: color.bg }]}>
         <Svg width={size - 6} height={size - 6} viewBox="0 0 42 42">
@@ -96,7 +85,7 @@ export function ContinuePreview({ id, demo, size = 48 }: { id: GameId; demo?: bo
 
   if (id === 'hue') {
     const state = savedState('hue', isHueState)
-    if (!state) return null
+    if (!state) return glyph
     const { tiles, cols, rows } = state
     const inner = size - 6
     const cw = inner / cols
@@ -122,10 +111,10 @@ export function ContinuePreview({ id, demo, size = 48 }: { id: GameId; demo?: bo
 
   if (id === 'cascade') {
     const state = savedState('cascade', isCascadeState)
-    if (!state) return null
+    if (!state) return glyph
     const { cols, rows } = state
     const tiles = state.board.flat().filter((t) => t !== null)
-    if (tiles.length === 0) return null
+    if (tiles.length === 0) return glyph
     const inner = size - 6
     const cw = inner / cols
     const ch = inner / rows
@@ -150,7 +139,7 @@ export function ContinuePreview({ id, demo, size = 48 }: { id: GameId; demo?: bo
 
   if (id === 'thread') {
     const state = savedState('thread', isThreadState)
-    if (!state) return null
+    if (!state) return glyph
     const { size: n, pairs } = state
     const inner = size - 6
     const step = inner / n
@@ -166,7 +155,7 @@ export function ContinuePreview({ id, demo, size = 48 }: { id: GameId; demo?: bo
     )
   }
 
-  return null
+  return glyph
 }
 
 const styles = StyleSheet.create({

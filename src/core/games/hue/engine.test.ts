@@ -7,7 +7,6 @@ import {
   generateGradientGrid,
   hexDistance,
   hexToOklab,
-  hueReducer,
   isSolved,
   minAdjacentDistance,
   nextPuzzle,
@@ -210,7 +209,7 @@ describe('Hue puzzle engine', () => {
   it('restarts the current puzzle cleanly to its original shuffle', () => {
     const initial = createHue({ seed: 55, calm: 0 })
     const movable = initial.tiles.map((t, i) => (t.pinned ? -1 : i)).filter((i) => i >= 0)
-    const moved = hueReducer(initial, { type: 'swap', indexA: movable[0]!, indexB: movable[1]! })
+    const moved = swapTiles(initial, movable[0]!, movable[1]!)
     expect(moved.moves).toBe(1)
 
     const restarted = restartPuzzle(moved)

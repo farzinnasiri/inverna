@@ -5,6 +5,7 @@ import {
   getAvailablePurchases,
   initConnection,
   isUserCancelledError,
+  purchaseErrorListener,
   purchaseUpdatedListener,
   requestPurchase,
   restorePurchases,
@@ -92,25 +93,64 @@ export function createStore(productId: string): Store {
 
     async buy(): Promise<BuyResult> {
       if (!(await connect())) return 'failed'
-      try {
-        const result = await requestPurchase({ request: { apple: { sku: productId }, google: { skus: [productId] } }, type: 'in-app' })
-        const list = (Array.isArray(result) ? result : result ? [result] : []) as Purchase[]
-        const mine = list.find((p) => p.productId === productId)
-        if (!mine) {
-          // Some StoreKit flows settle via the entitlements stream even when requestPurchase returns empty.
-          return (await this.owned()) === true ? 'bought' : 'failed'
-        }
-        if (mine.purchaseState === 'pending') return 'pending'
-        if (mine.purchaseState !== 'purchased' || isRevoked(mine)) return 'failed'
-        // The application-lifetime update listener owns transaction finishing.
-        // Trust StoreKit's signed entitlements record over the raw purchase payload.
-        return (await this.owned()) === true ? 'bought' : 'failed'
-      } catch (e) {
-        if (isUserCancelledError(e)) return 'cancelled'
-        const code = e && typeof e === 'object' && 'code' in e ? e.code : null
+      const verify = async (): Promise<BuyResult> => (await this.owned()) === true ? 'bought' : 'failed'
+      const classifyError = async (error: unknown): Promise<BuyResult> => {
+        if (isUserCancelledError(error)) return 'cancelled'
+        const code = error && typeof error === 'object' && 'code' in error ? error.code : null
         if (code === ErrorCode.DeferredPayment || code === ErrorCode.Pending) return 'pending'
-        if (code === ErrorCode.AlreadyOwned && (await this.owned()) === true) return 'bought'
-        return 'failed'
+        return code === ErrorCode.AlreadyOwned ? verify() : 'failed'
+      }
+
+      let settle!: (result: BuyResult) => void
+      const outcome = new Promise<BuyResult>((resolve) => {
+        settle = resolve
+      })
+      let fallback: ReturnType<typeof setTimeout> | undefined
+      let closed = false
+      const updated = purchaseUpdatedListener((purchase) => {
+        if (closed || purchase.productId !== productId || isRevoked(purchase)) return
+        if (purchase.purchaseState === 'pending') settle('pending')
+        if (purchase.purchaseState === 'purchased') {
+          void verify().then((result) => {
+            if (result === 'bought') settle(result)
+          })
+        }
+      })
+      const failed = purchaseErrorListener((error) => {
+        if (!closed && (!error.productId || error.productId === productId)) void classifyError(error).then(settle)
+      })
+      const dispatch = async () => {
+        try {
+          const result = await requestPurchase({
+            request: { apple: { sku: productId }, google: { skus: [productId] } },
+            type: 'in-app',
+          })
+          if (closed) return
+          const purchases = Array.isArray(result) ? result : result ? [result] : []
+          // Some bridges return a purchase in addition to emitting an event.
+          if (purchases.some((p) => p.productId === productId && p.purchaseState === 'pending')) {
+            settle('pending')
+            return
+          }
+          // Leave the StoreKit sheet untimed. After dispatch, allow its event and
+          // entitlement to arrive before treating a missing result as a failure.
+          fallback = setTimeout(() => void verify().then(settle), ANSWER_MS)
+          if (purchases.some((p) => p.productId === productId && p.purchaseState === 'purchased' && !isRevoked(p))) {
+            const verified = await verify()
+            if (verified === 'bought') settle(verified)
+          }
+        } catch (error) {
+          if (!closed) settle(await classifyError(error))
+        }
+      }
+      void dispatch()
+      try {
+        return await outcome
+      } finally {
+        closed = true
+        clearTimeout(fallback)
+        updated.remove()
+        failed.remove()
       }
     },
 

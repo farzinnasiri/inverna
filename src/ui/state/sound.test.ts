@@ -25,7 +25,6 @@ const engine = vi.hoisted(() => {
         interruption.push(fn)
         return () => {}
       },
-      unlock: async () => {},
       setMix: (...args: unknown[]) => {
         calls.push({ name: 'setMix', args })
         const mix = args[0] as { layers: Record<string, number> }
@@ -245,6 +244,24 @@ describe('sound store: one deadline', () => {
     useSound.getState().playPreset(preset.id, 0)
     useSession.getState().start(15, preset.id)
     expect(useSound.getState().stopAt).toBeNull()
+  })
+
+  it.each([0, 15])('keeps playback after Goodnight with timer choice %i and stops only at the sound deadline', (timer) => {
+    useSession.getState().start(15, preset.id)
+    useSound.getState().playPreset(preset.id, timer)
+    const lightsOut = useSession.getState().session!.startedAt + 15 * 60_000
+    const soundDeadline = timer === 0 ? null : lightsOut + PAST
+    useSound.getState().syncSessionPlayback(lightsOut)
+    useSession.getState().finish()
+    useSound.getState().syncSessionPlayback(lightsOut + 60_000)
+    expect(useSound.getState()).toMatchObject({ playing: true, stopAt: soundDeadline })
+    expect(last('stop')).toBeUndefined()
+
+    if (soundDeadline !== null) {
+      useSound.getState().syncSessionPlayback(soundDeadline)
+      expect(useSound.getState()).toMatchObject({ playing: false, stopAt: null })
+      expect(last('stop')?.args[1]).toEqual({ hideNotification: true })
+    }
   })
 
   // "Put my phone down" ends the wind-down so the screen can sleep; the sound

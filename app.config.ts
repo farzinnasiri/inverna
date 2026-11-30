@@ -25,7 +25,7 @@ const VARIANTS: Record<
     scheme: 'inverna-dev',
     icon: './assets/images/icon-dev.png',
     iosIcon: './assets/images/Inverna-Dev.icon',
-    buildNumber: '1',
+    buildNumber: '2',
     versionCode: 1,
   },
   beta: {
@@ -35,7 +35,7 @@ const VARIANTS: Record<
     icon: './assets/images/icon-beta.png',
     iosIcon: './assets/images/Inverna-Beta.icon',
     // Each App Store Connect app counts its own builds: raise before every upload.
-    buildNumber: '3',
+    buildNumber: '4',
     versionCode: 1,
   },
   production: {
@@ -81,6 +81,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: variant.id,
     versionCode: variant.versionCode,
     backgroundColor: '#000000',
+    // Expo Brightness is read-only and iOS-only in Inverna.
+    blockedPermissions: ['android.permission.WRITE_SETTINGS'],
     adaptiveIcon: {
       // Android crops adaptive icons to a circle or squircle, which would cut
       // the variant band off; the app's name tells them apart there.

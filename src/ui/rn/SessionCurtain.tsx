@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native'
 import { formatBedtime12h, formatHHMM, nightKey } from '@/core/night'
 import { sessionDone, sessionEnd, sessionLevels } from '@/core/session'
-import { sound } from '@/platform'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useCoverScreen } from './ambientClock'
 import { maybeAskForReview } from './reviewPrompt'
@@ -10,10 +9,6 @@ import { useSession } from '@/ui/state/session'
 import { useSettings } from '@/ui/state/settings'
 import { useSound } from '@/ui/state/sound'
 
-/**
- * Drives wind-down session fade-to-black and ambient sleep timer auto-stop.
- * No celebratory victory screen — just quiet rest.
- */
 export function SessionCurtain() {
   const { color } = useTokenColors()
   const session = useSession((s) => s.session)
@@ -23,7 +18,7 @@ export function SessionCurtain() {
 
   const stopAt = useSound((s) => s.stopAt)
   const playing = useSound((s) => s.playing)
-  const stopSound = useSound((s) => s.stop)
+  const syncSessionPlayback = useSound((s) => s.syncSessionPlayback)
 
   const [curtainOpacity, setCurtainOpacity] = useState(0)
   // Goodnight is opaque: everything moving underneath rests (games pause through useBackgroundPause).
@@ -33,25 +28,13 @@ export function SessionCurtain() {
     const tick = () => {
       const now = Date.now()
 
-      // Ambient sleep timer check:
-      // Native CoreAudio `sleepFadeGain` already smoothly faded to 0 on time even while locked;
-      // tear down idle sources & hide Now Playing immediately once expired (zero re-fade click).
-      if (playing && stopAt && now >= stopAt) {
-        const alreadyFaded = now - stopAt > 1500
-        stopSound(alreadyFaded ? 0.05 : 2.5, { hideNotification: true })
-      }
-
-      // Wind-down session progression
+      syncSessionPlayback(now)
       if (!session) {
         setCurtainOpacity(0)
         return
       }
       const lvl = sessionLevels(session, now)
       setCurtainOpacity(lvl.fade)
-      if (playing) {
-        const vol = useSound.getState().volume
-        sound.setMaster(vol * lvl.volume, 0.8)
-      }
       if (sessionDone(session, now) && !ended) {
         // Lights out was the deadline, even if the phone was asleep until later.
         const d = new Date(sessionEnd(session))
@@ -61,7 +44,6 @@ export function SessionCurtain() {
         })
         useSettings.getState().recordSleep('lightsOut', d)
         finish()
-        stopSound(3, { hideNotification: true })
       }
     }
 
@@ -76,7 +58,7 @@ export function SessionCurtain() {
       clearInterval(id)
       appSub.remove()
     }
-  }, [session, ended, finish, playing, stopAt, stopSound])
+  }, [session, ended, finish, playing, stopAt, syncSessionPlayback])
 
   if (!ended && curtainOpacity <= 0.01) return null
 

@@ -1,10 +1,12 @@
 import { Platform } from 'react-native'
 import * as Notifications from 'expo-notifications'
-import { upcomingWindDowns, type Schedule } from '@/core/night'
+import { upcomingWindDowns, type BedtimeOverride, type Schedule } from '@/core/night'
+import { kv, NAMESPACE } from '@/core/storage'
 import { downloadBedtimeIcs } from './web/calendar'
 
 const OLD_DAILY_ID = 'inverna-bedtime-reminder'
 const ID_PREFIX = 'inverna-winddown-'
+const ERASE_PENDING = NAMESPACE + 'notification-erase-pending'
 /** Nights scheduled ahead; topped up every time the app opens. */
 const NIGHTS_AHEAD = 7
 
@@ -49,11 +51,13 @@ const localDay = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(),
 export function planReminders(
   schedule: Schedule,
   messages: readonly ReminderMessage[],
-  { ask = false, now = new Date(), tonight }: { ask?: boolean; now?: Date; tonight?: Schedule } = {},
+  { ask = false, now = new Date(), tonight }: { ask?: boolean; now?: Date; tonight?: BedtimeOverride | null } = {},
 ): Promise<'scheduled' | 'denied' | 'superseded' | 'failed'> {
   if (Platform.OS === 'web') return Promise.resolve('denied')
   return serially(async (isCurrent) => {
     try {
+      if (!(await finishNotificationErase())) return 'failed'
+      if (!isCurrent()) return 'superseded'
       let { status } = await Notifications.getPermissionsAsync()
       if (status !== 'granted' && ask) status = (await Notifications.requestPermissionsAsync()).status
       if (status !== 'granted') return 'denied'
@@ -61,16 +65,17 @@ export function planReminders(
 
       await cancelOurs()
       if (messages.length === 0) return 'scheduled'
-      const starts = upcomingWindDowns(schedule, now, NIGHTS_AHEAD)
-      // Tonight's bedtime, moved for tonight only, moves tonight's reminder.
-      const moved = tonight ? upcomingWindDowns(tonight, now, 1)[0] : undefined
-      if (moved && starts[0] && reminderId(moved) === reminderId(starts[0])) starts[0] = moved
+      const starts = upcomingWindDowns(schedule, now, NIGHTS_AHEAD, tonight)
+      const ids = new Set<string>()
       for (const start of starts) {
         if (!isCurrent()) return 'superseded'
         // Rotate by calendar day so the same night always gets the same line.
         const msg = messages[localDay(start) % messages.length]!
+        const dayId = reminderId(start)
+        const identifier = ids.has(dayId) ? `${dayId}-${start.getTime()}` : dayId
+        ids.add(identifier)
         await Notifications.scheduleNotificationAsync({
-          identifier: reminderId(start),
+          identifier,
           content: { title: msg.title, body: msg.body, sound: false, data: { checkIn: true } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: start },
         })
@@ -86,13 +91,25 @@ export function planReminders(
 }
 
 async function cancelOurs(): Promise<void> {
-  await Notifications.cancelScheduledNotificationAsync(OLD_DAILY_ID).catch(() => {})
   const all = await Notifications.getAllScheduledNotificationsAsync()
-  await Promise.all(
+  const results = await Promise.allSettled(
     all
-      .filter((n) => n.identifier.startsWith(ID_PREFIX))
-      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})),
+      .filter((n) => n.identifier === OLD_DAILY_ID || n.identifier.startsWith(ID_PREFIX))
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   )
+  const failed = results.find((result) => result.status === 'rejected')
+  if (failed) throw failed.reason
+}
+
+async function finishNotificationErase(): Promise<boolean> {
+  if (kv().getItem(ERASE_PENDING) === null) return true
+  const results = await Promise.allSettled([
+    Notifications.cancelAllScheduledNotificationsAsync(),
+    Notifications.dismissAllNotificationsAsync(),
+  ])
+  if (results.some((result) => result.status === 'rejected')) return false
+  kv().removeItem(ERASE_PENDING)
+  return true
 }
 
 /** Whether iOS lets Inverna show notifications ('undetermined' until asked). */
@@ -110,14 +127,16 @@ export async function reminderPermission(): Promise<'granted' | 'denied' | 'unde
  * Remove every reminder. Wins over any plan still running. `delivered` also
  * clears ones already in Notification Centre (Erase all data).
  */
-export function clearReminders({ delivered = false }: { delivered?: boolean } = {}): Promise<void> {
-  if (Platform.OS === 'web') return Promise.resolve()
+export function clearReminders({ delivered = false }: { delivered?: boolean } = {}): Promise<boolean> {
+  if (Platform.OS === 'web') return Promise.resolve(true)
+  if (delivered) kv().setItem(ERASE_PENDING, '1')
   return serially(async () => {
     try {
-      await cancelOurs()
-      if (delivered) await Notifications.dismissAllNotificationsAsync()
+      if (!(await finishNotificationErase())) return false
+      if (!delivered) await cancelOurs()
+      return true
     } catch {
-      /* nothing scheduled */
+      return false
     }
   })
 }

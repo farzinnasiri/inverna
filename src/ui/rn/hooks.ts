@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, AppState, Platform, useWindowDimensions } from 'react-native'
 import { useDeviceInsets } from '@/ui/rn/insets'
 import type { GameId } from '@/core/games/catalog'
-import { bestFor, formatScoreValue } from '@/core/highscores'
+import { bestFor, formatScoreValue, isBetterScore } from '@/core/highscores'
 import { loadSaved, writeJSON } from '@/core/storage'
 import { sessionLevels } from '@/core/session'
 import type { CueName } from '@/core/sound/engine'
@@ -40,31 +40,20 @@ export function useGameLoop(callback: (dtMs: number) => void, running: boolean):
  * was stored: anything it rejects (missing, damaged, an old shape) loads as
  * `fallback`. Each change is written to disk once, outside React's updater.
  * `{ defer: true }` updates the screen but waits to write (one write per drag,
- * not one per painted cell); `flush()` writes what's waiting, and leaving the
- * game does too.
+ * not one per painted cell). The final tuple entry tells the door whether
+ * this mount loaded a valid save.
  */
-const acceptedSaves = new Map<GameId, boolean>()
-
-/**
- * Whether the game's own check accepted its save when it opened (its door
- * offers Continue only then). The game reads its save before its shell.
- */
-export function savedGameAccepted(id: GameId): boolean {
-  return acceptedSaves.get(id) ?? false
-}
-
 export function useGameSave<T extends object>(
   id: GameId,
   /** A value, or a function so a fresh board is only made when there's no save. */
   fallback: T | (() => T),
   isSave: (v: unknown) => v is T,
-): [T, (next: T | ((prev: T) => T), opts?: { defer?: boolean }) => void, () => void] {
+): [T, (next: T | ((prev: T) => T), opts?: { defer?: boolean }) => void, () => void, boolean] {
   const key = `game:${id}`
-  const [value, setValue] = useState<T>(() => {
-    const NONE = {} as T
-    const loaded = loadSaved<T>(key, NONE, isSave)
-    acceptedSaves.set(id, loaded !== NONE)
-    return loaded !== NONE ? loaded : typeof fallback === 'function' ? (fallback as () => T)() : fallback
+  const [[value, hadSave], setValue] = useState<[T, boolean]>(() => {
+    const saved = loadSaved<T | null>(key, null, isSave)
+    const initialValue = saved ?? (typeof fallback === 'function' ? (fallback as () => T)() : fallback)
+    return [initialValue, saved !== null]
   })
   const latest = useRef(value)
   const dirty = useRef(false)
@@ -78,9 +67,9 @@ export function useGameSave<T extends object>(
         dirty.current = false
         writeJSON(key, v)
       }
-      setValue(v)
+      setValue([v, hadSave])
     },
-    [key],
+    [key, hadSave],
   )
   const flush = useCallback(() => {
     if (!dirty.current) return
@@ -96,7 +85,7 @@ export function useGameSave<T extends object>(
     })
     return () => sub.remove()
   }, [flush])
-  return [value, set, flush]
+  return [value, set, flush, hadSave]
 }
 
 /**
@@ -124,7 +113,7 @@ export function useHighScore(
     if (!shouldCommit || candidate == null || candidate <= 0) return
     const res = record(gameId, candidate, variant)
     const before = standing.current?.best ?? null
-    if (res.isNewBest && before !== null && candidate > before) {
+    if (res.isNewBest && before !== null && isBetterScore(gameId, candidate, before)) {
       setIsNewBest(true)
     }
   }, [gameId, candidate, shouldCommit, record, variant])

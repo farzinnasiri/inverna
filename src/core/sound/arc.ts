@@ -201,28 +201,3 @@ export function pulseRate(band: BandId | null | undefined, descent: DescentSnaps
   if (!band || descent.depth === 'off') return null
   return descent.autoActive ? descent.modHz : bandHz(band)
 }
-
-export interface DescentCurvePoint {
-  /** Normalized x 0..1 across the 60-minute arc. */
-  t: number
-  /** Modulation rate in Hz at this point. */
-  hz: number
-  /** Warmth cutoff normalized 0..1 (1 = bright, 0 = darkest). */
-  brightness: number
-}
-
-/** Samples N points along the 60-minute descent curve for the Acoustic Engine chart. */
-export function sampleDescentCurve(preset: Preset | null | undefined, points = 25): DescentCurvePoint[] {
-  const range = preset?.descentRange ?? DEFAULT_DESCENT_RANGE
-  const count = Math.max(2, points)
-  const out: DescentCurvePoint[] = []
-  for (let i = 0; i < count; i++) {
-    const t = i / (count - 1)
-    out.push({
-      t,
-      hz: interpolateTriplet(range, t),
-      brightness: 1 - smooth(t),
-    })
-  }
-  return out
-}

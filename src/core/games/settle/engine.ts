@@ -413,16 +413,6 @@ export interface SettleState {
   dissolving: DissolveEvent | null
 }
 
-export type SettleAction =
-  | { type: 'moveLeft' }
-  | { type: 'moveRight' }
-  | { type: 'softDrop' }
-  | { type: 'hardDrop' }
-  | { type: 'rotateCW' }
-  | { type: 'rotateCCW' }
-  | { type: 'hold' }
-  | { type: 'restart'; seed: number }
-
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -764,27 +754,6 @@ export function hold(state: SettleState): SettleState {
 
 export function restart(state: SettleState, seed: number): SettleState {
   return createSettle({ seed, mode: state.mode })
-}
-
-export function settleReducer(state: SettleState, action: SettleAction): SettleState {
-  switch (action.type) {
-    case 'moveLeft':
-      return moveLeft(state)
-    case 'moveRight':
-      return moveRight(state)
-    case 'softDrop':
-      return softDrop(state)
-    case 'hardDrop':
-      return hardDrop(state)
-    case 'rotateCW':
-      return rotateCW(state)
-    case 'rotateCCW':
-      return rotateCCW(state)
-    case 'hold':
-      return hold(state)
-    case 'restart':
-      return restart(state, action.seed)
-  }
 }
 
 /**

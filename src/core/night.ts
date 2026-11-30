@@ -1,12 +1,3 @@
-/**
- * Night light & bedtime schedule maths. Pure functions; the UI only paints.
- *
- * v2 semantics:
- * - One user control `light` (0 = normal, 1 = lowest).
- * - warmth = light, dim = 0.6 * light.
- * - The bedtime schedule deepens *from* the user's light level rather than
- *   replacing it, so manual adjustments are always immediately visible.
- */
 export interface NightFilter {
   warmth: number
   dim: number
@@ -265,6 +256,16 @@ export function adaptiveFilter(schedule: Schedule, now: Date): NightFilter {
   return lerp({ warmth: 0, dim: 0 }, ADAPTIVE_EVENING, smooth(1 - before / EVENING_LEAD_MIN))
 }
 
+/**
+ * A bright display is a cue to ease the bedtime veil. Keep dimming in a dark
+ * room and retain a quarter of the scheduled dimming on a bright display.
+ */
+export function easeAdaptiveDimming(filter: NightFilter, displayBrightness: number | null): NightFilter {
+  if (displayBrightness === null || !Number.isFinite(displayBrightness)) return filter
+  const relief = smooth(clamp01((displayBrightness - 0.4) / 0.4))
+  return { warmth: filter.warmth, dim: filter.dim * (1 - 0.75 * relief) }
+}
+
 /** Darkest the brightness slider goes (as `dim`, 0..1). */
 const MANUAL_DIM_MAX = 0.7
 
@@ -316,29 +317,34 @@ export function ribbonEarliest(now: Date): number {
   return Math.min(RIBBON_SPAN_MIN, Math.ceil((off + 1) / RIBBON_STEP_MIN) * RIBBON_STEP_MIN)
 }
 
-/** "after midnight" / "this evening" / "this afternoon": says which side of midnight a bedtime is. */
-export function bedtimeSide(bedtime: string): string {
-  const { h } = parseHHMM(bedtime)
-  if (h < 6) return 'after midnight'
-  if (h < 12) return 'in the morning'
-  if (h < 18) return 'this afternoon'
-  return 'this evening'
-}
-
 /**
  * When the next `count` wind downs start (bedtime minus the lead time), soonest
  * first, skipping any that already began. Used to schedule one reminder a night.
  */
-export function upcomingWindDowns(schedule: Schedule, now: Date, count: number): Date[] {
-  if (!schedule.enabled || schedule.days.length === 0) return []
+export function upcomingWindDowns(schedule: Schedule, now: Date, count: number, override?: BedtimeOverride | null): Date[] {
   const out: Date[] = []
-  let cursor = now
-  for (let guard = 0; out.length < count && guard < count * 3; guard++) {
-    const { next } = bedtimeAround(schedule, cursor)
-    if (!next) break
-    const start = new Date(next.getTime() - schedule.leadMinutes * 60_000)
-    if (start.getTime() > now.getTime()) out.push(start)
-    cursor = new Date(next.getTime() + 60_000)
+  const active = overrideActive(override, now) ? override : null
+  if (active) {
+    const { h, m } = parseHHMM(active.bedtime)
+    const bedtime = new Date(now)
+    // A one-night override uses the same 06:00 boundary as nightKey.
+    bedtime.setDate(bedtime.getDate() + Number(h < 6) - Number(now.getHours() < 6))
+    bedtime.setHours(h, m, 0, 0)
+    const start = new Date(bedtime.getTime() - schedule.leadMinutes * 60_000)
+    if (start > now) out.push(start)
   }
-  return out
+
+  if (schedule.enabled && schedule.days.length > 0) {
+    let cursor = now
+    for (let guard = 0; out.length < count + Number(active !== null) && guard < (count + 1) * 3; guard++) {
+      const { next } = bedtimeAround(schedule, cursor)
+      if (!next) break
+      cursor = next
+      if (active && nightKey(next) === active.night) continue
+      const start = new Date(next.getTime() - schedule.leadMinutes * 60_000)
+      if (start > now) out.push(start)
+    }
+  }
+
+  return out.sort((a, b) => a.getTime() - b.getTime()).slice(0, count)
 }

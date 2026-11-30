@@ -159,7 +159,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
   const reduceMotion = useReducedMotion()
   const tokens = useTokenColors()
   const { color } = tokens
-  const [saved, setSaved] = useGameSave('cascade', DEFAULT_SAVE, isValidSave)
+  const [saved, setSaved, , hadSave] = useGameSave('cascade', DEFAULT_SAVE, isValidSave)
 
   const initialStateRef = useRef<CascadeState | null>(null)
   if (initialStateRef.current === null) {
@@ -506,6 +506,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="cascade"
+      hadSave={hadSave}
       score={uiMeta.score}
       stats={[
         { label: 'Score', value: uiMeta.score },

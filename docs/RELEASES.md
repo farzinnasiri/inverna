@@ -31,9 +31,9 @@ get the real app.
 ```bash
 make build-ios-dev       # Inverna Dev for your iPhone
 make build-ios-beta      # Inverna Beta store build
-make submit-beta         # upload the latest finished Inverna Beta to TestFlight
+make submit-beta BUILD=<id>     # upload the selected Inverna Beta build to TestFlight
 make build-ios-release   # Inverna for the App Store
-make submit-release      # upload the latest finished Inverna to App Store Connect
+make submit-release BUILD=<id>  # upload the selected Inverna build to App Store Connect
 ```
 
 If `submit-*` can't read the downloaded build (it arrives as a zip of the
@@ -71,3 +71,5 @@ done by hand in App Store Connect under Apps → New App.
 3. Inverna: when a beta is ready to ship, build the same commit with
    `make build-ios-release`, `make submit-release`, and send it to App Review
    from App Store Connect.
+
+4. When the listing is public, replace the App Store placeholders on the [site homepage](../site/public/index.html) with the [production listing](https://apps.apple.com/app/id6839721977) and deploy the site.

@@ -22,7 +22,6 @@ import {
   restart,
   rotateCCW,
   rotateCW,
-  settleReducer,
   softDrop,
   TETROMINO_TYPES,
   tickSettle,
@@ -310,13 +309,13 @@ describe('settle engine', () => {
     expect(state.board.every((row) => row.every((cell) => cell === null))).toBe(true)
   })
 
-  it('supports reducer actions, softDrop, restart, and JSON round-trip deterministically', () => {
+  it('continues the same game after a JSON round-trip', () => {
     let state = createSettle({ seed: 2026 })
-    state = settleReducer(state, { type: 'moveLeft' })
-    state = settleReducer(state, { type: 'softDrop' })
-    state = settleReducer(state, { type: 'rotateCW' })
-    state = settleReducer(state, { type: 'hold' })
-    state = settleReducer(state, { type: 'hardDrop' })
+    state = moveLeft(state)
+    state = softDrop(state)
+    state = rotateCW(state)
+    state = hold(state)
+    state = hardDrop(state)
 
     const serialized = JSON.stringify(state)
     const restored: SettleState = JSON.parse(serialized)

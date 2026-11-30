@@ -13,7 +13,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { Award, ChevronLeft, CircleHelp, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react-native'
+import { Award, ChevronLeft, CircleHelp, Lock, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react-native'
 import { fallbackFreePreset } from '@/core/access'
 import { feel } from '@/ui/feel'
 import { gameMeta, type GameId } from '@/core/games/catalog'
@@ -26,13 +26,13 @@ import { useHighScores } from '@/ui/state/highscores'
 import { useSession } from '@/ui/state/session'
 import { currentSchedule, useSettings, type Difficulty } from '@/ui/state/settings'
 import { bedtimeNudge as nudgeCopy, gameDoor as doorCopy, walkthroughCopy } from '@/ui/copy'
-import { useAmbientToggle, useSound } from '@/ui/state/sound'
+import { useSound } from '@/ui/state/sound'
 import { isAppUnlocked } from '@/ui/state/unlock'
-import { GameAudioSheet } from './GameAudioSheet'
+import { GameControlsSheet } from './GameControlsSheet'
 import { AmbientBackdrop } from './AmbientBackdrop'
 import { Button, FRAME_MAX_WIDTH, IconButton, Segmented, Sheet } from './controls'
 import { GlassSurface } from './Glass'
-import { savedGameAccepted, useBackgroundPause, useHighScore, useReducedMotion, useResponsiveLayout } from './hooks'
+import { useBackgroundPause, useHighScore, useReducedMotion, useResponsiveLayout } from './hooks'
 import { EdgeSwipeBack } from './motion'
 import { maybeAskForReview } from './reviewPrompt'
 
@@ -100,6 +100,7 @@ export const useGameShell = () => useContext(GameShellContext)
  */
 export function GameShell({
   gameId,
+  hadSave,
   stats,
   score,
   commitScore = true,
@@ -119,6 +120,7 @@ export function GameShell({
   children,
 }: {
   gameId: GameId
+  hadSave: boolean
   stats?: Stat[]
   score?: number | null
   commitScore?: boolean
@@ -153,7 +155,6 @@ export function GameShell({
   const spec = HIGH_SCORE_SPECS[gameId]
   // One sheet at a time on top of the game, and where closing it goes back
   // to: the door, play, or Pause (core/games/shell). Play never resumes unseen.
-  const [hadSave] = useState(() => savedGameAccepted(gameId))
   const [shell, setShell] = useState(SHELL_START)
   const shellRef = useRef(shell)
   shellRef.current = shell
@@ -287,7 +288,6 @@ export function GameShell({
   const ambientPlaying = useSound((s) => s.playing)
   const activePresetId = useSound((s) => s.presetId)
   const session = useSession((s) => s.session)
-  const ambient = useAmbientToggle()
 
   const activeSoundName = ambientPlaying
     ? (activePresetId ? presetById(activePresetId)?.name : 'Custom mix') ?? 'Playing'
@@ -411,18 +411,8 @@ export function GameShell({
           </View>
 
           <GlassSurface variant="chrome" radius={21} style={styles.capsule}>
-            {/* Sound & light: what's playing, volume, another sound, the timer and the night light. */}
-            <IconButton
-              label={ambientPlaying ? `Sound and light, ${ambient.name} playing` : 'Sound and light'}
-              onPress={() => openSheet('audio')}
-              lit={ambientPlaying}
-              style={styles.capBtn}
-            >
-              {ambientPlaying ? (
-                <Volume2 size={17} strokeWidth={1.65} color={color.accent} />
-              ) : (
-                <VolumeX size={17} strokeWidth={1.65} color={color.ink3} />
-              )}
+            <IconButton label="Game controls" onPress={() => openSheet('audio')} style={styles.capBtn}>
+              <SlidersHorizontal size={17} strokeWidth={1.65} color={color.ink2} />
             </IconButton>
             <View style={styles.capDiv} />
             <IconButton label="Pause" onPress={() => onPauseChange(true)} style={styles.capBtn}>
@@ -532,8 +522,7 @@ export function GameShell({
         />
       ) : null}
 
-      {/* Identical Audio Sheet across every game */}
-      <GameAudioSheet open={audioOpen} onClose={closeSheet} />
+      <GameControlsSheet open={audioOpen} onClose={closeSheet} />
 
       {/* Rules: the same three lines for every game. */}
       <Sheet open={helpOpen} onClose={closeSheet} label={`How to play ${meta.name}`}>
@@ -651,7 +640,10 @@ export function GameShell({
           <Button variant="primary" block onPress={() => answerNudge('phone-down')}>
             {nudgeCopy.putPhoneDown}
           </Button>
-          <Text style={[styles.nudgeNote, { color: color.ink3 }]}>{nudgeCopy.putPhoneDownNote}</Text>
+          <View style={styles.lockNote}>
+            <Lock size={12} color={color.ink3} />
+            <Text style={[styles.nudgeNote, { color: color.ink3 }]}>{nudgeCopy.putPhoneDownNote}</Text>
+          </View>
           <View style={styles.nudgeRow}>
             <View style={{ flex: 1 }}>
               <Button variant="quiet" block onPress={() => answerNudge('keep')}>
@@ -685,8 +677,8 @@ export function GameShell({
 
           <View style={styles.doorRow}>
             <PauseDoor
-              label="Sound & light"
-              icon={<Volume2 size={18} strokeWidth={1.6} color={ambientPlaying ? color.accent : color.ink2} />}
+              label="Game controls"
+              icon={<SlidersHorizontal size={18} strokeWidth={1.6} color={color.ink2} />}
               onPress={() => openSheet('audio')}
             />
             <PauseDoor
@@ -1055,35 +1047,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 4,
   },
-  readyOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 25,
-    backgroundColor: 'rgba(0, 0, 0, 0.62)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  readyCard: {
-    width: '100%',
-    maxWidth: 320,
-    padding: 22,
-    alignItems: 'center',
-    gap: 10,
-  },
-  readyTitle: {
-    fontSize: 22,
-    fontWeight: '600',
-    letterSpacing: -0.35,
-  },
-  readySub: {
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
-  },
   doorGoal: {
     fontSize: 15,
     lineHeight: 21,
@@ -1092,7 +1055,9 @@ const styles = StyleSheet.create({
   doorPicker: {
     marginTop: 18,
   },
+  lockNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   nudgeNote: {
+    flexShrink: 1,
     fontSize: 12.5,
     textAlign: 'center',
     marginTop: -2,
@@ -1100,12 +1065,6 @@ const styles = StyleSheet.create({
   nudgeRow: {
     flexDirection: 'row',
     gap: 10,
-  },
-  readyActions: {
-    width: '100%',
-    gap: 6,
-    alignItems: 'center',
-    marginTop: 4,
   },
   readyBtnText: {
     fontSize: 16,

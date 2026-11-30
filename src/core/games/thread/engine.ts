@@ -80,15 +80,6 @@ export interface ThreadState {
   rngState: number
 }
 
-export type ThreadAction =
-  | { type: 'start'; cell: Cell }
-  | { type: 'extend'; cell: Cell }
-  | { type: 'end' }
-  | { type: 'cancel' }
-  | { type: 'undo' }
-  | { type: 'clear' }
-  | { type: 'next'; calm: number }
-
 export interface CreateThreadOptions {
   seed?: number
   calm?: number
@@ -814,25 +805,6 @@ export function nextPuzzle(state: ThreadState, calm: number): ThreadState {
     nextPlayedIds,
     rng.state(),
   )
-}
-
-export function threadReducer(state: ThreadState, action: ThreadAction): ThreadState {
-  switch (action.type) {
-    case 'start':
-      return startPath(state, action.cell)
-    case 'extend':
-      return extendPath(state, action.cell)
-    case 'end':
-      return endPath(state)
-    case 'cancel':
-      return cancelActivePath(state)
-    case 'undo':
-      return undo(state)
-    case 'clear':
-      return clearBoard(state)
-    case 'next':
-      return nextPuzzle(state, action.calm)
-  }
 }
 
 /** A saved puzzle: pairs, drawn paths and undo steps all on the board. */

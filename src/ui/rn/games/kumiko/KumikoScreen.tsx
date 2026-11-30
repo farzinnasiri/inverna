@@ -7,7 +7,7 @@
  * - Quiet bottom-right Liquid Glass **Hint** button (1 real quarter-turn per tap, rate-limited)
  * - Crests are stamped with a vermilion seal on the cloth (KumikoSeals), and each names the room it
  *   opens: its kanji written faintly in the room's light, behind the weave
- * - **Tonight's Cloth** pullback finale on Sleep timer / Put phone down before fading to `#000000`
+ * - **Tonight's weave** pullback finale on Sleep timer / Put phone down before fading to `#000000`
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
@@ -19,7 +19,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
-import { Lightbulb } from 'lucide-react-native'
+import { Lightbulb, Lock } from 'lucide-react-native'
 import { fallbackFreePreset } from '@/core/access'
 import { paletteFamily, resolveBackdrop, SCENE_PALETTES } from '@/core/backdrop/scenes'
 import { isArrayOf, isRecord, isString } from '@/core/decode'
@@ -97,7 +97,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
   const appActive = useAppActive()
   const covered = useCovered()
   const { cue, haptic } = useFeedback()
-  const [saved, setSaved, flushSave] = useGameSave('kumiko', EMPTY_SAVE, isSave)
+  const [saved, setSaved, flushSave, hadSave] = useGameSave('kumiko', EMPTY_SAVE, isSave)
 
   const offeredNight = useRef(saved.offeredNight)
   const [paused, setPaused] = useState(true)
@@ -105,7 +105,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
   const [showingCloth, setShowingCloth] = useState(false)
   // A room just finished: the camera pulls back to show it, then the next room begins.
   const [reviewRoom, setReviewRoom] = useState<number | null>(null)
-  // Tonight's cloth is finished: the whole cloth shows, and the weave waits for a choice.
+  // Tonight's weave is finished: the whole cloth shows, and the weave waits for a choice.
   const [nightDone, setNightDone] = useState(false)
   const [lastTurnTile, setLastTurnTile] = useState<number | null>(null)
   const [sweepKey, setSweepKey] = useState(0)
@@ -225,7 +225,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
     }
   }, [])
 
-  // Fade the `#000000` OLED rest veil after Tonight's Cloth finishes its quiet pullback.
+  // Fade the `#000000` OLED rest veil after Tonight's weave finishes its quiet pullback.
   useEffect(() => {
     restVeil.set(withTiming(state.resting ? 1 : 0, { duration: reduced ? 160 : 950, easing: Easing.out(Easing.quad) }))
     if (state.resting) {
@@ -379,7 +379,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
 
   // Brief celebratory brass sweep & hold once solved, then glide smoothly as one loom.
   // A crest finishes its room: the camera pulls back to show the room first. The night's
-  // last crest finishes tonight's cloth instead. Reopening any tile during the hold cancels this.
+  // last crest finishes tonight's weave instead. Reopening any tile during the hold cancels this.
   useEffect(() => {
     if (!enabled || !settledBand.solved || settledBand.id !== activeBand.id) return
     const delay = activeBand.crestDiscovered ? CREST_HOLD_MS : KNOT_HOLD_MS
@@ -438,7 +438,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
   }, [commit, readNightContext])
 
   /**
-   * Sleep timer / Put phone down: arm sound timer, reveal Tonight's Cloth pullback
+   * Sleep timer / Put phone down: arm sound timer, reveal Tonight's weave pullback
    * if panels were woven tonight, then settle softly into pure `#000000` OLED rest.
    */
   const acceptRest = useCallback(
@@ -530,6 +530,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="kumiko"
+      hadSave={hadSave}
       hideBest
       paused={paused}
       onPauseChange={(p) => {
@@ -575,7 +576,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
           />
         ) : null}
 
-        {/* Tonight's cloth is finished: the whole cloth shows, and it waits for a choice. */}
+        {/* Tonight's weave is finished: the whole cloth shows, and it waits for a choice. */}
         {nightDone && !state.resting ? (
           <View style={styles.handoffWrap}>
             <GlassSurface variant="card" radius={18} style={styles.handoffCard}>
@@ -673,9 +674,10 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
             style={styles.restTouch}
             onPress={wakeFromRest}
           >
-            <Animated.Text style={[styles.restText, { color: color.ink3 }, restNoteStyle]}>
-              {kumikoCopy.restNote}
-            </Animated.Text>
+            <Animated.View style={[styles.restNote, restNoteStyle]}>
+              <Lock size={14} color={color.ink3} />
+              <Text style={[styles.restText, { color: color.ink3 }]}>{kumikoCopy.restNote}</Text>
+            </Animated.View>
           </Pressable>
         </Animated.View>
       </View>
@@ -855,7 +857,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 32,
   },
+  restNote: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   restText: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '400',
     textAlign: 'center',

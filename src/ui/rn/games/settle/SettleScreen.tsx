@@ -211,7 +211,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
   const reduceMotion = useReducedMotion()
   const tokens = useTokenColors()
   const { color } = tokens
-  const [saved, setSaved] = useGameSave('settle', DEFAULT_SAVE, isValidSave)
+  const [saved, setSaved, , hadSave] = useGameSave('settle', DEFAULT_SAVE, isValidSave)
 
   const [state, setState] = useState<SettleState>(() => {
     if (isSettleState(saved.state)) {
@@ -589,6 +589,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="settle"
+      hadSave={hadSave}
       score={state.lines}
       stats={[
         { label: 'Lines', value: state.lines },

@@ -85,8 +85,10 @@ Every field required for App Store submission (character limits verified; zero r
 | **Subtitle** | `Quiet Puzzles & Brown Noise` | **27 / 30 chars.** Zero token overlap with Title. Unlocks cross-field combos (`quiet games`, `sleep puzzles`, `brown noise sleep`, `puzzles & sounds`). |
 | **Primary Category** | `Health & Fitness` | Same shelf as *Loóna*, *Dark Noise*, *Endel*, *Lunare*, *Sleepy Arcade*. *(Note: Apple Review may occasionally ask hybrid game apps to move to `Games`.)* |
 | **Secondary Category** | `Games` → `Puzzle` | Captures calm-puzzle browsers without fighting ad-heavy *Offline Games* (388k ratings) head-on. |
-| **Keywords (100 chars)** | `bedtime,wind,down,calm,relax,cozy,night,light,dim,rain,pink,white,ambient,sudoku,2048,offline,scroll` | **100 / 100 chars.** Zero spaces after commas, zero duplicates, zero competitor trademarks, zero medical triggers. Validate real demand in Apple Ads after launch. |
-| **Promotional Text** | `Swap late-night scrolling for quiet games, synthesized sleep sounds, and a warm OLED night light. Start free — one-time unlock, zero subscriptions, data not collected.` | **167 / 170 chars.** Updatable anytime without a build; not indexed. |
+| **Keywords (100 chars)** | `bedtime,wind,down,calm,relax,cozy,night,light,dim,rain,pink,white,ambient,sudoku,2048,offline,unwind` | **100 / 100 chars.** Zero spaces after commas, zero duplicates, zero competitor trademarks, zero medical triggers. Replaced `scroll` with higher-intent `unwind`. Validate real demand in Apple Ads after launch. |
+| **Promotional Text** | `Doomscrolling in bed again? Swap the feed for 14 quiet games, seamless sleep sounds, and warm OLED night light. Start free — pay once, no subscription, no data collected.` | **170 / 170 chars.** Updatable anytime without a build; not indexed. |
+| **IAP Display Name** | `Inverna Full Unlock` | **19 / 30 chars.** Shown in App Store IAP list & purchase sheet (`com.oooflabs.inverna.unlock`). |
+| **IAP Description** | `All 14 games, 12 sounds, mixes & manual light` | **45 / 45 chars.** Exact Apple limit. |
 | **Age Rating** | `4+` | Answer all content-description questions `None`. |
 | **App Privacy** | `Data Not Collected` | Zero tracking, zero analytics SDKs, zero accounts, no crash reporting. |
 | **Pricing (App)** | `Free` *(with In-App Purchase)* | Single non-consumable `com.oooflabs.inverna.unlock` (`$6.99` US, Family Sharing ON). |
@@ -96,40 +98,36 @@ Every field required for App Store submission (character limits verified; zero r
 | **Terms of Use** | Apple Standard EULA (`https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`) | App Store Connect's default licence; the unlock sheet's footer links Restore and Privacy. |
 | **Copyright** | `© 2026 Farzin Nasiri` *(or `OOOF Labs` — match Apple Developer legal entity)* | — |
 
-### App Store Description (`en-US`, problem-first + Q&A + founder story + honest science)
+### App Store Description (`en-US`, night-voice opener + plain language + Endel sound cadence + honest founder story)
 
 ```text
-Doomscrolling in bed again?
+Doomscrolling in bed again? Staring at the ceiling doesn't work either.
 
-Normal mobile games and social feeds are too bright and stimulating for night — they pull you into "just one more round." Passive meditation and sleep stories do the opposite, leaving a racing mind alone in the dark.
+Nothing in here refreshes. Inverna pairs 14 quiet classic games, seamless sleep sounds, and a warm OLED night light — built for the last hour of your day.
 
-Inverna sits quietly in between: 14 low-arousal classic games, real-time synthesized sleep sounds, and an adaptive warm OLED night light engineered to slow down with you until you're ready to put your phone down.
-
-Start free with 3 games, 4 sleep sounds, 1 custom mix in the Composer, and the adaptive night light. Unlock everything with a single one-time purchase — no subscription, no ads, and no account.
+Start free with 3 games, 4 sleep sounds, 1 custom mix, and adaptive night light. Unlock everything once — no subscription, no ads, no account.
 
 WHY I BUILT INVERNA
-I made Inverna because my always-on ADHD brain wouldn't switch off at night. Plain silence made my thoughts louder, and scrolling feeds kept me awake past midnight. Quiet puzzles paired with soft sound were the only thing that actually helped me unwind — so I built a calm home for both, without ads, streaks, or a yearly subscription.
+I made Inverna for my own always-on ADHD brain that couldn't switch off at midnight. Lying in silence made my thoughts louder, and scrolling feeds kept me up past 1 AM. Quiet puzzles paired with soft rain were the only thing that actually helped me unwind — so I built a calm home for both.
 
-SO, IT'S ANOTHER SLEEP APP?
-Not quite. Inverna isn't a meditation lecture, a sleep tracker, or a loud arcade. It's an evening wind-down instrument built around three quiet signals:
-
-• Visuospatial focus (Quiet play): Gentle spatial puzzles occupy the same working-memory bandwidth as racing thoughts, with zero timers, zero streaks, and zero failure stress. As bedtime nears, games physically slow down.
-• Acoustic descent (Synthesized sound): 12 offline presets plus a 7-layer live Sound Composer (rain, ocean waves, hearth fire, wind, and 1/f brown, pink, and white noise, soft chords, and an optional slowing pulse). Every game tap plays softly in the same musical key as your sound.
-• Circadian-friendly light: True #000000 OLED surfaces stay physically off while adaptive warmth dims harsh blue light toward candlelight.
+BUILT FOR THE LAST HOUR OF YOUR DAY
+• Quiet games made to end: No timers, no streaks, no ads, and no "just one more round." Just something gentle for your hands until you're ready to put your phone down.
+• Seamless all-night sound: 12 offline soundscapes plus a 7-layer Composer (rain, waves, fire, wind, brown, pink & white noise, soft chords). Synthesized live on your phone — no ads, no loops, no track changes, no sudden pauses. Every game tap plays softly in the same key as your sound.
+• Wind down & warm OLED light: True #000000 black surfaces stay off while adaptive warmth dims harsh blue light toward candlelight as bedtime gets closer.
 
 14 QUIET CLASSICS, REBUILT FOR NIGHT
-Endless loops (Kumiko) · Koi pond (Pond) · Colour gradient (Hue) · Sudoku (Nine) · Falling blocks (Settle) · Nonogram (Weave) · 2048 (Ember) · Connect paths (Thread) · Lights out (Dim) · Sliding tiles (Drift) · Light paths (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
+Endless loops (Kumiko) · Koi pond (Pond) · Falling blocks (Settle) · Colour gradient (Hue) · Sudoku (Nine) · Nonogram (Weave) · 2048 (Ember) · Connect paths (Thread) · Lights out (Dim) · Sliding tiles (Drift) · Light paths (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
 
 TRY FREE. OWN IT ONCE.
-• Free forever: Kumiko, Pond, and Settle; Theta rain, Nocturne, Lunar tide, and Deep delta; 1 saved custom sound in the Composer; the adaptive night light, Wind-down, and a sleep timer that fades your sound at the end of your sleep time.
-• Full Unlock (one-time purchase, Family Sharing included): all 14 games, all 12 sound presets, unlimited custom sounds in the Composer, manual brightness & warmth, timer lengths of your choice, and your own give or take around bedtime.
+• Free forever: Kumiko, Pond, and Settle; Theta rain, Nocturne, Lunar tide, and Deep delta; 1 saved custom sound in the Composer; adaptive night light, Wind-down, and a sleep timer.
+• Full Unlock (one-time purchase, Family Sharing included): all 14 games, all 12 sleep sounds, unlimited saved mixes, manual brightness & warmth, custom sleep-timer lengths, and bedtime range controls.
 
-100% OFFLINE & PRIVATE
-Everything is synthesized right on your iPhone. Zero tracking, zero cloud, zero data collected.
+PLAY OFFLINE. DATA NOT COLLECTED.
+No news, no strangers being wrong, no one to reply to. Everything runs locally on your iPhone — works in Airplane Mode with zero tracking, zero analytics, and zero data collected.
 
 — Farzin
 
-Inverna is designed to support an evening wind-down and relaxation habit. It is not a medical device and does not diagnose or treat sleep or medical conditions.
+Inverna is a relaxation and evening wind-down app, not a medical device, and is not intended to diagnose, treat, cure, or prevent any sleep or medical condition.
 ```
 
 ### App Review Notes (Freemium + StoreKit 2 Sandbox)
@@ -221,18 +219,18 @@ Avoid: leaning on "slow / slower / slows down" and "put the phone down" in every
 3. **One benefit per slide, ≤ 7 words:** Readable at phone search-thumbnail size. Passes the hand test (cover the UI and read only the headlines).
 4. **Apple policy compliance (§2.3.3 / §2.3.7):** All slides show **real current Inverna UI** (well above Apple's >50% requirement). **No hardcoded dollar prices** in screenshots, no `TestFlight` in status bars (`9:41`, full battery/signal), no unverifiable `#1` or Apple award badges.
 
-### Recommended 8-Slide Storyboard (iPhone 6.9")
+### Recommended 8-Slide Storyboard (iPhone 6.9" — Connected `Before → With Inverna` Panorama)
 
-| Slide | Role | Headline | Short Subline | Real UI Capture |
+| Slide | Role | Headline | Short Subline | Visual / Real UI Capture |
 | :---: | :--- | :--- | :--- | :--- |
-| **1** *(Search)* | **Pain → Outcome** | **Doomscrolling in bed again?** | Swap the feed for quiet games & sleep sounds. | **Play** screen in evening Wind-down state (countdown, glowing sound ribbon, calm game tiles). |
-| **2** *(Search)* | **Pillar 1: Quiet Play** | **13 calm classics. Built to end.** | No timers, no ads, no streaks — pace slows for bed. | **Pond** (koi looping lotus buds) in Watchmaker Ink & Brass. |
-| **3** *(Search)* | **Pillar 2: Sound** | **Shape the sound of your night.** | 12 offline sounds + a live 7-layer Composer. | **Sounds** Orb + **Composer** sheet (Rain, Fire, Brown/Pink noise, Soft chords). |
-| **4** | **Before → With** | **Wired mind to candlelight.** | Games slow, sound softens, and blue light dims away. | Split / active **Wind-down** warm amber Night Light + Bedtime nudge (*"Put my phone down"*). |
-| **5** | **Honest Science** | **Three quiet signals, working together.** | Visuospatial focus, acoustic descent, circadian OLED. | **How Inverna works** (`ScienceSheet` descent curve + 3 pillars). |
-| **6** | **Personalization** | **Tuned to how tonight feels.** | Two-tap check-in picks tonight's games and sound. | **Check-in** sheet (*"How was your day?" / "How do you feel right now?"*) + Tonight's picks. |
-| **7** | **Catalog Depth** | **From Sudoku to colour gradients.** | Nine, Hue, Weave, Settle, Ember, Thread & more. | Clean 4-board real UI showcase (**Hue**, **Nine**, **Weave**, **Settle**). |
-| **8** | **Trust Closer** | **100% offline. Own it once.** | Start free. No subscription. Data not collected. | Clean Privacy / Free-taste summary + Settings view (no dollar price). |
+| **1** *(Search · Panorama L)* | **Before** *(Pain hook)* | **Doomscrolling in bed again?** | Racing thoughts · Harsh screen · One more scroll | Minimal Endel-style `BEFORE` contrast card with Inverna's tangled **`MindTangle`** waves flowing right off the right edge into Slide 2 + calm top peek of Play. |
+| **2** *(Search · Panorama R)* | **With Inverna** *(Hero moment)* | **Quiet hands. Ready for sleep.** | Wind-down slows everything toward bed. | The tangled waves from Slide 1 cross the seam and **untangle smoothly** behind Inverna's **Play + active Wind-down** screen (countdown, Horizon, sound ribbon, calm tiles). |
+| **3** *(Search)* | **Pillar 1: Quiet Games** | **14 calm classics. Built to end.** | No timers. No streaks. No ads. | **Kumiko** (glowing meditative loops) or **Pond** (koi painting lotus buds) in Watchmaker Ink & Brass. |
+| **4** | **Pillar 2: Seamless Sound** | **Seamless all-night sleep sound.** | No ads. No loops. No sudden pauses. | **Sounds** glowing watchmaker orb (`Theta rain`) + clean sound preset cards. |
+| **5** | **Sound Composer** | **Mix your own night sound.** | Rain, fire, waves, brown & pink noise. | **Composer (`MixSheet`)** with live layer faders + crisp monochrome SoundGlyphs on `#000000`. |
+| **6** | **Warm OLED & Bedtime Nudge** | **Dims to candlelight by bedtime.** | True black OLED. Gently reminds you to stop. | Active warm amber **Night Light** + **"Put my phone down"** bedtime nudge sheet. |
+| **7** | **Catalog Depth** | **From endless loops to Sudoku.** | Kumiko, Pond, Hue, Nine, Weave & more. | Crisp 4-board real UI showcase (**Kumiko**, **Pond**, **Hue**, **Nine**). |
+| **8** | **Trust Closer** | **Start free. Own it once.** | Play offline. No subscription. Data not collected. | Clean trust pills (`Play Offline · Pay Once · Zero Ads · No Data Collected`) + real Settings / Free-taste view (**no dollar price** per §2.3.7). |
 
 ### Product Page Hero Banner & Animated Video Specs (App Store Creative Assets)
 - **Where:** App Store Connect → **Asset Library** (reviewed independently of binary releases!).
@@ -274,3 +272,47 @@ How Apple handles your icon across App Store & iPhone Home Screen:
 - **Next visual pass to explore with Farzin:**
   - Shift Page 1's ambient backdrop from bright orange fire (`hearth`) toward deep twilight indigo / starfield-plum so first impression screams *night / calm* instead of campfire.
   - Explore gentle organic brushstroke / Japanese ink-draw animation on `InvernaMark` + splash-to-onboarding handoff.
+
+---
+
+## 9. Competitor Reference Study: Endel (`endel.io` / `@endelsound`)
+
+Saved visual reference pack in [`docs/distribution/references/`](docs/distribution/references/) (9 screenshots captured 2026-11-30).
+
+### Why Endel Matters (Market Validation — With Caveats)
+- **Observed scale:** 624K Instagram followers, 4.6★ App Store rating, #165 in Health & Fitness (meaning strong, durable demand exists even far outside the Top 100), Apple Watch App of the Year 2020, "App of the Day" in 138 countries.
+- **Keep correlation ≠ causation in mind:** Endel is venture-backed, runs paid Instagram ad funnels (`Subscribe >`), partners with major musicians (Plastikman/Grimes), and funds EEG white papers. Copy their **creative clarity, contrast framing, and visual restraint**—do **not** copy their `$60/yr` subscription model or make clinical claims Inverna hasn't run trials on.
+
+### High-Leverage Creative & Copy Patterns to Adapt
+
+1. **Seamless Sleep Sound Ad Cadence (`endel-ig-ad-sleep.jpg`):**
+   - Endel's Reel ad over a dark moody night-window sleeper: *"8+ hours of seamless, uninterrupted sound / No ads. / No track changes. / No sudden pauses."*
+   - **Inverna adaptation (even truer for us — real-time C++ synthesis, zero loops, offline):**
+     - *"All night. Seamless, uninterrupted sound."*
+     - **`No ads.`** / **`No loops.`** / **`No track changes.`** / **`No sudden pauses.`**
+     - Works in **Airplane Mode** — synthesized live on your phone.
+2. **Connected "Before → With Inverna" App Store Panorama (`endel-asc-before-after.jpg`):**
+   - Endel bridges Slide 1 (`Before`: *Distracted / Sleepless / Stressed* with tangled radiating waves) seamlessly into Slide 2 (`With Endel`: *In the zone / Energized / Clear-minded* with the live phone UI) so the wave lines cross the gap between the two screenshots.
+   - **Inverna adaptation (native to our own UI!):** Use Inverna's actual **`MindTangle`** lines!
+     - **Slide 1 (`Before`):** *Doomscrolling · Racing thoughts · Harsh screen* (tangled busy-mind waves)
+     - **Slide 2 (`With Inverna`):** *Quiet hands · Slowing sound · Warm OLED* (the same lines unwind across the seam into Inverna's calm game + sound orb)
+3. **Educational Social Carousels (`endel-ig-sleep-tip.jpg`, `endel-ig-sleep-softly-1.jpg`):**
+   - Clean nocturnal sky / crescent-moon framing + one gentle, non-clinical tip (*"Trouble sleeping? Here's a tip… Slow rhythmic sounds can help you drift off"*).
+   - High-save Instagram/TikTok carousel format for Inverna: *"Can't stop scrolling in bed? Here's why staring at the ceiling fails…"* → explain visuospatial offloading + 1/f noise + warm OLED in 4 crisp dark slides.
+4. **Visual Sound-Mixing Showcase (`endel-ig-mixing-elements.jpg`):**
+   - Minimal monochrome geometric sound icons on true black showing how layers combine. Maps directly to showcasing Inverna's 7-layer **Composer** (`Rain + Fire + Brown noise + Soft chords`) on pure `#000000`.
+5. **Custom Product Pages (CPP) by Audience (`endel-asc-cpp-adhd.jpg` vs `endel-asc-before-after.jpg`):**
+   - Endel runs separate App Store Custom Product Pages: a general `Before / With Endel` storefront AND a dedicated `ADHD` storefront (*"A toolkit to beat distraction… Co-created with the ADHD community"* + verbatim user quote).
+   - **Inverna play (post-launch):** Keep the default storefront broad (*doomscrolling in bed / sleep games & sounds*), then optionally add a dedicated Apple Search Ads / social Custom Product Page tailored to restless night minds.
+
+### Legal & App Review Guardrails: "ADHD" and "Backed by Neuroscience"
+
+Why Endel uses those phrases—and exact lines **not** to cross as an indie app without randomized clinical trials (RCTs):
+
+| Authority | What triggers trouble | Safe for Inverna | Avoid (rejection / legal risk) |
+| :--- | :--- | :--- | :--- |
+| **Apple Guideline 1.4.1** *(Medical / Health)* | Implying diagnosis, treatment, or unverified clinical efficacy; missing citations or wellness disclaimer. | Keep in-app **`ScienceSheet`** citations + clear *"relaxation and wind-down tool, not a medical device"* note. | Claiming Inverna treats insomnia or ADHD, or citing stats without transparent in-app methodology. |
+| **FDA General Wellness Policy** | Tying the app's intended use to mitigating/managing a clinical disorder (`manage ADHD`, `treat insomnia`). | Lifestyle & UX framing: **"Built for busy, restless minds"**, **"ADHD-friendly wind-down"**, **"For brains that hate lying in silence"**. | **"Manage ADHD"**, **"Treat ADHD sleep problems"**, **"Fix executive dysfunction"**, **"Cure insomnia"**. |
+| **FTC Truth-in-Advertising** | Making objective efficacy claims (*"backed by neuroscience"*, *"7× boost"*) without product-specific RCTs (*"competent & reliable scientific evidence"*). | **True founder story:** *"Built for my own always-on ADHD brain."* **Honest mechanism:** *"Built on cognitive, acoustic & circadian research"*, *"Slow rhythmic sounds can help you drift off."* | **"Clinically proven"**, **"Backed by neuroscience to cure/manage ADHD"**, invented multipliers (*"fall asleep 3× faster"*). |
+
+**Rule of thumb:** Talk about **your real personal ADHD story** (100% factual, huge resonance on Reddit/X/TikTok) and **how Inverna is designed for busy/restless minds**—never promise to *treat* or *manage* a medical condition.

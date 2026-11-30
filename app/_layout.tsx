@@ -13,7 +13,7 @@ import { PaywallSheet } from '@/ui/rn/Paywall'
 import { DeviceInsetsProvider } from '@/ui/rn/insets'
 import { NameOfferSheet } from '@/ui/rn/NameOfferSheet'
 import { ReminderOfferSheet } from '@/ui/rn/ReminderOfferSheet'
-import { NightFilterOverlay } from '@/ui/rn/NightFilterOverlay'
+import { NightFilterOverlay, NightFilterProvider } from '@/ui/rn/NightFilterOverlay'
 import { LaunchVeil } from '@/ui/rn/LaunchVeil'
 import { useReminderPlanner } from '@/ui/rn/reminders'
 import { SessionCurtain } from '@/ui/rn/SessionCurtain'
@@ -133,37 +133,39 @@ export default function RootLayout() {
       {/* Real insets from the first frame, so no screen lays out once with zero insets. */}
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <DeviceInsetsProvider>
-          <StatusBar style="light" />
-          <View style={styles.root}>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: '#000000' },
-                animation: 'fade',
-              }}
-            >
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
-                <Stack.Screen
-                name="game/[id]"
-                options={{
+          <NightFilterProvider>
+            <StatusBar style="light" />
+            <View style={styles.root}>
+              <Stack
+                screenOptions={{
                   headerShown: false,
-                  gestureEnabled: false,
-                  // The game itself steps in (GameShell scales it toward you); the route just fades.
+                  contentStyle: { backgroundColor: '#000000' },
                   animation: 'fade',
-                  animationDuration: 260,
                 }}
-              />
-            </Stack>
+              >
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
+                <Stack.Screen
+                  name="game/[id]"
+                  options={{
+                    headerShown: false,
+                    gestureEnabled: false,
+                    // The game itself steps in (GameShell scales it toward you); the route just fades.
+                    animation: 'fade',
+                    animationDuration: 260,
+                  }}
+                />
+              </Stack>
 
-            <NightCheckIn />
-            <ReminderOfferSheet />
-            <NameOfferSheet />
-            <PaywallSheet />
-            <SessionCurtain />
-            <NightFilterOverlay />
-            <LaunchVeil />
-          </View>
+              <NightCheckIn />
+              <ReminderOfferSheet />
+              <NameOfferSheet />
+              <PaywallSheet />
+              <SessionCurtain />
+              <NightFilterOverlay />
+              <LaunchVeil />
+            </View>
+          </NightFilterProvider>
         </DeviceInsetsProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

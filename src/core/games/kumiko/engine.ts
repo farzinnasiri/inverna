@@ -36,7 +36,7 @@ const DIRS = [
   { bit: PORT_W, opp: PORT_E, dr: 0, dc: -1 },
 ] as const
 
-/** Retained cooled panels for deep tapestry history & Tonight's Cloth pullback. */
+/** Retained cooled panels for deep tapestry history & Tonight's weave pullback. */
 export const RETAINED_BANDS = 16
 
 /** Keep `[activePanel, upcomingPanel]` so the next weave previews above the frame rail. */
@@ -113,7 +113,7 @@ export function roomLengthFor(challenge: number): number {
 }
 
 /**
- * Rooms in tonight's cloth: about one for every six minutes left on a sleep
+ * Rooms in tonight's weave: about one for every six minutes left on a sleep
  * timer (two to six), or four.
  */
 export function nightRoomsFor(ctx: Pick<KumikoNightContext, 'timerMinutesLeft'>): number {
@@ -128,13 +128,13 @@ export function nightProgress(state: KumikoState): { room: number; step: number;
   return { room: band.room, step: Math.min(band.roomStep, band.roomLength), length: band.roomLength, nightRooms, lastRoom: band.room >= nightRooms - 1 }
 }
 
-/** True when the panel being woven is the crest that finishes tonight's cloth, and it has closed. */
+/** True when the panel being woven is the crest that finishes tonight's weave, and it has closed. */
 export function finishesNight(state: KumikoState): boolean {
   const band = state.bands[0]
   return !!band?.crestId && band.solved && nightProgress(state).lastRoom
 }
 
-/** Keep weaving past the end of tonight's cloth: two more rooms. */
+/** Keep weaving past the end of tonight's weave: two more rooms. */
 export function extendNight(state: KumikoState, rooms = 2): KumikoState {
   return { ...state, nightRooms: Math.max(state.nightRooms, state.bands[0]!.room + 1) + rooms }
 }

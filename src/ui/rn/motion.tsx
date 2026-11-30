@@ -17,14 +17,12 @@ import Animated, {
  * Shared motion values and pieces. New motion should use these rather than
  * typing curves.
  * - EASE_OUT: things entering or leaving (starts fast, settles gently).
- * - EASE_DRAWER: sheets and drawers (the iOS sheet curve).
  *
  * Everything here runs on values this module drives itself (not layout
  * entering/exiting animations), so a re-render mid-animation (a chip tapped
  * while the page is still arriving) can never leave things half-faded.
  */
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
-export const EASE_DRAWER = Easing.bezier(0.32, 0.72, 0, 1)
 
 /** Per-word stagger for titles that change. */
 const WORD_STAGGER_MS = 30

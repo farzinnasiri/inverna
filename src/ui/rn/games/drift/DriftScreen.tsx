@@ -184,7 +184,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
     completed: 0,
     undoStack: [],
   }))
-  const [save, setSave] = useGameSave('drift', fallback, isValidSave)
+  const [save, setSave, , hadSave] = useGameSave('drift', fallback, isValidSave)
   const state = save.state
   const undoStack = useMemo(
     () =>
@@ -458,6 +458,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="drift"
+      hadSave={hadSave}
       score={state.moves}
       scoreVariant={`${state.size}x${state.size}`}
       commitScore={state.solved}

@@ -35,16 +35,6 @@ export function kv(): KeyValueStore {
   return active
 }
 
-export function readJSON<T>(key: string, fallback: T): T {
-  const raw = active.getItem(NAMESPACE + key)
-  if (raw == null) return fallback
-  try {
-    return JSON.parse(raw) as T
-  } catch {
-    return fallback
-  }
-}
-
 /**
  * Read a saved value and keep it only if `isValid` accepts it. Anything
  * missing, unreadable or the wrong shape gives `fallback`, so a damaged save

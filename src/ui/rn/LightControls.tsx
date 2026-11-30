@@ -12,11 +12,7 @@ import { PillSlider, Toggle } from './controls'
 import { useNightFilterMetrics } from './NightFilterOverlay'
 import { UPGRADE_INK } from './Paywall'
 
-/**
- * The night light: adaptive (free, follows the hour), or brightness and warmth
- * by hand (Full Unlock). Settings and a game's Sound & light sheet both use it.
- */
-export function LightControls() {
+export function LightControls({ inGame = false }: { inGame?: boolean } = {}) {
   const { color } = useTokenColors()
   const unlocked = useIsUnlocked()
   const manualAllowed = canUseManualLight(unlocked)
@@ -32,63 +28,74 @@ export function LightControls() {
 
   const setAdaptive = (on: boolean) => {
     if (!on && !manualAllowed) {
-      feel('tick')
       useNav.getState().openPaywall('manual-light')
       return
     }
     set(on ? { adaptiveLight: true } : { adaptiveLight: false, warmth: base.warmth, brightness: brightnessForDim(base.dim) })
   }
 
+  const brightnessSlider = (
+    <PillSlider
+      title={settingsCopy.brightness}
+      value={shownBrightness}
+      onChange={(b) => set({ brightness: b })}
+      valueLabel={settingsCopy.brightnessStage}
+      disabled={effectiveAdaptive}
+      fillColors={['rgba(255, 255, 255, 0.04)', 'rgba(255, 255, 255, 0.30)']}
+      left={<Moon size={16} strokeWidth={1.65} color={color.ink3} />}
+      right={<Sun size={17} strokeWidth={1.65} color={color.ink} />}
+    />
+  )
+
   return (
     <View style={styles.body}>
       <View style={styles.row}>
         <View style={styles.rowText}>
           <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.adaptiveLabel}</Text>
-          <Text style={[styles.rowNote, { color: color.ink3 }]}>
-            {manualAllowed ? settingsCopy.adaptiveNote : settingsCopy.manualLightLocked}
-          </Text>
+          {!inGame && (
+            <Text style={[styles.rowNote, { color: color.ink3 }]}>
+              {manualAllowed ? settingsCopy.adaptiveNote : settingsCopy.manualLightLocked}
+            </Text>
+          )}
         </View>
         <Toggle label={settingsCopy.adaptiveLabel} checked={effectiveAdaptive} onChange={setAdaptive} />
       </View>
-      <Pressable
-        disabled={manualAllowed}
-        onPress={() => {
-          feel('tick')
-          useNav.getState().openPaywall('manual-light')
-        }}
-        accessibilityRole={manualAllowed ? undefined : 'button'}
-        accessibilityLabel={manualAllowed ? undefined : 'Unlock manual brightness and warmth'}
-        style={styles.sliders}
-      >
-        {!manualAllowed ? (
-          <View style={styles.lockLine}>
-            <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
-            <Text style={[styles.rowNote, { color: UPGRADE_INK, marginTop: 0 }]}>Manual controls · Full Unlock</Text>
+      {inGame ? (
+        effectiveAdaptive ? null : (
+          brightnessSlider
+        )
+      ) : (
+        <Pressable
+          disabled={manualAllowed}
+          onPress={() => {
+            feel('tick')
+            useNav.getState().openPaywall('manual-light')
+          }}
+          accessibilityRole={manualAllowed ? undefined : 'button'}
+          accessibilityLabel={manualAllowed ? undefined : 'Unlock manual brightness and warmth'}
+          style={styles.sliders}
+        >
+          {!manualAllowed ? (
+            <View style={styles.lockLine}>
+              <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
+              <Text style={[styles.rowNote, { color: UPGRADE_INK, marginTop: 0 }]}>Manual controls · Full Unlock</Text>
+            </View>
+          ) : null}
+          <View pointerEvents={manualAllowed ? 'auto' : 'none'} style={styles.sliders}>
+            {brightnessSlider}
+            <PillSlider
+              title={settingsCopy.warmth}
+              value={shownWarmth}
+              onChange={(w) => set({ warmth: w })}
+              valueLabel={settingsCopy.warmthStage}
+              disabled={effectiveAdaptive}
+              fillColors={['rgba(150, 185, 255, 0.16)', 'rgba(255, 140, 50, 0.48)']}
+              left={<Snowflake size={16} strokeWidth={1.65} color={color.ink3} />}
+              right={<Flame size={17} strokeWidth={1.65} color={color.accent} />}
+            />
           </View>
-        ) : null}
-        <View pointerEvents={manualAllowed ? 'auto' : 'none'} style={styles.sliders}>
-          <PillSlider
-            title={settingsCopy.brightness}
-            value={shownBrightness}
-            onChange={(b) => set({ brightness: b })}
-            valueLabel={settingsCopy.brightnessStage}
-            disabled={effectiveAdaptive}
-            fillColors={['rgba(255, 255, 255, 0.04)', 'rgba(255, 255, 255, 0.30)']}
-            left={<Moon size={16} strokeWidth={1.65} color={color.ink3} />}
-            right={<Sun size={17} strokeWidth={1.65} color={color.ink} />}
-          />
-          <PillSlider
-            title={settingsCopy.warmth}
-            value={shownWarmth}
-            onChange={(w) => set({ warmth: w })}
-            valueLabel={settingsCopy.warmthStage}
-            disabled={effectiveAdaptive}
-            fillColors={['rgba(150, 185, 255, 0.16)', 'rgba(255, 140, 50, 0.48)']}
-            left={<Snowflake size={16} strokeWidth={1.65} color={color.ink3} />}
-            right={<Flame size={17} strokeWidth={1.65} color={color.accent} />}
-          />
-        </View>
-      </Pressable>
+        </Pressable>
+      )}
     </View>
   )
 }

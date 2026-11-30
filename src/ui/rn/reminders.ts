@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AppState } from 'react-native'
 import { notifications } from '@/platform'
 import { reminders as lines } from '@/ui/copy'
-import { currentSchedule, useSettings } from '@/ui/state/settings'
+import { useSettings } from '@/ui/state/settings'
 import { whileAsking } from './promptGate'
 
 /** This week's reminder lines, with the name in some of them. */
@@ -20,7 +20,7 @@ export async function planRemindersNow({ ask = false }: { ask?: boolean } = {}) 
     return 'denied' as const
   }
   const plan = () =>
-    notifications.planReminders(st.schedule, messages(st.userName), { ask, tonight: currentSchedule() })
+    notifications.planReminders(st.schedule, messages(st.userName), { ask, tonight: st.tonightBedtime })
   return ask ? whileAsking(plan) : plan()
 }
 

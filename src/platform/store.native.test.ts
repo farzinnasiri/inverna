@@ -9,6 +9,7 @@ const sdk = vi.hoisted(() => ({
   restorePurchases: vi.fn(),
   finishTransaction: vi.fn(),
   purchaseUpdatedListener: vi.fn(),
+  purchaseErrorListener: vi.fn(),
   isUserCancelledError: (e: { code: string }) => e.code === 'user-cancelled',
 }))
 vi.mock('expo-iap', () => sdk)
@@ -22,6 +23,7 @@ beforeEach(() => {
   sdk.getAvailablePurchases.mockResolvedValue([])
   sdk.finishTransaction.mockResolvedValue(undefined)
   sdk.purchaseUpdatedListener.mockReturnValue({ remove: vi.fn() })
+  sdk.purchaseErrorListener.mockReturnValue({ remove: vi.fn() })
 })
 
 it('reports Ask to Buy as pending when the iOS bridge rejects with deferred-payment', async () => {
@@ -86,4 +88,31 @@ it('leaves a transaction unfinished when verified delivery has to be retried', a
   emit(purchase)
   await Promise.resolve()
   expect(sdk.finishTransaction).toHaveBeenCalledTimes(1)
+})
+
+it('waits for delayed purchase delivery when dispatch returns no purchase', async () => {
+  vi.useFakeTimers()
+  try {
+    sdk.requestPurchase.mockResolvedValue(null)
+    const result = createStore(sku).buy()
+    const completed = vi.fn()
+    void result.then(completed)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(completed).not.toHaveBeenCalled()
+    const emit = sdk.purchaseUpdatedListener.mock.calls[0]![0]
+    sdk.getAvailablePurchases.mockResolvedValue([purchase])
+    emit(purchase)
+    expect(await result).toBe('bought')
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('uses the purchase error event when an empty dispatch is followed by cancellation', async () => {
+  sdk.requestPurchase.mockResolvedValue(null)
+  const result = createStore(sku).buy()
+  await vi.waitFor(() => expect(sdk.requestPurchase).toHaveBeenCalled())
+  sdk.purchaseErrorListener.mock.calls[0]![0]({ code: 'user-cancelled', productId: sku })
+  expect(await result).toBe('cancelled')
 })

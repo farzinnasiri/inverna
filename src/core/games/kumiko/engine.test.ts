@@ -159,42 +159,6 @@ describe('Kumiko engine', () => {
     expect(recentRepeats).toBeLessThanOrEqual(5)
   })
 
-  it('shows a crest seal however its panel closes, and counts only the authored weave as a discovery', () => {
-    let crestBand = null
-    for (let s = 1; s < 50 && !crestBand; s++) {
-      const dealt = generateNextBand({
-        seed: s * 97,
-        rngStep: 10,
-        bandId: 7,
-        worldRowBase: 0,
-        challenge: 0.7,
-        allowCrests: true,
-        bandsSinceCrest: 6,
-        recentCrests: [],
-        discoveredCrests: [], room: 0, roomLength: 5,
-      })
-      if (dealt.band.crestId && dealt.band.tiles.some((t) => t.kind === 'twin')) crestBand = dealt.band
-    }
-    let state: KumikoState = {
-      ...createKumiko({ seed: 42 }),
-      bands: [crestBand!],
-      nextWorldRow: crestBand!.tall,
-      nextBandId: crestBand!.id + 1,
-    }
-    const twin = crestBand!.tiles.find((t) => t.kind === 'twin')!
-    if ((twin.turns & 1) === 0) state = tapTile(state, crestBand!.id, twin.r, twin.c)
-    for (const tile of crestBand!.tiles) {
-      if (tile.kind === 'twin') continue
-      const live = state.bands[0]!.tiles.find((t) => t.r === tile.r && t.c === tile.c)!
-      for (let k = turnsToCanonical(live); k > 0; k--) state = tapTile(state, crestBand!.id, tile.r, tile.c)
-    }
-    const { events } = takeEvents(state)
-    const closing = events.find((e) => e.type === 'knot' && e.kanji)
-    expect(closing?.kanji).toBe(crestBand!.crestKanji)
-    expect(closing?.name).toBe(crestBand!.crestName)
-    expect(state.discoveredCrests).not.toContain(crestBand!.crestId)
-  })
-
   it('keeps weaving crests, smaller ones, once the player is sleepy instead of dropping the kanji at bedtime', () => {
     const sleepy = { calm: 0.95, eveningKind: 'past' as const, tonightNow: 'sleepy' as const }
     let state = createKumiko({ seed: 7, context: sleepy })
@@ -366,9 +330,12 @@ describe('Kumiko engine', () => {
     }
     const altBand = altState.bands.find((b) => b.id === crestBand!.id)!
     const { events: altEvents } = takeEvents(altState)
+    const alternateSeal = altEvents.find((e) => e.type === 'knot' && e.kanji)
+    expect(alternateSeal?.kanji).toBe(crestBand!.crestKanji)
+    expect(alternateSeal?.name).toBe(crestBand!.crestName)
     expect(altBand.solved).toBe(true)
     expect(altBand.crestDiscovered).toBe(false)
-    expect(altEvents.some((e) => e.type === 'knot')).toBe(true)
+    expect(altState.discoveredCrests).not.toContain(crestBand!.crestId)
     expect(altEvents.some((e) => e.type === 'crest')).toBe(false)
   })
 

@@ -97,7 +97,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
     state: createWeave({ seed: Date.now() >>> 0, calm }),
     completed: 0,
   }))
-  const [save, setSave, flushSave] = useGameSave('weave', fallback, isValidSave)
+  const [save, setSave, flushSave, hadSave] = useGameSave('weave', fallback, isValidSave)
   const state = save.state
 
   const [paused, setPaused] = useState(false)
@@ -477,6 +477,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="weave"
+      hadSave={hadSave}
       score={save.completed}
       stats={[
         { label: 'Pattern', value: state.puzzleNumber },

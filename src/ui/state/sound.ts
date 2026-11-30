@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { allowedTimer, canUseSavedSound, canPlayPreset, fallbackFreePreset } from '@/core/access'
 import { computeDescent, type DescentSnapshot } from '@/core/sound/arc'
 import { minutesUntilRangeEnd, UNTIL_LIGHTS_OUT } from '@/core/night'
-import { sessionEnd } from '@/core/session'
+import { sessionEnd, sessionLevels } from '@/core/session'
 import { DEFAULT_PRESET_ID, isSilent, presetById, SILENT_MIX, type Mix, type SoundIconId } from '@/core/sound/catalog'
 import { DEFAULT_HARMONIC_KEY, type HarmonicKeyId } from '@/core/sound/harmonics'
 import { sound } from '@/platform'
@@ -43,6 +43,7 @@ interface SoundState {
   updateMix: (mix: Mix, meta?: MixMeta | null) => void
   setVolume: (volume: number) => void
   setTimer: (minutes: number) => void
+  syncSessionPlayback: (now: number) => void
   syncDescent: (now?: Date, rampSeconds?: number) => DescentSnapshot
   stop: (fadeSeconds?: number, opts?: { hideNotification?: boolean }) => void
   /** Erase all data: stop, hide Now Playing, and forget what was loaded. */
@@ -265,7 +266,6 @@ export const useSound = create<SoundState>()((set, get) => {
     playPreset: (id, timerMinutes, opts) => {
       const preset = presetById(id)
       if (!preset || !(opts?.preview || canPlayPreset(preset.id, isAppUnlocked()))) return
-      void sound.unlock()
       const choice = timerMinutes ?? useSettings.getState().sleepTimer
       const now = Date.now()
       const stopAt = deadlineFor(choice, now)
@@ -300,7 +300,6 @@ export const useSound = create<SoundState>()((set, get) => {
         set({ mix, presetId: null, mixMeta: meta })
         return
       }
-      void sound.unlock()
       const choice = timerMinutes ?? useSettings.getState().sleepTimer
       const now = Date.now()
       const stopAt = deadlineFor(choice, now)
@@ -359,6 +358,18 @@ export const useSound = create<SoundState>()((set, get) => {
       sound.setNowPlayingMeta?.(nowPlayingFor(st.presetId, st.mix, st.mixMeta, choice))
       armDeadline(stopAt, now)
       set({ stopAt, timer: choice })
+    },
+
+    syncSessionPlayback: (now) => {
+      const { playing, stopAt, stop, volume } = get()
+      if (!playing) return
+      // Fallback if the audio clock couldn't deliver its expiry event.
+      if (stopAt !== null && now >= stopAt) {
+        stop(now - stopAt > 1500 ? 0.05 : 2.5, { hideNotification: true })
+        return
+      }
+      const { session, ended } = useSession.getState()
+      if (session && !ended) sound.setMaster(volume * sessionLevels(session, now).volume, 0.8)
     },
 
     syncDescent: (now = new Date(), rampSeconds = 3.0) => {

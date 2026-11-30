@@ -50,7 +50,7 @@ export interface KumikoBoardProps {
   glideMs: number
   reduced: boolean
   enabled: boolean
-  /** True during Tonight's Cloth rest finale: camera pulls back to reveal the whole tapestry. */
+  /** True during Tonight's weave rest finale: camera pulls back to reveal the whole tapestry. */
   showingCloth: boolean
   /** A room just finished: the camera pulls back to show that room's panels (by room number). */
   reviewRoom: number | null

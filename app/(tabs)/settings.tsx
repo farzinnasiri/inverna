@@ -1,3 +1,4 @@
+import Constants from 'expo-constants'
 import { useState } from 'react'
 import { Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated'
@@ -73,7 +74,7 @@ export default function SettingsScreen() {
   }
 
   // Erase everything and start again from the first onboarding page.
-  const eraseAll = () => {
+  const eraseAll = async () => {
     feel('commit')
     // Nothing of theirs stays on the lock screen or can be resumed from it.
     useSound.getState().reset()
@@ -81,20 +82,22 @@ export default function SettingsScreen() {
     useHighScores.getState().clearAll()
     useNav.setState({ checkIn: false, mixOpen: false, paywall: null })
     // Scheduled ones and any still in Notification Centre (they can carry their name).
-    void notifications.clearReminders({ delivered: true })
     clearAll()
+    const cleanup = notifications.clearReminders({ delivered: true })
     useSettings.setState(useSettings.getInitialState())
     setConfirmWipe(false)
     setEditingBedtime(false)
+    await cleanup
     router.replace('/onboarding')
   }
 
   // Pull past the top to breathe in, hold, let go (IslandBreath).
   const pageTop = insets.top + (isCompact ? 12 : 20)
   const breath = useIslandBreath(pageTop)
+  const { scrollY } = breath
   // The status-bar scrim fades in over the first 24pt of scroll.
   const scrimStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(breath.scrollY.get(), [0, 24], [0, 1], 'clamp'),
+    opacity: interpolate(scrollY.get(), [0, 24], [0, 1], 'clamp'),
   }))
 
   return (
@@ -298,10 +301,7 @@ export default function SettingsScreen() {
 
           {confirmWipe ? (
             <View style={styles.wipeConfirm}>
-              <HoldButton
-                label={settingsCopy.eraseHold}
-                onConfirm={eraseAll}
-              />
+              <HoldButton label={settingsCopy.eraseHold} onConfirm={() => void eraseAll()} />
               <Button variant="ghost" size="sm" block onPress={() => setConfirmWipe(false)}>
                 Cancel
               </Button>
@@ -352,6 +352,9 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             style={({ pressed }) => [styles.credit, { opacity: pressed ? 0.6 : 1 }]}
           >
+            {Constants.expoConfig?.version && (
+              <Text style={[styles.creditText, { color: color.ink3 }]}>Inverna v{Constants.expoConfig.version.replace(/^(\d+\.\d+)\.0$/, '$1')}</Text>
+            )}
             <Text style={[styles.creditText, { color: color.ink3 }]}>{about.credit}</Text>
           </Pressable>
         </View>
@@ -403,6 +406,8 @@ const styles = StyleSheet.create({
     right: 0,
   },
   credit: {
+    alignItems: 'center',
+    gap: 4,
     alignSelf: 'center',
     paddingVertical: 14,
     paddingHorizontal: 20,
@@ -478,13 +483,6 @@ const styles = StyleSheet.create({
     fontWeight: '300',
     letterSpacing: -0.7,
   },
-  block: {
-    gap: 8,
-  },
-  label: {
-    fontSize: 12.5,
-    fontWeight: '500',
-  },
   card: {
     overflow: 'hidden',
   },
@@ -540,14 +538,6 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 12,
     borderTopWidth: 1,
-  },
-  utilityRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  utilText: {
-    fontSize: 14,
-    fontWeight: '500',
   },
   wipeRow: {
     flexDirection: 'row',

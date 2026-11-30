@@ -13,7 +13,7 @@ Canonical positioning, Title, Subtitle, Keywords, full Description, Screenshots,
    - **Name:** `Inverna: Sleep Games & Sounds` (29/30)
    - **Subtitle:** `Quiet Puzzles & Brown Noise` (27/30)
    - **Primary Category:** `Health & Fitness` · **Secondary:** `Games → Puzzle`
-   - **Keywords (100/100):** `bedtime,wind,down,calm,relax,cozy,night,light,dim,rain,pink,white,ambient,sudoku,2048,offline,scroll`
+   - **Keywords (100/100):** `bedtime,wind,down,calm,relax,cozy,night,light,dim,rain,pink,white,ambient,sudoku,2048,offline,unwind`
    - **Promotional Text, Description, and Review Notes:** Copy from `DISTRIBUTION.md` §4.
 4. **Attach the In-App Purchase** (`com.oooflabs.inverna.unlock`) to the 1.0 submission with a review screenshot of the unlock sheet captured from an `Inverna Beta` build.
 5. **Upload final App Store Screenshots (iPhone 6.9") & Hero Banner** per `DISTRIBUTION.md` §6. The app is iPhone only, so no iPad set.

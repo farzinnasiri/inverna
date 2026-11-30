@@ -395,7 +395,6 @@ export function MixSheet({
 
   const setColour = (keyId: HarmonicKeyId) => {
     feel('tick')
-    void sound.unlock()
     sound.setHarmonicKey?.(keyId)
     sound.cue('chime', 0.85)
     onChange({
@@ -820,10 +819,6 @@ const styles = StyleSheet.create({
   },
   titleFlex: {
     flex: 1,
-  },
-  titleCentered: {
-    flex: 1,
-    textAlign: 'center',
   },
   playBtn: {
     width: 40,

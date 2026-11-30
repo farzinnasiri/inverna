@@ -51,14 +51,14 @@ export const GAMES: readonly GameMeta[] = [
     id: 'kumiko',
     name: 'Kumiko',
     classic: 'Endless loops',
-    line: 'Turn hairline threads to close quiet loops, room by room, into tonight’s cloth.',
+    line: 'Turn the pieces to close loops and build tonight’s weave.',
     effect: 'Quiet rhythm',
     mood: 'calm',
     status: 'ready',
     difficulty: 'own',
     howTo: [
       'Tap a piece to turn it. Turn the pieces until every line meets another and nothing is left loose. A closed loop lights up: brass for a small one, vermilion for a long one, and moon blue for a thread that carries on into the next panel. When the whole panel is closed, the weave moves on.',
-      'Each room ends with a crest, a traditional Japanese pattern, and the marks at the bottom count down to it. Close the crest to stamp its seal and open the next room. After a few rooms, tonight’s cloth is finished. Nothing is timed, and the weave slows down as you get sleepy.',
+      'Each room ends with a crest, a traditional Japanese pattern, and the marks at the bottom count down to it. Close the crest to stamp its seal and open the next room. After a few rooms, you’ll finish tonight’s weave. Nothing is timed, and the weave slows down as you get sleepy.',
     ],
     walkthrough: [
       'Tap any piece to turn it a quarter turn.',
@@ -323,7 +323,7 @@ export function gameMeta(id: GameId): GameMeta {
 /** What someone wants from tonight's games. Shown as Unwind, Focus and Playful. */
 export type NightIntent = 'melt' | 'focus' | 'light'
 
-/** Play's game order for each intent, best match first. */
+/** Game of the Night candidates for each intent, best match first. */
 export const GAMES_BY_INTENT: Record<NightIntent, readonly GameId[]> = {
   melt: ['kumiko', 'pond', 'hue', 'lanterns', 'drift', 'dim', 'thread', 'weave', 'nine', 'kindle', 'cascade', 'settle', 'chime', 'rally'],
   focus: ['nine', 'kumiko', 'weave', 'thread', 'drift', 'kindle', 'dim', 'hue', 'pond', 'lanterns', 'settle', 'cascade', 'chime', 'rally'],

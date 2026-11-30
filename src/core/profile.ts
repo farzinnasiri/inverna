@@ -61,13 +61,7 @@ const HABIT_INTENT: Record<PhoneHabit, Partial<Record<NightIntent, number>>> = {
 /** Mind-holding factors: a puzzle or steady sound gives the mind one quiet thing. */
 const BUSY_FACTORS: readonly SleepFactor[] = ['mind_on', 'tired_wired', 'lose_time', 'stress']
 
-/** The three kinds of sound played on the listening page. */
-export type SoundFamily = 'steady' | 'music' | 'nature'
-export const LISTEN_SAMPLES: Record<SoundFamily, string> = {
-  steady: 'theta-rain',
-  music: 'nocturne',
-  nature: 'low-tide',
-}
+type SoundFamily = 'steady' | 'music' | 'nature'
 
 /** Which family each preset belongs to, for ordering the Sounds list. */
 const FAMILY: Record<string, SoundFamily> = {
@@ -150,9 +144,4 @@ export function soundOrder(p: SleepProfile): string[] {
       return sb - sa || a.i - b.i
     })
     .map((x) => x.id)
-}
-
-/** The sound Play's sound button starts with. */
-export function profileSound(p: SleepProfile): string {
-  return soundOrder(p)[0]!
 }

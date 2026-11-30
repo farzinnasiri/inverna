@@ -46,6 +46,8 @@ export const play = {
   /** In a game's peek: put it on Play's first page, or take it off. */
   pin: 'Pin to the first page',
   unpin: 'Unpin',
+  movePinEarlier: 'Move pin earlier',
+  movePinLater: 'Move pin later',
   pinsFull: 'First page is full',
   pinnedLabel: 'pinned',
   /** Afternoon: one idea, when bed is. */
@@ -68,9 +70,7 @@ export const play = {
   peekBest: (best: string) => `Your best ${best}`,
   peekPlays: (n: number) => (n === 1 ? 'Played once' : `Played ${n} times`),
   peekNew: 'Not played yet',
-  pickChip: 'Suggested tonight',
-  /** Read out on a tile Inverna suggests tonight. */
-  pickLabel: 'suggested for tonight',
+  gameOfTheNight: 'Game of the Night',
   restBig: (name: string) => named('Rest well', name),
   restSub: 'I’m here if you need a sound',
   morningSub: 'Hope you slept well',
@@ -617,7 +617,7 @@ export const bedtimeNudge = {
   title: (name: string) => named('It’s your bedtime', name),
   body: 'Your game is saved right where you are. Ready to get some sleep?',
   putPhoneDown: 'Put my phone down',
-  putPhoneDownNote: 'Your sleep sound keeps playing, then fades out on its own.',
+  putPhoneDownNote: 'Lock your phone when you’re ready. Your sleep sound keeps playing on its timer.',
   keepPlaying: 'Keep playing',
   stop: 'Stop for tonight',
 }
@@ -698,16 +698,16 @@ export const kumikoCopy = {
         ? 'Two curves: north to east, and south to west'
         : 'Two curves: east to south, and west to north',
   tileHint: 'Double tap to turn it a quarter turn.',
-  handoffTitle: 'Slowing down. Start a sleep timer and put your phone down?',
-  handoffWithTimer: (mins: number) => `Your sound fades out in ${mins} min. Put your phone down whenever you’re ready.`,
+  handoffTitle: 'Slowing down. Start a sleep timer?',
+  handoffWithTimer: (mins: number) => `Your sound fades out in ${mins} min. Lock your phone when you’re ready.`,
   sleepTimerPill: (mins: number) => `Sleep timer · ${mins}m`,
   shortMin: (mins: number) => `${mins}m`,
   putPhoneDown: 'Put phone down',
   slowerPace: 'Slower pace',
   keepPlaying: 'Keep playing',
   hint: 'Hint',
-  restNote: 'You can put your phone down',
-  nightDone: 'Tonight’s cloth is finished.',
+  restNote: 'Lock your phone when you’re ready',
+  nightDone: 'You’ve finished tonight’s weave.',
   keepWeaving: 'Keep weaving',
   roomMarks: (step: number, length: number) => `Panel ${step} of ${length} in this room`,
   /** Spoken by VoiceOver when a crest closes. */

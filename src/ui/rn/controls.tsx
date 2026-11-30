@@ -1,4 +1,4 @@
-import { Children, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, Children, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Animated,
   Easing,
@@ -277,8 +277,6 @@ export function PillSlider({
   const hapticsRef = useRef(hapticsOn)
   hapticsRef.current = hapticsOn
   const lastEmitMsRef = useRef(0)
-  /** When the finger last moved the slider. */
-  const lastTouchMsRef = useRef(0)
   /** The last value sent out: when it comes back as `value`, it isn't news. */
   const lastEmittedRef = useRef<number | null>(null)
   const lastHapticTickRef = useRef(Math.round(value * 10))
@@ -301,7 +299,6 @@ export function PillSlider({
 
   const emitChange = (nextB: number, force: boolean) => {
     const now = Date.now()
-    lastTouchMsRef.current = now
     const clampedB = Math.min(1, Math.max(0, nextB))
     const tick10 = Math.round(clampedB * 10)
     if (tick10 !== lastHapticTickRef.current) {
@@ -470,7 +467,6 @@ export function Slider({
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
   const lastEmitMsRef = useRef(0)
-  const lastTouchMsRef = useRef(0)
 
   const valSV = useSharedValue(Math.min(1, Math.max(0, value)))
   const widthSV = useSharedValue(240)
@@ -488,7 +484,6 @@ export function Slider({
 
   const emitVal = (next: number, force: boolean) => {
     const now = Date.now()
-    lastTouchMsRef.current = now
     if (!force && now - lastEmitMsRef.current < 60) return
     lastEmitMsRef.current = now
     const emitted = Math.round(Math.min(1, Math.max(0, next)) * 100) / 100
@@ -707,13 +702,17 @@ export const useSheetScrollLock = () => useContext(SheetScrollLock)
 export function Sheet({
   open,
   onClose,
+  onDismiss,
   children,
   label,
   footer,
   closeButton = false,
+  compact = false,
+  header,
 }: {
   open: boolean
   onClose: () => void
+  onDismiss?: () => void
   children: ReactNode
   label: string
   /** Pinned under the content (a "Got it" button): always in reach, the content scrolls behind it. */
@@ -722,6 +721,8 @@ export function Sheet({
    * A round close button at the top right, for tall sheets with no button of
    * their own to leave by (tapping outside leaves only a thin strip there).
    */
+  header?: ReactNode
+  compact?: boolean
   closeButton?: boolean
 }) {
   const insets = useDeviceInsets()
@@ -736,6 +737,13 @@ export function Sheet({
   const [mounted, setMounted] = useState(open)
   const sheetHeight = useRef(360)
 
+  const onDismissRef = useRef(onDismiss)
+  onDismissRef.current = onDismiss
+  const finishClose = useCallback(() => {
+    setMounted(false)
+    onDismissRef.current?.()
+  }, [])
+
   useEffect(() => {
     const ease = REasing.bezier(0.32, 0.72, 0, 1)
     if (!open) {
@@ -743,7 +751,7 @@ export function Sheet({
       backdropOpacity.set(withTiming(0, { duration: 200 }))
       translateY.set(
         withTiming(sheetHeight.current + 24, { duration: 220, easing: ease }, (finished) => {
-          if (finished) scheduleOnRN(setMounted, false)
+          if (finished) scheduleOnRN(finishClose)
         }),
       )
       return
@@ -755,7 +763,7 @@ export function Sheet({
     translateY.set(withTiming(0, { duration: 300, easing: ease }))
     // `mounted` is read, not watched: re-running when it turns true would restart the opening slide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, translateY, backdropOpacity])
+  }, [open, translateY, backdropOpacity, finishClose])
 
   // Dragging it down runs exactly what tapping outside runs: the latest
   // onClose, not the one from the first render.
@@ -799,7 +807,7 @@ export function Sheet({
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close sheet" />
         </Reanimated.View>
 
-        <Reanimated.View style={[styles.sheetWrap, sheetStyle]}>
+        <Reanimated.View style={[styles.sheetWrap, compact && { maxHeight: '50%' }, sheetStyle]}>
           {/* Height changes (a check-in step, a longer page) animate instead of jumping. */}
           <Reanimated.View
             layout={SHEET_RESIZE}
@@ -823,6 +831,7 @@ export function Sheet({
                 <X size={16} strokeWidth={2} color={color.ink2} />
               </Pressable>
             ) : null}
+            {header}
             {/* The home-indicator space is inside the scroll, so long sheets run to the bottom edge. */}
             {/* The bottom inset is counted once, here: "never" stops iOS adding the
                 home-indicator inset to the scroll a second time (an empty band under every sheet). */}
@@ -992,26 +1001,6 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-  },
-  menuTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 12,
-  },
-  menuList: {
-    gap: 4,
-  },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    height: 46,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-  },
-  menuLabel: {
-    fontSize: 15,
-    fontWeight: '500',
   },
   sheetRoot: {
     flex: 1,

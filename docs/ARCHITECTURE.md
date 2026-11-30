@@ -70,7 +70,7 @@ asleep on a locked phone. Textures are worked out by one background queue.
 // src/core/games/<id>/engine.ts
 export interface XState { /* plain JSON-serialisable data */ }
 export function createX(opts: { seed: number; calm: number; ... }): XState
-export function xReducer(state: XState, action: XAction): XState   // pure
+export function moveX(state: XState, move: XMove): XState       // pure transition
 export function tickX(state: XState, dtMs: number, calm: number): XState // only if real-time
 ```
 
@@ -108,19 +108,18 @@ on water, Chladni sand, ...). `AmbientBackdrop` stacks two layers:
   evening, winding, past, morning); Play's hero and its countdown follow it.
 - **Check-in** (`ui/rn/NightCheckIn.tsx`): two plain questions, only when
   asked ("Help me pick a sound" on Sounds); it never opens by itself.
-  `core/tonight.ts` turns the answers into tonight's picks and two sound
+  `core/tonight.ts` turns the answers into a game intent and two sound
   suggestions.
 - **Reminders** (`platform/notifications.ts`, `ui/rn/reminders.ts`): one
   notification a night at wind-down start, rotating messages, re-planned for
   the coming week whenever the app opens. Tapping one opens Play.
-- **Personalization** has three layers, shortest-lived wins:
+- **Personalization** uses onboarding, play counts, and the current check-in:
   onboarding sets the starting point from bedtime, how busy the mind is and
   phone habits (`core/profile.ts`: game intent, difficulty, wind-down length;
   the sound isn't asked: rain plays through onboarding and carries on); Play
-  learns favourites from what is actually played (`core/games/arrange.ts`);
-  tonight's check-in marks picks for one night only. Pins beat all of it:
-  `playOrder` puts pinned games first, and `placeGames` lays the order out on
-  pages of five, five and four (the first game on a page wide).
+  puts pins first and orders the remaining playable games by play count. Locked
+  games follow. Game of the Night uses the current check-in or onboarding
+  intent to choose one playable game and opens on tap close to bedtime.
 - **Words** live in `ui/copy.ts`. Voice rules: `design/copy/VOICE.md`.
 - **Games** open on a door (difficulty, Continue / New game) in `GameShell`.
   Shared Easy / Medium / Hard feeds `useCalm(gameId)`; Nine, Rally and Hue

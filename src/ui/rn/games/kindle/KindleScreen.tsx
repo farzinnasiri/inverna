@@ -358,7 +358,7 @@ export function KindleScreen({ onExit }: GameScreenProps) {
     bestScore: 0,
     plays: 1,
   }))
-  const [save, setSave] = useGameSave('kindle', fallback, isValidSave)
+  const [save, setSave, , hadSave] = useGameSave('kindle', fallback, isValidSave)
   // A restored board shows at rest: don't replay the last merge, spawn or
   // "make room" from the previous visit. Live states pass through untouched.
   const restoredRef = useRef(save.state)
@@ -609,6 +609,7 @@ export function KindleScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="kindle"
+      hadSave={hadSave}
       score={state.score}
       stats={[
         { label: 'Score', value: state.score.toLocaleString() },

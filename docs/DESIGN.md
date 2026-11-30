@@ -41,7 +41,9 @@ every primary screen fits in one viewport with zero scroll.
 (and some green) out of every pixel, like Night Shift. Multiply leaves black
 `#000000`, so nothing turns muddy. Dimming is a plain `#000000` layer. Both
 follow Adaptive light & colour (`adaptiveFilter` in `core/night.ts`) unless
-the person sets the sliders by hand.
+the person sets the sliders by hand. On iPhone, a higher system brightness
+eases the scheduled veil while retaining the same warmth. Unplug still applies
+its own dimming.
 
 **Dusk stones (`--p-*`):** Matte, low-chroma (`<= 0.07` OKLCH), zero blue:
 `clay #A6705B · ochre #B48F5E · straw #CBBA8F · sage #8B9372 · rosewood #9E6866 · stone #8A817A · bone #DCD2C2`.

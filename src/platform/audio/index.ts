@@ -78,6 +78,7 @@ interface AudioGraph {
 }
 
 const ALL_LAYER_IDS: readonly LayerId[] = LAYERS.map((layer) => layer.id)
+const CUE_IDLE_MS = 4000
 
 function createSoftTanhCurve(samples = 1024): Float32Array {
   const curve = new Float32Array(samples)
@@ -105,12 +106,13 @@ export function createNeuroSoundEngine({
 }: CreateNeuroSoundEngineOptions): SoundEngine {
   let graph: AudioGraph | null = null
   let running = false
-  let unlocked = false
+  let playbackGeneration = 0
   let cuesEnabled = true
   let masterVolume = 0.85
   // Ramps on these two params are tracked here: the native `param.value` does
   // not follow automation, so ramping "from param.value" would jump.
   let idleSuspendTimer: ReturnType<typeof setTimeout> | null = null
+  let suspension: Promise<unknown> | null = null
   let activeKey: HarmonicKeyId = DEFAULT_HARMONIC_KEY
   let lastMix: Mix | null = null
   /** The last mix that made sound, for remote Play after the mix was turned all the way down. */
@@ -517,8 +519,8 @@ export function createNeuroSoundEngine({
   const expire = (g: AudioGraph) => {
     stopAmbient(0, true)
     // Suspend now rather than on a timer: timers may be asleep.
-    if (g.ctx.state === 'running' && typeof g.ctx.suspend === 'function') void g.ctx.suspend().catch(() => {})
-    hooks?.onIdle?.()
+    clearIdleSuspendTimer()
+    void suspendIfIdle(g)
     for (const fn of expiredListeners) fn()
   }
 
@@ -548,8 +550,10 @@ export function createNeuroSoundEngine({
   }
 
   const stopAmbient = (fadeSeconds = 1.5, hideNotification = false) => {
+    playbackGeneration++
     running = false
     clearStopTimer()
+    clearIdleSuspendTimer()
     clearExpiry()
     hooks?.onNowPlayingUpdate?.(nowPlayingMeta, hideNotification ? 'stopped' : 'paused')
     if (!graph) return
@@ -596,20 +600,64 @@ export function createNeuroSoundEngine({
     }, Math.ceil(safeFade * 1000) + 120)
   }
 
-  /** Suspend the audio context after `delayMs` unless ambient sound starts again. */
-  const suspendWhenIdle = (g: AudioGraph, delayMs: number) => {
+  const clearIdleSuspendTimer = () => {
     if (idleSuspendTimer) clearTimeout(idleSuspendTimer)
+    idleSuspendTimer = null
+  }
+
+  const isIdle = () => !running && stopTimer === null && idleSuspendTimer === null
+
+  const suspendIfIdle = async (g: AudioGraph) => {
+    if (!isIdle() || suspension) return
+    try {
+      if (g.ctx.state === 'running' && typeof g.ctx.suspend === 'function') {
+        suspension = g.ctx.suspend()
+        await suspension
+      }
+      if (isIdle() && g.ctx.state !== 'running') hooks?.onIdle?.()
+    } catch {
+      /* The context may have been closed by the platform. */
+    } finally {
+      suspension = null
+    }
+  }
+
+  const suspendWhenIdle = (g: AudioGraph, delayMs: number) => {
+    clearIdleSuspendTimer()
     idleSuspendTimer = setTimeout(() => {
       idleSuspendTimer = null
-      if (running || g.ctx.state !== 'running' || typeof g.ctx.suspend !== 'function') return
-      void g.ctx
-        .suspend()
-        .then(() => {
-          // Something may have started while suspending: it keeps the audio.
-          if (!running && g.ctx.state !== 'running') hooks?.onIdle?.()
-        })
-        .catch(() => {})
+      void suspendIfIdle(g)
     }, delayMs)
+  }
+
+  const startAudio = async (g: AudioGraph, purpose: 'ambient' | 'cues', playCue?: () => void) => {
+    const generation = playbackGeneration
+    const stillWanted = () =>
+      generation === playbackGeneration && (running || (purpose === 'cues' && idleSuspendTimer !== null))
+
+    let prepared: Promise<void> | undefined
+    try {
+      const request = hooks?.onPrepareSession
+      if (request) prepared = Promise.resolve(request(purpose)).catch(() => {})
+    } catch {
+      /* Attempt playback even when session preparation is unavailable. */
+    }
+    // Try in the initiating gesture for Web Audio, then retry after native session activation.
+    const waitingForSuspend = suspension
+    const started = await resumeContext(g.ctx)
+    const readyImmediately = started && !waitingForSuspend && stillWanted()
+    if (readyImmediately) playCue?.()
+    else if (!stillWanted() && g.ctx.state === 'running') void suspendIfIdle(g)
+
+    await prepared
+    await waitingForSuspend?.catch(() => {})
+    if (!stillWanted()) {
+      if (prepared) await suspendIfIdle(g)
+      return
+    }
+    const resumed = await resumeContext(g.ctx)
+    if (!stillWanted()) await suspendIfIdle(g)
+    else if (resumed && !readyImmediately) playCue?.()
   }
 
   const applyMix = (mix: Mix, fadeSeconds = 1.5) => {
@@ -629,26 +677,13 @@ export function createNeuroSoundEngine({
     }
 
     ensureRemoteControls()
-    const sessionReady = Promise.resolve(hooks?.onPrepareSession?.('ambient')).catch(() => {})
-
     const g = ensureGraph()
     if (!g) return
 
     clearStopTimer()
     running = true
-    if (idleSuspendTimer) {
-      clearTimeout(idleSuspendTimer)
-      idleSuspendTimer = null
-    }
-
-    if (g.ctx.state !== 'running' && g.ctx.state !== 'closed') {
-      void resumeContext(g.ctx)
-    }
-    void sessionReady.then(() => {
-      if (running && g.ctx.state !== 'running' && g.ctx.state !== 'closed') {
-        void resumeContext(g.ctx)
-      }
-    })
+    clearIdleSuspendTimer()
+    void startAudio(g, 'ambient')
 
     rampParam(g.ambientGateGain.gain, 1, Math.min(safeFade, 0.35), g.ctx.currentTime)
     // Starting again after a sleep timer faded out: bring the gain back up.
@@ -731,19 +766,6 @@ export function createNeuroSoundEngine({
   }
 
   return {
-    async unlock() {
-      unlocked = true
-      ensureRemoteControls()
-      try {
-        await hooks?.onPrepareSession?.('ambient')
-      } catch {
-        /* ignore */
-      }
-      const g = ensureGraph()
-      if (!g) return
-      await resumeContext(g.ctx)
-    },
-
     prepare(mix: Mix) {
       // Well after launch, so the first screens stay smooth.
       warmTextures(texturesFor(mix), 2000)
@@ -820,28 +842,17 @@ export function createNeuroSoundEngine({
           // Never throw from feedback cues.
         }
         // Cues with no ambient sound wake the graph briefly, then let it sleep again.
-        if (!running) suspendWhenIdle(g, 4000)
+        if (!running) suspendWhenIdle(g, CUE_IDLE_MS)
       }
 
-      if (g.ctx.state === 'running') {
+      if (g.ctx.state === 'running' && !suspension) {
         emit()
         return
       }
 
       if (g.ctx.state !== 'closed') {
-        void Promise.resolve(hooks?.onPrepareSession?.('cues')).catch(() => {})
-        if (!unlocked) {
-          void resumeContext(g.ctx).then((ok) => {
-            if (ok) {
-              unlocked = true
-              emit()
-            }
-          })
-        } else {
-          void resumeContext(g.ctx).then((ok) => {
-            if (ok) emit()
-          })
-        }
+        if (!running) suspendWhenIdle(g, CUE_IDLE_MS)
+        void startAudio(g, running ? 'ambient' : 'cues', emit)
       }
     },
 

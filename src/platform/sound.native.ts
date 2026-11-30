@@ -186,8 +186,7 @@ export function createPlatformSoundEngine(): SoundEngine {
                 onInterruption({ phase: 'began' })
               } else if (ev.type === 'ended') {
                 // The sound store decides whether to play again (not past its deadline, not stopped meanwhile).
-                if (ev.shouldResume) void prepareSession().then(() => onInterruption({ phase: 'ended', shouldResume: true }))
-                else onInterruption({ phase: 'ended', shouldResume: false })
+                onInterruption({ phase: 'ended', shouldResume: Boolean(ev.shouldResume) })
               }
             }),
           )

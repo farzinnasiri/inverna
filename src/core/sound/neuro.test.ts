@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SCHEDULE, type Schedule } from '../night'
-import { computeDescent, sampleDescentCurve } from './arc'
+import { computeDescent } from './arc'
 import { DEFAULT_PRESET_ID, isSilent, PRESETS, presetById, SILENT_MIX } from './catalog'
 import { HARMONIC_KEYS, resolveGameNotes, type HarmonicKeyId } from './harmonics'
 
@@ -119,13 +119,4 @@ describe('60-minute Iso-descent engine', () => {
     expect(deep.amDepth).toBeGreaterThan(subtle.amDepth)
   })
 
-  it('samples a monotonically descending 60-minute curve for UI visualization', () => {
-    const pts = sampleDescentCurve(thetaPreset, 20)
-    expect(pts).toHaveLength(20)
-    expect(pts[0]!.hz).toBeCloseTo(thetaPreset.descentRange[0], 2)
-    expect(pts[pts.length - 1]!.hz).toBeCloseTo(thetaPreset.descentRange[2], 2)
-    for (let i = 1; i < pts.length; i++) {
-      expect(pts[i]!.hz).toBeLessThanOrEqual(pts[i - 1]!.hz)
-    }
-  })
 })

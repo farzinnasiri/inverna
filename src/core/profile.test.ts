@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_PROFILE, profileDifficulty, profileIntent, profileSound, soundOrder } from './profile'
+import { EMPTY_PROFILE, profileDifficulty, profileIntent, soundOrder } from './profile'
 import { PRESETS } from './sound/catalog'
 
 describe('profile defaults', () => {
@@ -28,13 +28,13 @@ describe('profile defaults', () => {
   })
 
   it('moves music up the Sounds list for people who listen in bed', () => {
-    expect(profileSound({ ...EMPTY_PROFILE, habits: ['audio'] })).toBe('nocturne')
+    expect(soundOrder({ ...EMPTY_PROFILE, habits: ['audio'] })[0]).toBe('nocturne')
   })
 
   it('puts the sounds they liked first and keeps every sound once', () => {
     const order = soundOrder({ ...EMPTY_PROFILE, liked: { music: 1, steady: -1 } })
     expect(new Set(order).size).toBe(PRESETS.length)
-    expect(profileSound({ ...EMPTY_PROFILE, liked: { music: 1, steady: -1 } })).toBe('nocturne')
-    expect(profileSound({ ...EMPTY_PROFILE, factors: ['noise'] })).toBe('theta-rain')
+    expect(soundOrder({ ...EMPTY_PROFILE, liked: { music: 1, steady: -1 } })[0]).toBe('nocturne')
+    expect(soundOrder({ ...EMPTY_PROFILE, factors: ['noise'] })[0]).toBe('theta-rain')
   })
 })

@@ -17,7 +17,6 @@ import {
   sameCell,
   sizeForCalm,
   startPath,
-  threadReducer,
   undo,
   type ThreadPuzzle,
   type ThreadState,
@@ -255,14 +254,13 @@ describe('Thread path editing state machine', () => {
     expect(s64.solved).toBe(false)
   })
 
-  it('supports undo, cancelActivePath, clearBoard, and threadReducer', () => {
+  it('supports undo, cancelActivePath, and clearBoard', () => {
     const puzzle = PUZZLES.find((p) => p.id === '5x5-1')!
     let s = createThread({ seed: 11, puzzleId: puzzle.id })
 
-    // Draw stroke 1 via reducer
-    s = threadReducer(s, { type: 'start', cell: { row: 0, col: 0 } })
-    s = threadReducer(s, { type: 'extend', cell: { row: 0, col: 3 } })
-    s = threadReducer(s, { type: 'end' })
+    s = startPath(s, { row: 0, col: 0 })
+    s = extendPath(s, { row: 0, col: 3 })
+    s = endPath(s)
     expect(s.history.length).toBe(1)
     expect(s.paths.ember?.length).toBe(4)
 

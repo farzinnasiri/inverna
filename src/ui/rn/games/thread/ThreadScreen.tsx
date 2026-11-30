@@ -270,7 +270,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
     state: createThread({ seed: Date.now() >>> 0, calm }),
     completed: 0,
   }))
-  const [initialSave, setSave] = useGameSave('thread', fallback, isValidSave)
+  const [initialSave, setSave, , hadSave] = useGameSave('thread', fallback, isValidSave)
 
   const [state, setState] = useState<ThreadState>(() => sanitizeLoadedState(initialSave.state))
   const [paused, setPaused] = useState(false)
@@ -560,6 +560,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="thread"
+      hadSave={hadSave}
       score={initialSave.completed}
       stats={[
         { label: 'Pairs', value: `${connectedCount}/${state.pairs.length}` },

@@ -168,7 +168,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
     completed: 0,
     undoStack: [],
   }))
-  const [save, setSave] = useGameSave('dim', fallback, isValidSave)
+  const [save, setSave, , hadSave] = useGameSave('dim', fallback, isValidSave)
   const state = save.state
   const undoStack = useMemo(() => save.undoStack, [save.undoStack])
 
@@ -290,6 +290,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="dim"
+      hadSave={hadSave}
       score={save.completed}
       commitScore={state.solved}
       stats={[

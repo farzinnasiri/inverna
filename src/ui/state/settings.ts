@@ -23,18 +23,6 @@ export type { NightIntent }
 
 export type { Difficulty }
 
-export interface PlayLayout {
-  /** nightKey() it was set for. */
-  night: string
-  /** The usual intent it was made for; a new one (onboarding again) remakes it. */
-  usual: NightIntent | null
-  /** Whether Full Unlock was active when this layout was built (free tier keeps free games on top). */
-  unlocked?: boolean
-  order: GameId[]
-  /** Games marked for tonight before any check-in (a check-in tonight replaces them). */
-  picks: GameId[]
-}
-
 export interface SettingsState {
   /** Screen warmth from the Warmth slider, 0 = the app's own colours, 1 = warmest. */
   warmth: number
@@ -98,8 +86,6 @@ export interface SettingsState {
   plays: Partial<Record<GameId, number>>
   /** Games whose first-time walkthrough has been offered (taken or not), so it's asked once. */
   walkthroughsOffered: GameId[]
-  /** Play's tile layout, set once a night so tiles never move while in use. */
-  playLayout: PlayLayout | null
   /** Games pinned to Play's first page, in their order there (press and hold a game, Pin). */
   pinnedGames: GameId[]
   /** Play has shown, once, that the games page sideways (a small nudge after onboarding). */
@@ -147,14 +133,6 @@ const isProfile = (v: unknown): v is SleepProfile =>
   isRecordOf(isOneOf([1, -1] as const))(v.liked) &&
   isUnit(v.volume)
 
-const isPlayLayout = (v: unknown): v is PlayLayout =>
-  isRecord(v) &&
-  isString(v.night) &&
-  (v.usual === null || isIntent(v.usual)) &&
-  (v.unlocked === undefined || isBoolean(v.unlocked)) &&
-  isArrayOf(isGameId)(v.order) &&
-  isArrayOf(isGameId)(v.picks)
-
 const isSleepSignal = (v: unknown): v is SleepSignal =>
   isRecord(v) && isString(v.night) && isNumber(v.minute) && isOneOf(['lightsOut', 'leftApp'] as const)(v.kind)
 
@@ -199,7 +177,6 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   profile: isNullable(isProfile),
   plays: (v) => isRecord(v) && Object.entries(v).every(([k, n]) => isGameId(k) && isNumber(n)),
   walkthroughsOffered: isArrayOf(isGameId),
-  playLayout: isNullable(isPlayLayout),
   pinnedGames: isArrayOf(isGameId),
   playNudged: isBoolean,
   volume: isUnit,
@@ -251,7 +228,6 @@ export const useSettings = create<SettingsState>()(
       profile: null,
       plays: {},
       walkthroughsOffered: [],
-      playLayout: null,
       pinnedGames: [],
       playNudged: false,
       volume: 0.85,
@@ -288,6 +264,11 @@ export const useSettings = create<SettingsState>()(
       name: 'settings',
       storage: kvStorage,
       version: 10,
+      migrate: (saved, version) => {
+        if (!isRecord(saved) || version >= 10) return undefined
+        if (version < 4) return { ...saved, tonightIntent: null, tonightDay: null, tonightNow: null, checkInAnsweredNight: null }
+        return saved
+      },
       merge: (saved, current) => {
         const next = pickValid(saved, current, SAVED)
         // Their own sounds are kept one by one: a damaged one never costs the rest.

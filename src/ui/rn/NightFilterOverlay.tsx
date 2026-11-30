@@ -1,19 +1,22 @@
-import { useEffect, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { Platform, StyleSheet, View } from 'react-native'
 import { canUseManualLight } from '@/core/access'
-import { adaptiveFilter, combineFilters, manualFilter, type NightFilter } from '@/core/night'
+import { adaptiveFilter, combineFilters, easeAdaptiveDimming, manualFilter, type NightFilter } from '@/core/night'
 import { sessionLevels } from '@/core/session'
 import { applyTokens } from '@/design/tokens'
 import { useSession } from '@/ui/state/session'
 import { useCurrentSchedule, useSettings } from '@/ui/state/settings'
 import { useIsUnlocked } from '@/ui/state/unlock'
+import { useAppActive } from './hooks'
 
-/**
- * The screen's warmth and dimming now: the sliders, or Adaptive light &
- * colour when it's on, deepened further during a wind down. Also keeps the
- * colour tokens in step. `base` is the part the Settings sliders show.
- */
-export function useNightFilterMetrics({ owner = true }: { owner?: boolean } = {}): { warmth: number; dimOpacity: number; base: NightFilter } {
+type NightFilterMetrics = { warmth: number; dimOpacity: number; base: NightFilter }
+const NightFilterContext = createContext<NightFilterMetrics>({ warmth: 0, dimOpacity: 0, base: { warmth: 0, dim: 0 } })
+
+export function useNightFilterMetrics() {
+  return useContext(NightFilterContext)
+}
+
+export function NightFilterProvider({ children }: { children: ReactNode }) {
   const unlocked = useIsUnlocked()
   const warmth = useSettings((s) => s.warmth)
   const brightness = useSettings((s) => s.brightness)
@@ -24,16 +27,42 @@ export function useNightFilterMetrics({ owner = true }: { owner?: boolean } = {}
   const [now, setNow] = useState(() => Date.now())
   const schedule = useCurrentSchedule(new Date(now))
 
-  // Only what changes with time needs a clock: Adaptive light, or a wind-down.
-  // The manual sliders don't (every sheet ran its own 30 s timer).
+  const appActive = useAppActive()
+  const [displayBrightness, setDisplayBrightness] = useState<number | null>(null)
+
   useEffect(() => {
-    if (!effectiveAdaptive && !session) return
+    if (!appActive || (!effectiveAdaptive && !session)) return
     setNow(Date.now())
     const id = setInterval(() => setNow(Date.now()), session ? 2000 : 30_000)
     return () => clearInterval(id)
-  }, [session, effectiveAdaptive])
+  }, [session, effectiveAdaptive, appActive])
 
-  const baseFilter = effectiveAdaptive ? adaptiveFilter(schedule, new Date(now)) : manualFilter(warmth, brightness)
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !appActive || !effectiveAdaptive) return
+    let disposed = false
+    let unsubscribe: (() => void) | undefined
+    void import('expo-brightness').then(async ({ addBrightnessListener, getBrightnessAsync }) => {
+      if (disposed) return
+      let receivedEvent = false
+      const subscription = addBrightnessListener(({ brightness }) => {
+        receivedEvent = true
+        if (!disposed) setDisplayBrightness(brightness)
+      })
+      unsubscribe = () => subscription.remove()
+      const current = await getBrightnessAsync()
+      if (!disposed && !receivedEvent) setDisplayBrightness(current)
+    }).catch(() => {
+      // Older dev clients may have been built before Expo Brightness was added.
+    })
+    return () => {
+      disposed = true
+      unsubscribe?.()
+    }
+  }, [appActive, effectiveAdaptive])
+
+  const baseFilter = effectiveAdaptive
+    ? easeAdaptiveDimming(adaptiveFilter(schedule, new Date(now)), displayBrightness)
+    : manualFilter(warmth, brightness)
   const sessLevels = session ? sessionLevels(session, now) : null
   const sessFilter = sessLevels ? { warmth: sessLevels.warmth, dim: sessLevels.dim } : { warmth: 0, dim: 0 }
   const combined = combineFilters(baseFilter, sessFilter)
@@ -42,14 +71,17 @@ export function useNightFilterMetrics({ owner = true }: { owner?: boolean } = {}
   // the warmth to settle (a slider being dragged); the warm layer below
   // follows the finger live, so the screen still warms as you drag.
   useEffect(() => {
-    if (!owner) return
     const id = setTimeout(() => applyTokens({ warmth: combined.warmth }), 240)
     return () => clearTimeout(id)
-  }, [combined.warmth, owner])
+  }, [combined.warmth])
 
   // Pure black dim veil (0..58%): darkens cleanly without muddy yellow/brown tint.
   const dimOpacity = Math.min(0.60, Math.max(0, combined.dim * 0.85))
-  return { warmth: combined.warmth, dimOpacity, base: baseFilter }
+  return (
+    <NightFilterContext.Provider value={{ warmth: combined.warmth, dimOpacity, base: baseFilter }}>
+      {children}
+    </NightFilterContext.Provider>
+  )
 }
 
 /** Multiply colour at full warmth: blue down to 55%, green to 77%, red untouched. */
@@ -74,8 +106,7 @@ export function warmVeilColor(warmth: number): string {
  * Their text still warms through the colour tokens.
  */
 export function NightFilterOverlay({ dimOnly = false }: { dimOnly?: boolean }) {
-  // Sheets' copies only dim; the main window's copy keeps the colour tokens in step.
-  const { warmth, dimOpacity } = useNightFilterMetrics({ owner: !dimOnly })
+  const { warmth, dimOpacity } = useNightFilterMetrics()
   return (
     <>
       {!dimOnly && warmth > 0.02 ? (

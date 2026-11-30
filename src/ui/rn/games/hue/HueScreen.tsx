@@ -117,7 +117,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
     state: createHue({ seed: Date.now() >>> 0, calm: DIFFICULTY_CALM.cozy }),
     completed: 0,
   }))
-  const [save, setSave] = useGameSave('hue', fallback, isValidSave)
+  const [save, setSave, , hadSave] = useGameSave('hue', fallback, isValidSave)
   const state = save.state
   const difficulty = save.difficulty
 
@@ -574,6 +574,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="hue"
+      hadSave={hadSave}
       score={state.moves}
       commitScore={state.solved}
       stats={[

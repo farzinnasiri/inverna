@@ -28,10 +28,6 @@ export const FREE_CUSTOM_SOUND_LIMIT = 1
 const FREE_GAME_SET = new Set<GameId>(FREE_GAMES)
 const FREE_PRESET_SET = new Set<string>(FREE_PRESETS)
 
-export function isGameFree(id: GameId): boolean {
-  return FREE_GAME_SET.has(id)
-}
-
 export function canPlayGame(id: GameId, unlocked: boolean): boolean {
   return unlocked || FREE_GAME_SET.has(id)
 }

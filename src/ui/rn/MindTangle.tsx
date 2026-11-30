@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import Svg, { Path } from 'react-native-svg'
 import { useAmbientTime, useCovered } from './ambientClock'
+import { useAppActive } from './hooks'
 
 const AnimatedPath = Animated.createAnimatedComponent(Path)
 
@@ -90,7 +91,8 @@ export function MindTangle({ busy, height = 150, reduced }: { busy: number; heig
   const [w, setW] = useState(0)
   const busySV = useSharedValue(busy)
   const covered = useCovered()
-  const time = useAmbientTime(!reduced && !covered)
+  const appActive = useAppActive()
+  const time = useAmbientTime(!reduced && !covered && appActive)
   // 0..1 every 14 seconds, on the shared clock.
   const clock = useDerivedValue(() => (time.get() / 14) % 1)
 

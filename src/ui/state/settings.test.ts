@@ -31,11 +31,17 @@ describe('settings: loading what was saved', () => {
     expect(st.checkInAnsweredNight).toBeNull()
   })
 
+  it('keeps compatible settings and saved sounds from the previous version', async () => {
+    const sound = { id: 'mine-1', name: 'Rain', hint: '', icon: 'rain', createdAt: 1, mix: { layers: { rain: 0.5 }, band: null, bandGain: 0.3, carrier: 140 } }
+    const schedule = { enabled: true, bedtime: '22:45', rangeMinutes: 60, leadMinutes: 60, days: [1, 2] }
+    const legacy = { onboarded: true, userName: 'Sam', volume: 0.4, customSounds: [sound], schedule }
+    expect(await hydrate(legacy, 9)).toMatchObject(legacy)
+  })
+
   it('a damaged field falls back to its default', async () => {
-    const st = await hydrate({ onboarded: true, volume: 'loud', playLayout: { night: 'x', order: 7 } }, 10)
+    const st = await hydrate({ onboarded: true, volume: 'loud' }, 10)
     expect(st.onboarded).toBe(true)
     expect(st.volume).toBe(0.85)
-    expect(st.playLayout).toBeNull()
   })
 
   it('drops a saved sound that is damaged but keeps the others', async () => {

@@ -67,7 +67,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
   const { cue, haptic } = useFeedback()
   const tokens = useTokenColors()
   const { color, pieces } = tokens
-  const [saved, setSaved] = useGameSave('rally', DEFAULT_SAVE, isValidSave)
+  const [saved, setSaved, , hadSave] = useGameSave('rally', DEFAULT_SAVE, isValidSave)
 
   const initialStateRef = useRef<RallyState | null>(null)
   if (initialStateRef.current === null) {
@@ -391,6 +391,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="rally"
+      hadSave={hadSave}
       score={stats.rally}
       stats={[
         { label: 'Rally', value: stats.rally },

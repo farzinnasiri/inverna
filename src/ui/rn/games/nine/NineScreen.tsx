@@ -115,7 +115,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
   const { cue, haptic } = useFeedback()
 
   // A fresh puzzle is only generated when there's no save to continue.
-  const [save, setSave] = useGameSave(
+  const [save, setSave, , hadSave] = useGameSave(
     'nine',
     (): NineSave => ({ version: 1, state: createNine({ seed: Date.now() >>> 0, calm, difficulty: 'medium' }), completed: 0 }),
     isValidSave,
@@ -367,6 +367,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="nine"
+      hadSave={hadSave}
       score={save.completed}
       stats={[
         { label: 'Puzzle', value: state.puzzleNumber },

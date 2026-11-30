@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
-import { Platform, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import Animated, {
   Easing,
   ReduceMotion,
@@ -11,19 +11,19 @@ import Animated, {
 } from 'react-native-reanimated'
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler'
 import { useIsFocused, useRouter } from 'expo-router'
+import { ChevronRight, Moon } from 'lucide-react-native'
 import { canPlayGame } from '@/core/access'
-import { PIN_LIMIT, type PageSlot } from '@/core/games/arrange'
+import { PAGE_COLUMNS, PIN_LIMIT, type PageSlot } from '@/core/games/arrange'
 import { gameMeta, type GameId } from '@/core/games/catalog'
-import { latestBest, formatBestCompact } from '@/core/highscores'
 import { eveningState } from '@/core/evening'
 import { nightKey, overrideActive } from '@/core/night'
 import { sessionEnd, sessionProgress } from '@/core/session'
 import { feel } from '@/ui/feel'
 import { play as copy } from '@/ui/copy'
-import { FRAME_MAX_WIDTH, Sheet } from '@/ui/rn/controls'
+import { Button, FRAME_MAX_WIDTH, Sheet } from '@/ui/rn/controls'
 import { IslandBreath, useBreathInvite, useIslandBreath, WaveLift } from '@/ui/rn/IslandBreath'
 import { tabBarClearance, useReducedMotion, useResponsiveLayout } from '@/ui/rn/hooks'
-import { EASE_OUT, Rise } from '@/ui/rn/motion'
+import { Rise } from '@/ui/rn/motion'
 import { GamePeek } from '@/ui/rn/play/GamePeek'
 import { GameTile, TileFace, type Rect } from '@/ui/rn/play/GameTile'
 import { clock12, heroFor } from '@/ui/rn/play/hero'
@@ -31,10 +31,12 @@ import { DOTS_H, PageDots } from '@/ui/rn/play/PageDots'
 import { HERO_MIN, PlayHero, SOUND_ROW_H } from '@/ui/rn/play/PlayHero'
 import { useGameOrder } from '@/ui/rn/play/useGameOrder'
 import { usePlayOffers } from '@/ui/rn/play/usePlayOffers'
+import { holdPrompts } from '@/ui/rn/promptGate'
 import { WIND_H, WindDownBar } from '@/ui/rn/play/WindDownBar'
 import { TimerSheet } from '@/ui/rn/TimerSheet'
 import { TonightSheet } from '@/ui/rn/TonightSheet'
-import { useHighScores } from '@/ui/state/highscores'
+import { GameGlyph } from '@/ui/rn/GameGlyph'
+import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav } from '@/ui/state/nav'
 import { useSession } from '@/ui/state/session'
 import { useCurrentSchedule, useSettings } from '@/ui/state/settings'
@@ -65,7 +67,7 @@ export default function HomeScreen() {
   const setSettings = useSettings((s) => s.set)
 
   const session = useSession((s) => s.session)
-  const highScores = useHighScores((s) => s.table)
+  const { color } = useTokenColors()
 
   const [now, setNow] = useState(() => new Date())
   const [gridW, setGridW] = useState(0)
@@ -73,12 +75,12 @@ export default function HomeScreen() {
   const [gridY, setGridY] = useState(0)
   const [viewportH, setViewportH] = useState(0)
   const [tonightOpen, setTonightOpen] = useState(false)
-  /** The game being peeked at (press and hold a tile). */
-  const [peek, setPeek] = useState<GameId | null>(null)
-  const peekMeta = peek ? gameMeta(peek) : null
-  /** A pinned game being moved on the first page: the pages hold still meanwhile. */
-  const [dragging, setDragging] = useState<GameId | null>(null)
+  const [gameSheet, setGameSheet] = useState<{ id: GameId; tonight?: boolean } | null>(null)
+  const [gameSheetClosing, setGameSheetClosing] = useState(false)
+  const pendingPin = useRef<{ id: GameId; direction?: -1 | 1 } | null>(null)
+  const gameSheetMeta = gameSheet ? gameMeta(gameSheet.id) : null
   const [pageIdx, setPageIdx] = useState(0)
+  const pagerOffset = useRef(0)
   const schedule = useCurrentSchedule(now)
   const ambient = useAmbientToggle()
   const unlocked = useIsUnlocked()
@@ -120,9 +122,23 @@ export default function HomeScreen() {
 
   // The sound timer, opened from the button beside the sound.
   const [timerOpen, setTimerOpen] = useState(false)
-  usePlayOffers(now, timerOpen)
+  usePlayOffers(now, timerOpen || tonightOpen || gameSheet !== null)
 
-  const { placed, pageCount, picks, livePins } = useGameOrder(now, unlocked)
+  const { placed, pageCount, livePins, recommendation } = useGameOrder(now, unlocked)
+  const [pinReturn, setPinReturn] = useState<{ tiles: typeof placed; pins: typeof livePins } | null>(null)
+  const visibleTiles = pinReturn?.tiles ?? placed
+  const visiblePins = pinReturn?.pins ?? livePins
+  const sheetPinIndex = gameSheet ? livePins.indexOf(gameSheet.id) : -1
+  const showRecommendation = onboarded && !sleptTonight && recommendation !== undefined && (
+    Boolean(session) || lateNight || (evening.minutesToBedtime !== null && evening.minutesToBedtime <= 60)
+  )
+  const pagerFooterH = showRecommendation ? 40 : DOTS_H
+  const openGameSheet = (id: GameId, tonight = false) => {
+    if (gameSheet !== null || pinReturn) return
+    holdPrompts(1000)
+    setGameSheet({ id, tonight })
+  }
+  const closeGameSheet = () => setGameSheetClosing(true)
 
   const launchGame = (id: GameId) => {
     if (!canPlayGame(id, unlocked)) {
@@ -138,30 +154,30 @@ export default function HomeScreen() {
     router.push(`/game/${id}`)
   }
 
-  // Pinning: the game flies to the first page (its tile springs there, past
-  // the edge if you're on another page) and the first dot swells as it lands.
-  const dotPulse = useSharedValue(0)
-  const pin = (id: GameId) => {
-    if (livePins.includes(id) || livePins.length >= PIN_LIMIT) return
-    setSettings({ pinnedGames: [...livePins, id] })
-    setTimeout(
-      () => {
-        feel('settle')
-        if (!reduced)
-          dotPulse.set(withSequence(withTiming(1, { duration: 160, easing: EASE_OUT }), withTiming(0, { duration: 420, easing: EASE_OUT })))
-      },
-      reduced ? 0 : 260,
-    )
+  const togglePin = (id: GameId) => {
+    if (!canPlayGame(id, unlocked)) return
+    if (livePins.includes(id)) {
+      setSettings({ pinnedGames: useSettings.getState().pinnedGames.filter((pin) => pin !== id) })
+    } else if (livePins.length < PIN_LIMIT) {
+      if (Math.abs(pagerOffset.current) > 1 || placed.some((tile) => tile.id === id && tile.page !== 0)) {
+        // Persist now, but keep the old layout visible until the pager lands.
+        setPinReturn({ tiles: placed, pins: livePins })
+      }
+      setSettings({ pinnedGames: [...livePins, id] })
+    } else {
+      return
+    }
+    feel('settle')
   }
-  const unpin = (id: GameId) => setSettings({ pinnedGames: livePins.filter((p) => p !== id) })
-  /** While dragging: the held pin takes slot `to` among the pins. */
-  const movePin = (id: GameId, to: number) => {
+  const movePin = (id: GameId, direction: -1 | 1) => {
     const from = livePins.indexOf(id)
-    if (from < 0 || from === to) return
-    const next = livePins.filter((p) => p !== id)
-    next.splice(clamp(to, 0, next.length), 0, id)
-    feel('tick')
+    const to = from + direction
+    if (from < 0 || to < 0 || to >= livePins.length) return
+    const next = [...livePins]
+    next.splice(from, 1)
+    next.splice(to, 0, id)
     setSettings({ pinnedGames: next })
+    feel('settle')
   }
 
   const stopAt = useSound((s) => s.stopAt)
@@ -179,11 +195,11 @@ export default function HomeScreen() {
   // From the scroll view's real height once it's measured (see Sounds).
   const frameAvail = (viewportH > 0 ? viewportH : height) - insets.top - bottomReserve
   const fitRow = Math.floor(
-    (frameAvail - HERO_MIN - SOUND_ROW_H - 14 - DOTS_H - WIND_H - sectionGap * 3 - tileGap * (PAGE_ROWS - 1)) / PAGE_ROWS,
+    (frameAvail - HERO_MIN - SOUND_ROW_H - 14 - pagerFooterH - WIND_H - sectionGap * 3 - tileGap * (PAGE_ROWS - 1)) / PAGE_ROWS,
   )
   const rowH = clamp(fitRow, 68, preferredRow)
   const gridH = rowH * PAGE_ROWS + tileGap * (PAGE_ROWS - 1)
-  const colW = gridW > 0 ? Math.floor((gridW - tileGap) / 2) : 160
+  const colW = gridW > 0 ? (gridW - (PAGE_COLUMNS - 1) * tileGap) / PAGE_COLUMNS : 0
   // Pages bleed to the screen's edges, like Sounds, so a page slides in from the edge.
   const pagerBleed = gridW > 0 ? Math.max(0, (width - gridW) / 2) : sideMargin
   const pageStride = gridW + pagerBleed * 2
@@ -194,10 +210,6 @@ export default function HomeScreen() {
     w: s.wide ? gridW : colW,
     h: rowH,
   })
-  const pinCenters = livePins.map((id) => {
-    const r = rectOf(placed.find((p) => p.id === id)!)
-    return { x: r.x + r.w / 2, y: r.y + r.h / 2 }
-  })
 
   // Pull past the top to breathe in, hold, let go (IslandBreath).
   const breath = useIslandBreath(insets.top)
@@ -205,15 +217,46 @@ export default function HomeScreen() {
 
   // The pages scroll like Sounds: a page at a time, with dots under them.
   const pagerRef = useRef<ComponentRef<typeof GestureScrollView>>(null)
+  const onPagerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const x = e.nativeEvent.contentOffset.x
+    pagerOffset.current = x
+    if (pinReturn && Math.abs(x) <= 1) {
+      setPageIdx(0)
+      setPinReturn(null)
+    }
+  }
   const onPagerScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    onPagerScroll(e)
     if (pageStride <= 0) return
-    const idx = clamp(Math.round(e.nativeEvent.contentOffset.x / pageStride), 0, pageCount - 1)
-    if (idx !== pageIdx) setPageIdx(idx)
+    setPageIdx(clamp(Math.round(e.nativeEvent.contentOffset.x / pageStride), 0, pageCount - 1))
   }
   const goToPage = (idx: number) => {
+    setPinReturn(null)
     setPageIdx(idx)
-    if (pageStride > 0) pagerRef.current?.scrollTo({ x: idx * pageStride, animated: true })
+    if (pageStride > 0) pagerRef.current?.scrollTo({ x: idx * pageStride, animated: !reduced })
   }
+
+  useEffect(() => {
+    if (!pinReturn) return
+    // Wait for the sheet to unmount before moving the pager.
+    const frame = requestAnimationFrame(() => {
+      pagerRef.current?.scrollTo({ x: 0, animated: !reduced })
+      if (reduced) {
+        setPageIdx(0)
+        setPinReturn(null)
+      }
+    })
+    // Some scroll views omit the final event on interruption or when already at zero.
+    const fallback = setTimeout(() => {
+      pagerRef.current?.scrollTo({ x: 0, animated: false })
+      setPageIdx(0)
+      setPinReturn(null)
+    }, 750)
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(fallback)
+    }
+  }, [pinReturn, reduced])
 
   // The first time Play appears, the pages lean a little to show there's more
   // to the side, and settle back. Never felt, never said.
@@ -254,7 +297,6 @@ export default function HomeScreen() {
         onScroll={breath.onScroll}
         scrollEventThrottle={16}
         style={styles.scroll}
-        scrollEnabled={dragging === null}
         onLayout={(e: LayoutChangeEvent) => {
           const h = Math.round(e.nativeEvent.layout.height)
           if (h > 0 && Math.abs(h - viewportH) > 1) setViewportH(h)
@@ -297,14 +339,15 @@ export default function HomeScreen() {
               const y = Math.round(e.nativeEvent.layout.y)
               if (y !== gridY) setGridY(y)
             }}
-            style={{ height: gridH + DOTS_H }}
+            style={{ height: gridH + pagerFooterH }}
           >
             <GestureScrollView
               ref={pagerRef}
               horizontal
               pagingEnabled
-              scrollEnabled={dragging === null}
               showsHorizontalScrollIndicator={false}
+              onScroll={onPagerScroll}
+              onScrollBeginDrag={() => setPinReturn(null)}
               onMomentumScrollEnd={onPagerScrollEnd}
               scrollEventThrottle={32}
               style={{
@@ -331,15 +374,11 @@ export default function HomeScreen() {
                 ]}
               >
                 {gridW > 0
-                  ? placed.map((p) => {
+                  ? visibleTiles.map((p) => {
                       const game = gameMeta(p.id)
                       const rect = rectOf(p)
                       const locked = !canPlayGame(p.id, unlocked)
-                      const pinIndex = livePins.indexOf(p.id)
-                      const draggable = pinIndex >= 0 && livePins.length > 1
-                      const best =
-                        !locked && p.id !== 'pond' && p.id !== 'kumiko' ? formatBestCompact(p.id, latestBest(highScores, p.id)) : null
-                      const isPick = picks.has(p.id)
+                      const pinned = visiblePins.includes(p.id)
                       return (
                         <GameTile
                           key={p.id}
@@ -347,35 +386,21 @@ export default function HomeScreen() {
                           page={p.page}
                           screenX={gridX + (p.wide ? 0 : p.col * (colW + tileGap))}
                           screenY={insets.top + gridY + rect.y}
-                          draggable={draggable}
-                          pinCenters={pinCenters}
-                          pinIndex={pinIndex}
                           reduced={reduced}
                           arriveDelay={85 + p.row * 46 + p.col * 18}
                           onPress={() => launchGame(p.id)}
                           onPeek={() => {
                             feel('settle')
-                            setPeek(p.id)
+                            openGameSheet(p.id)
                           }}
-                          onLift={() => {
-                            feel('settle')
-                            setDragging(p.id)
-                          }}
-                          onMoveTo={(to) => movePin(p.id, to)}
-                          onDrop={(still) => {
-                            setDragging(null)
-                            if (still) setPeek(p.id)
-                            else feel('settle')
-                          }}
-                          accessibilityLabel={`${game.name}${locked ? ', locked' : ''}${best ? `, best ${best}` : ''}${isPick ? `, ${copy.pickLabel}` : ''}${pinIndex >= 0 ? `, ${copy.pinnedLabel}` : ''}`}
+                          accessibilityLabel={`${game.name}${locked ? ', locked' : ''}${pinned ? `, ${copy.pinnedLabel}` : ''}`}
                         >
                           <TileFace
                             id={p.id}
                             wide={p.wide}
                             rowH={rowH}
                             locked={locked}
-                            pick={isPick}
-                            best={best}
+                            pinned={pinned}
                             lead={p.page === 0 && p.row === 0}
                             lastPlayed={!locked && lastGame === p.id}
                           />
@@ -385,7 +410,20 @@ export default function HomeScreen() {
                   : null}
               </Animated.View>
             </GestureScrollView>
-            <PageDots count={pageCount} active={pageIdx} pulse={dotPulse} onPick={goToPage} />
+            <View style={[styles.pagerFooter, showRecommendation && styles.withRecommendation, { height: pagerFooterH }]}>
+              <PageDots count={pageCount} active={pageIdx} onPick={goToPage} />
+              {showRecommendation && (
+                <Pressable
+                  onPress={() => openGameSheet(recommendation, true)}
+                  accessibilityRole="button"
+                  style={styles.nightGameButton}
+                >
+                  <Moon size={13} color={color.ink2} />
+                  <Text style={{ color: color.ink2, fontSize: 13 }}>{copy.gameOfTheNight}</Text>
+                  <ChevronRight size={13} color={color.ink2} />
+                </Pressable>
+              )}
+            </View>
           </View>
 
           {/* Wind down, in thumb reach: one tap starts it at the length shown. */}
@@ -419,34 +457,65 @@ export default function HomeScreen() {
         }}
       />
 
-      {/* Press and hold a tile: what the game is, how you've done, a way in, and pinning. */}
-      <Sheet open={peek !== null} onClose={() => setPeek(null)} label={peekMeta?.name ?? ''}>
-        {peekMeta ? (
+      <Sheet
+        open={gameSheet !== null && !gameSheetClosing}
+        onClose={closeGameSheet}
+        onDismiss={() => {
+          const pin = pendingPin.current
+          pendingPin.current = null
+          setGameSheet(null)
+          setGameSheetClosing(false)
+          if (pin?.direction) movePin(pin.id, pin.direction)
+          else if (pin) togglePin(pin.id)
+        }}
+        label={gameSheet?.tonight ? copy.gameOfTheNight : gameSheetMeta?.name ?? ''}
+        compact={gameSheet?.tonight}
+      >
+        {gameSheet && gameSheetMeta && (gameSheet.tonight ? (
+          <View style={styles.nightGameSheet}>
+            <Text accessibilityRole="header" style={{ color: color.ink2 }}>{copy.gameOfTheNight}</Text>
+            <GameGlyph id={gameSheet.id} size={52} />
+            <Text style={[styles.nightGameTitle, { color: color.ink }]}>{gameSheetMeta.name}</Text>
+            <Text style={{ color: color.ink2 }}>{gameSheetMeta.effect}</Text>
+            <Button variant="primary" block onPress={() => {
+              closeGameSheet()
+              launchGame(gameSheet.id)
+            }}>{copy.peekPlay}</Button>
+          </View>
+        ) : (
           <GamePeek
-            id={peekMeta.id}
-            pick={picks.has(peekMeta.id)}
-            locked={!canPlayGame(peekMeta.id, unlocked)}
-            pinned={livePins.includes(peekMeta.id)}
+            id={gameSheet.id}
+            locked={!canPlayGame(gameSheet.id, unlocked)}
+            pinned={sheetPinIndex >= 0}
+            canMoveEarlier={sheetPinIndex > 0}
+            canMoveLater={sheetPinIndex >= 0 && sheetPinIndex < livePins.length - 1}
+            onMovePin={(direction) => {
+              pendingPin.current = { id: gameSheet.id, direction }
+              closeGameSheet()
+            }}
             pinsFull={livePins.length >= PIN_LIMIT}
             onPlay={() => {
-              const id = peekMeta.id
-              setPeek(null)
-              launchGame(id)
+              closeGameSheet()
+              launchGame(gameSheet.id)
             }}
             onPin={() => {
-              const id = peekMeta.id
-              setPeek(null)
-              if (livePins.includes(id)) unpin(id)
-              else pin(id)
+              pendingPin.current = { id: gameSheet.id }
+              closeGameSheet()
             }}
           />
-        ) : null}
+        ))}
       </Sheet>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  pagerFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  withRecommendation: { justifyContent: 'space-between', paddingLeft: 8 },
+  nightGameButton: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  nightGameSheet: { alignItems: 'center', gap: 9, paddingBottom: 8 },
+  nightGameTitle: { fontSize: 26, fontWeight: '600' },
+
   root: {
     flex: 1,
     // The backdrop is drawn once behind all tabs (app/(tabs)/_layout.tsx).
@@ -463,9 +532,6 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     maxWidth: FRAME_MAX_WIDTH,
-  },
-  fill: {
-    flex: 1,
   },
   layer: {
     position: 'absolute',

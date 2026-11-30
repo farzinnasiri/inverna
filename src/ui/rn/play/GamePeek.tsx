@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native'
-import { Lock, Pin, PinOff, Play } from 'lucide-react-native'
+import { ChevronLeft, ChevronRight, Lock, Pin, PinOff, Play } from 'lucide-react-native'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { latestBest, formatBestCompact } from '@/core/highscores'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -17,18 +17,22 @@ import { useSettings } from '@/ui/state/settings'
  */
 export function GamePeek({
   id,
-  pick,
   locked = false,
   pinned,
   pinsFull,
+  canMoveEarlier,
+  canMoveLater,
+  onMovePin,
   onPlay,
   onPin,
 }: {
   id: GameId
-  pick: boolean
   locked?: boolean
   pinned: boolean
   pinsFull: boolean
+  canMoveEarlier: boolean
+  canMoveLater: boolean
+  onMovePin: (direction: -1 | 1) => void
   onPlay: () => void
   onPin: () => void
 }) {
@@ -37,7 +41,7 @@ export function GamePeek({
   const plays = useSettings((s) => s.plays[id] ?? 0)
   const table = useHighScores((s) => s.table)
   const best = id !== 'pond' && id !== 'kumiko' ? formatBestCompact(id, latestBest(table, id)) : null
-  const facts = [pick ? copy.pickChip : null, best ? copy.peekBest(best) : null, plays > 0 ? copy.peekPlays(plays) : copy.peekNew].filter(
+  const facts = [best ? copy.peekBest(best) : null, plays > 0 ? copy.peekPlays(plays) : copy.peekNew].filter(
     (f): f is string => Boolean(f),
   )
   const canPin = !locked && (pinned || !pinsFull)
@@ -88,6 +92,22 @@ export function GamePeek({
               {pinned ? copy.unpin : pinsFull ? copy.pinsFull : copy.pin}
             </Text>
           </Button>
+        ) : null}
+        {pinned && (canMoveEarlier || canMoveLater) ? (
+          <View style={styles.pinOrder}>
+            <View style={styles.pinOrderAction}>
+              <Button variant="ghost" size="sm" block disabled={!canMoveEarlier} onPress={() => onMovePin(-1)}>
+                <ChevronLeft size={15} color={canMoveEarlier ? color.ink2 : color.ink3} />
+                {copy.movePinEarlier}
+              </Button>
+            </View>
+            <View style={styles.pinOrderAction}>
+              <Button variant="ghost" size="sm" block disabled={!canMoveLater} onPress={() => onMovePin(1)}>
+                {copy.movePinLater}
+                <ChevronRight size={15} color={canMoveLater ? color.ink2 : color.ink3} />
+              </Button>
+            </View>
+          </View>
         ) : null}
       </View>
     </View>
@@ -159,6 +179,8 @@ const styles = StyleSheet.create({
   peekActions: {
     gap: 8,
   },
+  pinOrder: { flexDirection: 'row', gap: 8 },
+  pinOrderAction: { flex: 1 },
   peekPlay: {
     fontSize: 16,
     fontWeight: '600',

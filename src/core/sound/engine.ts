@@ -16,7 +16,6 @@ export interface NowPlayingMeta {
 export type InterruptionEvent = { phase: 'began' } | { phase: 'ended'; shouldResume: boolean }
 
 export interface SoundEngine {
-  unlock(): Promise<void>
   /**
    * The sound likely to play next: work out what it needs in the background
    * so it starts at once. Touches no audio session.

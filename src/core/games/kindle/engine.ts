@@ -61,12 +61,6 @@ export interface CreateKindleOptions {
   calm?: number
 }
 
-export type KindleAction =
-  | { type: 'move'; dir: Direction; calm: number }
-  | { type: 'undo' }
-  | { type: 'makeRoom' }
-  | { type: 'restart'; seed: number; calm?: number }
-
 function clamp01(n: number): number {
   if (!Number.isFinite(n)) return 0
   return Math.min(1, Math.max(0, n))
@@ -368,20 +362,6 @@ export function makeRoom(state: KindleState): KindleState {
     nextId: state.nextId,
     rngState: state.rngState,
     history: pushHistory(state.history, makeSnapshot(state)),
-  }
-}
-
-/** Convenience reducer matching the Inverna engine contract. */
-export function kindleReducer(state: KindleState, action: KindleAction): KindleState {
-  switch (action.type) {
-    case 'move':
-      return move(state, action.dir, action.calm)
-    case 'undo':
-      return undoKindle(state)
-    case 'makeRoom':
-      return makeRoom(state)
-    case 'restart':
-      return createKindle({ seed: action.seed, calm: action.calm })
   }
 }
 

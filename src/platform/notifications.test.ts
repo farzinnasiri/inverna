@@ -6,6 +6,7 @@ const centre = vi.hoisted(() => ({
   status: 'granted' as string,
   asked: 0,
   dismissed: 0,
+  failCancelAll: false,
   scheduled: new Map<string, { date: Date }>(),
 }))
 
@@ -19,6 +20,10 @@ vi.mock('expo-notifications', () => ({
   },
   getAllScheduledNotificationsAsync: async () => [...centre.scheduled.keys()].map((identifier) => ({ identifier })),
   cancelScheduledNotificationAsync: async (id: string) => void centre.scheduled.delete(id),
+  cancelAllScheduledNotificationsAsync: async () => {
+    if (centre.failCancelAll) throw new Error('Notification centre unavailable')
+    centre.scheduled.clear()
+  },
   dismissAllNotificationsAsync: async () => {
     centre.dismissed++
   },
@@ -36,6 +41,8 @@ const schedule: Schedule = { ...DEFAULT_SCHEDULE, enabled: true, days: [0, 1, 2,
 beforeEach(() => {
   centre.status = 'granted'
   centre.asked = 0
+  centre.dismissed = 0
+  centre.failCancelAll = false
   centre.scheduled.clear()
 })
 
@@ -95,6 +102,35 @@ describe('reminders', () => {
   it('names each reminder by its local date', async () => {
     await planReminders(schedule, MESSAGES, { now: new Date(2026, 10, 2, 12, 0) })
     expect([...centre.scheduled.keys()].sort()[0]).toBe('inverna-winddown-2026-11-02')
+  })
+
+  it.each([
+    [22, 30, '23:59', [2, 22, 59]],
+    [21, 30, '22:00', [3, 22, 0]],
+  ] as const)('replaces only tonight’s reminder when the new bedtime crosses its original start', async (hours, minutes, bedtime, expected) => {
+    const now = new Date(2026, 10, 2, hours, minutes)
+    await planReminders(schedule, MESSAGES, { now, tonight: { night: '2026-11-02', bedtime } })
+    const [first] = [...centre.scheduled.values()]
+    expect(first && [first.date.getDate(), first.date.getHours(), first.date.getMinutes()]).toEqual(expected)
+    expect(centre.scheduled.size).toBe(7)
+  })
+
+  it('moves a reminder across midnight without changing the following night', async () => {
+    const now = new Date(2026, 10, 2, 22, 30)
+    await planReminders(schedule, MESSAGES, { now, tonight: { night: '2026-11-02', bedtime: '01:30' } })
+    const [first, second] = [...centre.scheduled.values()].map(({ date }) => date)
+    expect(first).toEqual(new Date(2026, 10, 3, 0, 30))
+    expect(second).toEqual(new Date(2026, 10, 3, 22, 0))
+    expect(centre.scheduled.size).toBe(7)
+  })
+
+  it('dismisses delivered reminders even if cancellation fails and retries on the next clear', async () => {
+    centre.failCancelAll = true
+    expect(await clearReminders({ delivered: true })).toBe(false)
+    expect(centre.dismissed).toBe(1)
+    centre.failCancelAll = false
+    expect(await clearReminders()).toBe(true)
+    expect(centre.dismissed).toBe(2)
   })
 
   it('Erase all data also clears delivered reminders', async () => {

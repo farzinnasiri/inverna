@@ -119,7 +119,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
   const calm = useCalm()
   const reduced = useReducedMotion()
   const { cue, haptic } = useFeedback()
-  const [saved, setSaved] = useGameSave('pond', DEFAULT_SAVE, isValidSave)
+  const [saved, setSaved, , hadSave] = useGameSave('pond', DEFAULT_SAVE, isValidSave)
   const difficulty = useSettings((st) => st.difficulty.pond ?? st.defaultDifficulty)
   const difficultyRef = useRef(difficulty)
   difficultyRef.current = difficulty
@@ -612,6 +612,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="pond"
+      hadSave={hadSave}
       hideBest
       readyHint={pondCopy.doorHint}
       readyExtra={

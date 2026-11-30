@@ -11,7 +11,6 @@ import {
   FREE_CUSTOM_SOUND_LIMIT,
   FREE_GAMES,
   FREE_PRESETS,
-  isGameFree,
   isPresetFree,
 } from './access'
 import { GAMES } from './games/catalog'
@@ -21,7 +20,6 @@ import { DEFAULT_PRESET_ID, PRESETS } from './sound/catalog'
 describe('freemium access boundaries', () => {
   it('allows the free games when locked and locks the rest until unlocked', () => {
     for (const id of FREE_GAMES) {
-      expect(isGameFree(id)).toBe(true)
       expect(canPlayGame(id, false)).toBe(true)
     }
     const locked = GAMES.map((g) => g.id).filter((id) => !FREE_GAMES.includes(id))

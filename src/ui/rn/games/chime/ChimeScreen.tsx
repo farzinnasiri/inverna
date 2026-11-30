@@ -194,7 +194,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
   const { cue, haptic } = useFeedback()
   const tokens = useTokenColors()
   const { color, pieces } = tokens
-  const [saved, setSaved] = useGameSave('chime', DEFAULT_SAVE, isValidSave)
+  const [saved, setSaved, , hadSave] = useGameSave('chime', DEFAULT_SAVE, isValidSave)
 
   const initialStateRef = useRef<ChimeState | null>(null)
   if (initialStateRef.current === null) {
@@ -555,6 +555,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="chime"
+      hadSave={hadSave}
       score={uiMeta.score}
       stats={[
         { label: 'Stage', value: uiMeta.levelNumber },

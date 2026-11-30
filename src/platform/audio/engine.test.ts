@@ -333,10 +333,9 @@ afterEach(() => {
 })
 
 describe('createNeuroSoundEngine — headless & restricted fallbacks', () => {
-  it('never throws when AudioContext is unavailable or constructor throws', async () => {
+  it('never throws when AudioContext is unavailable or constructor throws', () => {
     const nullEngine = createNeuroSoundEngine({ createContext: () => null })
     expect(nullEngine.isRunning).toBe(false)
-    await expect(nullEngine.unlock()).resolves.toBeUndefined()
     expect(() => nullEngine.setMix(PRESETS[0]!.mix, 1)).not.toThrow()
     expect(() => nullEngine.cue('tap', 0.8)).not.toThrow()
     expect(() => nullEngine.stop(0.5)).not.toThrow()
@@ -346,7 +345,6 @@ describe('createNeuroSoundEngine — headless & restricted fallbacks', () => {
         throw new Error('AudioSessionDenied')
       },
     })
-    await expect(throwEngine.unlock()).resolves.toBeUndefined()
     expect(() => throwEngine.setMix(PRESETS[0]!.mix, 0.5)).not.toThrow()
     expect(throwEngine.isRunning).toBe(false)
   })
@@ -370,17 +368,16 @@ describe('createNeuroSoundEngine — lifecycle, soft-clipper & native compatibil
     engine.stop(0)
   })
 
-  it('manages running state, stop fade teardown, and mid-fade restart cleanly', async () => {
+  it('manages running state, stop fade teardown, and mid-fade restart cleanly', () => {
     const { engine, contexts } = makeTestEngine({ initialState: 'suspended' })
     expect(contexts).toHaveLength(0)
 
-    await engine.unlock()
+    engine.setMaster(0.75, 0.3)
+    engine.setMix(PRESETS[0]!.mix, 0.8)
     const ctx = contexts[0]!
     expect(ctx.resumeCalls).toBe(1)
     expect(ctx.state).toBe('running')
 
-    engine.setMaster(0.75, 0.3)
-    engine.setMix(PRESETS[0]!.mix, 0.8)
     expect(engine.isRunning).toBe(true)
 
     // Mid-fade restart cancels stop teardown
@@ -397,6 +394,56 @@ describe('createNeuroSoundEngine — lifecycle, soft-clipper & native compatibil
     vi.advanceTimersByTime(400)
     expect(ctx.suspendCalls).toBe(1)
     expect(ctx.sources.every((s) => s.stopped)).toBe(true)
+  })
+
+  it.each([false, true])('a late audio session leaves the context stopped unless Play was pressed again (%s)', async (restart) => {
+    const ctx = new MockAudioContext()
+    const activation = Promise.withResolvers<void>()
+    let active = false
+    const idle = vi.fn(() => { active = false })
+    const prepare = vi.fn(async () => { active = true }).mockImplementationOnce(async () => {
+      await activation.promise
+      active = true
+    })
+    const engine = createNeuroSoundEngine({
+      createContext: () => ctx,
+      hooks: { onPrepareSession: prepare, onIdle: idle },
+    })
+    engine.setMix(PRESETS[0]!.mix, 1.4)
+    engine.stop(1.4)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(ctx.state).toBe('suspended')
+
+    if (restart) engine.setMix(PRESETS[1]!.mix)
+    idle.mockClear()
+    activation.resolve()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(engine.isRunning).toBe(restart)
+    expect(ctx.state).toBe(restart ? 'running' : 'suspended')
+    expect(active).toBe(restart)
+    expect(idle).toHaveBeenCalledTimes(restart ? 0 : 1)
+  })
+
+  it('restarts playback if the previous suspension finishes after Play', async () => {
+    const ctx = new MockAudioContext()
+    const suspension = Promise.withResolvers<void>()
+    const suspend = ctx.suspend.bind(ctx)
+    vi.spyOn(ctx, 'suspend').mockImplementationOnce(async () => {
+      await suspension.promise
+      await suspend()
+    })
+    const engine = createNeuroSoundEngine({ createContext: () => ctx })
+
+    engine.setMix(PRESETS[0]!.mix)
+    engine.stop(0)
+    await vi.advanceTimersByTimeAsync(0)
+    engine.setMix(PRESETS[1]!.mix)
+    suspension.resolve()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(engine.isRunning).toBe(true)
+    expect(ctx.state).toBe('running')
   })
 
   it('treats SILENT_MIX as stopping ambient sound', () => {
@@ -453,7 +500,7 @@ describe('createNeuroSoundEngine — the sleep fade', () => {
   })
 
   // The deadline stops everything from the audio thread, even if JS timers sleep.
-  it('stops, suspends and says so when the fade reaches its end', () => {
+  it('stops, suspends and says so when the fade reaches its end', async () => {
     const idle = vi.fn()
     const expired = vi.fn()
     const ctxs: MockAudioContext[] = []
@@ -473,6 +520,7 @@ describe('createNeuroSoundEngine — the sleep fade', () => {
     for (const o of ctx.oscillators) o.endDue()
     expect(engine.isRunning).toBe(false)
     expect(ctx.suspendCalls).toBe(1)
+    await vi.advanceTimersByTimeAsync(0)
     expect(idle).toHaveBeenCalledTimes(1)
     expect(expired).toHaveBeenCalledTimes(1)
   })
@@ -714,20 +762,38 @@ describe('createNeuroSoundEngine — background-safe layers, harmonic pad & AM d
 })
 
 describe('createNeuroSoundEngine — scale-quantized harmonic game cues', () => {
-  it('plays cues quantized strictly into the active harmonic key with stereo delay bloom', async () => {
+  it('plays a standalone chord when native activation has to finish before the context can resume', async () => {
+    const ctx = new MockAudioContext()
+    const activation = Promise.withResolvers<void>()
+    vi.spyOn(ctx, 'resume').mockRejectedValueOnce(new Error('Audio session inactive'))
+    const prepare = vi.fn(() => activation.promise)
+    const engine = createNeuroSoundEngine({ createContext: () => ctx, hooks: { onPrepareSession: prepare } })
+
+    engine.cue('chime', 0.85)
+    const before = ctx.oscillators.length
+    expect(prepare).toHaveBeenCalledWith('cues')
+    activation.resolve()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(engine.isRunning).toBe(false)
+    expect(ctx.oscillators.length).toBeGreaterThan(before)
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(ctx.state).toBe('suspended')
+  })
+
+  it('plays cues quantized strictly into the active harmonic key with stereo delay bloom', () => {
     const { engine, contexts } = makeTestEngine({ initialState: 'running' })
-    await engine.unlock()
     engine.setHarmonicKey?.('f-lydian')
+    engine.cue('tap', 0.9)
+    const ctx = contexts[0]!
 
     const fLydianSet = new Set(HARMONIC_KEYS['f-lydian'].scaleHz)
     const names: CueName[] = ['tap', 'place', 'clear', 'chime', 'undo']
     for (const name of names) {
       // Let the previous cue's voices finish first.
-      contexts[0]!.currentTime += 5
-      for (const o of contexts[0]!.oscillators) o.endDue()
-      const before = contexts[0]!.oscillators.length
+      ctx.currentTime += 5
+      for (const o of ctx.oscillators) o.endDue()
+      const before = ctx.oscillators.length
       engine.cue(name, 0.9)
-      const ctx = contexts[0]!
       const added = ctx.oscillators.slice(before)
       expect(added.length).toBeGreaterThan(0)
       // Fundamental cue oscillators (sine) start strictly on F Lydian scale notes!

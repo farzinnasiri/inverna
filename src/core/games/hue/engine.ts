@@ -61,11 +61,6 @@ export interface HueState {
   rngState: number
 }
 
-export type HueAction =
-  | { type: 'swap'; indexA: number; indexB: number }
-  | { type: 'restart' }
-  | { type: 'next'; calm: number }
-
 export interface CreateHueOptions {
   seed?: number
   calm?: number
@@ -606,17 +601,6 @@ export function findHintPair(state: HueState): [number, number] | null {
   }
 
   return [misplaced[0]!, misplaced[1]!]
-}
-
-export function hueReducer(state: HueState, action: HueAction): HueState {
-  switch (action.type) {
-    case 'swap':
-      return swapTiles(state, action.indexA, action.indexB)
-    case 'restart':
-      return restartPuzzle(state)
-    case 'next':
-      return nextPuzzle(state, action.calm)
-  }
 }
 
 const isTile = (v: unknown): v is HueTile => isRecord(v) && isNumber(v.id) && isString(v.color) && isBoolean(v.pinned)

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  bedtimeSide,
   combineFilters,
   DEFAULT_SCHEDULE,
   effectiveSchedule,
+  easeAdaptiveDimming,
   adaptiveFilter,
   ADAPTIVE_NIGHT,
   giveOrTakeOf,
@@ -56,6 +56,17 @@ describe('night schedule & filter', () => {
     expect(adaptiveFilter(sched, new Date(2026, 10, 24, 2, 0))).toEqual(ADAPTIVE_NIGHT)
     // Never as far as the sliders go.
     expect(ADAPTIVE_NIGHT.dim).toBeLessThan(manualFilter(0, 0).dim)
+  })
+
+  it('eases scheduled dimming as iPhone brightness rises while keeping bedtime warmth', () => {
+    expect(easeAdaptiveDimming(ADAPTIVE_NIGHT, null)).toEqual(ADAPTIVE_NIGHT)
+    expect(easeAdaptiveDimming(ADAPTIVE_NIGHT, 0.25)).toEqual(ADAPTIVE_NIGHT)
+    const medium = easeAdaptiveDimming(ADAPTIVE_NIGHT, 0.6)
+    const bright = easeAdaptiveDimming(ADAPTIVE_NIGHT, 0.85)
+    expect(medium.dim).toBeLessThan(ADAPTIVE_NIGHT.dim)
+    expect(bright.dim).toBeLessThan(medium.dim)
+    expect(bright.dim).toBeGreaterThan(0)
+    expect(bright.warmth).toBe(ADAPTIVE_NIGHT.warmth)
   })
 
   it('the brightness slider round-trips through dim', () => {
@@ -162,11 +173,6 @@ describe('bedtime ribbon', () => {
     expect(ribbonEarliest(new Date(2026, 10, 24, 15, 0))).toBe(0)
   })
 
-  it('says which side of midnight a bedtime falls', () => {
-    expect(bedtimeSide('00:30')).toBe('after midnight')
-    expect(bedtimeSide('12:30')).toBe('this afternoon')
-    expect(bedtimeSide('23:00')).toBe('this evening')
-  })
 })
 
 describe('upcoming wind downs', () => {

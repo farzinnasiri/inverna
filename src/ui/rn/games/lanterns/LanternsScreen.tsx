@@ -78,7 +78,7 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
   const bleed = useStageBleed()
 
   const [fallback] = useState<Save>(() => ({ version: 3, state: createLanterns({ seed: Date.now() >>> 0, windDown }), floorMs: 0 }))
-  const [save, setSave, flushSave] = useGameSave('lanterns', fallback, isSave)
+  const [save, setSave, flushSave, hadSave] = useGameSave('lanterns', fallback, isSave)
   const state = save.state
   const stateRef = useRef(state)
   stateRef.current = state
@@ -351,6 +351,7 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
   return (
     <GameShell
       gameId="lanterns"
+      hadSave={hadSave}
       score={state.floorsLit}
       commitScore
       stats={[{ label: lanternsCopy.floors, value: state.floorsLit }]}

@@ -156,14 +156,14 @@ export interface KumikoState {
   rngStep: number
   /** `[activePanel, upcomingPanel]`. */
   bands: KumikoBand[]
-  /** Completed panels from tonight's cloth, oldest first (up to 16 retained). */
+  /** Completed panels from tonight's weave, oldest first (up to 16 retained). */
   recentBands: KumikoBand[]
   nextWorldRow: number
   nextBandId: number
   patternsAdvanced: number
   /** Rooms passed tonight: each crest woven is a checkpoint into the next room. */
   room: number
-  /** Rooms in tonight's cloth: when the last one's crest closes, the night's weave is finished. */
+  /** Rooms in tonight's weave: when the last one's crest closes, the night's weave is finished. */
   nightRooms: number
   knotsClosed: number
   discoveredCrests: string[]
