@@ -24,6 +24,7 @@ import {
   restartPuzzle,
   swapTiles,
   type HueState,
+  isHueState,
 } from '@/core/games/hue/engine'
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -101,13 +102,7 @@ function isValidSave(value: unknown): value is HueSave {
   return (
     v.version === 2 &&
     (v.difficulty === 'cozy' || v.difficulty === 'medium' || v.difficulty === 'classic') &&
-    !!v.state &&
-    typeof v.state.cols === 'number' &&
-    typeof v.state.rows === 'number' &&
-    Array.isArray(v.state.tiles) &&
-    v.state.tiles.length === v.state.cols * v.state.rows &&
-    Array.isArray(v.state.targetColors) &&
-    Array.isArray(v.state.initialOrder)
+    isHueState(v.state)
   )
 }
 
@@ -339,7 +334,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
       completed: isValidSave(prev) ? prev.completed : 0,
     }))
     cue('undo', 0.7)
-  }, [cancelDrag, clearHint, selectTile, setSave, cue, haptic])
+  }, [cancelDrag, clearHint, selectTile, setSave, cue])
 
   const handleNextPalette = useCallback(() => {
     if (completionTimerRef.current) {
@@ -365,7 +360,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
       completed: isValidSave(prev) ? prev.completed : 0,
     }))
     cue('tap', 0.6)
-  }, [cancelDrag, clearHint, selectTile, setSave, cue, haptic])
+  }, [cancelDrag, clearHint, selectTile, setSave, cue])
 
   // A difficulty tapped mid-puzzle waits for the next one; on an untouched
   // board there's nothing to lose, so it deals straight away.

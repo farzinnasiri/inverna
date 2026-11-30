@@ -9,6 +9,7 @@
  * - 0.15 <= calm < 0.65: moderate 6×6 boards (5–6 pairs)
  * - calm >= 0.65: gentle 5×5 boards (4–5 pairs)
  */
+import { hasNumbers, isArrayOf, isBoolean, isIntIn, isNullable, isOneOf, isRecord, isString } from '../../decode'
 import { createRng } from '../../rng'
 
 /** Matches Inverna's 7 Ember piece colour tokens (`src/design/tokens.ts`). */
@@ -832,4 +833,27 @@ export function threadReducer(state: ThreadState, action: ThreadAction): ThreadS
     case 'next':
       return nextPuzzle(state, action.calm)
   }
+}
+
+/** A saved puzzle: pairs, drawn paths and undo steps all on the board. */
+export function isThreadState(v: unknown): v is ThreadState {
+  if (!isRecord(v) || !isOneOf([5, 6, 7] as const)(v.size)) return false
+  const isColor = isOneOf(PIECE_COLORS)
+  const onBoard = isIntIn(0, v.size - 1)
+  const isCell = (c: unknown): c is Cell => isRecord(c) && onBoard(c.row) && onBoard(c.col)
+  const isPair = (p: unknown): p is ThreadPair => isRecord(p) && isColor(p.color) && isCell(p.a) && isCell(p.b)
+  const isPaths = (m: unknown): m is PathMap =>
+    isRecord(m) && Object.entries(m).every(([k, path]) => isColor(k) && isArrayOf(isCell)(path))
+  return (
+    hasNumbers(v, ['puzzleNumber', 'moves', 'calm', 'rngState']) &&
+    isString(v.puzzleId) &&
+    isArrayOf(isPair)(v.pairs) &&
+    v.pairs.length >= 1 &&
+    isPaths(v.paths) &&
+    isNullable(isColor)(v.activeColor) &&
+    isNullable(isPaths)(v.strokeSnapshot) &&
+    isArrayOf(isPaths)(v.history) &&
+    isBoolean(v.solved) &&
+    isArrayOf(isString)(v.playedIds)
+  )
 }

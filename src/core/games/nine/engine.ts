@@ -1,3 +1,4 @@
+import { hasNumbers, isArrayOf, isBoolean, isIntIn, isNullable, isOneOf, isRecord } from '../../decode'
 import { createRng, type Rng } from '../../rng'
 
 export const BOARD_SIZE = 9
@@ -678,4 +679,28 @@ export function nextPuzzle(state: NineState, calm: number, difficulty = state.di
     ...(difficulty ? { difficulty } : {}),
     puzzleNumber: state.puzzleNumber + 1,
   })
+}
+
+const isNotes = (v: unknown): v is number[][] => isArrayOf(isArrayOf(isIntIn(1, 9)))(v) && v.length === CELL_COUNT
+const isValues = (v: unknown): v is number[] => isArrayOf(isIntIn(0, 9))(v) && v.length === CELL_COUNT
+const isSnapshot = (v: unknown): v is NineSnapshot =>
+  isRecord(v) && isValues(v.values) && isNotes(v.notes) && hasNumbers(v, ['moves', 'hintsUsed'])
+
+/** A saved puzzle: 81 of everything, digits 1 to 9, and whole undo steps. */
+export function isNineState(v: unknown): v is NineState {
+  return (
+    isRecord(v) &&
+    (v.difficulty === undefined || isOneOf(['easy', 'medium', 'hard', 'expert'] as const)(v.difficulty)) &&
+    hasNumbers(v, ['puzzleNumber', 'seed', 'rngState', 'calm', 'moves', 'hintsUsed']) &&
+    isArrayOf(isIntIn(1, 9))(v.solution) &&
+    v.solution.length === CELL_COUNT &&
+    isArrayOf(isBoolean)(v.givens) &&
+    v.givens.length === CELL_COUNT &&
+    isValues(v.values) &&
+    isNotes(v.notes) &&
+    isNullable(isIntIn(0, CELL_COUNT - 1))(v.selected) &&
+    isBoolean(v.notesMode) &&
+    isArrayOf(isSnapshot)(v.undoStack) &&
+    isBoolean(v.solved)
+  )
 }

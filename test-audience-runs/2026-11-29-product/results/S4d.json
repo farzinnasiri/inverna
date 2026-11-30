@@ -1,0 +1,65 @@
+{
+  "id": "S4d",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened app, read welcome headline ('Doomscrolling in bed again?'), tapped Get started",
+    "2. Read 'Three quiet signals' screen, tapped 'Read the science' to check the screen-in-bed justification",
+    "3. Skimmed the science sheet (cognitive load / Wikipedia links) and tapped 'Got it'",
+    "4. Tapped 'Continue' to move past the three-signals screen",
+    "5. Left default 11:30 PM sleep time and tapped 'Continue'",
+    "6. Left mind busyness slider at 'A little busy' and tapped 'Continue'",
+    "7. Tapped 'Continue' on 'What do you usually do on your phone in bed?' without selecting any option",
+    "8. Landed on Play tab, saw 14 games, tapped 'Sounds' tab instead",
+    "9. Selected 'Hearth & drift' soundscape and watched the screen warm to amber",
+    "10. Opened 'Settings' tab to look for light/dimming controls",
+    "11. Expanded 'Light & colour' to check Adaptive dimming and warmth sliders",
+    "12. Returned to 'Play' tab to check what 'Wind down' does",
+    "13. Tapped 'Wind down' button at bottom left",
+    "14. Left shortest duration (15 min) selected and tapped 'Start winding down'",
+    "15. Answered 'How was your day?' check-in with 'Calm'",
+    "16. Answered 'How do you feel right now?' check-in with 'Relaxed'",
+    "17. Dismissed sound suggestion sheet by tapping 'Done'",
+    "18. Opened 'Pond' (Koi pond) as the gentlest-looking option",
+    "19. Tapped 'Just play' to skip the tutorial",
+    "20. Tapped the middle circle in Pond; a flower bloomed and the koi swam toward the glowing seeds",
+    "21. Opened 'Sound & light' sheet in Pond, saw brightness dropped to Low and warmth to Candlelight, then decided to close the app and put the phone down"
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Pond",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "Inside the Sound & light sheet of Pond, a minute into Wind down. Even dimmed to candlelight, tapping through check-ins and trying to figure out puzzle mechanics was pulling my mind outward after I had already settled myself with tea, stretching, and breathing—so I closed it and put the phone down.",
+  "actions_used": 21,
+  "first_impression": "At least it's dark instead of blinding white, though the opening screen is cool purple-indigo rather than warm. The headline 'Doomscrolling in bed again?' immediately rubbed me the wrong way—it assumes I'm stuck in a social media loop at bedtime, and 'made for the last hour of your day' sounds like the exact opposite of good sleep hygiene.",
+  "good": [
+    "The adaptive dimming and 'Candlelight' warmth during Wind down genuinely made the screen very dark and amber, much gentler on the eyes than normal apps.",
+    "The Sounds tab feels calm and unhurried—switching to 'Hearth & drift' bathed the whole screen in a soft amber glow, and the auto-fade sleep timer is practical.",
+    "Privacy reassurance ('This stays on your phone.') during onboarding was reassuring, and it let me continue past the phone-habits question without forcing a selection.",
+    "Pond itself is visually lovely and quiet—dark water, a slow koi, soft blooming flowers—with no timers or score pressure."
+  ],
+  "bad": [
+    "The whole premise assumes you are already scrolling your phone in bed; there's no option for 'I don't use my phone in bed' and no way to use it primarily as a screen-off sound/night-light tool.",
+    "Landing on a grid of 14 games—including Sudoku, 2048, Falling blocks (Tetris), and Brick breaker—feels like a puzzle arcade, not a sleep sanctuary.",
+    "The store blurb promised a 'warm night light', which I expected to be a standalone bedside glow, but I never found one—only a warm tint filter over the app.",
+    "Starting Wind down immediately interrupted me with a two-step mood check-in ('How was your day?' then 'How do you feel right now?'), and after I chose Calm + Relaxed it still suggested 'Settle' (Falling blocks).",
+    "Pond opened with difficulty tiers (Easy/Medium/Hard) and a tutorial prompt, and even after tapping 'Just play', figuring out the dashed-outline puzzle rules engaged my analytical mind instead of letting it rest."
+  ],
+  "ugly": [
+    "The floating 'Play | Sounds | Settings' pill bar sits directly on top of the screen header on every single tab—chopping 'Good evening', the '15 minutes until bed' countdown, the Sounds 'Sleep timer' and '5.0 Hz' buttons, and the 'Settings' title in half.",
+    "The 'Read the science' sheet dismisses silence with 'An active mind rarely settles in plain silence' and backs it up with plain Wikipedia links—felt a bit condescending and flimsy to someone who teaches breathwork and stillness.",
+    "A 'Preview free tier (Dev only)' switch is sitting right at the bottom of Settings, which makes the app feel unfinished."
+  ],
+  "did_it_do_its_job": "No—it actually pulled me slightly further away from sleep. After tea, gentle stretching, and pranayama, my nervous system was already quiet, and spending several minutes tapping through onboarding, mood prompts, and a puzzle whose rules weren't obvious woke my thinking brain back up.",
+  "come_back_tomorrow": "Probably not. My own analog wind-down ritual already gets me to sleep without bringing a glowing screen into bed, and the games feel like a solution to a phone habit I do not have. The only reason I might ever reopen it is to start a soundscape and immediately set the phone face-down across the room.",
+  "tell_a_friend": "If you can't stop scrolling TikTok in bed it's a much calmer, candlelit alternative with nice sleep sounds, though it still feels like a puzzle app trying to talk you into keeping your phone in bed.",
+  "bugs": [
+    "Top navigation pill ('Play | Sounds | Settings') overlaps the header text and top buttons across all main tabs: overlaps 'Good evening / Bedtime is at 11:00 PM' and the '15 minutes until bed' countdown on Play (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4d-07.png, /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4d-13.png), overlaps the 'Sleep timer' and '5.0 Hz' buttons on Sounds (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4d-08.png), and overlaps the 'Settings' heading on Settings (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4d-10.png).",
+    "During onboarding, the background moon graphic sits directly behind the headline text ('when do you' and 'What do you'), clashing with the letters (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4d-04.png, /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4d-06.png).",
+    "On the Sounds tab, the 'Lunar tide' card subtitle is clipped mid-word as 'Slow surf & moonlit gla...' (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4d-08.png).",
+    "In Settings, a developer-only control ('Preview free tier — Dev only — test locked games, sounds, custom mix limit & paywall without paying.') is visible at the bottom of the screen (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4d-10.png)."
+  ]
+}

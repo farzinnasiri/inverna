@@ -54,25 +54,31 @@ function resolveArtworkUri(icon?: SoundIconId): string | undefined {
  *   Lock Screen / Dynamic Island Play & Pause controls when paused.
  */
 export function createPlatformSoundEngine(): SoundEngine {
-  let sessionConfigured = false
+  // What the session is set up for: game sounds mix with another app's music;
+  // Inverna's own sound takes the audio over (and pauses the other app).
+  let sessionPurpose: 'ambient' | 'cues' | null = null
   let sessionActive = false
   let controlsConfigured = false
 
-  const prepareSession = async () => {
+  const prepareSession = async (purpose: 'ambient' | 'cues' = 'ambient') => {
     try {
-      if (!sessionConfigured) {
+      // Game sounds never take the audio from Inverna's own sound once it has it.
+      const want = purpose === 'cues' && sessionActive && sessionPurpose === 'ambient' ? 'ambient' : purpose
+      if (sessionPurpose !== want) {
         AudioManager.setSystemOptions({
           ios: {
             category: 'playback',
             mode: 'default',
-            options: [],
+            options: want === 'cues' ? ['mixWithOthers'] : [],
             allowHaptics: false,
             notifyOthersOnDeactivation: true,
           },
         })
         AudioManager.observeAudioInterruptions(true)
         // Only once it worked: a failure is tried again next time (it used to stick).
-        sessionConfigured = true
+        sessionPurpose = want
+        // Activate again so a change to Inverna's own sound takes effect now.
+        sessionActive = false
       }
       if (!sessionActive) {
         await AudioManager.setAudioSessionActivity(true)
@@ -147,7 +153,8 @@ export function createPlatformSoundEngine(): SoundEngine {
     hooks: {
       onPrepareSession: prepareSession,
       onNowPlayingUpdate: updateNowPlaying,
-      // The sleep timer ran out: hand the audio session back so iOS can let the app sleep.
+      // Nothing is playing: hand the audio session back, so other apps' music
+      // can carry on and iOS can let the app sleep.
       onIdle: () => {
         if (!sessionActive) return
         sessionActive = false

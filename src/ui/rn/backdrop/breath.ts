@@ -36,6 +36,13 @@ export interface BreathSignal {
 
 export const breathSignal = makeMutable<BreathSignal>({ x: 0, y: 0, charge: 0, outId: 0, strength: 0, beat: 0, beckonId: 0 })
 
+/**
+ * Where a new sound's scene grows from (and Deep delta's rings), in window
+ * points down the screen: the Sounds orb's centre while it's on screen, so
+ * the light comes out of the orb. Null: a third of the way down.
+ */
+export const sceneFocus = makeMutable<number | null>(null)
+
 /** True from the first pull until the wave has crossed the screen. */
 export const breathFrames = makeMutable(false)
 

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
-import { canUseSavedSound, canPlayPreset, fallbackFreePreset } from '@/core/access'
+import { allowedTimer, canUseSavedSound, canPlayPreset, fallbackFreePreset } from '@/core/access'
 import { computeDescent, type DescentSnapshot } from '@/core/sound/arc'
-import { minutesUntilRangeEnd } from '@/core/night'
+import { minutesUntilRangeEnd, UNTIL_LIGHTS_OUT } from '@/core/night'
 import { sessionEnd } from '@/core/session'
 import { DEFAULT_PRESET_ID, isSilent, presetById, SILENT_MIX, type Mix, type SoundIconId } from '@/core/sound/catalog'
 import { DEFAULT_HARMONIC_KEY, type HarmonicKeyId } from '@/core/sound/harmonics'
@@ -28,8 +28,14 @@ interface SoundState {
   interrupted: boolean
   /** The sleep-timer choice for what's loaded (minutes, 0 = all night, UNTIL_LIGHTS_OUT). */
   timer: number
-  /** `preview`: onboarding's tour may play any preset; nothing is picked or saved by it. */
-  playPreset: (id: string, timerMinutes?: number, opts?: { preview?: boolean }) => void
+  /** What's loaded is onboarding's tour preview: never resumable from the lock screen. */
+  preview: boolean
+  /**
+   * `preview`: onboarding's tour may play any preset; nothing is picked or saved by it.
+   * `fadeIn`: seconds to rise from silence (default 1.4). `level`: a share of the
+   * volume to rise to (onboarding plays a little quieter than the app).
+   */
+  playPreset: (id: string, timerMinutes?: number, opts?: { preview?: boolean; fadeIn?: number; level?: number }) => void
   /** What the lock screen calls a mix: a saved sound's name, or "Your mix". */
   mixMeta: MixMeta | null
   playMix: (mix: Mix, timerMinutes?: number, meta?: MixMeta | null) => void
@@ -53,30 +59,46 @@ export interface MixMeta {
 
 const SLEEP_FADE_SECONDS = 12
 
-/** Sleep-timer choice meaning "fade out at the end of my sleep time" (the late edge of the range). */
-export const UNTIL_LIGHTS_OUT = -1
+export { UNTIL_LIGHTS_OUT }
 /** Past the end of the sleep time already: fade after this long rather than play all night. */
 const LATE_FADE_MIN = 45
 
 /** Minutes until the sound should fade (0 = no timer) for a timer choice. */
-export function resolveTimer(choice: number, now = new Date()): number {
+export function resolveTimer(requested: number, now = new Date()): number {
+  // A length set while unlocked falls back to the free default once locked.
+  const choice = allowedTimer(requested, isAppUnlocked())
   if (choice !== UNTIL_LIGHTS_OUT) return Math.max(0, choice)
   const until = minutesUntilRangeEnd(currentSchedule(now), now)
   if (until === null) return 0
   return until > 0 && until <= 12 * 60 ? until : LATE_FADE_MIN
 }
 
+/** After a wind-down's lights out, the sound plays on this long while they fall asleep, then fades. */
+export const PLAYS_PAST_LIGHTS_OUT_MIN = 30
+
+/** Lights out of the wind-down in progress, if one is. */
+function windDownEnd(now: number): number | null {
+  const { session, ended } = useSession.getState()
+  if (!session || ended) return null
+  const end = sessionEnd(session)
+  return end > now ? end : null
+}
+
 /**
- * When sound started now should fade out: the sleep timer, or the end of a
- * wind-down in progress, whichever comes first. Null plays all night.
+ * When sound started now should fade out. The sound timer is only a timer for
+ * the sound, but a wind-down overrides it: the sound plays on past lights out
+ * while they fall asleep, then fades. "All night" is the one choice a
+ * wind-down keeps (noise that covers a snoring partner or the street).
+ * Null plays all night.
  */
 function deadlineFor(choice: number, now = Date.now()): number | null {
+  const end = windDownEnd(now)
+  if (end !== null) {
+    if (allowedTimer(choice, isAppUnlocked()) === 0) return null
+    return end + PLAYS_PAST_LIGHTS_OUT_MIN * 60_000
+  }
   const minutes = resolveTimer(choice, new Date(now))
-  const timer = minutes > 0 ? now + minutes * 60_000 : null
-  const { session, ended } = useSession.getState()
-  const end = session && !ended ? sessionEnd(session) : null
-  if (end === null || end <= now) return timer
-  return timer === null ? end : Math.min(timer, end)
+  return minutes > 0 ? now + minutes * 60_000 : null
 }
 
 /** Fade out on the audio clock at the deadline, so it happens even with the phone locked. */
@@ -148,6 +170,12 @@ export const useSound = create<SoundState>()((set, get) => {
     set({ playing: false, stopAt: null, interrupted: false })
   })
   sound.onExternalPlay?.((mix) => {
+    // A tour preview, or a sound they no longer have access to, can't be
+    // started again from the lock screen.
+    if (get().preview || !mayPlayLoaded()) {
+      get().stop(0, { hideNotification: true })
+      return
+    }
     const now = Date.now()
     const stopAt = deadlineFor(get().timer, now)
     armDeadline(stopAt, now)
@@ -181,26 +209,37 @@ export const useSound = create<SoundState>()((set, get) => {
     armDeadline(stopAt, now)
     set({ playing: true, interrupted: false })
   })
-  // Starting or ending a wind-down moves the deadline of what's playing.
+  // Starting a wind-down takes over when the sound fades (see deadlineFor).
+  // Ending one (finished or put away) keeps the moment the sound fades.
   useSession.subscribe((next, prev) => {
-    if (next.session === prev.session && next.ended === prev.ended) return
-    if (!get().playing) return
+    if (next.session === prev.session) return
+    if (!next.session || !get().playing) return
     const now = Date.now()
     const stopAt = deadlineFor(get().timer, now)
     armDeadline(stopAt, now)
     set({ stopAt })
   })
 
+  /** Whether what's loaded may play with the access they have now. */
+  function mayPlayLoaded(unlocked = isAppUnlocked()): boolean {
+    const { presetId, mixMeta } = get()
+    return (
+      (!presetId || canPlayPreset(presetId, unlocked)) &&
+      (!mixMeta?.id || canUseSavedSound(mixMeta.id, useSettings.getState().customSounds, unlocked))
+    )
+  }
+
   // Access went away (only at launch, or the dev free-tier preview): a paid
   // sound that's playing fades out instead of stopping dead.
   useUnlock.subscribe((access, before) => {
     if (isAppUnlocked(access) || !isAppUnlocked(before)) return
-    const { playing, presetId, mixMeta, stop } = get()
-    const allowed =
-      (!presetId || canPlayPreset(presetId, false)) &&
-      (!mixMeta?.id || canUseSavedSound(mixMeta.id, useSettings.getState().customSounds, false))
-    if (playing && !allowed) stop(3)
+    const { playing, preview, stop } = get()
+    if (playing && !preview && !mayPlayLoaded(false)) stop(3)
   })
+
+  // The engine starts at the saved volume, so a muted phone stays muted for
+  // the first game sound after a relaunch too.
+  sound.setMaster(useSettings.getState().volume, 0)
 
   const initialPreset = presetById(useSettings.getState().sessionPreset ?? DEFAULT_PRESET_ID)
   const initialKey = initialPreset?.harmonicKey ?? DEFAULT_HARMONIC_KEY
@@ -221,6 +260,7 @@ export const useSound = create<SoundState>()((set, get) => {
     stopAt: null,
     interrupted: false,
     timer: useSettings.getState().sleepTimer,
+    preview: false,
 
     playPreset: (id, timerMinutes, opts) => {
       const preset = presetById(id)
@@ -233,8 +273,8 @@ export const useSound = create<SoundState>()((set, get) => {
       sound.setHarmonicKey?.(preset.harmonicKey)
       sound.setDescent?.(descent, 0.6)
       sound.setNowPlayingMeta?.(nowPlayingFor(preset.id, preset.mix, null, choice))
-      sound.setMaster(get().volume, 0.5)
-      sound.setMix(preset.mix, 1.4)
+      sound.setMaster(get().volume * (opts?.level ?? 1), 0.5)
+      sound.setMix(preset.mix, opts?.fadeIn ?? 1.4)
       // Playing only if the engine really started (no audio context: stays stopped).
       if (!sound.isRunning) return
       armDeadline(stopAt, now)
@@ -248,6 +288,7 @@ export const useSound = create<SoundState>()((set, get) => {
         stopAt,
         interrupted: false,
         timer: choice,
+        preview: opts?.preview ?? false,
       })
     },
 
@@ -273,7 +314,7 @@ export const useSound = create<SoundState>()((set, get) => {
       sound.setMix(keyed, 1.2)
       if (!sound.isRunning) return
       armDeadline(stopAt, now)
-      set({ playing: true, presetId: null, mix: keyed, harmonicKey: key, descent, stopAt, mixMeta: meta, interrupted: false, timer: choice })
+      set({ playing: true, presetId: null, mix: keyed, harmonicKey: key, descent, stopAt, mixMeta: meta, interrupted: false, timer: choice, preview: false })
     },
 
     // An edit: what's heard changes, the deadline and its fade don't.
@@ -337,7 +378,8 @@ export const useSound = create<SoundState>()((set, get) => {
     },
 
     stop: (fadeSeconds = 1.4, opts) => {
-      sound.stop(fadeSeconds, opts)
+      // A stopped tour preview leaves nothing on the lock screen to play again.
+      sound.stop(fadeSeconds, get().preview ? { hideNotification: true } : opts)
       set({ playing: false, stopAt: null, interrupted: false })
     },
 
@@ -345,7 +387,10 @@ export const useSound = create<SoundState>()((set, get) => {
       sound.cancelSleepFade?.()
       if (sound.reset) sound.reset()
       else sound.stop(0, { hideNotification: true })
-      set({ playing: false, presetId: null, mix: null, mixMeta: null, stopAt: null, interrupted: false })
+      // Settings go back to their defaults too; the volume with them.
+      const volume = useSettings.getInitialState().volume
+      sound.setMaster(volume, 0)
+      set({ playing: false, presetId: null, mix: null, mixMeta: null, stopAt: null, interrupted: false, preview: false, volume })
     },
   }
 })

@@ -11,19 +11,21 @@ export interface ReminderOfferState {
   onboarded: boolean
   /** nightKey() of the night onboarding finished. */
   onboardedNight: string | null
+  /** They've opened a game at least once (so the first night's offer comes after a first game). */
+  playedOnce: boolean
   /** When it was last shown (ms), or null. */
   lastOfferAt: number | null
   declines: number
 }
 
 /**
- * Whether to offer the bedtime reminder now: never on the first night,
- * never twice in a night, at most every few days, and never again after
- * "Not now" twice.
+ * Whether to offer the bedtime reminder now: on the first night only once
+ * they're back from a first game (not straight after onboarding), never twice
+ * in a night, at most every few days, and never again after "Not now" twice.
  */
 export function reminderOfferDue(s: ReminderOfferState, now: Date): boolean {
   if (s.reminders || !s.onboarded || s.declines >= OFFER_MAX_DECLINES) return false
-  if (s.onboardedNight === null || s.onboardedNight === nightKey(now)) return false
+  if (s.onboardedNight === null || (s.onboardedNight === nightKey(now) && !s.playedOnce)) return false
   if (s.lastOfferAt === null) return true
   if (nightKey(new Date(s.lastOfferAt)) === nightKey(now)) return false
   return now.getTime() - s.lastOfferAt >= OFFER_EVERY_DAYS * 86_400_000 - 2 * 3_600_000

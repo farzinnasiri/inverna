@@ -132,3 +132,21 @@ it('discards an older owner snapshot after a later check confirms revocation', a
     delayed.mockRestore()
   }
 })
+
+// A Restore tapped while the price loads used to discard the price, leaving Buy disabled forever.
+it('still shows the price when Restore finishes while the price is loading', async () => {
+  const { store } = await import('@/platform')
+  let price!: (p: { displayPrice: string; familyShareable: boolean }) => void
+  const delayed = vi.spyOn(store, 'product').mockImplementationOnce(() => new Promise((resolve) => { price = resolve }))
+  try {
+    fake.owned = false
+    const checking = useUnlock.getState().check()
+    await vi.waitFor(() => expect(useUnlock.getState().loadingProduct).toBe(true))
+    await useUnlock.getState().restore()
+    price({ displayPrice: '€6.99', familyShareable: true })
+    await checking
+    expect(useUnlock.getState()).toMatchObject({ status: 'locked', loadingProduct: false, price: '€6.99', busy: null })
+  } finally {
+    delayed.mockRestore()
+  }
+})

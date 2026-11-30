@@ -5,6 +5,7 @@
  * Coordinates are normalised in grid-cell units (col = 0..cols-1, row = 0..rows-1)
  * so physics are completely resolution-independent and Expo/Skia-ready.
  */
+import { hasNumbers, isArrayOf, isBoolean, isIntIn, isNullable, isOneOf, isRecord } from '../../decode'
 import { createRng, type Rng } from '../../rng'
 
 export type CascadeColor = 'clay' | 'ochre' | 'straw' | 'sage' | 'bone'
@@ -767,4 +768,32 @@ export function tickCascade(state: CascadeState, dtMs: number, calm: number): Ca
     falling: nextFalling,
     wobble: nextWobble,
   }
+}
+
+const isColor = isOneOf(ALL_COLORS)
+const isStanding = (v: unknown): v is StandingTile =>
+  isRecord(v) && isColor(v.color) && hasNumbers(v, ['id', 'row', 'col', 'x', 'y', 'vx', 'vy'])
+const isFalling = (v: unknown): v is FallingTile =>
+  isRecord(v) && isColor(v.color) && hasNumbers(v, ['id', 'x', 'y', 'vx', 'vy', 'angle', 'omega', 'delayMs', 'scale', 'alpha'])
+
+/** A saved board: every row the board's width, every tile and undo step whole. */
+export function isCascadeState(v: unknown): v is CascadeState {
+  if (!isRecord(v) || !isIntIn(5, 16)(v.rows) || !isIntIn(5, 16)(v.cols)) return false
+  const { rows, cols } = v
+  const isRows = <T,>(cell: (c: unknown) => c is T) => (g: unknown): g is T[][] =>
+    isArrayOf((r: unknown): r is T[] => isArrayOf(cell)(r) && r.length === cols)(g) && g.length === rows
+  const isColorGrid = isRows(isNullable(isColor))
+  const isSnapshot = (s: unknown): s is CascadeSnapshot =>
+    isRecord(s) && isColorGrid(s.grid) && hasNumbers(s, ['score', 'cleared', 'clustersCleared'])
+  return (
+    isArrayOf(isColor)(v.colors) &&
+    v.colors.length > 0 &&
+    isRows(isNullable(isStanding))(v.board) &&
+    isArrayOf(isFalling)(v.falling) &&
+    hasNumbers(v, ['score', 'cleared', 'clustersCleared', 'boardsCleared', 'rngState', 'nextId', 'lastTapCount', 'lastTapEventId', 'lastAutoReleaseCount', 'lastCompleteEventId']) &&
+    isBoolean(v.boardComplete) &&
+    (v.wobble === null || (isRecord(v.wobble) && hasNumbers(v.wobble, ['id', 'ageMs']))) &&
+    isArrayOf(isSnapshot)(v.undo) &&
+    isColorGrid(v.initialGrid)
+  )
 }

@@ -5,6 +5,7 @@
  * Tracks stable tile IDs and merge provenance so the UI can glide every tile
  * smoothly across the 4×4 hearth.
  */
+import { hasNumbers, isArrayOf, isBoolean, isIntIn, isRecord } from '../../decode'
 import { createRng } from '../../rng'
 
 export const GRID_SIZE = 4
@@ -382,4 +383,23 @@ export function kindleReducer(state: KindleState, action: KindleAction): KindleS
     case 'restart':
       return createKindle({ seed: action.seed, calm: action.calm })
   }
+}
+
+const isTile = (v: unknown): v is Tile =>
+  isRecord(v) && hasNumbers(v, ['id', 'value']) && isIntIn(0, GRID_SIZE - 1)(v.row) && isIntIn(0, GRID_SIZE - 1)(v.col)
+const isSnapshot = (v: unknown): v is KindleSnapshot =>
+  isRecord(v) && isArrayOf(isTile)(v.tiles) && hasNumbers(v, ['score', 'bestTile', 'moves', 'nextId', 'rngState']) && isBoolean(v.reached2048)
+
+/** A saved board: tiles on the grid, and every undo step whole. */
+export function isKindleState(v: unknown): v is KindleState {
+  return (
+    isRecord(v) &&
+    isArrayOf(isTile)(v.tiles) &&
+    hasNumbers(v, ['score', 'bestTile', 'moves', 'moveSeq', 'lastMergeMax', 'nextId', 'rngState']) &&
+    isBoolean(v.reached2048) &&
+    isBoolean(v.stuck) &&
+    isBoolean(v.justReached2048) &&
+    (v.extinguished === undefined || isArrayOf(isTile)(v.extinguished)) &&
+    isArrayOf(isSnapshot)(v.history)
+  )
 }

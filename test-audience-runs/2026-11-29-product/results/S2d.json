@@ -1,0 +1,61 @@
+{
+  "id": "S2d",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened app, read welcome headline 'Doomscrolling in bed again?', tapped Get started",
+    "2. Read 'Three quiet signals, working together', skipped reading the science, tapped Continue",
+    "3. Kept default bedtime 11:30 PM on 'Most nights, when do you fall asleep?', tapped Continue",
+    "4. Tried to drag and adjust 'How busy is your mind at bedtime?' slider higher than 50; it wouldn't budge so tapped Continue",
+    "5. Selected 'Read X or the news' and 'Something else' on bedtime phone habits, tapped Continue",
+    "6. Landed on Play tab, noticed top tab bar overlapping the greeting and 14 game tiles; tapped suggested game Kumiko",
+    "7. Tapped 'Show me how' on the Kumiko sheet to get a quick walkthrough",
+    "8. Rotated pieces in Kumiko, advanced/skipped the walkthrough banner, and closed the first loop until it glowed gold",
+    "9. Returned to home screen and opened the Sounds tab to see what was playing instead of standard white noise",
+    "10. Switched soundscape from 'Theta rain' to 'Deep delta' ('Velvet dark & slow pulse')",
+    "11. Opened Settings tab to check bedtime options, sound/light controls, and whether there was a paywall catch",
+    "12. Returned to Play tab and tapped 'Wind down', selected 15 min, and tapped 'Start winding down'",
+    "13. Answered the check-in ('Stressful' day, feeling 'Overthinking'), skipped the extra sound suggestions, and tapped Done",
+    "14. Saw the warm dimmed Wind down screen with Deep delta running on a 15-minute fade-out and stopped to put the phone down"
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Kumiko",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "On the dimmed Play screen with a 15-minute Wind down running and Deep delta set to fade out. I'd already done a quick puzzle, got the warm dim shift on, and felt ready to set the phone face down and try to sleep instead of poking around more menus.",
+  "actions_used": 36,
+  "first_impression": "Relief that it's actually dark and calm instead of blasting my eyes at 11 PM. The copy ('Staring at the ceiling doesn't work either. Don't worry, nothing in here refreshes.') hit close to home, and there was no account wall or aggressive subscription pitch right out of the gate.",
+  "good": [
+    "Kumiko ('Endless loops') actually gave my racing brain just enough gentle structure to stop replaying work without feeling like a test or a spreadsheet—watching the loop close and glow warm gold felt genuinely calming.",
+    "The inline 'Show me how' prompt on Kumiko meant I didn't have to read a wall of rules while tired.",
+    "Wind down noticeably warmed and dimmed the entire screen and tied a 15-minute fade-out directly to the sound, which makes putting the phone down feel concrete.",
+    "No login, 'This stays on your phone' privacy reassurance, and 'Slow down before bed' enabled by default in Settings."
+  ],
+  "bad": [
+    "The Play home screen dumps 14 game tiles on you at once—when I'm tired and anxious at 11 PM, a wall of 14 choices feels like another decision to manage, even with two subtly highlighted.",
+    "The 'How was your day?' / 'How do you feel right now?' check-in after starting Wind down felt like extra homework when I'd just tapped a button to wind down, and after I picked 'Overthinking' it only suggested two sounds instead of handing me a calming puzzle.",
+    "In Kumiko, the faint geometric preview floating above the active loop was confusing at first—I couldn't tell if I was supposed to tap the top shape or the bottom shape.",
+    "Couldn't actually hear the audio in this web build, so I had to guess from poetic descriptions like 'Velvet dark & slow pulse' whether Deep delta is closer to brown noise than music."
+  ],
+  "ugly": [
+    "The floating Play / Sounds / Settings pill collides with the top header on every single tab, slicing across 'Good evening', the Wind down countdown number, the Sleep timer and Hz buttons on Sounds, and the 'Settings' title—it makes the whole app feel half-finished.",
+    "The 'How busy is your mind at bedtime?' slider refused to move past 50 ('A little busy') when I tried clicking, dragging, and using keys, which broke my trust that onboarding was actually personalizing anything.",
+    "A 'Preview free tier — Dev only' toggle is sitting right there at the bottom of Settings."
+  ],
+  "did_it_do_its_job": "Closer than my plain white-noise app, yes. Playing a couple minutes of Kumiko actually interrupted the workday replay loop in my head, and starting the 15-minute warm dimmed Wind down gave me a clear off-ramp to put the phone down. The overlapping top bar and extra check-in questions did add a bit of friction I didn't want at bedtime, though.",
+  "come_back_tomorrow": "Yeah, I would probably give it another try tomorrow night, especially on a real phone where I can actually hear Deep delta and feel the haptics. The combination of a mindless loop puzzle and a warm fading timer fits my overthinking problem much better than plain white noise. If the overlapping headers and fiddly controls were still getting in the way after a few nights, though, I'd drift back to my old routine.",
+  "tell_a_friend": "It's a dark, quiet puzzle-and-sleep-sound app that actually gives your brain something gentle to chew on when white noise isn't enough to stop you replaying work, though the layout is a bit rough around the edges.",
+  "bugs": [
+    "Floating top tab bar (Play / Sounds / Settings) overlaps the page header on Play, cutting through 'Good evening' and 'Bedtime is at 11:00 PM' (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2d-05.png).",
+    "During Wind down, the floating top tab bar covers almost the entire countdown number ('14') above 'minutes until bed' (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2d-19.png).",
+    "On the Sounds tab, the floating top tab bar overlaps both the top-left Sleep timer button and the top-right '5.0 Hz' composer button, making them partially unreadable (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2d-13.png).",
+    "On the Settings tab, the floating top tab bar overlaps the 'Settings' heading, and a 'Preview free tier — Dev only' developer toggle is exposed at the bottom (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2d-14.png).",
+    "On onboarding step 2 ('How busy is your mind at bedtime?'), the slider stayed stuck at 50 despite clicking, dragging, and key presses (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2d-04.png).",
+    "On onboarding step 1 ('Most nights, when do you fall asleep?'), the decorative moon graphic overlaps the words 'when do' in the headline (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2d-03.png).",
+    "On the Play tab during Wind down, the active sound pill truncates 'Deep delta' to 'Deep del...' (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2d-19.png).",
+    "In Kumiko, tapping a piece displays a blue focus rectangle that is misaligned with the loop piece (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2d-12.png)."
+  ]
+}

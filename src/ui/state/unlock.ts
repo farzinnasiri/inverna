@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { canPreviewFreeTier, skipPaywall, store } from '@/platform'
 import type { BuyResult } from '@/platform/store.types'
-import { startEvent } from '@/ui/log'
 
 export type UnlockStatus = 'checking' | 'locked' | 'unlocked'
 
@@ -47,97 +46,100 @@ function initialPreviewFree(): boolean {
 // Only the latest ownership read may publish its snapshot. A completed purchase
 // or restore also invalidates reads that started before it settled.
 let ownershipRevision = 0
+// The price has its own counter: a Restore must not throw away a price that is
+// still loading, or the paywall would wait forever with Buy disabled.
+let productRevision = 0
 
-export const useUnlock = create<UnlockState>()((set, get) => ({
-  status: skipPaywall ? 'unlocked' : 'checking',
-  unreachable: false,
-  loadingProduct: false,
-  price: skipPaywall ? '$6.99' : null,
-  familyShareable: false,
-  devPreviewFree: initialPreviewFree(),
-  busy: null,
+export const useUnlock = create<UnlockState>()((set, get) => {
+  // Clears the shown price while asking, so an old storefront's currency never shows.
+  async function loadProduct(ownershipUnknown: boolean) {
+    const revision = ++productRevision
+    set({ loadingProduct: true, price: null, familyShareable: false })
+    const product = await store.product()
+    if (revision !== productRevision) return
+    set({
+      loadingProduct: false,
+      price: product?.displayPrice ?? null,
+      familyShareable: product?.familyShareable ?? false,
+      unreachable: ownershipUnknown || !product,
+    })
+  }
 
-  check: async () => {
-    if (skipPaywall) return
-    const revision = ++ownershipRevision
-    const owned = await store.owned()
-    if (revision !== ownershipRevision) return
-    if (owned === true) {
-      set({ status: 'unlocked', unreachable: false })
-    } else if (owned === false) {
-      // Never taken away mid-session (see `status`).
-      set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: false }))
-    } else {
-      set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: true }))
-    }
-    if (!owned && get().status === 'locked') {
-      // Clear any stale storefront price while refreshing so we never display
-      // an outdated currency or amount if the storefront changed or failed.
-      set({ loadingProduct: true, price: null, familyShareable: false })
-      const product = await store.product()
-      if (revision === ownershipRevision) {
-        set({
-          loadingProduct: false,
-          price: product?.displayPrice ?? null,
-          familyShareable: product?.familyShareable ?? false,
-          unreachable: owned === null || !product,
-        })
-      }
-    } else {
-      set({ loadingProduct: false })
-    }
-  },
+  return {
+    status: skipPaywall ? 'unlocked' : 'checking',
+    unreachable: false,
+    loadingProduct: false,
+    price: skipPaywall ? '$6.99' : null,
+    familyShareable: false,
+    devPreviewFree: initialPreviewFree(),
+    busy: null,
 
-  buy: async () => {
-    if (get().busy) return 'cancelled'
-    if (canPreviewFreeTier && get().devPreviewFree) {
-      set({ devPreviewFree: false, status: 'unlocked', unreachable: false })
-      return 'bought'
-    }
-    set({ busy: 'buy' })
-    const ev = startEvent('purchase', { price: get().price })
-    try {
-      const res = await store.buy()
-      ev.add({ result: res }).end(res === 'bought' ? 'ok' : res === 'cancelled' ? 'cancelled' : 'error')
-      if (res === 'bought') {
-        ownershipRevision++
-        set({ status: 'unlocked', unreachable: false })
-      }
-      return res
-    } finally {
-      set({ busy: null })
-    }
-  },
-
-  restore: async () => {
-    if (get().busy) return null
-    if (canPreviewFreeTier && get().devPreviewFree) {
-      set({ devPreviewFree: false, status: 'unlocked', unreachable: false })
-      return true
-    }
-    set({ busy: 'restore' })
-    try {
-      const owned = await store.restore()
-      if (owned !== null) ownershipRevision++
-      startEvent('restore', { owned }).end(owned === null ? 'error' : 'ok')
+    check: async () => {
+      if (skipPaywall) return
+      const revision = ++ownershipRevision
+      const owned = await store.owned()
+      if (revision !== ownershipRevision) return
       if (owned === true) {
         set({ status: 'unlocked', unreachable: false })
       } else if (owned === false) {
+        // Never taken away mid-session (see `status`).
         set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: false }))
       } else {
         set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: true }))
       }
-      return owned
-    } finally {
-      set({ busy: null })
-    }
-  },
+      if (!owned && get().status === 'locked') await loadProduct(owned === null)
+      else set({ loadingProduct: false })
+    },
 
-  setDevPreviewFree: (preview) => {
-    if (!canPreviewFreeTier) return
-    set({ devPreviewFree: preview })
-  },
-}))
+    buy: async () => {
+      if (get().busy) return 'cancelled'
+      if (canPreviewFreeTier && get().devPreviewFree) {
+        set({ devPreviewFree: false, status: 'unlocked', unreachable: false })
+        return 'bought'
+      }
+      set({ busy: 'buy' })
+      try {
+        const res = await store.buy()
+        if (res === 'bought') {
+          ownershipRevision++
+          set({ status: 'unlocked', unreachable: false })
+        }
+        return res
+      } finally {
+        set({ busy: null })
+      }
+    },
+
+    restore: async () => {
+      if (get().busy) return null
+      if (canPreviewFreeTier && get().devPreviewFree) {
+        set({ devPreviewFree: false, status: 'unlocked', unreachable: false })
+        return true
+      }
+      set({ busy: 'restore' })
+      try {
+        const owned = await store.restore()
+        if (owned !== null) ownershipRevision++
+        if (owned === true) {
+          set({ status: 'unlocked', unreachable: false })
+        } else if (owned === false) {
+          set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: false }))
+        } else {
+          set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: true }))
+        }
+        if (get().status === 'locked' && !get().price && !get().loadingProduct) void loadProduct(owned === null)
+        return owned
+      } finally {
+        set({ busy: null })
+      }
+    },
+
+    setDevPreviewFree: (preview) => {
+      if (!canPreviewFreeTier) return
+      set({ devPreviewFree: preview })
+    },
+  }
+})
 
 /** True when Full Unlock is active (always respects Dev/Web free-tier preview when enabled). */
 export function isAppUnlocked(s: Pick<UnlockState, 'status' | 'devPreviewFree'> = useUnlock.getState()): boolean {

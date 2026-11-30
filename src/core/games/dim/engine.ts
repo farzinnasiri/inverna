@@ -9,6 +9,7 @@
  * shortest set of presses with linear algebra over GF(2), which gives both the
  * hint and the par for the board.
  */
+import { hasNumbers, isArrayOf, isBoolean, isOneOf, isRecord } from '../../decode'
 import { createRng, type Rng } from '../../rng'
 
 export type DimSize = 4 | 5
@@ -183,4 +184,18 @@ export function restartPuzzle(state: DimState): DimState {
 
 export function nextPuzzle(state: DimState, calm = 0): DimState {
   return createDim({ seed: state.rngState, calm, puzzleNumber: state.puzzleNumber + 1 })
+}
+
+/** A saved board: lights of the right size, and one that can still be put out. */
+export function isDimState(v: unknown): v is DimState {
+  if (!isRecord(v) || !isOneOf([4, 5] as const)(v.size)) return false
+  const n = v.size * v.size
+  const isLights = (a: unknown): a is number[] => isArrayOf(isOneOf([0, 1] as const))(a) && a.length === n
+  return (
+    isLights(v.lights) &&
+    isLights(v.initialLights) &&
+    hasNumbers(v, ['par', 'moves', 'puzzleNumber', 'rngState']) &&
+    isBoolean(v.solved) &&
+    solve(v.lights, v.size) !== null
+  )
 }

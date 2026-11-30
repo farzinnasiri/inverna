@@ -69,7 +69,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     icon: variant.iosIcon,
     bundleIdentifier: variant.id,
     buildNumber: variant.buildNumber,
-    supportsTablet: true,
+    // iPhone only for now; iPads run it in the iPhone window.
+    supportsTablet: false,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
       UIBackgroundModes: ['audio'],

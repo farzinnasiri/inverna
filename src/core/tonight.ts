@@ -11,13 +11,17 @@
 import type { NightIntent } from './games/catalog'
 
 /** How the day went. */
-export type DayAnswer = 'good' | 'calm' | 'busy' | 'stressful' | 'exhausting' | 'sad'
+export type DayAnswer = 'happy' | 'good' | 'productive' | 'calm' | 'busy' | 'stressful' | 'exhausting' | 'sad'
 /** How they feel right now. */
-export type NowAnswer = 'sleepy' | 'relaxed' | 'worn_out' | 'overthinking' | 'wide_awake' | 'restless'
+export type NowAnswer = 'good' | 'cosy' | 'relaxed' | 'sleepy' | 'worn_out' | 'overthinking' | 'wide_awake' | 'restless'
 
-/** Six each, so they sit in an even grid and none looks more important. */
-export const DAY_ANSWERS: readonly DayAnswer[] = ['good', 'calm', 'busy', 'stressful', 'exhausting', 'sad']
-export const NOW_ANSWERS: readonly NowAnswer[] = ['sleepy', 'relaxed', 'worn_out', 'overthinking', 'wide_awake', 'restless']
+/**
+ * Eight each, so they sit in an even grid and none looks more important.
+ * Half of each list is a good day or a good mood: an evening isn't always
+ * something to recover from.
+ */
+export const DAY_ANSWERS: readonly DayAnswer[] = ['happy', 'good', 'productive', 'calm', 'busy', 'stressful', 'exhausting', 'sad']
+export const NOW_ANSWERS: readonly NowAnswer[] = ['good', 'cosy', 'relaxed', 'sleepy', 'worn_out', 'overthinking', 'wide_awake', 'restless']
 
 export interface TonightPlan {
   /** Which games lead on Play: melt (unwind: slow, wordless), focus (absorbing), light (playful). */
@@ -28,21 +32,27 @@ export interface TonightPlan {
 
 const RULES: readonly { now: NowAnswer; days: readonly DayAnswer[]; intent: NightIntent; sounds: readonly [string, string] }[] = [
   { now: 'sleepy', days: ['stressful', 'exhausting', 'sad'], intent: 'melt', sounds: ['deep-drift', 'theta-rain'] },
-  { now: 'sleepy', days: ['good', 'calm', 'busy'], intent: 'melt', sounds: ['theta-rain', 'midnight-cove'] },
+  { now: 'sleepy', days: ['happy', 'good', 'productive', 'calm', 'busy'], intent: 'melt', sounds: ['theta-rain', 'midnight-cove'] },
   { now: 'worn_out', days: ['stressful', 'exhausting', 'sad'], intent: 'melt', sounds: ['deep-drift', 'hearth'] },
-  { now: 'worn_out', days: ['good', 'calm', 'busy'], intent: 'melt', sounds: ['hearth', 'low-tide'] },
+  { now: 'worn_out', days: ['happy', 'good', 'productive', 'calm', 'busy'], intent: 'melt', sounds: ['hearth', 'low-tide'] },
   // A racing mind gets one absorbing thing to hold.
   { now: 'overthinking', days: ['busy', 'stressful', 'sad'], intent: 'focus', sounds: ['still-horizon', 'theta-rain'] },
   { now: 'overthinking', days: ['exhausting'], intent: 'focus', sounds: ['theta-rain', 'starfield'] },
-  { now: 'overthinking', days: ['good', 'calm'], intent: 'focus', sounds: ['amber-study', 'still-horizon'] },
+  { now: 'overthinking', days: ['happy', 'good', 'productive', 'calm'], intent: 'focus', sounds: ['amber-study', 'still-horizon'] },
   { now: 'wide_awake', days: ['busy', 'stressful'], intent: 'focus', sounds: ['mist-pine', 'ink-reverie'] },
   { now: 'wide_awake', days: ['exhausting', 'sad'], intent: 'melt', sounds: ['theta-rain', 'adagio-dusk'] },
-  { now: 'wide_awake', days: ['good', 'calm'], intent: 'light', sounds: ['nocturne', 'low-tide'] },
+  { now: 'wide_awake', days: ['happy', 'good', 'productive', 'calm'], intent: 'light', sounds: ['nocturne', 'low-tide'] },
   // A restless body gets something for the hands and slow nature sound.
-  { now: 'restless', days: ['good', 'calm'], intent: 'light', sounds: ['low-tide', 'mist-pine'] },
+  { now: 'restless', days: ['happy', 'good', 'productive', 'calm'], intent: 'light', sounds: ['low-tide', 'mist-pine'] },
   { now: 'restless', days: ['busy', 'stressful', 'sad'], intent: 'light', sounds: ['mist-pine', 'deep-drift'] },
   { now: 'restless', days: ['exhausting'], intent: 'melt', sounds: ['low-tide', 'theta-rain'] },
-  { now: 'relaxed', days: ['good', 'calm'], intent: 'light', sounds: ['nocturne', 'hearth'] },
+  { now: 'relaxed', days: ['happy', 'good', 'productive', 'calm'], intent: 'light', sounds: ['nocturne', 'hearth'] },
+  // A good mood keeps it light; a good mood after a hard day still slows down.
+  { now: 'good', days: ['happy', 'good', 'productive', 'calm'], intent: 'light', sounds: ['nocturne', 'hearth'] },
+  { now: 'good', days: ['busy', 'stressful', 'exhausting', 'sad'], intent: 'melt', sounds: ['low-tide', 'hearth'] },
+  // Already cosy: keep it warm and slow.
+  { now: 'cosy', days: ['happy', 'good', 'productive', 'calm', 'busy'], intent: 'melt', sounds: ['hearth', 'midnight-cove'] },
+  { now: 'cosy', days: ['stressful', 'exhausting', 'sad'], intent: 'melt', sounds: ['hearth', 'deep-drift'] },
   { now: 'relaxed', days: ['busy', 'stressful', 'exhausting', 'sad'], intent: 'melt', sounds: ['low-tide', 'adagio-dusk'] },
 ]
 

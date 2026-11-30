@@ -31,6 +31,7 @@ import { haptics } from '@/platform'
 import { feel } from '@/ui/feel'
 import { useCoverScreen } from './ambientClock'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
+import { X } from 'lucide-react-native'
 import { useSettings } from '@/ui/state/settings'
 import { GlassSurface } from './Glass'
 import { Layer } from './Layer'
@@ -202,7 +203,14 @@ export function HoldButton({ label, onConfirm }: { label: string; onConfirm: () 
     }).start()
   }
 
-  useEffect(() => () => cancel(), [])
+  // Leaving: stop the timer and the fill (no need to animate it back).
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+      animRef.current?.stop()
+    },
+    [],
+  )
 
   const fillWidth = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] })
 
@@ -212,6 +220,12 @@ export function HoldButton({ label, onConfirm }: { label: string; onConfirm: () 
       onPressOut={cancel}
       accessibilityRole="button"
       accessibilityLabel={label}
+      // VoiceOver can't hold: its double tap confirms (the step before already asked).
+      accessibilityHint="Double tap to confirm"
+      accessibilityActions={[{ name: 'activate' }]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'activate') onConfirm()
+      }}
       style={[
         styles.holdBtn,
         { backgroundColor: color.surface2, borderColor: color.line },
@@ -696,6 +710,7 @@ export function Sheet({
   children,
   label,
   footer,
+  closeButton = false,
 }: {
   open: boolean
   onClose: () => void
@@ -703,8 +718,14 @@ export function Sheet({
   label: string
   /** Pinned under the content (a "Got it" button): always in reach, the content scrolls behind it. */
   footer?: ReactNode
+  /**
+   * A round close button at the top right, for tall sheets with no button of
+   * their own to leave by (tapping outside leaves only a thin strip there).
+   */
+  closeButton?: boolean
 }) {
   const insets = useDeviceInsets()
+  const { color } = useTokenColors()
   // While open, the moving scene behind it rests (it's dimmed under the sheet anyway).
   useCoverScreen(open)
   const [scrollLocked, setScrollLocked] = useState(false)
@@ -732,6 +753,8 @@ export function Sheet({
     backdropOpacity.set(0)
     backdropOpacity.set(withTiming(1, { duration: 200 }))
     translateY.set(withTiming(0, { duration: 300, easing: ease }))
+    // `mounted` is read, not watched: re-running when it turns true would restart the opening slide.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, translateY, backdropOpacity])
 
   // Dragging it down runs exactly what tapping outside runs: the latest
@@ -789,6 +812,17 @@ export function Sheet({
             <View {...dismissResponder.panHandlers} style={styles.sheetGrabArea}>
               <View style={[styles.sheetGrab, { backgroundColor: 'rgba(255, 255, 255, 0.28)' }]} />
             </View>
+            {closeButton ? (
+              <Pressable
+                onPress={onClose}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                style={({ pressed }) => [styles.sheetClose, { opacity: pressed ? 0.7 : 1 }]}
+              >
+                <X size={16} strokeWidth={2} color={color.ink2} />
+              </Pressable>
+            ) : null}
             {/* The home-indicator space is inside the scroll, so long sheets run to the bottom edge. */}
             {/* The bottom inset is counted once, here: "never" stops iOS adding the
                 home-indicator inset to the scroll a second time (an empty band under every sheet). */}
@@ -1019,6 +1053,18 @@ const styles = StyleSheet.create({
   sheetFooter: {
     paddingTop: 10,
     backgroundColor: '#0E1016',
+  },
+  sheetClose: {
+    position: 'absolute',
+    top: 12,
+    right: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.10)',
+    zIndex: 2,
   },
   sheetGrabArea: {
     width: '100%',

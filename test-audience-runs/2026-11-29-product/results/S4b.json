@@ -1,0 +1,60 @@
+{
+  "id": "S4b",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened the app, read the dark welcome screen, tapped Get started",
+    "2. Skimmed 'Three quiet signals, working together' and tapped Continue",
+    "3. Kept the default 11:30 PM sleep time and tapped Continue",
+    "4. Left the bedtime mind slider at 'A little busy' and tapped Continue",
+    "5. Selected 'Listen to music or podcasts' and tapped Continue to enter the app",
+    "6. Landed on Play, felt overwhelmed by 14 game tiles and broken top header overlap, switched to Sounds tab",
+    "7. Scanned the 6 sound presets for brown noise, didn't see it, tapped page 2 dot to check the other 6 presets",
+    "8. Still no plain brown noise preset, so tapped '+' (Create) to open the custom sound mixer",
+    "9. Turned up the Brown fader in the mixer, tried dismissing the sheet (blocked) and hit Escape to close it",
+    "10. Switched back to Play and tapped Hue (Colour gradient)",
+    "11. Dismissed the intro sheet with 'Just play' and made two tile swaps in Hue (reached 4/8 in place)",
+    "12. Tapped Back to Play, then tapped 'Wind down' and 'Start winding down' (30 min)",
+    "13. Skipped the 'How was your day?' mood check-in sheet and noticed the screen warmly dimmed",
+    "14. Opened Settings and expanded 'Light & colour' to inspect the Adaptive brightness/warmth controls, then put the phone down"
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Hue",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "In Settings after expanding Light & colour. It's late, I'd already poked around enough, and I didn't want to zero out four other mixer layers just to get plain brown noise tonight—I'd rather close it and open my usual one-tap brown-noise app.",
+  "actions_used": 23,
+  "first_impression": "Pleasantly dark and restrained—deep charcoal-indigo background, clean wave mark, warm muted gold button instead of blinding white, and dry, un-preachy copy. Immediately appreciated the 'Skip setup' and mute icons in the corner.",
+  "good": [
+    "The overall dark palette and muted amber accent feel genuinely designed for night use rather than slapped-on dark mode.",
+    "The custom sound mixer sheet is visually gorgeous—clean vertical faders with color-coded live waveforms that react immediately when you add Brown noise.",
+    "Starting Wind down actually shifts the whole interface into a warm, dim candlelight tint, and Settings has thoughtful Adaptive light & colour controls (Brightness + Warmth).",
+    "Hue's puzzle board UI is clean and uncluttered, and the custom micro-icons for the games are tastefully drawn.",
+    "No account wall, no pushy subscription dark patterns, and 'This stays on your phone' / 'quiet, offline software' feels trustworthy."
+  ],
+  "bad": [
+    "No plain 'Brown noise' preset anywhere among the 12 soundscapes, despite 'Brown Noise' being right in the App Store subtitle. Having to open Create, start from Theta rain, and manually strip out rain, pink noise, soft chords, and pulse just to get pure brown noise is way too much work at 11pm.",
+    "The Play home screen dumps 14 game tiles onto one screen at once, which feels visually noisy and arcade-like when I'm trying to avoid clutter in bed.",
+    "In Hue, the top-left tiles are a fairly bright light grey before Wind down is active, which stands out harshly against a black screen in a dark room.",
+    "Tapping 'Start winding down' interrupts you with a 'How was your day?' mood check-in sheet—the last thing I want when I'm actively trying to wind down.",
+    "Minor visual polish issues in onboarding: the glowing background moon/orb sits directly behind headline text on two screens, and the top progress dots nearly collide with the 'Skip setup' pill."
+  ],
+  "ugly": [
+    "The floating 'Play | Sounds | Settings' pill bar sits directly on top of the page header on all three main tabs—slicing 'Good evening / Bedtime is at 11:00 PM' and '29 minutes until bed' in half on Play, covering the Sleep timer and '5.0 Hz' composer buttons on Sounds, and clipping 'Settings' down to 'Set'' on Settings.",
+    "The custom sound mixer sheet has no visible Close or Cancel button, and tapping the dimmed backdrop area failed because another layer intercepted it.",
+    "On the Hue intro sheet, having both 'Show me how' and 'How to play' right below each other feels confusing and redundant, and the Play screen also duplicates 'New game' (top icon) and 'New' (bottom button) inside Hue."
+  ],
+  "did_it_do_its_job": "Halfway. The warm dim screen mode and a couple moves of Hue genuinely felt calmer than scrolling Instagram, but fighting the cluttered home grid and hunting through 12 poetic presets just to not find a simple brown noise button woke my brain back up.",
+  "come_back_tomorrow": "Probably once more, mostly to see if I can save a pure brown noise preset while I am still awake and give Hue a proper try under the warm screen filter. If it still takes a bunch of fader tweaking to get plain brown noise, or if the overlapping top bar keeps bugging my eyes, I will go right back to my dedicated brown noise app. There is a really nice core idea here, it just feels a bit too busy for bedtime right now.",
+  "tell_a_friend": "It's a nicely designed dark-mode sleep puzzle and sound-mixer app with a great warm screen dimmer, though the home screen is way too cluttered and you weirdly have to build plain brown noise yourself.",
+  "bugs": [
+    "Floating tab bar ('Play | Sounds | Settings') overlaps and obscures the top header on all three tabs: slices through 'Good evening / Bedtime is at 11:00 PM' on Play (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4b-06.png), hides the '29' in '29 minutes until bed' during Wind down (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4b-18.png), covers the top-left Sleep timer and top-right '5.0 Hz' buttons on Sounds (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4b-07.png), and clips the 'Settings' title to 'Set'' (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4b-19.png).",
+    "Onboarding layout collisions: the progress indicator dots sit almost flush against the 'Skip setup' pill, and the glowing background orb overlaps the headline text ('when do' and 'do') reducing legibility (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4b-03.png, /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4b-05.png).",
+    "In the 'New sound' bottom sheet, clicking the 'Close sheet' backdrop element failed because a covering div intercepted the click, and there is no visible close/cancel button (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4b-10.png).",
+    "Card subtitles truncate with ellipses on Sounds ('Slow surf & moonlit gla...' and 'Quiet hearth & muted k...') (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4b-07.png, /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4b-08.png).",
+    "Focus outlines render as sharp light-blue rectangles around rounded pill buttons and cards (e.g., Hue card and 'End wind down' pill) (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4b-11.png, /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4b-18.png)."
+  ]
+}

@@ -1,13 +1,24 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
-import { Award, Bell, BellOff, ChevronLeft, CircleHelp, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react-native'
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native'
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  SlideInDown,
+  SlideOutDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
+import { Award, ChevronLeft, CircleHelp, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react-native'
 import { fallbackFreePreset } from '@/core/access'
 import { feel } from '@/ui/feel'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { bedtimeNudgeDue, SHELL_START, shellPause, shellReducer, type ShellEvent } from '@/core/games/shell'
 import { nightKey } from '@/core/night'
-import { readJSON } from '@/core/storage'
 import { formatScoreValue, HIGH_SCORE_SPECS } from '@/core/highscores'
 import { presetById } from '@/core/sound/catalog'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -15,17 +26,15 @@ import { useHighScores } from '@/ui/state/highscores'
 import { useSession } from '@/ui/state/session'
 import { currentSchedule, useSettings, type Difficulty } from '@/ui/state/settings'
 import { bedtimeNudge as nudgeCopy, gameDoor as doorCopy, walkthroughCopy } from '@/ui/copy'
-import { sound as soundEngine } from '@/platform'
 import { useAmbientToggle, useSound } from '@/ui/state/sound'
 import { isAppUnlocked } from '@/ui/state/unlock'
 import { GameAudioSheet } from './GameAudioSheet'
 import { AmbientBackdrop } from './AmbientBackdrop'
 import { Button, FRAME_MAX_WIDTH, IconButton, Segmented, Sheet } from './controls'
 import { GlassSurface } from './Glass'
-import { useBackgroundPause, useHighScore, useReducedMotion, useResponsiveLayout } from './hooks'
+import { savedGameAccepted, useBackgroundPause, useHighScore, useReducedMotion, useResponsiveLayout } from './hooks'
 import { EdgeSwipeBack } from './motion'
 import { maybeAskForReview } from './reviewPrompt'
-import { startEvent, type OpenEvent } from '@/ui/log'
 
 export interface GameScreenProps {
   onExit: () => void
@@ -144,7 +153,7 @@ export function GameShell({
   const spec = HIGH_SCORE_SPECS[gameId]
   // One sheet at a time on top of the game, and where closing it goes back
   // to: the door, play, or Pause (core/games/shell). Play never resumes unseen.
-  const [hadSave] = useState(() => readJSON<unknown>(`game:${gameId}`, null) !== null)
+  const [hadSave] = useState(() => savedGameAccepted(gameId))
   const [shell, setShell] = useState(SHELL_START)
   const shellRef = useRef(shell)
   shellRef.current = shell
@@ -262,12 +271,15 @@ export function GameShell({
     setShell({ sheet: null, returnTo: 'play' })
     if (choice === 'phone-down') {
       feel('commit')
-      // Tonight's sound plays on and fades out by itself; the screen can sleep.
+      // Whatever is playing plays on, with its own timer; with nothing playing,
+      // tonight's sound starts on their sleep timer. The screen can sleep.
       useSession.getState().dismiss()
       const st = useSettings.getState()
       st.set({ lastLightsOutNight: nightKey(now) })
       st.recordSleep('lightsOut', now)
-      useSound.getState().playPreset(fallbackFreePreset(st.sessionPreset ?? 'theta-rain', isAppUnlocked()), 45)
+      if (!useSound.getState().playing) {
+        useSound.getState().playPreset(fallbackFreePreset(st.sessionPreset ?? 'theta-rain', isAppUnlocked()), st.sleepTimer)
+      }
     }
     stepOut()
   }
@@ -275,19 +287,13 @@ export function GameShell({
   const ambientPlaying = useSound((s) => s.playing)
   const activePresetId = useSound((s) => s.presetId)
   const session = useSession((s) => s.session)
-  const sfx = useSettings((s) => s.sfx)
-  const setSettings = useSettings((s) => s.set)
   const ambient = useAmbientToggle()
-  const toggleCues = () => {
-    setSettings({ sfx: !sfx })
-    soundEngine.setCuesEnabled(!sfx)
-  }
 
   const activeSoundName = ambientPlaying
     ? (activePresetId ? presetById(activePresetId)?.name : 'Custom mix') ?? 'Playing'
     : null
 
-  const { best, formattedBest, isNewBest } = useHighScore(
+  const { formattedBest, isNewBest } = useHighScore(
     gameId,
     hideBest ? null : score,
     !hideBest && commitScore,
@@ -311,13 +317,6 @@ export function GameShell({
     entryScale.set(withTiming(1, { duration: 420, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
   }, [entryOpacity, entryScale, reducedMotion])
 
-  // One event per visit to a game: how long, how it ended, the score.
-  const visit = useRef<OpenEvent | null>(null)
-  visit.current ??= startEvent('game', { game: gameId })
-  const scoreRef = useRef(score)
-  scoreRef.current = score
-  useEffect(() => () => visit.current?.add({ score: scoreRef.current ?? null, difficulty: useSettings.getState().difficulty[gameId] ?? null }).end(), [gameId])
-
   const leaving = useRef(false)
   const stepOut = () => {
     if (leaving.current) return
@@ -336,12 +335,15 @@ export function GameShell({
     transform: [{ scale: entryScale.get() }],
   }))
 
+  // Once, when the old record falls; never while winding down, where a score
+  // shouldn't call for attention.
+  const windingDown = Boolean(session)
   useEffect(() => {
-    if (!isNewBest || hideBest) return
+    if (!isNewBest || hideBest || windingDown) return
     setPulseBest(true)
     const t = setTimeout(() => setPulseBest(false), 3200)
     return () => clearTimeout(t)
-  }, [isNewBest, best, hideBest])
+  }, [isNewBest, hideBest, windingDown])
 
   useBackgroundPause(() => onPauseChange(true))
 
@@ -403,15 +405,16 @@ export function GameShell({
             </Text>
             {session ? (
               <Text style={[styles.sessionMini, { color: color.accent }]} numberOfLines={1}>
-                Winding down
+                Unplugging
               </Text>
             ) : null}
           </View>
 
           <GlassSurface variant="chrome" radius={21} style={styles.capsule}>
+            {/* Sound & light: what's playing, volume, another sound, the timer and the night light. */}
             <IconButton
-              label={ambientPlaying ? `Stop ${ambient.name}` : `Play ${ambient.name}`}
-              onPress={ambient.toggle}
+              label={ambientPlaying ? `Sound and light, ${ambient.name} playing` : 'Sound and light'}
+              onPress={() => openSheet('audio')}
               lit={ambientPlaying}
               style={styles.capBtn}
             >
@@ -419,14 +422,6 @@ export function GameShell({
                 <Volume2 size={17} strokeWidth={1.65} color={color.accent} />
               ) : (
                 <VolumeX size={17} strokeWidth={1.65} color={color.ink3} />
-              )}
-            </IconButton>
-            <View style={styles.capDiv} />
-            <IconButton label={sfx ? 'Mute game sounds' : 'Unmute game sounds'} onPress={toggleCues} style={styles.capBtn}>
-              {sfx ? (
-                <Bell size={16} strokeWidth={1.65} color={color.ink2} />
-              ) : (
-                <BellOff size={16} strokeWidth={1.65} color={color.ink3} />
               )}
             </IconButton>
             <View style={styles.capDiv} />
@@ -523,31 +518,18 @@ export function GameShell({
       </Animated.View>
       </EdgeSwipeBack>
 
-      {/* The walkthrough: one step at a time over the board, while the game plays on underneath. */}
+      {/* The walkthrough: a sheet like every other, one step at a time, docked
+          at the bottom with no backdrop, so the board above stays live and
+          each step can be tried as it's read. Drag it down to skip the rest. */}
       {walkStep !== null && sheet === null && !paused ? (
-        <View
-          pointerEvents="box-none"
-          style={[styles.walkWrap, { top: padTop + TOP_BAR_HEIGHT + 8, left: sideMargin, right: sideMargin }]}
-        >
-          <GlassSurface variant="card" radius={16} style={styles.walkCard}>
-            <Text style={[styles.walkText, { color: color.ink }]} accessibilityLiveRegion="polite">
-              <Text style={{ color: color.ink3 }}>{walkthroughCopy.step(walkStep + 1, meta.walkthrough.length)}  </Text>
-              {meta.walkthrough[walkStep]}
-            </Text>
-            {walkStep < meta.walkthrough.length - 1 ? (
-              <Button variant="ghost" size="sm" onPress={() => setWalkStep(null)}>
-                {walkthroughCopy.skip}
-              </Button>
-            ) : null}
-            <Button
-              variant="primary"
-              size="sm"
-              onPress={() => setWalkStep((i) => (i === null || i >= meta.walkthrough.length - 1 ? null : i + 1))}
-            >
-              {walkStep < meta.walkthrough.length - 1 ? walkthroughCopy.next : walkthroughCopy.done}
-            </Button>
-          </GlassSurface>
-        </View>
+        <WalkthroughSheet
+          kicker={meta.name}
+          steps={meta.walkthrough}
+          step={walkStep}
+          bottomInset={insets.bottom}
+          reduced={reducedMotion}
+          onStep={setWalkStep}
+        />
       ) : null}
 
       {/* Identical Audio Sheet across every game */}
@@ -587,17 +569,19 @@ export function GameShell({
         </View>
       </Sheet>
 
-      {/* The door: how hard, then carry on or start fresh. */}
+      {/* The door: how hard, then carry on or start fresh. The first time, only
+          the one question (walk me through it, or just play): difficulty and
+          modes keep their defaults and wait for New game. */}
       <Sheet open={doorOpen} onClose={() => enter(false)} label={meta.name}>
         <Text style={[styles.kicker, { color: color.ink3 }]}>{meta.classic}</Text>
         <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
         <Text style={[styles.doorGoal, { color: color.ink2 }]}>{offerWalkthrough ? walkthroughCopy.ask : (readyHint ?? meta.line)}</Text>
-        {meta.difficulty === 'shared' ? (
+        {meta.difficulty === 'shared' && !offerWalkthrough ? (
           <View style={styles.doorPicker}>
             <Segmented label={doorCopy.difficulty} options={DIFFICULTIES} value={shownDifficulty} onChange={setStaged} />
           </View>
         ) : null}
-        {readyExtra ? <View style={styles.doorPicker}>{readyExtra}</View> : null}
+        {readyExtra && !offerWalkthrough ? <View style={styles.doorPicker}>{readyExtra}</View> : null}
         <View style={styles.sheetActions}>
           {offerWalkthrough ? (
             <>
@@ -625,9 +609,11 @@ export function GameShell({
               <Text style={[styles.readyBtnText, { color: color.accentInk }]}>{doorCopy.newGame}</Text>
             </Button>
           )}
-          <Button variant="ghost" size="sm" block onPress={() => openSheet('help')}>
-            How to play
-          </Button>
+          {!offerWalkthrough ? (
+            <Button variant="ghost" size="sm" block onPress={() => openSheet('help')}>
+              How to play
+            </Button>
+          ) : null}
         </View>
       </Sheet>
 
@@ -699,7 +685,7 @@ export function GameShell({
 
           <View style={styles.doorRow}>
             <PauseDoor
-              label="Sound"
+              label="Sound & light"
               icon={<Volume2 size={18} strokeWidth={1.6} color={ambientPlaying ? color.accent : color.ink2} />}
               onPress={() => openSheet('audio')}
             />
@@ -796,9 +782,12 @@ export function Completion({
   isNewBest,
   actionLabel = 'Next',
   onAction,
+  scoreVariant,
 }: {
   open: boolean
   gameId?: GameId
+  /** The best kept per board size (as the shell's `scoreVariant`). */
+  scoreVariant?: string
   title?: string
   line?: string
   isNewBest?: boolean
@@ -806,7 +795,7 @@ export function Completion({
   onAction: () => void
 }) {
   const { color } = useTokenColors()
-  const best = useHighScores((s) => (gameId ? s.bestOf(gameId) : null))
+  const best = useHighScores((s) => (gameId ? s.bestOf(gameId, scoreVariant) : null))
   // A solved round is a good moment to ask, now and then, for a rating.
   useEffect(() => {
     if (open) maybeAskForReview()
@@ -842,6 +831,90 @@ export function Completion({
         </Button>
       </GlassSurface>
     </View>
+  )
+}
+
+const WALK_EASE = Easing.bezier(0.32, 0.72, 0, 1)
+
+/**
+ * The first-time walkthrough, shaped like the app's sheets (same card, grab
+ * bar, type sizes) but without the dimmed backdrop: the game stays playable
+ * above it. Next steps through; Skip or a drag down on the grab bar ends it.
+ */
+function WalkthroughSheet({
+  kicker,
+  steps,
+  step,
+  bottomInset,
+  reduced,
+  onStep,
+}: {
+  kicker: string
+  steps: readonly string[]
+  step: number
+  bottomInset: number
+  reduced: boolean
+  onStep: (next: number | null) => void
+}) {
+  const { color } = useTokenColors()
+  const last = step >= steps.length - 1
+  const dragY = useSharedValue(0)
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.get() }] }))
+  const onStepRef = useRef(onStep)
+  onStepRef.current = onStep
+  const grab = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => dragY.set(Math.max(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 60 || g.vy > 0.6) {
+          dragY.set(withTiming(320, { duration: 200, easing: WALK_EASE }, (done) => {
+            if (done) scheduleOnRN(onStepRef.current, null)
+          }))
+        } else dragY.set(withTiming(0, { duration: 220, easing: WALK_EASE }))
+      },
+    }),
+  ).current
+
+  return (
+    <Animated.View
+      entering={reduced ? FadeIn.duration(160) : SlideInDown.duration(300).easing(WALK_EASE)}
+      exiting={reduced ? FadeOut.duration(140) : SlideOutDown.duration(220).easing(WALK_EASE)}
+      style={[styles.walkDock, dragStyle]}
+    >
+      <View style={[styles.walkSheet, { paddingBottom: Math.max(bottomInset, 12) + 10 }]}>
+        <View {...grab.panHandlers} style={styles.walkGrabArea}>
+          <View style={styles.walkGrab} />
+        </View>
+        <Text style={[styles.kicker, { color: color.ink3 }]}>
+          {kicker} · {walkthroughCopy.step(step + 1, steps.length)}
+        </Text>
+        <Animated.Text
+          key={step}
+          entering={reduced ? undefined : FadeIn.duration(220)}
+          style={[styles.walkText, { color: color.ink }]}
+          accessibilityLiveRegion="polite"
+        >
+          {steps[step]}
+        </Animated.Text>
+        <View style={styles.walkActions}>
+          <View style={styles.walkDots}>
+            {steps.map((_, i) => (
+              <View key={i} style={[styles.walkDot, { backgroundColor: i === step ? color.accent : 'rgba(255,255,255,0.18)' }]} />
+            ))}
+          </View>
+          {!last ? (
+            <Button variant="ghost" onPress={() => onStep(null)}>
+              {walkthroughCopy.skip}
+            </Button>
+          ) : null}
+          <Button variant="primary" onPress={() => onStep(last ? null : step + 1)} style={styles.walkNext}>
+            {last ? walkthroughCopy.done : walkthroughCopy.next}
+          </Button>
+        </View>
+      </View>
+    </Animated.View>
   )
 }
 
@@ -1075,25 +1148,66 @@ const styles = StyleSheet.create({
     marginTop: 14,
     gap: 12,
   },
-  walkWrap: {
+  walkDock: {
     position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     alignItems: 'center',
     zIndex: 20,
   },
-  walkCard: {
+  walkSheet: {
     width: '100%',
-    maxWidth: 420,
-    flexDirection: 'row',
+    maxWidth: FRAME_MAX_WIDTH + 40,
+    backgroundColor: '#0E1016',
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    borderCurve: 'continuous',
+    borderTopWidth: 1,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    paddingTop: 2,
+    paddingHorizontal: 20,
+  },
+  walkGrabArea: {
+    width: '100%',
+    paddingTop: 12,
+    paddingBottom: 14,
     alignItems: 'center',
-    paddingLeft: 14,
-    paddingRight: 8,
-    paddingVertical: 8,
-    gap: 4,
+  },
+  walkGrab: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.28)',
   },
   walkText: {
+    fontSize: 19,
+    lineHeight: 26,
+    fontWeight: '500',
+    letterSpacing: -0.2,
+    marginTop: 8,
+    minHeight: 52,
+  },
+  walkActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 18,
+  },
+  walkDots: {
     flex: 1,
-    fontSize: 14,
-    lineHeight: 19,
+    flexDirection: 'row',
+    gap: 6,
+  },
+  walkDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  walkNext: {
+    minWidth: 112,
   },
   ruleText: {
     fontSize: 16,

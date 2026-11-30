@@ -243,10 +243,20 @@ export default function KumikoLoomCanvas({
   const zoomTransform = useDerivedValue(() => [{ scale: zoom.get() }])
   const camera = useDerivedValue(() => [{ translateX: gridX }, { translateY: cameraY.get() }], [gridX])
   // Not cached: a room's lattice changes with every panel, and the cache lives all night.
-  const latticePaths = useMemo(
-    () => lattice.map((r) => ({ key: r.key, path: Skia.Path.MakeFromSVGString(r.d), clip: Skia.XYWHRect(-gridX - width * 2, r.y0, width * 5, r.y1 - r.y0) })),
-    [lattice, gridX, width],
-  )
+  // A room's lattice is a long path: parse it once, not on every turn.
+  const latticeParsed = useRef(new Map<string, SkPath | null>())
+  const latticePaths = useMemo(() => {
+    const parsed = latticeParsed.current
+    if (parsed.size > 12) parsed.clear()
+    return lattice.map((r) => {
+      let path = parsed.get(r.d)
+      if (path === undefined) {
+        path = Skia.Path.MakeFromSVGString(r.d)
+        parsed.set(r.d, path)
+      }
+      return { key: r.key, path, clip: Skia.XYWHRect(-gridX - width * 2, r.y0, width * 5, r.y1 - r.y0) }
+    })
+  }, [lattice, gridX, width])
   const shojiPaths = useMemo(() => shoji.paths.map((d) => pathOf(d)), [shoji.paths])
   const shojiOpacity = useSharedValue(0)
   useEffect(() => {

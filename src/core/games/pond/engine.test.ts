@@ -9,6 +9,7 @@ import {
   IDLE_HANDOFF_MS,
   END_SETTLE_MS,
   isPondState,
+  familyReach,
   loopAround,
   pathLength,
   pondParams,
@@ -133,7 +134,8 @@ describe('pond: calm tuning', () => {
 describe('pond: the breath limit', () => {
   it('stops the lasso when the breath runs out, and says so once', () => {
     let s = beginStroke(fresh(), 0.1, 0.6)
-    const breath = pondParams(0).breath
+    // The base breath, or the loop the biggest family needs if that's longer.
+    const breath = Math.max(pondParams(0).breath, familyReach(fresh()))
     let spent = 0
     for (let i = 0; i < 400; i++) {
       s = extendStroke(s, 0.1 + 0.8 * Math.abs(Math.sin(i * 0.05)), 0.6 + i * 0.002, 0)
@@ -156,6 +158,26 @@ describe('pond: the breath limit', () => {
         const hug = 2 * pathLength(pts, f.closed) + 2 * Math.PI * 0.06
         const hull = pathLength(loopAround(pts), true)
         expect(Math.min(hug, hull), `${pic.id} stroke ${f.id}`).toBeLessThan(pondParams(0).breath * 0.92)
+      }
+    }
+  })
+
+  it('always leaves breath for a wide, wobbly loop round the biggest family, even a ring round another one', () => {
+    const ponds = [
+      ...PICTURES.map((pic) => fresh({ picture: pic.id })),
+      ...Array.from({ length: 40 }, (_, i) => fresh({ seed: i + 1, mode: 'endless', level: 3 })),
+    ]
+    for (const pond of ponds) {
+      for (const f of pond.families) {
+        const pts = f.buds.map((id) => pond.buds.find((b) => b.id === id)!)
+        // Wide of the buds, and a third of the way round again past the start.
+        const loop = loopAround(pts, 0.08)
+        const path = [...loop, ...loop.slice(0, Math.round(loop.length / 3))]
+        let s = beginStroke(pond, path[0]!.x, path[0]!.y)
+        path.forEach((p, i) => {
+          s = extendStroke(s, p.x + Math.sin(i * 1.7) * 0.01, p.y + Math.cos(i * 1.3) * 0.01, 0)
+        })
+        expect(s.stroke!.spent, `family ${f.id} of ${f.buds.length} buds`).toBe(false)
       }
     }
   })

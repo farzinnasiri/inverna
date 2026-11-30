@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AppState } from 'react-native'
 import { notifications } from '@/platform'
 import { reminders as lines } from '@/ui/copy'
-import { useSettings } from '@/ui/state/settings'
+import { currentSchedule, useSettings } from '@/ui/state/settings'
 import { whileAsking } from './promptGate'
 
 /** This week's reminder lines, with the name in some of them. */
@@ -19,7 +19,8 @@ export async function planRemindersNow({ ask = false }: { ask?: boolean } = {}) 
     await notifications.clearReminders()
     return 'denied' as const
   }
-  const plan = () => notifications.planReminders(st.schedule, messages(st.userName), { ask })
+  const plan = () =>
+    notifications.planReminders(st.schedule, messages(st.userName), { ask, tonight: currentSchedule() })
   return ask ? whileAsking(plan) : plan()
 }
 
@@ -33,10 +34,11 @@ export function useReminderPlanner() {
   const enabled = useSettings((s) => s.reminders)
   const name = useSettings((s) => s.userName)
   const onboarded = useSettings((s) => s.onboarded)
+  const tonight = useSettings((s) => s.tonightBedtime)
 
   useEffect(() => {
     void planRemindersNow()
-  }, [schedule, enabled, name, onboarded])
+  }, [schedule, enabled, name, onboarded, tonight])
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
@@ -47,4 +49,25 @@ export function useReminderPlanner() {
     })
     return () => sub.remove()
   }, [])
+}
+
+/**
+ * Whether iOS lets reminders through, checked again whenever the app comes
+ * back (they may have just allowed them in iPhone Settings).
+ */
+export function useReminderPermission(): 'granted' | 'denied' | 'undetermined' {
+  const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined')
+  useEffect(() => {
+    let live = true
+    const check = () => void notifications.reminderPermission().then((p) => live && setPermission(p))
+    check()
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check()
+    })
+    return () => {
+      live = false
+      sub.remove()
+    }
+  }, [])
+  return permission
 }

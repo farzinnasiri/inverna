@@ -371,8 +371,14 @@ const isFloor = (v: unknown): v is LanternFloor =>
   isNumber(v.id) &&
   isNumber(v.rowBase) &&
   isNumber(v.tall) &&
+  Number.isInteger(v.tall) &&
+  v.tall >= 1 &&
+  v.tall <= 12 &&
   isColumns(v.entries) &&
   isColumns(v.exits) &&
+  // Light has to come in and go on up; the next floor is dealt from the exits.
+  v.entries.length > 0 &&
+  v.exits.length > 0 &&
   isArrayOf(isPiece)(v.pieces) &&
   isNumber(v.par) &&
   v.pieces.length > 0 &&
@@ -398,6 +404,12 @@ export function isLanternsState(v: unknown): v is LanternsState {
     isNumber(v.hints) &&
     isArrayOf(isFloor)(v.floors) &&
     v.floors.length === 2 &&
-    isArrayOf(isFloor)(v.lit)
+    isArrayOf(isFloor)(v.lit) &&
+    // Each floor's light goes on where the one below leaves it.
+    sameColumns(v.floors[0]!.exits, v.floors[1]!.entries) &&
+    (v.lit.length === 0 || sameColumns(v.lit.at(-1)!.exits, v.floors[0]!.entries))
   )
 }
+
+const sameColumns = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && [...a].sort().every((c, i) => c === [...b].sort()[i])

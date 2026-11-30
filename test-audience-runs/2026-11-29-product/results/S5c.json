@@ -1,0 +1,60 @@
+{
+  "id": "S5c",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened Inverna, read the 'Doomscrolling in bed again?' welcome screen, and tapped Get started",
+    "2. Read 'Three quiet signals, working together' and tapped Continue",
+    "3. Hit 'Most nights, when do you fall asleep?' with no flexible/shift-work option; left default 11:00 PM - 12:00 AM and tapped Continue",
+    "4. Left 'How busy is your mind at bedtime?' at default (A little busy) and tapped Continue",
+    "5. Selected 'Scroll Instagram, TikTok or YouTube' and 'Listen to music or podcasts' and tapped Continue",
+    "6. Landed on Play tab, tried tapping 'Good evening / Bedtime is at 11:00 PM' header to change it, but it was blocked by the Sounds tab overlapping it",
+    "7. Opened suggested game Kumiko (Endless loops) and tapped 'Show me how'",
+    "8. Tapped a tile in Kumiko to solve Panel 1 of 4, advanced tutorial, then skipped tutorial and played a couple tiles on Panel 2",
+    "9. Opened the in-game Sound & light drawer, switched from Theta rain to Deep delta, set Sleep timer to 30 min, and toggled Adaptive light & colour",
+    "10. Tried tapping 'Close sheet' on Sound & light (blocked by an overlapping element), dismissed with Escape, and went Back to Play",
+    "11. Opened the Sounds tab to look for plain brown noise and browsed the 12 soundscapes",
+    "12. Opened the Settings tab to check bedtime, light & colour, and offline/unlock info",
+    "13. Returned to Play, tapped 'Wind down', and tapped 'Start winding down' for 30 minutes",
+    "14. Answered the check-in ('Exhausting' day, feeling 'Worn out'), saw Deep delta / Hearth & drift suggested, and tapped Done",
+    "15. Opened Pond (Koi pond), tapped 'Just play' past the difficulty options, and put the phone down with Deep delta and the 30-minute wind-down running"
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Kumiko",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "Inside Pond right after starting a 30-minute Wind down with Deep delta playing. I'd already tested Kumiko, set a 30-minute fade-out, and my eyes were too tired to learn a second puzzle, so I put the phone down.",
+  "actions_used": 32,
+  "first_impression": "Refreshing and calm. No account wall, no fake 'building your personalized sleep plan' spinner, and no subscription pop-up ambushing me right when I'm exhausted in a hotel bed. The tone immediately felt like it gets late-night phone habits.",
+  "good": [
+    "On-demand 'Wind down' (15 min / 30 min / 45 min / 1 hour) is a lifesaver for jet lag — I can tell it I'm trying to sleep right now instead of relying on a fixed clock bedtime.",
+    "Fast, respectful onboarding with a visible 'Skip setup' button and 'This stays on your phone' reassurance, with zero account creation or paywall nag.",
+    "Kumiko is genuinely soothing: no timers, no scores, and the inline 'Show me how' walkthrough got me solving a panel on my very first tap.",
+    "In-game Sound & light drawer lets me switch soundscapes and set a 30-minute sleep timer without leaving the puzzle, and game sounds automatically adapt to the chosen soundscape.",
+    "The brief two-tap check-in after starting Wind down ('Exhausting' -> 'Worn out') felt quick and skippable rather than like therapy homework."
+  ],
+  "bad": [
+    "Onboarding Step 1 ('Most nights, when do you fall asleep?') assumes a regular bedtime with no 'It changes / shift work / jet lag' option, which immediately feels out of touch for crew or shift workers.",
+    "The App Store subtitle promises 'Brown Noise', but the Sounds tab has poetic presets like 'Theta rain', 'Deep delta', 'Lunar tide', and 'Still horizon' — no plain, obvious 'Brown noise' button for drowning out noisy hotel hallways.",
+    "'Adaptive light & colour' ties screen warming/dimming to clock bedtime ('Normal colours in the day'), which doesn't help when I'm sleeping at 2 PM local time behind blackout curtains; switching it to Manual didn't immediately unlock the Brightness and Warmth sliders in the in-game drawer.",
+    "Pond ('Koi pond') surprised me with Easy/Medium/Hard/Pictures/Endless modes when I expected a zero-thought visual toy after already doing a puzzle."
+  ],
+  "ugly": [
+    "On the Play tab, tapping the 'Good evening / Bedtime is at 11:00 PM' header button was completely blocked because the 'Sounds' tab element overlapped its click target.",
+    "The 'Close sheet' control on the in-game Sound & light drawer was also blocked by an overlapping element, forcing me to dismiss it another way.",
+    "In Settings, a developer toggle ('Preview free tier — Dev only — test locked games, sounds, custom mix limit & paywall without paying') is exposed right in the user settings screen.",
+    "Switches and radios across Sound & light, Settings, and Wind down appear visually/semantically confusing — e.g. Brightness and Warmth stayed disabled in the drawer even after toggling Adaptive light & colour off (while Settings later showed 'Light & colour: Manual')."
+  ],
+  "did_it_do_its_job": "Mostly yes. Kumiko plus the on-demand 30-minute Wind down actually felt like something I'd swap Instagram for in a hotel bed, though the fixed-bedtime assumptions and fiddly light/sheet controls took me out of the sleepy headspace a couple times.",
+  "come_back_tomorrow": "Yeah, I would open it again on my next layover, mainly for the on-demand wind down and a few quiet minutes of Kumiko instead of scrolling. It feels calm and doesn't nag me with streaks or subscriptions, which is rare. I just hope I don't have to fight the fixed bedtime schedule or hunt for simple brown noise when I'm wiped out.",
+  "tell_a_friend": "It's a surprisingly chill, no-subscription sleep app with quiet puzzles and an on-demand wind-down timer, though it's still a bit built around normal nine-to-five bedtimes.",
+  "bugs": [
+    "Tapping the 'Good evening / Bedtime is at 11:00 PM' header button on the Play tab failed because the 'Sounds' tab text (`#radix-_r_1_-trigger-sounds`) overlapped and intercepted clicks at that position (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5c-03.png).",
+    "Tapping 'Close sheet' on the in-game Sound & light drawer failed because another element (`div.css-146c3p1.r-n6v787`) covered its click point (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5c-06.png).",
+    "Toggling 'Adaptive light & colour' off in the in-game Sound & light drawer switched Settings to 'Manual' but left the Brightness and Warmth slider container disabled inside the drawer, and switch ARIA states remained checked=false (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5c-06.png).",
+    "Developer-only 'Preview free tier' toggle is visible at the bottom of the Settings tab (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5c-08.png)."
+  ]
+}

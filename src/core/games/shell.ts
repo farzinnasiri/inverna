@@ -59,7 +59,9 @@ export function shellReducer(state: ShellState, event: ShellEvent): ShellState {
  */
 export function shellPause(prev: ShellState, next: ShellState): boolean | null {
   if (next.sheet !== null) return true
-  if (prev.sheet !== null && prev.returnTo === 'pause') return null
+  // Closed back to Pause: it stays. Anything else that leaves a sheet plays,
+  // a new game started from Pause included.
+  if (next.returnTo === 'pause') return null
   return prev.sheet === null ? null : false
 }
 

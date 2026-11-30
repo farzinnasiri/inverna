@@ -97,7 +97,7 @@ function DrumColumn({
     lastModIdxRef.current = selectedIndex
     committedRef.current = selectedIndex
     if (!draggingRef.current) {
-      const targetRow = centerRowFor(selectedIndex)
+      const targetRow = loop ? CENTER_CYCLE * baseLen + selectedIndex : selectedIndex
       activeRowRef.current = targetRow
       setActiveRow(targetRow)
       // On web initial mount, wait a frame so ScrollView layout is measurable.

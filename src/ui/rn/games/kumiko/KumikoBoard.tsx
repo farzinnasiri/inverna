@@ -13,7 +13,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Easing, useSharedValue, withTiming } from 'react-native-reanimated'
-import { analyzeBand, closedLoopPaths, KUMIKO_COLS, threadBelow, type KumikoBand } from '@/core/games/kumiko/engine'
+import { activeMaskOf, analyzeBand, closedLoopPaths, KUMIKO_COLS, threadBelow, twinParityOf, type KumikoBand } from '@/core/games/kumiko/engine'
+import { kumikoCopy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useStageBleed } from '@/ui/rn/GameShell'
 import { useKeys } from '@/ui/rn/hooks'
@@ -208,6 +209,7 @@ export function KumikoBoard({
   )
 
   // One lattice per room across all its panels, so the pattern runs on unbroken; each is clipped to its own panels.
+  const latticeCache = useRef(new Map<string, string>())
   const lattice = useMemo<RoomLattice[]>(() => {
     if (cell <= 0) return []
     const reach = (framing ? size.w : 0) + bleed.side
@@ -221,8 +223,19 @@ export function KumikoBoard({
       if (last && last.key === key && Math.abs(last.y0 - (top + b.tall * cell)) < 1) last.y0 = top
       else rooms.push({ key, y0: top, y1: top + b.tall * cell, d: '' })
     }
+    // A room's lattice only changes with its bounds: turning a tile reuses it.
+    const cache = latticeCache.current
+    if (cache.size > 24) cache.clear()
     return rooms
-      .map((r) => ({ ...r, key: `${r.key}:${r.y1}`, d: latticePath(roomLattice(r.key || undefined), { ...box, y0: r.y0, y1: r.y1 }, cell) }))
+      .map((r) => {
+        const id = `${r.key}:${r.y0}:${r.y1}:${box.x0}:${box.x1}:${cell}`
+        let d = cache.get(id)
+        if (d === undefined) {
+          d = latticePath(roomLattice(r.key || undefined), { ...box, y0: r.y0, y1: r.y1 }, cell)
+          cache.set(id, d)
+        }
+        return { ...r, key: `${r.key}:${r.y1}`, d }
+      })
       .filter((r) => r.d)
   }, [visibleHistory, activeBand, upcomingBand, framing, cell, gridX, size.w, bleed.side])
 
@@ -232,7 +245,9 @@ export function KumikoBoard({
     if (cell <= 0) return []
     const sealOf = (band: KumikoBand, alpha: number): SealData | null => {
       if (!band.crestId || !band.crestKanji) return null
-      const cacheKey = `${band.id}:${cell}`
+      // Panel numbers start again with every weave: the crest and its row tell them apart.
+      const cacheKey = `${band.id}:${band.crestId}:${band.worldRowBase}:${cell}`
+      if (sealSpots.current.size > 32) sealSpots.current.clear()
       let seal = sealSpots.current.get(cacheKey)
       if (!seal) {
         const chars = [...band.crestKanji]
@@ -317,7 +332,11 @@ export function KumikoBoard({
               <Pressable
                 key={`${activeBand.id}:${tile.r}:${tile.c}`}
                 accessibilityRole="button"
-                accessibilityLabel={`Turn row ${tile.r + 1}, column ${tile.c + 1}`}
+                accessibilityLabel={kumikoCopy.tileLabel(tile.r + 1, tile.c + 1)}
+                accessibilityValue={{
+                  text: kumikoCopy.tileValue(activeMaskOf(tile), tile.kind === 'twin' ? twinParityOf(tile) : null),
+                }}
+                accessibilityHint={kumikoCopy.tileHint}
                 disabled={!interactive}
                 onPress={() => onTurn(i)}
                 onFocus={() => setFocus(i)}

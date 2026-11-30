@@ -1,3 +1,4 @@
+import { hasNumbers, isArrayOf, isBoolean, isIntIn, isNumber, isRecord, isString } from '../../decode'
 import { createRng } from '../../rng'
 
 /** 0 = empty, 1 = filled, 2 = marked cross (×). */
@@ -557,4 +558,24 @@ export function countFilledCells(state: WeaveState): { filled: number; total: nu
     }
   }
   return { filled, total }
+}
+
+/** A saved picture: grid, answer, clues and undo steps, every row the right length. */
+export function isWeaveState(v: unknown): v is WeaveState {
+  if (!isRecord(v) || !isIntIn(1, 30)(v.rows) || !isIntIn(1, 30)(v.cols)) return false
+  const { rows, cols } = v
+  const isGrid = (g: unknown): g is WeaveCell[][] =>
+    isArrayOf((r: unknown): r is WeaveCell[] => isArrayOf(isIntIn(0, 2))(r) && r.length === cols)(g) && g.length === rows
+  const isClues = (c: unknown, n: number) => isArrayOf(isArrayOf(isNumber))(c) && c.length === n
+  return (
+    hasNumbers(v, ['puzzleNumber', 'seed', 'rngState', 'calm', 'moves']) &&
+    isString(v.puzzleId) &&
+    isString(v.title) &&
+    isGrid(v.grid) &&
+    isGrid(v.solution) &&
+    isClues(v.rowClues, rows) &&
+    isClues(v.colClues, cols) &&
+    isArrayOf(isGrid)(v.undoStack) &&
+    isBoolean(v.solved)
+  )
 }

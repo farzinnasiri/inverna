@@ -12,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { Lightbulb, Shuffle, Undo2 } from 'lucide-react-native'
-import { createDim, hint, litCount, nextPuzzle, press, restartPuzzle, type DimState } from '@/core/games/dim/engine'
+import { createDim, hint, litCount, nextPuzzle, press, restartPuzzle, type DimState, isDimState } from '@/core/games/dim/engine'
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
@@ -35,23 +35,10 @@ const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 function isValidSave(value: unknown): value is DimSave {
   if (!value || typeof value !== 'object') return false
   const v = value as Partial<DimSave>
-  if (v.version !== 1 || typeof v.completed !== 'number' || !v.state) return false
-  const s = v.state
-  if (s.size !== 4 && s.size !== 5) return false
-  const n = s.size * s.size
-  const isLights = (a: unknown) => Array.isArray(a) && a.length === n && a.every((v) => v === 0 || v === 1)
+  if (v.version !== 1 || typeof v.completed !== 'number' || !isDimState(v.state)) return false
+  const n = v.state.size * v.state.size
   // Undo entries are light arrays of the same board; anything else isn't loaded.
-  const undoOk = Array.isArray(v.undoStack) && v.undoStack.every(isLights)
-  return (
-    undoOk &&
-    isLights(s.lights) &&
-    isLights(s.initialLights) &&
-    typeof s.par === 'number' &&
-    typeof s.moves === 'number' &&
-    typeof s.puzzleNumber === 'number' &&
-    typeof s.solved === 'boolean' &&
-    typeof s.rngState === 'number'
-  )
+  return Array.isArray(v.undoStack) && v.undoStack.every((a) => Array.isArray(a) && a.length === n && a.every((x) => x === 0 || x === 1))
 }
 
 /**
@@ -249,7 +236,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
     setHintIndex(null)
     setLastPress(null)
     cue('undo', 0.6)
-  }, [commit, cue, haptic])
+  }, [commit, cue])
 
   const doHint = useCallback(() => {
     if (pausedRef.current || stateRef.current.solved) return

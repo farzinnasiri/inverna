@@ -795,7 +795,7 @@ export function MixSheet({
 
   return (
     <>
-      <Sheet open={open} onClose={onClose} label="Composer">
+      <Sheet open={open} onClose={onClose} label="Composer" closeButton>
         {step === 'mix' ? mixStep : nameStep}
       </Sheet>
       <GuideSheet topic={open ? guide : null} onClose={() => setGuide(null)} />

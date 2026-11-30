@@ -1,0 +1,72 @@
+{
+  "id": "S3c",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened app, saw 'Doomscrolling in bed again?' welcome screen, tapped Get started",
+    "2. Read 'Three quiet signals, working together' screen, skipped 'Read the science' and tapped Continue",
+    "3. Kept default 11:00 PM - 12:00 AM bedtime on Step 1 of 3, tapped Continue",
+    "4. Left 'How busy is your mind at bedtime?' slider at default on Step 2 of 3, tapped Continue",
+    "5. Selected 'Read X or the news' on Step 3 of 3",
+    "6. Tapped Continue to finish onboarding and land on Play tab",
+    "7. Tapped Nine (Sudoku, suggested for tonight)",
+    "8. Selected Easy difficulty on the Nine start sheet",
+    "9. Tapped Just play to start the Sudoku board",
+    "10. Selected Row 1, column 6 on the Sudoku grid",
+    "11. Placed 8 in Row 1, column 6",
+    "12. Selected Row 9, column 4 on the Sudoku grid",
+    "13. Placed 8 in Row 9, column 4",
+    "14. Tapped the Sound and light button in the game header to inspect audio and screen controls",
+    "15. Changed Sleep timer to 30 min",
+    "16. Switched soundscape from Theta rain to Hearth & drift",
+    "17. Tried to dismiss the Sound & light sheet (backdrop click was blocked by the sheet), dismissed with Escape",
+    "18. Tapped Back to return to the Play home screen",
+    "19. Switched to the Sounds tab to look for plain Brown Noise",
+    "20. Tapped Create to open the Sound Composer",
+    "21. Turned Pulse to Off (No pulse) in the Composer",
+    "22. Dismissed the Composer with Escape",
+    "23. Returned to the Play tab",
+    "24. Tapped Wind down at the bottom of the Play tab",
+    "25. Selected 15 min wind-down length",
+    "26. Tapped Start winding down",
+    "27. Dismissed the 'How was your day?' mood check-in sheet by tapping Skip",
+    "28. Opened the Settings tab",
+    "29. Expanded Light & colour in Settings and saw Brightness/Warmth had shifted to Low and Candlelight",
+    "30. Returned to the Play tab with 14 minutes left on Wind down and closed the app"
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Nine (Sudoku)",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "Back on the Play tab with a 15-minute Wind down running and my Easy Sudoku saved to continue. I had seen enough to know it actually does something practical, and it was time to put the phone down.",
+  "actions_used": 30,
+  "first_impression": "The 'Doomscrolling in bed again?' line felt a bit cliché, like every other wellness app, but having a 'Skip setup' button right at the top and a 'This stays on your phone' note kept me from closing it immediately.",
+  "good": [
+    "No account signup wall and no immediate subscription nag right after onboarding—rare for a sleep app.",
+    "Nine (Sudoku) is clean, quiet, and has no ads, no ticking timer, and no 'three strikes' penalty. It actually feels like a calm replacement for reading the news in bed, and it saved my puzzle when I backed out.",
+    "The Wind down timer actually did something concrete: starting a 15-minute wind down shifted the screen from Full/Neutral to Low brightness and Candlelight warmth and set a fade-out timer.",
+    "In the Sound Composer, I could turn the 'Pulse' completely Off and mix plain Rain, Fire, or Brown Noise without having to save a named preset—the app just switched to 'Your mix'."
+  ],
+  "bad": [
+    "The App Store subtitle promises 'Brown Noise', yet the main Sounds screen only shows poetic presets like 'Theta rain', 'Lunar tide', 'Deep delta', and 'Still horizon'. Plain Brown/Pink/White noise is buried inside 'Create'.",
+    "The 'How was your day?' mood check-in popped up right after I tapped 'Start winding down'. At 11 PM I want to go to sleep, not fill out a feelings survey.",
+    "The store blurb says 'a warm night light', which made me expect a bedside lamp mode, whereas in the app it's just screen dimming and warm colour temperature.",
+    "The top bar inside Nine has three separate sound-related controls ('Sound and light', 'Pause', and 'Now playing'), which feels cluttered for a quiet game screen."
+  ],
+  "ugly": [
+    "Wellness jargon like 'Theta rain', 'Deep delta', and 'θ 5.0 Hz' on the main Sounds screen immediately triggers my gimmick alarm until you dig into Create and see you can turn the pulse off.",
+    "The Sound & light sheet had no clear Close or Done button, and tapping the backdrop didn't dismiss it cleanly.",
+    "A developer-only toggle ('Preview free tier — Dev only') is sitting right at the bottom of Settings."
+  ],
+  "did_it_do_its_job": "Mostly, yes. A quiet, ad-free Sudoku paired with a 15-minute wind-down timer that genuinely dims and warms the screen is a practical way to get off the news and put the phone down—once you ignore the theta-wave branding and skip the mood popup.",
+  "come_back_tomorrow": "I would probably give it another night before deciding whether to keep it for good. The quiet Sudoku and the automatic screen dimming during wind down actually felt useful rather than gimmicky. If it stays out of my way and stops asking how my day was, I could see using it instead of checking the news in bed.",
+  "tell_a_friend": "It's a decent ad-free bedtime Sudoku and sound mixer that actually dims the screen on a timer, as long as you ignore the theta-wave marketing and skip the mood check-in.",
+  "bugs": [
+    "Sound & light bottom sheet could not be dismissed by clicking its 'Close sheet' backdrop because the sheet container covered its click point, and there is no explicit Close/Done button in the sheet header (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3c-05.png).",
+    "Toggle switches ('Play Theta rain'/'Play Hearth & drift', 'Adaptive light & colour', 'Slow down before bed', 'Game sounds', 'Haptics') report checked=false in the accessibility tree even when active, and sliders report value 50 when displaying 85% (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3c-04.png, /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3c-10.png).",
+    "Dev-only setting 'Preview free tier' is exposed in the Settings screen (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3c-10.png)."
+  ]
+}

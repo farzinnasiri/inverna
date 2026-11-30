@@ -41,14 +41,15 @@ const localDay = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(),
  * One reminder a night when wind down starts, each night a different message.
  * iOS can't rotate a repeating notification's text, so the next week is
  * scheduled as one-off notifications and re-planned whenever the app opens or
- * the bedtime changes. Tapping one opens the check-in (`data.checkIn`).
+ * the bedtime changes. Tapping one opens Play (`data.checkIn` only marks it as ours;
+ * the name is kept so reminders scheduled by older versions still count).
  *
  * `ask`: request permission if not granted yet (only from a user action).
  */
 export function planReminders(
   schedule: Schedule,
   messages: readonly ReminderMessage[],
-  { ask = false, now = new Date() }: { ask?: boolean; now?: Date } = {},
+  { ask = false, now = new Date(), tonight }: { ask?: boolean; now?: Date; tonight?: Schedule } = {},
 ): Promise<'scheduled' | 'denied' | 'superseded' | 'failed'> {
   if (Platform.OS === 'web') return Promise.resolve('denied')
   return serially(async (isCurrent) => {
@@ -61,6 +62,9 @@ export function planReminders(
       await cancelOurs()
       if (messages.length === 0) return 'scheduled'
       const starts = upcomingWindDowns(schedule, now, NIGHTS_AHEAD)
+      // Tonight's bedtime, moved for tonight only, moves tonight's reminder.
+      const moved = tonight ? upcomingWindDowns(tonight, now, 1)[0] : undefined
+      if (moved && starts[0] && reminderId(moved) === reminderId(starts[0])) starts[0] = moved
       for (const start of starts) {
         if (!isCurrent()) return 'superseded'
         // Rotate by calendar day so the same night always gets the same line.
@@ -89,6 +93,17 @@ async function cancelOurs(): Promise<void> {
       .filter((n) => n.identifier.startsWith(ID_PREFIX))
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})),
   )
+}
+
+/** Whether iOS lets Inverna show notifications ('undetermined' until asked). */
+export async function reminderPermission(): Promise<'granted' | 'denied' | 'undetermined'> {
+  if (Platform.OS === 'web') return 'denied'
+  try {
+    const { status } = await Notifications.getPermissionsAsync()
+    return status === 'granted' ? 'granted' : status === 'denied' ? 'denied' : 'undetermined'
+  } catch {
+    return 'undetermined'
+  }
 }
 
 /**

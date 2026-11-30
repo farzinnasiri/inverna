@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react
 import { Eraser, Lightbulb, Pencil, Undo2 } from 'lucide-react-native'
 import {
   BOARD_SIZE,
-  CELL_COUNT,
   colOf,
   createNine,
   eraseCell,
@@ -21,6 +20,7 @@ import {
   undoNine,
   type NineDifficulty,
   type NineState,
+  isNineState,
 } from '@/core/games/nine/engine'
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -60,19 +60,7 @@ const NOTE_ROWS = [
 function isValidSave(value: unknown): value is NineSave {
   if (!value || typeof value !== 'object') return false
   const v = value as Partial<NineSave>
-  return (
-    v.version === 1 &&
-    !!v.state &&
-    Array.isArray(v.state.solution) &&
-    v.state.solution.length === CELL_COUNT &&
-    Array.isArray(v.state.givens) &&
-    v.state.givens.length === CELL_COUNT &&
-    Array.isArray(v.state.values) &&
-    v.state.values.length === CELL_COUNT &&
-    Array.isArray(v.state.notes) &&
-    v.state.notes.length === CELL_COUNT &&
-    Array.isArray(v.state.undoStack)
-  )
+  return v.version === 1 && isNineState(v.state)
 }
 
 function KeypadButton({
@@ -287,16 +275,16 @@ export function NineScreen({ onExit }: GameScreenProps) {
   const handleBegin = useCallback(() => {
     const current = stateRef.current
     // Continue keeps a game in progress; an untouched board is dealt again
-    // at the difficulty chosen on the door.
+    // at the difficulty chosen on the door. Once playing (Replay), never.
     const untouched = current.undoStack.length === 0 && !current.solved
-    const replace = untouched && difficulty !== (current.difficulty ?? 'medium')
+    const replace = !started && untouched && difficulty !== (current.difficulty ?? 'medium')
     const puzzle = replace ? nextPuzzle(current, calm, difficulty) : current
     const next = selectEmpty(puzzle)
     stateRef.current = next
     setSave((prev) => ({ version: 1, state: next, completed: isValidSave(prev) ? prev.completed : 0 }))
     setShowCompletion(next.solved)
     setStarted(true)
-  }, [difficulty, calm, setSave])
+  }, [difficulty, calm, setSave, started])
 
   /** New game sheet: a fresh puzzle at the difficulty picked there. */
   const handleNewGame = useCallback(() => {
@@ -516,7 +504,11 @@ export function NineScreen({ onExit }: GameScreenProps) {
                       onPress={() => handleSelect(idx)}
                       accessibilityRole="button"
                       accessibilityLabel={`Row ${row + 1}, column ${col + 1}${
-                        val ? `, ${val}${isGiven ? ' given' : ''}` : ', empty'
+                        val
+                          ? `, ${val}${isGiven ? ' given' : ''}`
+                          : state.notes[idx]!.length > 0
+                            ? `, pencilled ${state.notes[idx]!.join(', ')}`
+                            : ', empty'
                       }${hasConflict ? ', conflict' : ''}`}
                       accessibilityState={{ selected: isSelected }}
                       style={[

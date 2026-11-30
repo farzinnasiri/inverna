@@ -18,7 +18,7 @@ import {
   undoKindle,
   type Direction,
   type KindleState,
-  type Tile,
+  isKindleState,
 } from '@/core/games/kindle/engine'
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -43,43 +43,18 @@ interface RenderTile {
 
 const BOARD_INSET = 8
 const TILE_RADIUS = radius.lg - BOARD_INSET - 1
+/** VoiceOver's actions on the board: one per direction. */
+const EMBER_ACTIONS = (['up', 'down', 'left', 'right'] as const).map((d) => ({ name: `slide-${d}`, label: `Slide ${d}` }))
 const SLOTS = Array.from({ length: GRID_SIZE * GRID_SIZE }, (_, i) => i)
 const MILESTONE_DURATION_MS = 3200
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 
 
-function isValidTile(v: unknown): v is Tile {
-  if (!v || typeof v !== 'object') return false
-  const t = v as Partial<Tile>
-  return (
-    typeof t.id === 'number' &&
-    typeof t.value === 'number' &&
-    typeof t.row === 'number' &&
-    typeof t.col === 'number' &&
-    t.row >= 0 &&
-    t.row < GRID_SIZE &&
-    t.col >= 0 &&
-    t.col < GRID_SIZE
-  )
-}
 
 function isValidSave(v: unknown): v is KindleSave {
   if (!v || typeof v !== 'object') return false
   const s = v as Partial<KindleSave>
-  return (
-    s.version === 1 &&
-    typeof s.bestScore === 'number' &&
-    typeof s.plays === 'number' &&
-    !!s.state &&
-    Array.isArray(s.state.tiles) &&
-    s.state.tiles.every(isValidTile) &&
-    typeof s.state.score === 'number' &&
-    typeof s.state.bestTile === 'number' &&
-    typeof s.state.moves === 'number' &&
-    typeof s.state.rngState === 'number' &&
-    typeof s.state.nextId === 'number' &&
-    Array.isArray(s.state.history)
-  )
+  return s.version === 1 && typeof s.bestScore === 'number' && typeof s.plays === 'number' && isKindleState(s.state)
 }
 
 function prevScore(state: KindleState | undefined): number {
@@ -476,7 +451,7 @@ export function KindleScreen({ onExit }: GameScreenProps) {
     if (milestoneTimerRef.current) clearTimeout(milestoneTimerRef.current)
     setMilestoneNotice(false)
     cue('undo', 0.7)
-  }, [cue, haptic, setSave, fallback])
+  }, [cue, setSave, fallback])
 
   const doMakeRoom = useCallback(() => {
     if (pausedRef.current) return
@@ -495,7 +470,7 @@ export function KindleScreen({ onExit }: GameScreenProps) {
       }
     })
     cue('undo', 0.55)
-  }, [cue, haptic, setSave, fallback])
+  }, [cue, setSave, fallback])
 
   const doRestart = useCallback(() => {
     celebratedRef.current = false
@@ -671,6 +646,12 @@ export function KindleScreen({ onExit }: GameScreenProps) {
               collapsable={false}
               accessible
               accessibilityLabel={`Ember 4 by 4 board, score ${state.score}, highest tile ${state.bestTile}${state.stuck ? ', no moves left' : ''}`}
+              accessibilityHint="Swipe up or down with one finger to pick a direction, then double tap to slide"
+              accessibilityActions={EMBER_ACTIONS}
+              onAccessibilityAction={(e) => {
+                const dir = e.nativeEvent.actionName.replace('slide-', '') as Direction
+                if (['up', 'down', 'left', 'right'].includes(dir)) doMove(dir)
+              }}
               style={[styles.board, { width: trackSize, height: trackSize }]}
             >
               {SLOTS.map((slot) => {

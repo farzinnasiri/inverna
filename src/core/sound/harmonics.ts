@@ -98,7 +98,7 @@ export const HARMONIC_KEYS: Record<HarmonicKeyId, HarmonicKeyMeta> = {
 }
 
 export function harmonicKeyMeta(id: HarmonicKeyId | null | undefined): HarmonicKeyMeta {
-  if (id && id in HARMONIC_KEYS) return HARMONIC_KEYS[id]
+  if (id && Object.hasOwn(HARMONIC_KEYS, id)) return HARMONIC_KEYS[id]
   return HARMONIC_KEYS[DEFAULT_HARMONIC_KEY]
 }
 

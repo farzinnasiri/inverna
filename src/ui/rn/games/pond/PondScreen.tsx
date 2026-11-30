@@ -163,6 +163,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
   const savedRef = useRef(saved)
   savedRef.current = saved
   const phaseRef = useRef<Phase>('playing')
+  const paintedNameRef = useRef('')
   const endStageRef = useRef<EndStage>(0)
   const chromeTargetRef = useRef(1)
   const lastTouchRef = useRef(0)
@@ -191,8 +192,10 @@ export function PondScreen({ onExit }: GameScreenProps) {
 
   const persist = useCallback(
     (extra?: Partial<PondSave>) => {
+      // Before the first layout there's no pond yet: the saved one stays as it is.
       const s = stateRef.current
-      setSaved((prev) => ({ ...prev, state: s, ...extra }))
+      if (!s && !extra) return
+      setSaved((prev) => ({ ...prev, ...(s ? { state: s } : null), ...extra }))
     },
     [setSaved],
   )
@@ -228,8 +231,10 @@ export function PondScreen({ onExit }: GameScreenProps) {
     if (ph !== phaseRef.current) {
       phaseRef.current = ph
       setPhase(ph)
-      if (ph === 'blooming') {
+      // Blooming names the picture; a pond reopened already finished names it too.
+      if (ph === 'blooming' || (ph !== 'playing' && !paintedNameRef.current)) {
         const pic = pondPicture(s)
+        paintedNameRef.current = pic.name
         setPainted({ name: pic.name, kanji: pic.kanji, labelY: paintingLabelY(frame.get() ?? { buds: [] }), season: tonightsSeason() })
       }
       if (ph === 'blooming' || ph === 'painting') setChrome(1, 1400)
@@ -279,6 +284,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
 
   const resetView = useCallback(() => {
     phaseRef.current = 'playing'
+    paintedNameRef.current = ''
     setPhase('playing')
     endStageRef.current = 0
     setEndStage(0)
@@ -382,7 +388,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
         }
       }
     },
-    [later],
+    [later, setSaved],
   )
 
   const drain = useCallback(() => {
@@ -619,6 +625,11 @@ export function PondScreen({ onExit }: GameScreenProps) {
       paused={paused}
       onPauseChange={handlePauseChange}
       onRestart={startPond}
+      onReady={() => {
+        // A mode picked on the door applies to a pond nobody has touched yet.
+        const s = stateRef.current
+        if (s && s.mode !== savedRef.current.mode && s.loopsMade === 0 && !s.stroke && s.completedAt === null) startPond()
+      }}
       onExit={handleExit}
       immersive={{ backdrop, chromeOpacity }}
     >

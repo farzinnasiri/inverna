@@ -51,3 +51,12 @@ export function pickValid<T extends object>(
   }
   return out
 }
+
+/** Every one of `keys` on `v` is a finite number. */
+export const hasNumbers = (v: Record<string, unknown>, keys: readonly string[]): boolean => keys.every((k) => isNumber(v[k]))
+
+/** A whole number in `[min, max]`. */
+export const isIntIn =
+  (min: number, max: number) =>
+  (v: unknown): v is number =>
+    isNumber(v) && Number.isInteger(v) && v >= min && v <= max

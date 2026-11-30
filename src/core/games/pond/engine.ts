@@ -15,6 +15,7 @@
  * `dtMs`; the screen drains `events` for cues and haptics.
  */
 import { createRng } from '../../rng'
+import { hasNumbers, isRecord } from '../../decode'
 import { beautify } from './lasso'
 import { choosePicture, generatePicture, pictureById, PICTURE_BOX_HEIGHT, type Picture } from './pictures'
 
@@ -200,6 +201,12 @@ export interface DrawnStroke {
   /** The breath ran out: the line stops here. */
   spent: boolean
   lastRipple: number
+  /**
+   * The loop the biggest unfinished family needs, worked out when the stroke
+   * starts. The breath is never shorter than this, so every stroke stays
+   * drawable by hand (a ring of buds round another family was not).
+   */
+  reach?: number
 }
 
 /** First play: one family glows, and a ghost lasso shows the way round it. */
@@ -368,6 +375,20 @@ export function loopAround(buds: readonly Vec2[], pad = 0.06): Vec2[] {
   for (const b of buds) for (let k = 0; k < 16; k++) ring.push({ x: b.x + Math.cos((k / 16) * Math.PI * 2) * pad, y: b.y + Math.sin((k / 16) * Math.PI * 2) * pad })
   const hull = convexHull(ring)
   return resampleClosed(hull, 64)
+}
+
+/** Room a hand needs over a clean hull: real loops wobble, sit wide and overshoot their start. */
+const HAND_ROOM = 1.7
+
+/** The longest loop any unfinished family needs, drawn by hand (see HAND_ROOM). */
+export function familyReach(s: PondState): number {
+  let need = 0
+  for (const f of s.families) {
+    if (f.doneAt !== null) continue
+    const pts = f.buds.map((id) => s.buds.find((b) => b.id === id)).filter((b): b is Bud => Boolean(b))
+    if (pts.length) need = Math.max(need, pathLength(loopAround(pts, 0.07), true) * HAND_ROOM)
+  }
+  return need
 }
 
 function resampleClosed(poly: readonly Vec2[], n: number): Vec2[] {
@@ -672,7 +693,8 @@ export function extendStroke(state: PondState, x: number, y: number, calm: numbe
   const st = s.stroke!
   s.lastTouchMs = s.timeMs
   let q = clampToPlay(s, x, y)
-  const breath = pondParams(calm, tuning).breath
+  st.reach ??= familyReach(s)
+  const breath = Math.max(pondParams(calm, tuning).breath, st.reach)
   const d = dist(last, q)
   if (st.length + d >= breath) {
     const t = (breath - st.length) / d
@@ -1068,9 +1090,18 @@ export function isPondState(v: unknown): v is PondState {
     Boolean(s.koi) &&
     Array.isArray(s.koi?.spine) &&
     s.koi.spine.length === SPINE_POINTS &&
+    hasNumbers(s.koi as unknown as Record<string, unknown>, ['x', 'y', 'heading', 'speed']) &&
+    s.koi.spine.every((pt) => isRecord(pt) && hasNumbers(pt, ['x', 'y'])) &&
     Array.isArray(s.buds) &&
+    s.buds.every(isRecord) &&
     Array.isArray(s.families) &&
-    Array.isArray(s.trail)
+    s.families.every(isRecord) &&
+    Array.isArray(s.trail) &&
+    Array.isArray(s.plans) &&
+    Array.isArray(s.inks) &&
+    Array.isArray(s.ripples) &&
+    Array.isArray(s.events) &&
+    isRecord(s.frame)
   )
 }
 

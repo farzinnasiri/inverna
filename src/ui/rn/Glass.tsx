@@ -42,7 +42,7 @@ export function getNativeGlassBinding(): NativeGlassBinding | null {
       cachedBinding = null
       return null
     }
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     const pkg = require('expo-glass-effect') as {
       GlassView?: ComponentType<NativeGlassViewProps>
       GlassContainer?: ComponentType<NativeGlassContainerProps>

@@ -36,6 +36,7 @@ import { Platform, StyleSheet, Text, type StyleProp, type ViewStyle } from 'reac
 import Animated, {
   cancelAnimation,
   Easing,
+  ReduceMotion,
   useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -235,7 +236,8 @@ export function useIslandBreath(pageTop: number): IslandBreathHandle {
         phase.set(HOLD)
         hold.set(0)
         hold.set(
-          withTiming(1, { duration: HOLD_SECONDS * 1000, easing: Easing.linear }, (done) => {
+          // The hold is a count, not decoration: it takes its four seconds with Reduce Motion too.
+          withTiming(1, { duration: HOLD_SECONDS * 1000, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (done) => {
             if (done && phase.get() === HOLD) {
               phase.set(READY)
               scheduleOnRN(ready)

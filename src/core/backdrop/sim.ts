@@ -87,6 +87,8 @@ export interface MotifCue {
 export interface Sim {
   W: number
   H: number
+  /** Where scenes grow from, as a fraction down the screen (ORIGIN_Y unless the page moves it). */
+  originY: number
   /** Scene time (scaled). */
   t: number
   /** Real seconds since creation. */
@@ -247,7 +249,7 @@ function maxCornerDist(s: Sim): number {
   'worklet'
   const asp = s.H / s.W
   const dx = Math.max(ORIGIN_X, 1 - ORIGIN_X)
-  const dy = Math.max(ORIGIN_Y, 1 - ORIGIN_Y) * asp
+  const dy = Math.max(s.originY, 1 - s.originY) * asp
   return Math.sqrt(dx * dx + dy * dy)
 }
 
@@ -264,7 +266,7 @@ export function coverAt(s: Sim, x: number, y: number, warp: number): number {
   'worklet'
   if (s.prog >= 1) return 1
   const dx = x / s.W - ORIGIN_X
-  const dy = (y - ORIGIN_Y * s.H) / s.W
+  const dy = (y - s.originY * s.H) / s.W
   const d = Math.sqrt(dx * dx + dy * dy) + warp
   const e = frontEdge(s)
   return 1 - smoothstep(e - FRONT_WIDTH, e + FRONT_WIDTH, d)
@@ -715,6 +717,7 @@ export function createSim(W: number, H: number, scene: number, seed: number): Si
   const s: Sim = {
     W,
     H,
+    originY: ORIGIN_Y,
     t: 0,
     clock: 0,
     rng: seed >>> 0,
@@ -1052,7 +1055,7 @@ export function rawLook(s: Sim, i: number, scene: number, out: number[], o: numb
     case S_DELTA: {
       const R = s.pulse * 1.9 * s.W
       const dx = s.x[i]! - s.W * ORIGIN_X
-      const dy = s.y[i]! - s.H * ORIGIN_Y
+      const dy = s.y[i]! - s.H * s.originY
       const d = Math.sqrt(dx * dx + dy * dy)
       const k = (d - R) / (s.W * (0.05 + 0.1 * s.pulse))
       const ring = Math.exp(-k * k) * Math.pow(1 - s.pulse, 1.2)
@@ -1288,7 +1291,7 @@ function flow(s: Sim, i: number, dt: number): void {
     }
     case S_STARFIELD: {
       const w = s.a0[i]! === 0 ? 0.006 : s.a0[i]! === 1 ? 0.01 : 0.016
-      tx = -w * (s.y[i]! - s.H * ORIGIN_Y)
+      tx = -w * (s.y[i]! - s.H * s.originY)
       ty = w * (s.x[i]! - s.W * ORIGIN_X)
       tau = 1
       break

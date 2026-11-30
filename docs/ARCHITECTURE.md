@@ -57,7 +57,8 @@ doesn't fit (`pickValid`), and every game passes its own save check to
 ## Sound
 
 `ui/state/sound.ts` is the one owner of playback. It keeps one deadline
-(`stopAt`: the sleep timer or the end of a wind-down, whichever is first) and
+(`stopAt`: the sound timer, or during a wind-down half an hour past its lights
+out, unless the timer is All night) and
 keeps start, edit, interruption and stop apart: an edit never touches the
 sleep fade, a call keeps the deadline, and the deadline stops everything from
 the audio thread (a silent source that ends with the fade) even when JS is
@@ -104,20 +105,22 @@ on water, Chladni sand, ...). `AmbientBackdrop` stacks two layers:
 ## Evening, check-in and voice
 
 - **Bedtime is the pivot.** `core/evening.ts` says where tonight stands (day,
-  evening, winding, past, morning); Play's hero, its countdown and the check-in
-  prompt all follow it.
-- **Check-in** (`ui/rn/NightCheckIn.tsx`): two plain questions near bedtime.
-  `core/tonight.ts` turns the answers into tonight's game order and two sound
-  suggestions; the user never picks that themselves. Also opened from the
-  Sounds page ("Not sure what fits tonight?") and from reminders.
+  evening, winding, past, morning); Play's hero and its countdown follow it.
+- **Check-in** (`ui/rn/NightCheckIn.tsx`): two plain questions, only when
+  asked ("Help me pick a sound" on Sounds); it never opens by itself.
+  `core/tonight.ts` turns the answers into tonight's picks and two sound
+  suggestions.
 - **Reminders** (`platform/notifications.ts`, `ui/rn/reminders.ts`): one
   notification a night at wind-down start, rotating messages, re-planned for
-  the coming week whenever the app opens. Tapping one opens the check-in.
+  the coming week whenever the app opens. Tapping one opens Play.
 - **Personalization** has three layers, shortest-lived wins:
-  onboarding sets the starting point (`core/profile.ts`: game intent,
-  difficulty, sound order, default sound, volume, wind-down length); Play
-  learns favourites from what is actually played (`core/games/arrange.ts`
-  gives them the wide tiles); tonight's check-in overrides one night only.
+  onboarding sets the starting point from bedtime, how busy the mind is and
+  phone habits (`core/profile.ts`: game intent, difficulty, wind-down length;
+  the sound isn't asked: rain plays through onboarding and carries on); Play
+  learns favourites from what is actually played (`core/games/arrange.ts`);
+  tonight's check-in marks picks for one night only. Pins beat all of it:
+  `playOrder` puts pinned games first, and `placeGames` lays the order out on
+  pages of five, five and four (the first game on a page wide).
 - **Words** live in `ui/copy.ts`. Voice rules: `design/copy/VOICE.md`.
 - **Games** open on a door (difficulty, Continue / New game) in `GameShell`.
   Shared Easy / Medium / Hard feeds `useCalm(gameId)`; Nine, Rally and Hue
@@ -129,8 +132,7 @@ on water, Chladni sand, ...). `AmbientBackdrop` stacks two layers:
 All data is on the device under the `inverna:` key prefix. Settings → Erase
 all data clears it, along with reminders and anything on the lock screen.
 There is no server, account or analytics: the App Store label is "Data Not
-Collected". `ui/log.ts` records wide events for debugging but has no sink and
-is switched off.
+Collected". There is no logging or crash reporting that leaves the phone.
 
 ## Deploy
 

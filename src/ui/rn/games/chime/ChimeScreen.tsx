@@ -12,6 +12,7 @@ import {
   stripEphemeralForSave,
   tickChime,
   type ChimeState,
+  isChimeState,
 } from '@/core/games/chime/engine'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
@@ -45,7 +46,7 @@ interface UiMeta {
   solved: boolean
 }
 
-/** The save around the wall; the wall itself is checked on load (isValidChimeState). */
+/** The save around the wall; the wall itself is checked on load (isChimeState). */
 function isValidSave(v: unknown): v is ChimeSave {
   return (
     isRecord(v) &&
@@ -70,33 +71,6 @@ const DEFAULT_SAVE: ChimeSave = {
 const KEY_NUDGE_STEP = 0.055
 const TAP_DRAG_THRESHOLD_PX = 6
 
-function isValidChimeState(v: unknown): v is ChimeState {
-  if (!v || typeof v !== 'object') return false
-  const s = v as Partial<ChimeState>
-  return (
-    typeof s.levelIndex === 'number' &&
-    typeof s.levelNumber === 'number' &&
-    typeof s.patternName === 'string' &&
-    Array.isArray(s.bricks) &&
-    typeof s.paddleX === 'number' &&
-    typeof s.paddleWidth === 'number' &&
-    typeof s.paddleY === 'number' &&
-    typeof s.paddleHeight === 'number' &&
-    Boolean(s.ball) &&
-    typeof s.ball?.x === 'number' &&
-    typeof s.ball?.y === 'number' &&
-    typeof s.ball?.radius === 'number' &&
-    typeof s.ball?.attached === 'boolean' &&
-    Array.isArray(s.shards) &&
-    Array.isArray(s.rings) &&
-    typeof s.score === 'number' &&
-    typeof s.bricksBroken === 'number' &&
-    typeof s.boardsCleared === 'number' &&
-    typeof s.solved === 'boolean' &&
-    typeof s.rngState === 'number' &&
-    typeof s.nextId === 'number'
-  )
-}
 
 function extractMeta(state: ChimeState): UiMeta {
   return {
@@ -211,6 +185,9 @@ function motionFrame(state: ChimeState) {
   }
 }
 
+/** VoiceOver's paddle: move it a tenth of the court each way, and launch. */
+const PADDLE_ACTIONS = [{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }] as const
+
 export function ChimeScreen({ onExit }: GameScreenProps) {
   const { isCompact } = useResponsiveLayout()
   const calm = useCalm('chime')
@@ -221,7 +198,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
 
   const initialStateRef = useRef<ChimeState | null>(null)
   if (initialStateRef.current === null) {
-    initialStateRef.current = isValidChimeState(saved.state)
+    initialStateRef.current = isChimeState(saved.state)
       ? stripEphemeralForSave(saved.state)
       : createChime({
           seed: Date.now() >>> 0,
@@ -381,7 +358,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
     updateMotion()
     cue('tap', 0.5)
     persist(next, true)
-  }, [cue, haptic, persist, updateMotion, syncUiMeta])
+  }, [cue, persist, updateMotion, syncUiMeta])
 
   // Endless: a cleared wall gives way to the next one after a breath.
   useEffect(() => {
@@ -402,7 +379,22 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
     updateMotion()
     cue('undo', 0.5)
     persist(next, true)
-  }, [cue, haptic, persist, updateMotion, syncUiMeta])
+  }, [cue, persist, updateMotion, syncUiMeta])
+
+  /** New game: the first wall, from no score (Restart replays the wall you're on). */
+  const handleNewGame = useCallback(() => {
+    playingRef.current = false
+    setStarted(false)
+    const next = createChime({ seed: Date.now() >>> 0, calm: calmRef.current, boardsCleared: stateRef.current.boardsCleared })
+    setSettled(false)
+    stateRef.current = next
+    gestureRef.current = null
+    setWallVersion((version) => version + 1)
+    syncUiMeta(next)
+    updateMotion()
+    cue('undo', 0.5)
+    persist(next, true)
+  }, [cue, persist, updateMotion, syncUiMeta])
 
   const handlePauseChange = useCallback(
     (nextPaused: boolean) => {
@@ -578,6 +570,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
       paused={paused}
       onPauseChange={handlePauseChange}
       onRestart={handleRestart}
+      onNewGame={handleNewGame}
       onExit={handleExit}
     >
       <View style={[styles.playArea, { gap: isCompact ? 8 : 12 }]}>
@@ -647,6 +640,19 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
             collapsable={false}
             onLayout={handleRailLayout}
             style={styles.hitSurface}
+            // VoiceOver: swipe up or down to move the paddle, double tap to launch the ball.
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel="Paddle"
+            accessibilityHint="Swipe up or down to move it. Double tap to launch the ball."
+            accessibilityActions={PADDLE_ACTIONS}
+            onAccessibilityAction={(e) => {
+              const step = e.nativeEvent.actionName === 'increment' ? 0.1 : e.nativeEvent.actionName === 'decrement' ? -0.1 : 0
+              if (step !== 0) {
+                stateRef.current = setPaddleX(stateRef.current, stateRef.current.paddleX + step)
+                updateMotion()
+              } else if (e.nativeEvent.actionName === 'activate') handleLaunch()
+            }}
           />
         </GlassSurface>
       </View>

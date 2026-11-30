@@ -1,0 +1,62 @@
+{
+  "id": "S5a",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened app, saw 'Doomscrolling in bed again?' headline, tapped 'Get started'",
+    "2. Skimmed 'Three quiet signals, working together' (Attention, Sound, Light), tapped 'Continue'",
+    "3. Hit 'Most nights, when do you fall asleep?' — annoyed there is no shift-work or 'it varies' option; set it to 8:00 AM and tapped 'Continue'",
+    "4. Saw 'How busy is your mind at bedtime?' slider, nudged it up slightly and tapped 'Continue'",
+    "5. Selected 'Scroll Instagram, TikTok or YouTube' on 'What do you usually do on your phone in bed?', tapped 'Continue'",
+    "6. Landed on Play tab, saw 'See you tonight / Bedtime is at 8:00 AM' banner; tried tapping it to see if I could adjust bedtime quickly, but it was blocked by the Sounds tab",
+    "7. Tapped 'Wind down' button at the bottom, picked '30 min', and tapped 'Start winding down'",
+    "8. Saw banner switch to '30 minutes until bed' (7:58 PM–8:28 PM), tapped suggested game 'Kumiko' (Endless loops)",
+    "9. Greeted by two overlapping/back-to-back sheets: Kumiko intro ('Show me how') and a 'How was your day?' check-in; tapped 'Show me how'",
+    "10. Tried tapping 'Skip' on the Kumiko walkthrough, blocked because 'How was your day?' check-in was sitting on top of the game",
+    "11. Answered check-in: 'Exhausting' -> 'Worn out' -> tapped 'Play Deep delta' -> 'Done'",
+    "12. Skipped the Kumiko walkthrough and tapped several tiles to rotate loops",
+    "13. Opened the in-game 'Sound & light' sheet, checked sleep timer and saw 'Adaptive light & colour' says 'Normal colours in the day'",
+    "14. Tried closing the 'Sound & light' sheet (Close sheet ref was covered and Escape did nothing); tapped top backdrop to dismiss, then tapped Back to Play tab",
+    "15. Opened 'Sounds' tab, browsed soundscapes, noticed sleep timer said 9:27 PM even though Play tab said 'Fades out at 8:28 PM'",
+    "16. Opened 'Settings' tab, tapped 'Asleep between, 8:00 AM – 9:00 AM' hoping for a rotating/manual-only option, confirmed it only supports one fixed time window, and closed the app"
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Kumiko",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "Settings -> 'Asleep between' picker. Once I confirmed there's no way to turn off the fixed daily bedtime or set a shift-work mode, I felt like I'd seen what I needed and was ready to put the phone down.",
+  "actions_used": 36,
+  "first_impression": "The opening 'Doomscrolling in bed again?' felt relatable and low-key, and I liked that the second screen said 'Ready for rest' instead of lecturing me about sleep hygiene. Then step 1 of setup immediately asked 'Most nights, when do you fall asleep?' and I rolled my eyes—here we go again, another sleep app built only for 9-to-5 people.",
+  "good": [
+    "The on-demand 'Wind down' button (15 min / 30 min / 45 min / 1 hour) is genuinely great for shift workers—I can just tell it 'I'm getting into bed right now, wind me down in 30 minutes' regardless of whether it's 8:00 AM or 11:00 PM.",
+    "Kumiko is genuinely low-stress: no countdown clock, no frantic scoring, just quiet tile-turning that keeps my hands busy while my adrenaline from the ER comes down.",
+    "The check-in's 'Exhausting' + 'Worn out' combo suggesting 'Deep delta' felt thoughtful once I got past the interruption.",
+    "Having manual Brightness and Warmth controls inside Sound & light (even if buried behind turning off Adaptive) is reassuring when trying to sleep during daylight hours."
+  ],
+  "bad": [
+    "Everywhere in the copy it assumes a normal night schedule: 'Most nights, when do you fall asleep?', 'See you tonight — Bedtime is at 8:00 AM', 'How was your day?', 'Try one of these tonight', and 'Normal colours in the day' on Adaptive light.",
+    "There is no 'Shift work / My bedtime varies' or 'Manual wind-down only' mode in onboarding or Settings—just a single fixed 'Asleep between' window that will be wrong half the week when I flip between 08:00 AM and 23:00 sleep.",
+    "Popping up a 3-step 'How was your day?' check-in right after I tapped into my first game broke the calm mood and got tangled up with the game's own tutorial sheet.",
+    "The Play tab shows 'Fades out at 8:28 PM' during my 30-minute wind-down, while the Sounds tab sleep timer button says 'At the end of my sleep time, 9:27 PM'—confusing and makes me wonder when the audio will actually stop."
+  ],
+  "ugly": [
+    "The top banner literally reading 'See you tonight / Bedtime is at 8:00 AM' looks silly and immediately signals that nobody tested this with daytime sleepers.",
+    "On the Play tab, tapping the 'See you tonight / Bedtime is at 8:00 AM' banner was intercepted/covered by the Sounds tab in the navigation bar.",
+    "Two sheets collided when opening Kumiko for the first time, leaving the tutorial 'Skip' button unclickable underneath the 'How was your day?' check-in.",
+    "The 'Sound & light' sheet was frustrating to dismiss (no visible X/Done button, backdrop click target was covered by the sheet content, and Escape didn't close it).",
+    "A 'Preview free tier (Dev only)' switch is visible right at the bottom of Settings."
+  ],
+  "did_it_do_its_job": "Partly. Once I started the 30-minute manual wind-down and actually got onto the Kumiko board, it did take the edge off and felt way calmer than scrolling Instagram. But getting there took too many pop-ups, sheet collisions, and constant 'tonight / normal colours in the day' reminders that the app wasn't really designed around my schedule.",
+  "come_back_tomorrow": "I'd probably give it one more shot after my next shift, mainly because the manual thirty-minute wind-down button and Kumiko actually felt calming once I got past the setup friction. If the fixed bedtime schedule and 'normal colours in the day' adaptive mode keep fighting me when I switch between morning and night sleep, though, I'd stop opening it pretty quickly.",
+  "tell_a_friend": "It's got a nice calming puzzle and a handy 'wind down right now' timer, though like every other sleep app it still assumes you sleep at a normal hour every night.",
+  "bugs": [
+    "On the Play tab, the 'See you tonight / Bedtime is at 8:00 AM' button is overlapped at its click target by the 'Sounds' tab in the tab bar, making it unclickable (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5a-03.png).",
+    "Opening Kumiko for the first time triggered both the Kumiko intro/walkthrough and the 'How was your day?' check-in sheet at the same time; tapping 'Show me how' left the tutorial 'Skip' button blocked behind the check-in overlay (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5a-05.png, /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5a-06.png).",
+    "In-game 'Sound & light' sheet has no explicit Close/Done button and its 'Close sheet' element is covered by the sheet content itself (Escape also fails to dismiss it), requiring a tap near the very top edge of the screen (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5a-08.png).",
+    "Sleep timer mismatch: with a 30-minute wind-down active, the Play tab and in-game Sound & light sheet say 'Fades out at 8:28 PM', but the Sounds tab sleep timer button says 'At the end of my sleep time, 9:27 PM' (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5a-09.png).",
+    "Dev-only toggle 'Preview free tier' is exposed in the Settings screen (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5a-10.png)."
+  ]
+}

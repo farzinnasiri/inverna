@@ -13,6 +13,7 @@
  *   landing is named as you arrive.
  * - Its own dark room (RoomLamp), and the tower runs to the screen's edges.
  */
+import { isNumber, isRecord } from '@/core/decode'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Animated, { Easing, FadeIn, FadeOut, useSharedValue, withTiming } from 'react-native-reanimated'
@@ -29,6 +30,7 @@ import {
   turnPiece,
   type LanternFloor,
   type LanternsState,
+  rotateMask,
 } from '@/core/games/lanterns/engine'
 import { hexToRgb, rgbToHex } from '@/design/tokens'
 import { lanternsCopy } from '@/ui/copy'
@@ -46,10 +48,12 @@ import type { ActivePiece, LanternLook, StaticFloor, TowerSocket } from './Lante
 interface Save {
   version: 3
   state: LanternsState
+  /** Play time already spent on the floor being lit, so leaving doesn't reset it. */
+  floorMs: number
 }
 
 const isSave = (v: unknown): v is Save =>
-  !!v && typeof v === 'object' && (v as Save).version === 3 && isLanternsState((v as Save).state)
+  isRecord(v) && v.version === 3 && isLanternsState(v.state) && isNumber(v.floorMs) && v.floorMs >= 0
 
 /** A turn lights up only once the piece has seated. */
 const SEAT_MS = 200
@@ -73,7 +77,7 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
   const { cue, haptic } = useFeedback()
   const bleed = useStageBleed()
 
-  const [fallback] = useState<Save>(() => ({ version: 3, state: createLanterns({ seed: Date.now() >>> 0, windDown }) }))
+  const [fallback] = useState<Save>(() => ({ version: 3, state: createLanterns({ seed: Date.now() >>> 0, windDown }), floorMs: 0 }))
   const [save, setSave, flushSave] = useGameSave('lanterns', fallback, isSave)
   const state = save.state
   const stateRef = useRef(state)
@@ -103,7 +107,7 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
 
   // Play time on the floor being lit (not while paused or away), for the tower to learn from.
   const playing = appActive && !paused && !light.solved
-  const clock = useRef({ total: 0, since: null as number | null })
+  const clock = useRef({ total: save.floorMs, since: null as number | null })
   useEffect(() => {
     if (!playing) return
     clock.current.since = performance.now()
@@ -113,14 +117,14 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
       c.since = null
     }
   }, [playing])
-  const floorMs = () => clock.current.total + (clock.current.since !== null ? performance.now() - clock.current.since : 0)
+  const floorMs = useCallback(() => clock.current.total + (clock.current.since !== null ? performance.now() - clock.current.since : 0), [])
 
   const commit = useCallback(
     (next: LanternsState, defer = true) => {
       stateRef.current = next
-      setSave({ version: 3, state: next }, { defer })
+      setSave({ version: 3, state: next, floorMs: floorMs() }, { defer })
     },
-    [setSave],
+    [setSave, floorMs],
   )
 
   const handleTurn = useCallback(
@@ -179,7 +183,7 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
     return () => {
       if (climbTimer.current) clearTimeout(climbTimer.current)
     }
-  }, [light, paused, settled.id, active.id, stepMs, reduced, commit, windDown, cue, haptic])
+  }, [light, paused, settled.id, active.id, stepMs, reduced, commit, windDown, cue, haptic, floorMs])
 
   const handleHint = useCallback(() => {
     const i = hintPiece(stateRef.current)
@@ -240,6 +244,9 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
     [cell],
   )
 
+  // The next floor keeps its identity while the floor below is turned, so
+  // the drawn floors are only rebuilt when the tower climbs.
+  const up = state.floors[1]
   const floors = useMemo<StaticFloor[]>(() => {
     if (cell <= 0) return []
     const hist = state.lit.slice(-HISTORY_ALPHA.length)
@@ -250,7 +257,6 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
       look: lookOf(f.id),
       pieces: f.pieces.map((p) => ({ ...place(f, p), base: p.base, turns: p.turns })),
     }))
-    const up = state.floors[1]
     if (up) {
       out.push({
         key: `f${up.id}`,
@@ -261,7 +267,7 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
       })
     }
     return out
-  }, [cell, state.lit, state.floors, lookOf, place])
+  }, [cell, state.lit, up, lookOf, place])
 
   // The floor being lit: light reaches newly lit pieces in order, at one speed, from the nearest.
   const prevDist = useRef<{ id: number; dist: (number | undefined)[] } | null>(null)
@@ -392,7 +398,11 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
                 <Pressable
                   key={`${active.id}:${p.r}:${p.c}`}
                   accessibilityRole="button"
-                  accessibilityLabel={lanternsCopy.pieceLabel(p.r + 1, p.c + 1, light.dist[i] !== undefined)}
+                  accessibilityLabel={lanternsCopy.pieceLabel(p.r + 1, p.c + 1)}
+                  accessibilityValue={{
+                    text: lanternsCopy.pieceValue(rotateMask(p.base, p.turns), [1, 2, 4, 8].includes(p.base), light.dist[i] !== undefined),
+                  }}
+                  accessibilityHint={lanternsCopy.pieceHint}
                   onPress={() => handleTurn(i)}
                   onFocus={() => setFocus(i)}
                   onBlur={() => setFocus(null)}

@@ -44,6 +44,7 @@ import {
   breatheOut,
   createSim,
   frontEdge,
+  ORIGIN_Y,
   prewarm,
   simSnap,
   simStep,
@@ -53,7 +54,7 @@ import {
 } from '@/core/backdrop/sim'
 import { onMotifPhrase } from '@/platform/audio/motifEvents'
 import { useAmbientTime } from '../ambientClock'
-import { breathFrames, breathSignal } from './breath'
+import { breathFrames, breathSignal, sceneFocus } from './breath'
 import { drawFrame, fieldUniforms, makeGfx, type Gfx, type GfxEnums } from './draw'
 import { FIELD_SKSL } from './fieldShader'
 
@@ -154,6 +155,10 @@ export default function BackdropCanvas({ backdrop, blend, playing, breathHz, des
       rs.beckonId = b.beckonId
       beckon(rs.sim)
     }
+    // The orb's centre on Sounds, up the screen elsewhere; eased, so a change of tab glides.
+    const focusY = sceneFocus.get()
+    const toward = focusY === null ? ORIGIN_Y : focusY / rs.sim.H
+    rs.sim.originY += (toward - rs.sim.originY) * Math.min(1, dt * 4)
     simStep(rs.sim, dt, env.get(), target.get(), cue.get(), blendSV.get())
     tick.set(tick.get() + 1)
   }
@@ -283,8 +288,8 @@ export default function BackdropCanvas({ backdrop, blend, playing, breathHz, des
   const uniforms = useDerivedValue(() => {
     tick.get()
     const rs = state.get()
-    if (!rs) return fieldUniforms(createSim(1, 1, target.get(), 1), fw, fh, 1e3)
-    return fieldUniforms(rs.sim, fw, fh, frontEdge(rs.sim))
+    if (!rs) return fieldUniforms(createSim(1, 1, target.get(), 1), fw, fh, 1e3, [0.5, 0.3])
+    return fieldUniforms(rs.sim, fw, fh, frontEdge(rs.sim), [0.5, (rs.sim.originY * rs.sim.H) / rs.sim.W])
   })
 
   return (

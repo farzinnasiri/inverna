@@ -392,13 +392,19 @@ const isCount = (v: unknown): v is number => isNumber(v) && Number.isInteger(v) 
 const isColumnList = (v: unknown): v is number[] =>
   isArrayOf(isNumber)(v) && v.every((c) => Number.isInteger(c) && c >= 0 && c < 5)
 
+/** Far above anything the generator makes; past these a save is damaged. */
+const MAX_ROOM_LENGTH = 12
+const MAX_PANEL_ROWS = 64
+
 const isKumikoBand = (v: unknown): v is KumikoBand => {
   if (!isRecord(v) || !isArrayOf(isKumikoTile)(v.tiles)) return false
   const { tiles } = v
   return (
     isNumber(v.id) &&
     isNumber(v.worldRowBase) &&
-    isNumber(v.tall) &&
+    isCount(v.tall) &&
+    v.tall >= 1 &&
+    v.tall <= MAX_PANEL_ROWS &&
     isTone(v.tone) &&
     tiles.length > 0 &&
     tiles.every((t) => t.r < Number(v.tall)) &&
@@ -412,10 +418,13 @@ const isKumikoBand = (v: unknown): v is KumikoBand => {
     isColumnList(v.anchors) &&
     isCount(v.room) &&
     (v.roomCrest === undefined || (isString(v.roomCrest) && crestById(v.roomCrest) !== null)) &&
+    // Rooms are a handful of panels; the screen draws one mark for each.
     isCount(v.roomLength) &&
     v.roomLength >= 1 &&
+    v.roomLength <= MAX_ROOM_LENGTH &&
     isCount(v.roomStep) &&
     v.roomStep >= 1 &&
+    v.roomStep <= v.roomLength &&
     (v.creditedStrands === undefined ||
       (isArrayOf(isNumber)(v.creditedStrands) &&
         v.creditedStrands.every((i) => Number.isInteger(i) && i >= 0 && i < 2 * tiles.length)))

@@ -300,7 +300,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
       }
     })
     cue('undo', 0.65)
-  }, [cue, haptic, setSave, fallback])
+  }, [cue, setSave, fallback])
 
   const doRestartCurrent = useCallback(() => {
     if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
@@ -318,7 +318,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
       }
     })
     cue('undo', 0.65)
-  }, [cue, haptic, setSave, fallback])
+  }, [cue, setSave, fallback])
 
   const doShuffle = useCallback(() => {
     if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
@@ -340,7 +340,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
       }
     })
     cue('tap', 0.55)
-  }, [cue, haptic, setSave, fallback])
+  }, [cue, setSave, fallback])
 
   const doNextPuzzle = useCallback(() => {
     if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
@@ -358,7 +358,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
       }
     })
     cue('tap', 0.55)
-  }, [cue, haptic, setSave, fallback])
+  }, [cue, setSave, fallback])
 
   const handleStageLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout
@@ -555,6 +555,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
       <Completion
         open={showCompletion}
         gameId="drift"
+        scoreVariant={`${state.size}x${state.size}`}
         title="In place"
         line={`${state.moves} ${state.moves === 1 ? 'move' : 'moves'}`}
         actionLabel="Next"

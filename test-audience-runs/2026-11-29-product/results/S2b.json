@@ -1,0 +1,62 @@
+{
+  "id": "S2b",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened Inverna, read the 'Doomscrolling in bed again?' welcome screen, and tapped Get started.",
+    "2. Skimmed 'Three quiet signals, working together' (skipped 'Read the science') and tapped Continue.",
+    "3. Kept the default 11:00 PM – 12:00 AM bedtime on Step 1 of 3 and tapped Continue.",
+    "4. Nudged the mind-busyness slider up from 'A little busy' to 'Busy' on Step 2 of 3 and tapped Continue.",
+    "5. Selected 'Listen to music or podcasts' on Step 3 of 3 and tapped Continue to reach the Play tab.",
+    "6. Saw 14 games (with Kumiko and Pond suggested for tonight), got drawn to Hue ('Colour gradient'), and tapped it.",
+    "7. Dismissed Hue's intro sheet with 'Just play', tapped Hint, opened 'How to play' and briefly started the walkthrough, and tried tapping tiles on the board (moves stayed at 0).",
+    "8. After the test browser tab reset to blank, reopened the app and tapped 'Skip setup' to jump straight back to the Play tab.",
+    "9. Opened Kumiko ('Endless loops'), chose 'Show me how', and read steps 1 and 2 of the walkthrough.",
+    "10. Tapped several Kumiko tiles to rotate them a quarter turn and dismissed the walkthrough banner.",
+    "11. Tapped the in-game 'Sound and light' button, switched from Theta rain to 'Hearth & drift', and set the sleep timer to 30 min.",
+    "12. Hit a snag trying to close the Sound & light sheet, dismissed it with Escape, and went Back to the Play tab.",
+    "13. Opened the Sounds tab to look for the 'Brown Noise' promised in the App Store subtitle and browsed the 12 poetic presets.",
+    "14. Tapped Create to open the Composer, found the Brown/Pink/White noise sliders along with chords and pulse controls, then tapped above the sheet to close it.",
+    "15. Opened Settings to check preferences and how the one-time unlock works.",
+    "16. Returned to Play, tapped 'Wind down', and started a 15-minute wind-down.",
+    "17. Skipped the surprise 'How was your day?' check-in sheet and left the app on the active '14 minutes until bed' Play screen."
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Kumiko",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "On the Play screen with the 15-minute Wind down running and Hearth & drift playing, right after skipping the 'How was your day?' check-in. I'd explored enough for one night and actually felt ready to go back into Kumiko for ten minutes and let the app fade me out.",
+  "actions_used": 26,
+  "first_impression": "Pleasantly surprised. 'Doomscrolling in bed again? Nothing in here refreshes' felt like it actually understood why I'm awake at 11pm, and the whole setup was three quick screens with a Skip button and no account wall or paywall ambush.",
+  "good": [
+    "Mercifully short onboarding (3 steps, 'This stays on your phone', 'Skip setup' right there) with no sign-up or guilt-tripping.",
+    "The 'Something easy to hold' framing and Kumiko's rotating-loop puzzle are exactly the right level of low-stakes brain occupation to stop my thoughts from looping without ramping me up like a podcast.",
+    "Wind down ('The screen warms and dims, games slow down, and your sound fades out gently') is a genuinely smart guardrail for an ADHD brain that would otherwise hyperfocus on a puzzle until 1:30am.",
+    "In-game Sound & light sheet lets me change soundscape and sleep timer without leaving the puzzle, and Adaptive light & colour explicitly promises normal colours during the day.",
+    "The poetic soundscape descriptions ('Low fire & warm cello', 'Velvet dark & slow pulse') feel warm and handcrafted rather than clinical spa-app fluff."
+  ],
+  "bad": [
+    "The App Store subtitle promises 'Brown Noise', yet none of the 12 main soundscape cards are plain Brown Noise—I had to dig into the Create/Composer sheet to find the Brown noise slider.",
+    "The Composer sheet has way too many knobs (7 noise/ambience sliders, 6 chord moods, 4 pulse modes, 2 strengths) for 11pm—for my brain that's a hyperfocus trap where I'd spend 20 minutes mixing audio instead of sleeping.",
+    "Fourteen games on the Play tab right away feels slightly choice-paralyzing at bedtime, even with two marked as suggested.",
+    "Asking 'How was your day?' ('Stressful', 'Exhausting', 'Sad') the exact moment I tap 'Start winding down' pulls my brain right back into reviewing my day and tomorrow's to-do list—the opposite of what I want at bedtime.",
+    "Hue's game screen felt cluttered at the top and bottom with redundant controls ('New game' in the header AND 'New' at the bottom; 'Sound and light' in the header AND a 'Now playing Theta rain' pill below it)."
+  ],
+  "ugly": [
+    "Bottom sheets (Sound & light, Composer) don't have an obvious Close/X button, so dismissing them felt finicky and trapped me for a moment.",
+    "In Hue, I couldn't get tiles to swap at all when tapping the board, and the controls/HUD looked noisier than Kumiko.",
+    "In Settings, a 'Preview free tier — Dev only' toggle is sitting right there in the menu, which breaks the illusion of a finished app."
+  ],
+  "did_it_do_its_job": "Mostly yes. Once I got into Kumiko and saw how Wind down gradually slows everything and dims the screen, I could genuinely picture putting on Hearth & drift instead of a podcast and actually putting my phone down when the fade-out hits. The 'How was your day?' prompt right at the start of Wind down was the one moment that nudged my brain back awake.",
+  "come_back_tomorrow": "I would definitely open it again tomorrow night, mostly for Kumiko and the wind-down timer to see if it actually helps me drop the podcast habit. I just hope the real iPhone version lets me grab plain brown noise right away without getting sucked into the sound mixer, and that Hue actually responds smoothly when I touch it. If the mood check-in pops up every single night when I'm trying to switch my brain off, though, I'll start resenting it pretty fast.",
+  "tell_a_friend": "It's a weirdly thoughtful little bedtime puzzle-and-sound app with no subscription that actually dims and slows itself down so you don't accidentally play until 2am.",
+  "bugs": [
+    "In Hue, tapping two tiles on the board did not register a move ('moves' stayed 0 and 'Reset' stayed disabled), and the board tiles were not exposed as interactive elements (screenshots: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2b-03.png, /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2b-04.png).",
+    "Bottom sheets ('Sound and light' and 'Composer') had no visible close button; tapping the 'Close sheet' backdrop was blocked by the sheet container, and Escape did not dismiss the Composer sheet (screenshot: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2b-07.png).",
+    "Multiple switches and radio controls (such as 'Play Theta rain', 'Adaptive light & colour', Hue difficulty radios, and Wind down length radios) reported checked=false even when active (screenshots: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2b-07.png, /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2b-09.png).",
+    "Settings exposed a 'Preview free tier (Dev only)' toggle in the user-facing settings screen."
+  ]
+}

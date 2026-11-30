@@ -1,19 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
-import Animated, {
-  Easing,
-  ReduceMotion,
-  useAnimatedProps,
-  useAnimatedStyle,
-  useDerivedValue,
-  useSharedValue,
-  withDelay,
-  withTiming,
-} from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
 import Svg, { Circle, Defs, LinearGradient, Line, Path, Rect, Stop } from 'react-native-svg'
 import { Brain, ExternalLink, Moon, Waves } from 'lucide-react-native'
 import {
-  onboarding as onboardingCopy,
   scienceSheet as copy,
   type SciencePillarKey,
   type ScienceSource,
@@ -23,24 +13,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Button, Sheet } from './controls'
 import { GlassSurface } from './Glass'
 import { swing, useAmbientTime } from './ambientClock'
-import { useFeedback, useReducedMotion } from './hooks'
-
-const AnimatedPath = Animated.createAnimatedComponent(Path)
-
-/**
- * A single wave that begins restless and tight on the left (alert beta)
- * and gradually stretches into a broad, calm line on the right (alpha, theta, delta).
- */
-const WAVE_PATH =
-  'M 8 34 ' +
-  'C 16 12, 22 56, 30 34 ' +
-  'C 38 14, 46 54, 56 34 ' +
-  'C 68 18, 82 50, 98 34 ' +
-  'C 118 22, 140 46, 166 36 ' +
-  'C 196 28, 226 42, 260 39 ' +
-  'C 284 37, 298 40, 312 40'
-
-const WAVE_LENGTH = 440
+import { useAppActive, useFeedback, useReducedMotion } from './hooks'
 
 /** Visual parameters for each neural oscillation band in the live wave oscilloscope. */
 const BAND_VISUALS: Record<
@@ -85,86 +58,12 @@ export function PillarIcon({
   return <Moon size={size} strokeWidth={1.65} color={color} />
 }
 
-/** Visual centerpiece for onboarding page 2: a restless signal settling across the evening. */
-export function DescentCurve({ draw = true, delay = 220 }: { draw?: boolean; delay?: number }) {
-  const { color } = useTokenColors()
-  const progress = useSharedValue(draw ? 0 : 1)
-
-  useEffect(() => {
-    if (!draw) {
-      progress.set(1)
-      return
-    }
-    progress.set(0)
-    progress.set(
-      withDelay(
-        delay,
-        withTiming(1, { duration: 1500, easing: Easing.bezier(0.35, 0, 0.2, 1), reduceMotion: ReduceMotion.System }),
-      ),
-    )
-  }, [draw, delay, progress])
-
-  const animatedProps = useAnimatedProps(() => ({
-    strokeDashoffset: WAVE_LENGTH * (1 - progress.get()),
-  }))
-
-  return (
-    <GlassSurface variant="card" radius={20} style={styles.curveCard}>
-      <View style={styles.curveHeader}>
-        <Text style={[styles.curveEndpoint, { color: color.ink3 }]}>{onboardingCopy.science.curveStart}</Text>
-        <Text style={[styles.curveEndpoint, { color: color.accent }]}>{onboardingCopy.science.curveEnd}</Text>
-      </View>
-
-      <View style={styles.svgWrap}>
-        <Svg width="100%" height={64} viewBox="0 0 320 68" accessibilityLabel="Wave slowing from beta to delta">
-          <Defs>
-            <LinearGradient id="descentStroke" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor={color.ink3} stopOpacity={0.7} />
-              <Stop offset="0.45" stopColor={color.accent} stopOpacity={0.95} />
-              <Stop offset="1" stopColor={color.accent} stopOpacity={0.55} />
-            </LinearGradient>
-          </Defs>
-
-          <Line x1="8" y1="40" x2="312" y2="40" stroke={color.line} strokeWidth={1} strokeDasharray="3 5" />
-          <Line x1="84" y1="14" x2="84" y2="56" stroke={color.line} strokeWidth={1} />
-          <Line x1="160" y1="14" x2="160" y2="56" stroke={color.line} strokeWidth={1} />
-          <Line x1="236" y1="14" x2="236" y2="56" stroke={color.line} strokeWidth={1} />
-
-          <AnimatedPath
-            d={WAVE_PATH}
-            fill="none"
-            stroke="url(#descentStroke)"
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray={`${WAVE_LENGTH} ${WAVE_LENGTH}`}
-            animatedProps={animatedProps}
-          />
-        </Svg>
-      </View>
-
-      <View style={styles.bandsRow}>
-        {onboardingCopy.science.bands.map((band, i) => (
-          <Text
-            key={band}
-            style={[
-              styles.bandLabel,
-              { color: i === onboardingCopy.science.bands.length - 1 ? color.accent : color.ink3 },
-            ]}
-          >
-            {band}
-          </Text>
-        ))}
-      </View>
-    </GlassSurface>
-  )
-}
-
 /** Animated comparison inside Pillar 1: restless rumination vs. steady visuospatial groove. */
 function AttentionVisual({ active }: { active: boolean }) {
   const { color } = useTokenColors()
   const reduced = useReducedMotion()
-  const time = useAmbientTime(active && !reduced)
+  const appActive = useAppActive()
+  const time = useAmbientTime(active && !reduced && appActive)
   // Restless: a quick, uneven back and forth. Steady: one slow glide.
   const jitter = useDerivedValue(() => {
     if (reduced || !active) return 0
@@ -238,7 +137,8 @@ function BrainwaveVisualizer({ active }: { active: boolean }) {
     [spec.secondaryCycles, spec.amplitude],
   )
 
-  const time = useAmbientTime(active && !reduced)
+  const appActive = useAppActive()
+  const time = useAmbientTime(active && !reduced && appActive)
   // The wave scrolls one track width per cycle of its band.
   const offset = useDerivedValue(() =>
     reduced || !active ? 0 : -trackWidth * (((time.get() * 1000) / spec.durationMs) % 1),
@@ -337,7 +237,8 @@ function BrainwaveVisualizer({ active }: { active: boolean }) {
 function SpectrumVisual({ active }: { active: boolean }) {
   const { color } = useTokenColors()
   const reduced = useReducedMotion()
-  const time = useAmbientTime(active && !reduced)
+  const appActive = useAppActive()
+  const time = useAmbientTime(active && !reduced && appActive)
   const pulse = useDerivedValue(() => (reduced || !active ? 0.75 : 0.45 + 0.55 * swing(time.get(), 4.4)))
 
   const markerStyle = useAnimatedStyle(() => ({
@@ -444,7 +345,7 @@ export function ScienceSheet({ open, onClose }: { open: boolean; onClose: () => 
   const { color } = useTokenColors()
 
   return (
-    <Sheet open={open} onClose={onClose} label={copy.title}>
+    <Sheet open={open} onClose={onClose} label={copy.title} closeButton>
       <Text style={[styles.sheetTitle, { color: color.ink }]}>{copy.title}</Text>
       <Text style={[styles.sheetIntro, { color: color.ink2 }]}>{copy.intro}</Text>
 
@@ -527,36 +428,6 @@ export function ScienceLink({ onPress, label }: { onPress: () => void; label: st
 }
 
 const styles = StyleSheet.create({
-  curveCard: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 4,
-  },
-  curveHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  curveEndpoint: {
-    fontSize: 12,
-    fontWeight: '500',
-    letterSpacing: 0.1,
-  },
-  svgWrap: {
-    width: '100%',
-    height: 64,
-    justifyContent: 'center',
-  },
-  bandsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 6,
-  },
-  bandLabel: {
-    fontSize: 11.5,
-    fontWeight: '500',
-    letterSpacing: 0.2,
-  },
   sheetTitle: {
     fontSize: 26,
     fontWeight: '600',

@@ -16,6 +16,7 @@ import {
   type RallyDifficulty,
   type RallyState,
   AI_PADDLE_WIDTH,
+  isRallyState,
 } from '@/core/games/rally/engine'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
@@ -30,7 +31,7 @@ interface RallySave {
   bestRally: number
 }
 
-/** The save around the court; the court itself is checked on load (isValidRallyState). */
+/** The save around the court; the court itself is checked on load (isRallyState). */
 function isValidSave(v: unknown): v is RallySave {
   return isRecord(v) && isNumber(v.bestRally) && isDifficulty(v.difficulty)
 }
@@ -52,30 +53,13 @@ function isDifficulty(v: unknown): v is RallyDifficulty {
   return v === 'easy' || v === 'medium' || v === 'hard'
 }
 
-function isValidRallyState(v: unknown): v is RallyState {
-  if (!v || typeof v !== 'object') return false
-  const s = v as Partial<RallyState>
-  return (
-    isDifficulty(s.difficulty) &&
-    typeof s.playerX === 'number' &&
-    typeof s.aiX === 'number' &&
-    typeof s.paddleWidth === 'number' &&
-    Boolean(s.ball) &&
-    typeof s.ball?.x === 'number' &&
-    typeof s.ball?.y === 'number' &&
-    typeof s.playerScore === 'number' &&
-    typeof s.aiScore === 'number' &&
-    typeof s.rally === 'number' &&
-    typeof s.eventId === 'number' &&
-    Array.isArray(s.trail) &&
-    Array.isArray(s.ripples) &&
-    typeof s.rngState === 'number'
-  )
-}
 
 function motionFrame(state: RallyState) {
   return { x: state.ball.x, y: state.ball.y, player: state.playerX, ai: state.aiX }
 }
+
+/** VoiceOver's paddle: move it a tenth of the court each way, and launch. */
+const PADDLE_ACTIONS = [{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }] as const
 
 export function RallyScreen({ onExit }: GameScreenProps) {
   const { isCompact } = useResponsiveLayout()
@@ -88,7 +72,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
   const initialStateRef = useRef<RallyState | null>(null)
   if (initialStateRef.current === null) {
     const savedDifficulty = isDifficulty(saved.difficulty) ? saved.difficulty : 'medium'
-    initialStateRef.current = isValidRallyState(saved.state)
+    initialStateRef.current = isRallyState(saved.state)
       ? {
           ...saved.state,
           playerDir: 0,
@@ -274,7 +258,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
       persist(updated)
       updateMotion()
     },
-    [cue, haptic, persist, updateMotion],
+    [cue, persist, updateMotion],
   )
 
   const handleServeNow = useCallback(() => {
@@ -517,6 +501,19 @@ export function RallyScreen({ onExit }: GameScreenProps) {
             collapsable={false}
             onLayout={handleRailLayout}
             style={styles.hitSurface}
+            // VoiceOver: swipe up or down to move the paddle, double tap to serve.
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel="Paddle"
+            accessibilityHint="Swipe up or down to move it. Double tap to serve."
+            accessibilityActions={PADDLE_ACTIONS}
+            onAccessibilityAction={(e) => {
+              const step = e.nativeEvent.actionName === 'increment' ? 0.1 : e.nativeEvent.actionName === 'decrement' ? -0.1 : 0
+              if (step !== 0) {
+                stateRef.current = setPlayerX(stateRef.current, stateRef.current.playerX + step)
+                updateMotion()
+              } else if (e.nativeEvent.actionName === 'activate') handleServeNow()
+            }}
           />
         </GlassSurface>
       </View>

@@ -1,0 +1,23 @@
+{
+  "id": "S2c",
+  "model": "gpt-6.1-terra (high)",
+  "journey": [
+    "1. Read the welcome and tapped Get started.",
+    "2. Continued past the three signals explanation, then skipped setup at the sleep-time picker.",
+    "3. Opened Kumiko, chose Show me how, advanced one tutorial step, then skipped and turned three pieces.",
+    "4. Went back, opened Sounds and selected Hearth & drift.",
+    "5. Returned to Play, chose Wind down, selected 15 minutes and started it.",
+    "6. Skipped the day check-in and left on the countdown screen."
+  ],
+  "reached": {"onboarding_done": true, "first_game_played": true, "game_name": "Kumiko", "sound_tried": true, "wind_down_started": true, "settings_opened": false},
+  "left_at": "The wind-down countdown. I want to put the phone down now; I don't want another question about my day.",
+  "actions_used": 18,
+  "first_impression": "The doomscrolling line is uncomfortably accurate, and the dark screen feels right for bed. I want to see the games quickly though, not read a presentation.",
+  "good": ["Skipping setup got me straight to a big variety of games, which makes me hopeful I won't get bored immediately.", "Kumiko's glowing lines and simple turning action gave my hands something quiet to do.", "A 15-minute wind-down and automatic sound fade feel like a useful stopping point."],
+  "bad": ["The setup explanation and sleep-time picker felt like work before I had even seen a game.", "Kumiko's four-step tutorial felt long when I just wanted to experiment; I skipped halfway through.", "The day check-in appeared just as I started winding down and interrupted the moment I wanted to stop interacting."],
+  "ugly": ["After skipping setup the home screen confidently says bedtime is 11:00 PM, although I never chose that time; it looks personalized when it is a default.", "Theta rain was already marked playing when I reached the home screen. I couldn't hear this web build, so I can't judge the sound itself."],
+  "did_it_do_its_job": "A little: the puzzle pulled me away from scrolling and the countdown gives me a reason to stop, but the check-in made me interact again. I can't tell whether the sound would help me sleep here.",
+  "come_back_tomorrow": "Maybe, because there are a lot of different games to try and I get bored fast. I'd skip straight to a different one and hope it doesn't make me sit through another long tutorial.",
+  "tell_a_friend": "It's a dark little sleep app with loads of quiet puzzles, but skip the setup if you just want to play.",
+  "bugs": []
+}

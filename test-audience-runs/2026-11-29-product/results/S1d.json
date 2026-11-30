@@ -1,0 +1,43 @@
+{
+  "id": "S1d",
+  "model": "gpt-6.1-terra (high)",
+  "journey": [
+    "1. Read the welcome screen and tapped Get started.",
+    "2. Continued past the three signals explanation.",
+    "3. Skipped setup at the bedtime question.",
+    "4. Opened Pond and chose Show me how.",
+    "5. Stepped through the three tutorial screens and closed them.",
+    "6. Went back, opened Sounds and selected Hearth & drift.",
+    "7. Returned to Play, opened Wind down, chose 15 minutes and started it.",
+    "8. Skipped the day check-in and left."
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": false,
+    "game_name": "Pond",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": false
+  },
+  "left_at": "I left with the 15-minute wind down running. I want to put my phone down now, not answer more questions.",
+  "actions_used": 16,
+  "first_impression": "The dark look is soothing, but “Doomscrolling in bed again?” immediately feels a bit like being told off for the one quiet moment I get.",
+  "good": [
+    "Skipping setup got me to the games quickly.",
+    "The koi pond and soft, dark colours are lovely to look at.",
+    "A 15-minute wind down and an automatic sound fade feel useful when I am ready to stop."
+  ],
+  "bad": [
+    "There were several explanation screens before I could settle in; I was impatient by the bedtime question.",
+    "Pond needed a three-step tutorial and I did not feel ready to actually play after it.",
+    "The day check-in appeared just as I started winding down, when I wanted fewer decisions."
+  ],
+  "ugly": [
+    "The opening doomscrolling question felt judgmental, even if it was meant to be relatable.",
+    "Theta rain appeared to be playing automatically after I skipped setup; I would rather choose sound myself with sleeping children nearby."
+  ],
+  "did_it_do_its_job": "A little: the dark pond and a short timer were a gentler place to land than the news, but I spent the session setting things up rather than relaxing with a game. I could not hear the sound in this browser test.",
+  "come_back_tomorrow": "Maybe, to try the pond properly when I have a little more patience. I would want to get straight to something calming without the questions, and I would check the sound before using it in bed.",
+  "tell_a_friend": "It has a pretty little koi pond and a sleep timer, but the setup felt like a bit much when I was already tired.",
+  "bugs": []
+}

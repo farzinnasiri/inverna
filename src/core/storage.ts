@@ -51,9 +51,9 @@ export function readJSON<T>(key: string, fallback: T): T {
  * can never break the screen that reads it.
  */
 export function loadSaved<T>(key: string, fallback: T, isValid: (v: unknown) => v is T): T {
-  const raw = active.getItem(NAMESPACE + key)
-  if (raw == null) return fallback
   try {
+    const raw = active.getItem(NAMESPACE + key)
+    if (raw == null) return fallback
     const value: unknown = JSON.parse(raw)
     return isValid(value) ? value : fallback
   } catch {

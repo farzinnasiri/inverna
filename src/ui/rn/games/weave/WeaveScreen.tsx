@@ -16,6 +16,7 @@ import {
   type WeaveCell,
   type WeaveState,
   type WeaveTool,
+  isWeaveState,
 } from '@/core/games/weave/engine'
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -51,22 +52,7 @@ const CLUE_GAP = 3
 function isValidSave(value: unknown): value is WeaveSave {
   if (!value || typeof value !== 'object') return false
   const v = value as Partial<WeaveSave>
-  return (
-    v.version === 1 &&
-    !!v.state &&
-    typeof v.state.rows === 'number' &&
-    typeof v.state.cols === 'number' &&
-    v.state.rows > 0 &&
-    v.state.cols > 0 &&
-    Array.isArray(v.state.grid) &&
-    v.state.grid.length === v.state.rows &&
-    Array.isArray(v.state.rowClues) &&
-    v.state.rowClues.length === v.state.rows &&
-    Array.isArray(v.state.colClues) &&
-    v.state.colClues.length === v.state.cols &&
-    Array.isArray(v.state.solution) &&
-    Array.isArray(v.state.undoStack)
-  )
+  return v.version === 1 && isWeaveState(v.state)
 }
 
 /** Integer grid cells along segment from (r0, c0) to (r1, c1), excluding start. */
@@ -245,7 +231,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
       completed: isValidSave(prev) ? prev.completed : 0,
     }))
     cue('undo', 0.65)
-  }, [setSave, cue, haptic])
+  }, [setSave, cue])
 
   const handleHint = useCallback(() => {
     if (pausedRef.current || stateRef.current.solved) return
@@ -296,7 +282,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
       completed: isValidSave(prev) ? prev.completed : 0,
     }))
     cue('undo', 0.7)
-  }, [setSave, cue, haptic])
+  }, [setSave, cue])
 
   const handleRestart = useCallback(() => {
     if (completionTimerRef.current) clearTimeout(completionTimerRef.current)

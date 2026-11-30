@@ -1,0 +1,36 @@
+{
+  "id": "S3d",
+  "model": "gpt-6.1-terra (high)",
+  "journey": [
+    "1. Opened the app and waited for the welcome screen.",
+    "2. Read the doomscrolling headline and tapped Get started, then Continue.",
+    "3. Reached the sleep-time picker and chose Skip setup to get to the app.",
+    "4. Opened Kumiko, chose Show me how, tapped a piece and advanced the tutorial, then skipped it and rotated two pieces.",
+    "5. Returned to Play, opened Sounds and selected Nocturne.",
+    "6. Opened Settings, returned to Play, and started a 15-minute wind down.",
+    "7. Stopped at the optional How was your day sheet."
+  ],
+  "reached": { "onboarding_done": true, "first_game_played": true, "game_name": "Kumiko", "sound_tried": true, "wind_down_started": true, "settings_opened": true },
+  "left_at": "The How was your day sheet after starting wind down. I wanted to settle down, not answer another question, so I'd put my phone down here.",
+  "actions_used": 20,
+  "first_impression": "A black loading screen, then a dark, restrained welcome. 'Doomscrolling in bed again?' feels a little presumptuous and scolding when I'm already tired, though Skip setup is reassuringly visible.",
+  "good": [
+    "Skip setup let me reach the actual games without completing a bedtime questionnaire.",
+    "Kumiko's dark, spare board and simple rotation interaction are calm and easy on the eyes.",
+    "The wind-down duration choices are clear, and the active countdown and End wind down control make the state visible.",
+    "The mood question has a visible Skip option."
+  ],
+  "bad": [
+    "The onboarding asks for my usual sleep time before I've experienced the app; at bedtime I don't want to configure a wheel.",
+    "The four-step Kumiko tutorial feels like more reading than I want right now; I skipped it and still wasn't entirely sure what the finished puzzle should look like.",
+    "Starting wind down immediately opens another question about my day, interrupting the moment when I wanted to stop interacting."
+  ],
+  "ugly": [
+    "Theta rain appeared to be playing automatically after I skipped setup. I would prefer an explicit choice before a sleep app starts audio, especially in bed next to someone; this browser cannot establish whether sound was audible.",
+    "The opening doomscrolling line makes an assumption about me; it isn't a severe guilt trip, but it doesn't feel particularly welcoming."
+  ],
+  "did_it_do_its_job": "Somewhat. The quiet puzzle and a short wind-down timer gave me a plausible alternative to scrolling, but setup and the mood prompt kept asking for attention. I couldn't hear the sound in this test, so I can't judge whether it helped me sleep.",
+  "come_back_tomorrow": "Maybe, to try Kumiko again now that I know I can skip setup. I'd be more inclined to return if the wind-down could start without another prompt and audio didn't seem to start on its own.",
+  "tell_a_friend": "It's a pleasantly dark little puzzle and sound app, though it asks a few more bedtime questions than I wanted.",
+  "bugs": []
+}

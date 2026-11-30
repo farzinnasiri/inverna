@@ -17,7 +17,7 @@ export function ReminderOfferSheet() {
   const { color } = useTokenColors()
   const open = useNav((s) => s.reminderOffer)
   const setOpen = useNav((s) => s.setReminderOffer)
-  const [state, setState] = useState<'ask' | 'denied' | 'done'>('ask')
+  const [state, setState] = useState<'ask' | 'denied' | 'failed' | 'done'>('ask')
 
   const close = (declined: boolean) => {
     if (declined && state === 'ask') {
@@ -30,11 +30,15 @@ export function ReminderOfferSheet() {
 
   const accept = async () => {
     feel('commit')
+    // Stays on when iOS says no: allowing it in iPhone Settings later is enough.
     useSettings.getState().set({ reminders: true })
     const res = await planRemindersNow({ ask: true })
     if (res === 'denied') {
-      useSettings.getState().set({ reminders: false })
       setState('denied')
+      return
+    }
+    if (res === 'failed') {
+      setState('failed')
       return
     }
     setState('done')
@@ -59,8 +63,8 @@ export function ReminderOfferSheet() {
             </Button>
           </View>
         </>
-      ) : state === 'done' ? (
-        <Text style={[styles.body, { color: color.ink2 }]}>{copy.done}</Text>
+      ) : state === 'done' || state === 'failed' ? (
+        <Text style={[styles.body, { color: color.ink2 }]}>{state === 'done' ? copy.done : copy.failed}</Text>
       ) : (
         <>
           <Text style={[styles.body, { color: color.ink2 }]}>{copy.body}</Text>

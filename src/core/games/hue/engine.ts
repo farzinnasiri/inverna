@@ -1,3 +1,4 @@
+import { hasNumbers, isArrayOf, isBoolean, isIntIn, isNumber, isRecord, isString } from '../../decode'
 import { createRng } from '../../rng'
 
 /* ==========================================================================
@@ -616,4 +617,26 @@ export function hueReducer(state: HueState, action: HueAction): HueState {
     case 'next':
       return nextPuzzle(state, action.calm)
   }
+}
+
+const isTile = (v: unknown): v is HueTile => isRecord(v) && isNumber(v.id) && isString(v.color) && isBoolean(v.pinned)
+
+/** A saved board: every tile, target and corner there, and the counts agreeing. */
+export function isHueState(v: unknown): v is HueState {
+  if (!isRecord(v) || !isIntIn(2, 16)(v.cols) || !isIntIn(2, 16)(v.rows)) return false
+  const n = v.cols * v.rows
+  const c = v.corners
+  return (
+    hasNumbers(v, ['puzzleNumber', 'paletteIndex', 'moves', 'calm', 'rngState']) &&
+    isString(v.paletteId) &&
+    isString(v.paletteTitle) &&
+    isRecord(c) &&
+    [c.tl, c.tr, c.bl, c.br].every(isString) &&
+    isArrayOf(isTile)(v.tiles) &&
+    v.tiles.length === n &&
+    isArrayOf(isString)(v.targetColors) &&
+    v.targetColors.length === n &&
+    isArrayOf(isIntIn(0, n - 1))(v.initialOrder) &&
+    isBoolean(v.solved)
+  )
 }

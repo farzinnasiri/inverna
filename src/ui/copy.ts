@@ -27,21 +27,43 @@ export const breath = {
 }
 
 export const play = {
-  windDown: 'Wind down',
-  endWindDown: 'End wind down',
+  windDown: 'Unplug',
+  endWindDown: 'Stop unplugging',
+  /** Read out on the Wind down bar: one tap starts it for this long. */
+  windDownFor: (minutes: number) => `Unplug for ${minutes === 60 ? 'an hour' : `${minutes} minutes`}`,
+  windDownHint: 'Starts now. The screen warms and dims, and your sound plays on a while after lights out.',
+  /** The length beside the bar; tapping it steps through 15, 30, 45 and 60 minutes. */
+  windDownLength: 'Unplug length',
+  /** The bar while a wind-down runs. */
+  lightsOutAt: (clock: string) => `Lights out ${clock}`,
+  end: 'End',
+  /** In the sound pill: when it fades (read out in full). */
+  fadesAt: (clock: string) => `Fades out at ${clock}`,
+  playsAllNight: 'Plays all night',
+  playsAllNightShort: 'All night',
+  timerLabel: 'Sound timer',
+  timerHint: 'When the sound fades out',
+  /** In a game's peek: put it on Play's first page, or take it off. */
+  pin: 'Pin to the first page',
+  unpin: 'Unpin',
+  pinsFull: 'First page is full',
+  pinnedLabel: 'pinned',
   /** Afternoon: one idea, when bed is. */
   bedtimeIs: (bedtime: string) => `Bedtime is at ${bedtime}`,
   tonightBedtimeIs: (bedtime: string) => `Tonight's bedtime is ${bedtime}`,
+  /** Setup was skipped: the bedtime is Inverna's starting guess, not theirs. */
+  bedtimeForNow: (bedtime: string) => `Bedtime ${bedtime} for now · tap to change`,
   minutesUntilBed: (n: number) => (n === 1 ? 'minute until bed' : 'minutes until bed'),
   untilBed: 'until bed',
-  pastBig: (name: string) => (name.trim() ? `Still up, ${name.trim()}?` : 'It’s past your bedtime'),
-  pastSub: (bedtime: string) => `Most nights you’re asleep by ${bedtime}`,
+  /** Past bedtime: no telling off, just an open door. */
+  pastBig: (name: string) => (name.trim() ? `Still up, ${name.trim()}?` : 'Still up?'),
+  pastSub: 'Unplug whenever you’re ready',
   /** Between the early and late edge of their usual range. */
   rangeBig: (name: string) => named('Good night', name),
   rangeSub: (lateEdge: string) => `Your usual sleep time, until ${lateEdge}`,
-  pastWindDown: 'Wind down now',
+  pastWindDown: 'Unplug now',
   pastChange: 'Change bedtime',
-  peekHint: 'Press and hold to see what it is',
+  peekHint: 'Press and hold to see what it is, or to pin it',
   peekPlay: 'Play',
   peekBest: (best: string) => `Your best ${best}`,
   peekPlays: (n: number) => (n === 1 ? 'Played once' : `Played ${n} times`),
@@ -52,7 +74,9 @@ export const play = {
   restBig: (name: string) => named('Rest well', name),
   restSub: 'I’m here if you need a sound',
   morningSub: 'Hope you slept well',
-  daytimeBig: (name: string) => (name.trim() ? `Good to see you, ${name.trim()}` : 'See you tonight'),
+  /** `dayBed`: their bedtime is in the daytime (a night shift), so "tonight" would be wrong. */
+  daytimeBig: (name: string, dayBed = false) =>
+    name.trim() ? `Good to see you, ${name.trim()}` : dayBed ? 'See you later' : 'See you tonight',
   noBedtimeBig: 'When do you go to bed?',
   noBedtimeSub: 'Tap to set a bedtime',
 }
@@ -64,7 +88,9 @@ export const checkIn = {
   unmute: 'Play onboarding sounds',
   dayQuestion: 'How was your day?',
   day: {
+    happy: 'Happy',
     good: 'Good',
+    productive: 'Productive',
     calm: 'Calm',
     busy: 'Busy',
     stressful: 'Stressful',
@@ -73,8 +99,10 @@ export const checkIn = {
   } satisfies Record<DayAnswer, string>,
   nowQuestion: 'How do you feel right now?',
   now: {
-    sleepy: 'Sleepy',
+    good: 'Good',
+    cosy: 'Cosy',
     relaxed: 'Relaxed',
+    sleepy: 'Sleepy',
     worn_out: 'Worn out',
     overthinking: 'Overthinking',
     wide_awake: 'Wide awake',
@@ -218,7 +246,7 @@ export const studioGuides: Record<'sounds' | 'chords' | 'pulse', StudioGuide> = 
         title: 'Which rhythm',
         rows: [
           { id: 'off', name: 'Off', use: 'Just the sound. For when any pulse distracts you.' },
-          { id: 'alpha', name: 'Relax', tag: 'α 8–12 Hz', use: 'Calm but awake. While you wind down: reading, a game, tidying up.' },
+          { id: 'alpha', name: 'Relax', tag: 'α 8–12 Hz', use: 'Calm but awake. Before bed: reading, a game, tidying up.' },
           { id: 'theta', name: 'Drift off', tag: 'θ 4–8 Hz', use: 'The edge of sleep. Lying in bed, ready to fall asleep. A good default.' },
           { id: 'delta', name: 'Deep sleep', tag: 'δ 1–4 Hz', use: 'The slowest rhythm. For lying in the dark once you’re ready to sleep, and for sound that plays on through the night.' },
         ],
@@ -238,7 +266,8 @@ export const studioGuides: Record<'sounds' | 'chords' | 'pulse', StudioGuide> = 
 export type SciencePillarKey = 'attention' | 'sound' | 'light'
 
 export const onboarding = {
-  skip: 'Skip',
+  /** Leaves onboarding for the app; anything unanswered keeps its default. */
+  skip: 'Skip setup',
   back: 'Back',
   mute: 'Mute onboarding sounds',
   unmute: 'Play onboarding sounds',
@@ -248,52 +277,43 @@ export const onboarding = {
     /** The intro has no question; the lens and the name lead. */
     title: '',
     tagline: 'Doomscrolling in bed again?',
-    subline: 'Swap the feed for quiet games, soft sounds and warm light that slow down toward bedtime.',
+    /** Two beats, one per line. */
+    subline: 'Staring at the ceiling doesn’t work either.\nDon’t worry, nothing in here refreshes.',
+    /** Smaller, under the subline: what Inverna is for. */
+    madeFor: 'Inverna’s games and sounds are made\nfor the last hour of your day.',
     /** Said up front: generous free start, optional one-time unlock. */
     oneTime: 'Start free. One-time unlock, no subscription.',
-    button: 'See how it works',
+    button: 'Get started',
   },
   science: {
     title: 'Three quiet signals, working together.',
     curveStart: 'Alert',
     curveEnd: 'Ready for rest',
-    bands: ['Beta', 'Alpha', 'Theta', 'Delta'] as readonly string[],
     pillars: [
       {
         key: 'attention' as SciencePillarKey,
         title: 'Attention',
+        short: 'Something easy to hold',
         body: 'Gentle play gives your mind something easy to hold, so racing thoughts have less room.',
       },
       {
         key: 'sound' as SciencePillarKey,
         title: 'Sound',
+        short: 'A pulse that slows',
         body: 'The sound’s pulse slows as bedtime gets closer, from a lively pace to a slow, sleepy one.',
       },
       {
         key: 'light' as SciencePillarKey,
         title: 'Light',
+        short: 'Light that warms',
         body: 'Warm, low-blue colours fade with the hour to signal night.',
       },
     ],
     more: 'Read the science',
-    button: 'Get started',
+    button: 'Continue',
   },
   bedtime: {
     title: 'Most nights, when do you fall asleep?',
-    reminder: 'Remind me an hour before bed',
-  },
-  keeps: {
-    title: 'What makes it harder for you to fall asleep?',
-    factors: {
-      mind_on: 'My mind won’t switch off',
-      tired_wired: 'Tired but wired',
-      lose_time: 'I lose track of time at night',
-      restless: 'My body feels restless',
-      me_time: 'Night is my only time for me',
-      stress: 'Stress or worry',
-      noise: 'Noise around me',
-      waking: 'Waking up at night',
-    },
     private: 'This stays on your phone.',
   },
   mind: {
@@ -313,33 +333,23 @@ export const onboarding = {
     },
     note: 'Pick any. Inverna suggests games that can take their place.',
   },
-  listen: {
-    title: 'Which of these sounds do you like?',
-    samples: { steady: 'Rain', music: 'Piano', nature: 'Ocean' },
-    volume: 'Volume',
-  },
-  name: {
-    title: 'What should I call you?',
-    placeholder: 'First name',
-    note: 'Optional. It stays on this phone.',
-    privacy: 'Privacy policy',
-    button: 'All set',
-  },
   ready: {
     title: 'Your quiet nights are ready.',
     freeHeading: 'Ready free right now',
-    freeSummary: '4 quiet games · 4 sleep sounds · Adaptive night light',
+    freeSummary: '3 quiet games · 4 sleep sounds · Adaptive night light',
     unlockHeading: 'Or unlock everything forever',
     startFree: 'Start free',
   },
 }
 
-/** The sound's sleep timer on Sounds: when the sound fades out. */
+/** The sound timer: when the sound fades out. Only a timer for the sound; a wind-down overrides it. */
 export const soundTimer = {
-  title: 'Sleep timer',
-  chip: 'Sleep timer',
+  title: 'Sound timer',
+  chip: 'Sound timer',
   sub: 'When the sound fades out, gently.',
   fadingAt: (clock: string) => `Fading out at ${clock}`,
+  /** While winding down: the wind-down decides, half an hour past lights out. */
+  windDown: (clock: string) => `While you unplug, it plays on until ${clock}, half an hour after lights out.`,
   endOfSleep: 'End of my sleep time',
   untilEnd: (clock: string) => `At the end of my sleep time, ${clock}`,
   after: (min: number) => (min === 60 ? 'After 1 hour' : `After ${min} minutes`),
@@ -366,7 +376,7 @@ export const settingsCopy = {
   lightAdaptiveSummary: 'Adaptive',
   lightManualSummary: 'Manual',
   adaptiveLabel: 'Adaptive light & colour',
-  adaptiveNote: 'Dims and warms the screen by itself as bedtime gets closer. Normal colours in the day.',
+  adaptiveNote: 'Dims and warms the screen by itself as bedtime gets closer, whatever time that is. Normal colours the rest of the time.',
   brightness: 'Brightness',
   warmth: 'Warmth',
   brightnessStage: (b: number) => (b < 0.25 ? 'Dimmest' : b < 0.5 ? 'Low' : b < 0.85 ? 'Soft' : 'Full'),
@@ -376,7 +386,8 @@ export const settingsCopy = {
   slowDownNote: 'In the hour before bed, sounds grow softer and darker and their pulse slows.',
   reminderLabel: 'Bedtime reminder',
   reminderNote: 'Sends a quiet reminder an hour before bed.',
-  reminderDenied: 'Turn on notifications in iPhone Settings.',
+  reminderDenied: 'Notifications are off for Inverna. Tap to allow them in iPhone Settings.',
+  reminderFailed: 'Couldn’t set the reminder just now. Try again in a moment.',
   privacy: 'Privacy policy',
   privacyNote: 'What stays on your phone, and what doesn’t',
   support: 'Help and support',
@@ -413,10 +424,10 @@ export interface WaveBandInfo {
 export const scienceSheet = {
   title: 'How Inverna works',
   intro:
-    'An active mind rarely settles in plain silence. Inverna coordinates three systems across the hour before bed: cognitive load, neuroacoustics, and circadian light.',
+    'Three quiet things work together in the hour before bed: something easy to hold, a sound that slows down, and light that warms. Here’s the thinking behind each.',
   attention: {
     key: 'attention' as SciencePillarKey,
-    kicker: 'Pillar 1 · Cognitive psychology',
+    kicker: 'Attention',
     title: 'Working memory over empty silence',
     compare: {
       emptyLabel: 'Empty silence',
@@ -442,9 +453,9 @@ export const scienceSheet = {
   },
   sound: {
     key: 'sound' as SciencePillarKey,
-    kicker: 'Pillar 2 · Neuroacoustics',
-    title: 'Brainwave bands & acoustic descent',
-    lead: 'Neural oscillations shift from fast, irregular ripples when you are alert toward slow, synchronized swells as you drift off. Tap a band to inspect its rhythm.',
+    kicker: 'Sound',
+    title: 'A sound that slows down',
+    lead: 'As you get sleepy, brain activity slows from fast and busy to slow and even. Inverna’s sound has a soft pulse that slows the same way through the evening. Tap a band to see what it is.',
     bands: [
       {
         key: 'beta',
@@ -460,7 +471,7 @@ export const scienceSheet = {
         name: 'Alpha',
         hz: '8–12 Hz',
         state: 'Relaxed wakefulness, eyes resting, inner chatter loosening.',
-        role: 'Inverna’s acoustic descent begins near the Alpha-Theta border (~7.8 Hz).',
+        role: 'Where the pulse starts as the evening begins.',
       },
       {
         key: 'theta',
@@ -468,7 +479,7 @@ export const scienceSheet = {
         name: 'Theta',
         hz: '4–8 Hz',
         state: 'Twilight drift, imagery loosening, pre-sleep hypnagogia.',
-        role: 'Mid-session modulation settles around ~5 Hz while high frequencies gently melt away.',
+        role: 'Where it settles as bed gets close, and the brighter sounds soften.',
       },
       {
         key: 'delta',
@@ -476,21 +487,21 @@ export const scienceSheet = {
         name: 'Delta',
         hz: '0.5–4 Hz',
         state: 'Deep, restorative slow-wave sleep.',
-        role: 'Near bedtime, modulation slows toward ~2.4 Hz before fading out on its own.',
+        role: 'Where it ends, just before the sound fades out on its own.',
       },
     ] satisfies readonly WaveBandInfo[],
     points: [
       {
-        label: '1/f Pink & brown noise',
-        text: 'Energy rolls off at higher frequencies, masking sudden room sounds without harsh hiss.',
+        label: 'Pink & brown noise',
+        text: 'Softer in the highs than white noise, so it covers sudden room sounds without a harsh hiss.',
       },
       {
-        label: '0.1 Hz breath pacing',
-        text: 'Subtle ~10-second volume swells (~6 breaths/min) match the pace of slow breathing, which studies link to a calmer body.',
+        label: 'Breathing pace',
+        text: 'The sound swells gently about every ten seconds, the pace of slow breathing, which studies link to a calmer body.',
       },
       {
-        label: 'Harmonic key lock',
-        text: 'Every game tap is quantized to your soundscape’s scale (D Dorian, F Lydian, G Minor 9) so nothing sounds out of place.',
+        label: 'One key',
+        text: 'Every tap in a game plays in the same key as your sound, so nothing clashes.',
       },
     ],
     sources: [
@@ -501,23 +512,24 @@ export const scienceSheet = {
   },
   light: {
     key: 'light' as SciencePillarKey,
-    kicker: 'Pillar 3 · Circadian optics',
+    kicker: 'Light',
     title: 'Less blue light after dark',
     spectrum: {
       startNm: '400 nm',
       peakLabel: '460–480 nm melanopsin peak',
-      peakBadge: 'Filtered',
+      // What the night light does is turn the screen's blue down; it can't remove a wavelength.
+      peakBadge: 'Turned down at night',
       endNm: '700 nm',
       safeBadge: 'Inverna night palette + #000 OLED',
     },
     points: [
       {
         label: 'Mechanism',
-        text: 'Retinal ipRGC cells express melanopsin, a photopigment peaking around 460–480 nm (blue-cyan) that signals daytime to your circadian clock and suppresses melatonin.',
+        text: 'Cells in the eye that are most sensitive to blue light tell your body clock it’s daytime and hold back melatonin, the hormone that makes you sleepy.',
       },
       {
         label: 'Effect',
-        text: 'True #000000 OLED pixels stay physically off while warm, low-blue surfaces dim gradually toward bedtime, easier on eyes used to the dark.',
+        text: 'Inverna’s black is true black, so those pixels stay off, and as bedtime gets close the night light turns the screen’s blue down and dims it.',
       },
     ],
     sources: [
@@ -525,19 +537,18 @@ export const scienceSheet = {
       { label: 'Circadian rhythm', url: 'https://en.wikipedia.org/wiki/Circadian_rhythm' },
     ] satisfies readonly ScienceSource[],
   },
-  footnote: 'Built on cognitive, acoustic and circadian research to support a wind-down habit. Inverna can help you relax before bed, but it isn’t a medical device and doesn’t diagnose or treat sleep problems.',
+  footnote: 'Built on cognitive, acoustic and circadian research to support an evening habit. Inverna can help you relax before bed, but it isn’t a medical device and doesn’t diagnose or treat sleep problems.',
   close: 'Got it',
 }
 
 /** One a night at wind-down time, in rotation. With a name, the `named` title is used. */
 export const reminders: readonly { title: string; named: string; body: string }[] = [
-  { title: 'Time to slow down', named: 'Time to slow down, {name}', body: 'Bedtime is an hour away. Come check in and tell me how today went.' },
-  { title: 'How was your day?', named: 'How was your day, {name}?', body: 'Tell me how you feel and I’ll pick tonight’s games and sound.' },
-  { title: 'Almost time for bed', named: 'Almost time for bed, {name}', body: 'One quiet game or a soft sound, whenever you’re ready to wind down.' },
-  { title: 'Ready to relax?', named: 'Ready to relax, {name}?', body: 'Drop in for a quick check-in and let the evening slow down.' },
-  { title: 'Something quieter is waiting', named: 'Good evening, {name}', body: 'Bedtime is coming up. Come tell me how tonight feels.' },
-  { title: 'An hour until bed', named: 'An hour until bed, {name}', body: 'Check in when you’re ready and I’ll set up your night.' },
-  { title: 'Winding down soon', named: 'Winding down soon, {name}', body: 'No rush. Your games and sleep sound are here when you want them.' },
+  { title: 'Time to slow down', named: 'Time to slow down, {name}', body: 'Bedtime is an hour away. A quiet game or a soft sound is ready when you are.' },
+  { title: 'Almost time for bed', named: 'Almost time for bed, {name}', body: 'One quiet game or a soft sound, whenever you’re ready to unplug.' },
+  { title: 'Ready to relax?', named: 'Ready to relax, {name}?', body: 'Put on a sound and let the evening slow down.' },
+  { title: 'Something quieter is waiting', named: 'Good evening, {name}', body: 'Bedtime is coming up. Your games and sounds are here.' },
+  { title: 'An hour until bed', named: 'An hour until bed, {name}', body: 'Unplug whenever you like. No rush.' },
+  { title: 'Almost time to unplug', named: 'Almost time to unplug, {name}', body: 'No rush. Your games and sleep sound are here when you want them.' },
 ]
 
 /** Contextual Full Unlock sheet & onboarding tier explainer. */
@@ -550,6 +561,10 @@ export const paywall = {
   body: 'One purchase unlocks all of Inverna, forever.',
   bodyForCustomSound: 'Your first saved sound is free. Unlock once to save as many mixes as you like.',
   bodyForManualLight: 'Adaptive night light is always free. Unlock once to fine-tune light by hand.',
+  titleForTimer: 'Choose when the sound fades.',
+  bodyForTimer: 'Fading at the end of your sleep time is free. Unlock once to pick 15 minutes, an hour, or anything between.',
+  titleForGiveOrTake: 'Set your own give or take.',
+  bodyForGiveOrTake: 'Your bedtime is always free to change. Unlock once to widen or narrow the window around it.',
   features: {
     games: { title: 'All 14 quiet games', detail: 'Every bedtime puzzle, endless & classic' },
     sounds: { title: '12 sleep sounds & unlimited mixes', detail: 'Every soundscape + save as many mixes as you like' },
@@ -585,6 +600,17 @@ export const reminderOffer = {
   denied: 'Notifications are off for Inverna. You can turn them on in iPhone Settings.',
   openSettings: 'Open Settings',
   done: 'You’ll hear from me an hour before bed.',
+  failed: 'I couldn’t set it just now. You can turn it on in Settings.',
+}
+
+/** Asked on a later visit, never during onboarding (core/nameOffer decides when). */
+export const nameOffer = {
+  title: 'What should I call you?',
+  body: 'Just a first name. It stays on this phone.',
+  placeholder: 'First name',
+  save: 'Save',
+  notNow: 'Not now',
+  done: (name: string) => `Nice to meet you, ${name}.`,
 }
 
 export const bedtimeNudge = {
@@ -638,6 +664,14 @@ export const walkthroughCopy = {
   step: (i: number, n: number) => `${i}/${n}`,
 }
 
+/** Which sides a pipe or joint reaches, from its N=1 E=2 S=4 W=8 mask: "north and east". */
+export function sidesOf(mask: number): string {
+  const sides = (['north', 'east', 'south', 'west'] as const).filter((_, i) => mask & (1 << i))
+  if (sides.length === 0) return 'nothing'
+  if (sides.length === 1) return sides[0]!
+  return `${sides.slice(0, -1).join(', ')} and ${sides.at(-1)}`
+}
+
 /** Lanterns: carry light up a tower of floors. */
 export const lanternsCopy = {
   doorHint: 'Turn the pipes until light reaches every lantern.',
@@ -645,12 +679,25 @@ export const lanternsCopy = {
   floors: 'Floors',
   landing: (n: number) => `Landing ${n}`,
   boardLabel: (lit: number, total: number) => `Lanterns tower, ${lit} of ${total} lanterns lit on this floor`,
-  pieceLabel: (row: number, col: number, lit: boolean) => `Turn row ${row}, column ${col}${lit ? ', lit' : ''}`,
+  pieceLabel: (row: number, col: number) => `Row ${row}, column ${col}`,
+  /** What VoiceOver reads after the label: where it points, and whether light reaches it. */
+  pieceValue: (mask: number, lantern: boolean, lit: boolean) =>
+    `${lantern ? 'Lantern, open to the' : 'Pipe to the'} ${sidesOf(mask)}${lit ? ', lit' : ''}`,
+  pieceHint: 'Double tap to turn it a quarter turn.',
 }
 
 /** Kumiko's door hint, crest discovery and quiet sleep-timer handoff. */
 export const kumikoCopy = {
   doorHint: 'Tap a piece to turn it. Join the ends to close the loop.',
+  tileLabel: (row: number, col: number) => `Row ${row}, column ${col}`,
+  /** Where a tile's joints reach; a twin has two curves that never cross. */
+  tileValue: (mask: number, twin: 0 | 1 | null) =>
+    twin === null
+      ? `Joins ${sidesOf(mask)}`
+      : twin === 0
+        ? 'Two curves: north to east, and south to west'
+        : 'Two curves: east to south, and west to north',
+  tileHint: 'Double tap to turn it a quarter turn.',
   handoffTitle: 'Slowing down. Start a sleep timer and put your phone down?',
   handoffWithTimer: (mins: number) => `Your sound fades out in ${mins} min. Put your phone down whenever you’re ready.`,
   sleepTimerPill: (mins: number) => `Sleep timer · ${mins}m`,

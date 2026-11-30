@@ -32,7 +32,7 @@ make build-web    # export static Expo web PWA into dist/
 7. **Persistence:** `useGameSave(id, fallback, isSave)` stores one JSON blob per game via sync `kv()` (`expo-sqlite/localStorage/install` on native, `localStorage` on web) on meaningful moments, never per frame (`{ defer: true }` mid-drag). Saved data is `unknown` until the game's own `isSave` (or a field check in `settings.ts`) accepts it.
 8. **Ambient motion runs on the ambient clock.** Anything that moves on its own outside a game (backdrop, orb, ribbon, studio picture) steps on `useAmbientTime(active)` (`src/ui/rn/ambientClock.ts`, 30 fps, one shared timer), never on its own `useFrameCallback` or an endless `withRepeat`: those run at 120 Hz on ProMotion iPhones and make every glass surface above them redraw. Pass `active` false when hidden, the app is inactive, or a sheet covers it (`useCovered()`).
 9. **Playback has one owner.** Start, edit, interrupt and stop go through `useSound` (`src/ui/state/sound.ts`); never call the engine's `setMix` or the sleep fade from a screen.
-10. **Nothing leaves the phone.** No analytics, no network calls for data; `src/ui/log.ts` has no sink. The privacy page says so; change both together or not at all.
+10. **Nothing leaves the phone.** No analytics, no crash reporting, no network calls for data. The privacy page says so; change both together or not at all.
 11. **Don't touch files outside your assignment.** No git commands that write unless asked.
 
 ## Tests

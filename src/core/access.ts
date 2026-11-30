@@ -2,19 +2,22 @@
  * Free taste vs. Full Unlock boundaries. Pure TypeScript: no React, no I/O.
  *
  * Inverna is free to download and genuinely usable every night:
- * - 4 distinct games across every mood (Kumiko, Pond, Nine, Settle)
+ * - 3 games: the two flagships (Kumiko, Pond) and Settle
  * - 4 core sound presets covering rain, piano, waves and deep brown noise
  * - 1 saved custom sound in the Composer (editable and replaceable anytime)
- * - Adaptive night light, Wind-down, Sleep timer and Evening check-in
+ * - Adaptive night light, Wind-down, Evening check-in, and a sleep timer that
+ *   fades at the end of their sleep time (or plays all night)
  *
  * A single non-consumable purchase unlocks all 14 games, all 12 sound presets,
- * unlimited custom sounds in the Composer, and manual brightness & warmth.
+ * unlimited custom sounds in the Composer, manual brightness & warmth, timer
+ * lengths (15 minutes to an hour) and the bedtime's give or take.
  */
 import type { GameId } from './games/catalog'
+import { UNTIL_LIGHTS_OUT } from './night'
 import { DEFAULT_PRESET_ID, presetById } from './sound/catalog'
 
-/** Games open to everyone without paying (flagships Kumiko & Pond + Nine & Settle). */
-export const FREE_GAMES: readonly GameId[] = ['kumiko', 'pond', 'nine', 'settle']
+/** Games open to everyone without paying (flagships Kumiko & Pond, and Settle). */
+export const FREE_GAMES: readonly GameId[] = ['kumiko', 'pond', 'settle']
 
 /** Sound presets open to everyone (matches all 3 onboarding families + brown noise). */
 export const FREE_PRESETS: readonly string[] = ['theta-rain', 'nocturne', 'low-tide', 'deep-drift']
@@ -66,4 +69,22 @@ export function canUseManualLight(unlocked: boolean): boolean {
 export function canUseSavedSound(id: string, sounds: readonly { id: string }[], unlocked: boolean): boolean {
   const index = sounds.findIndex((sound) => sound.id === id)
   return index >= 0 && (unlocked || index < FREE_CUSTOM_SOUND_LIMIT)
+}
+
+/**
+ * Sleep-timer choices open to everyone: fade at the end of the sleep time (the
+ * default) and all night. Set lengths are Full Unlock.
+ */
+export function canUseTimer(choice: number, unlocked: boolean): boolean {
+  return unlocked || choice === UNTIL_LIGHTS_OUT || choice === 0
+}
+
+/** The timer choice in force: a locked length falls back to the end of the sleep time. */
+export function allowedTimer(choice: number, unlocked: boolean): number {
+  return canUseTimer(choice, unlocked) ? choice : UNTIL_LIGHTS_OUT
+}
+
+/** Free users set their bedtime; the give or take around it (default 30 minutes) is Full Unlock. */
+export function canChangeGiveOrTake(unlocked: boolean): boolean {
+  return unlocked
 }

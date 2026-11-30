@@ -24,7 +24,7 @@
  */
 import type { SkCanvas } from '@shopify/react-native-skia'
 import { SCENE, SCENE_RGB } from '@/core/backdrop/scenes'
-import { ORIGIN_X, ORIGIN_Y, presence, vnoise, type Sim } from '@/core/backdrop/sim'
+import { ORIGIN_X, presence, vnoise, type Sim } from '@/core/backdrop/sim'
 import type { Gfx } from './draw'
 
 const TAU = Math.PI * 2
@@ -52,7 +52,7 @@ const DETAIL = 1
 /** Strongest at the orb's height, fading above and below it. */
 function focus(s: Sim, y: number): number {
   'worklet'
-  const d = (y - ORIGIN_Y * s.H) / (0.34 * s.H)
+  const d = (y - s.originY * s.H) / (0.34 * s.H)
   return 0.35 + 0.65 * Math.exp(-d * d)
 }
 
@@ -126,7 +126,9 @@ function moon(canvas: SkCanvas, s: Sim, g: Gfx, S: number, cx: number, cy: numbe
   canvas.drawCircle(cx, cy, r * 4.2, g.fill)
   setColor(g, true, S, DETAIL, 0.06 * bright * k, 0.35)
   canvas.drawCircle(cx, cy, r * 2.1, g.fill)
-  setColor(g, true, S, DETAIL, 0.75 * bright * k, 0.55)
+  // Faint, like a moon through haze: a bright disc read as a button and sat on
+  // top of whatever text crossed it (Play's greeting, the Sounds chips).
+  setColor(g, true, S, DETAIL, 0.26 * bright * k, 0.55)
   canvas.drawCircle(cx, cy, r, g.fill)
 }
 
@@ -179,7 +181,7 @@ function deltaRings(canvas: SkCanvas, s: Sim, g: Gfx): void {
   'worklet'
   const S = SCENE.delta
   const cx = ORIGIN_X * s.W
-  const cy = ORIGIN_Y * s.H
+  const cy = s.originY * s.H
   const pr = presence(s, S, cx, cy)
   if (pr < 0.02) return
   for (let echo = 0; echo < 2; echo++) {
@@ -265,7 +267,7 @@ function starTrails(canvas: SkCanvas, s: Sim, g: Gfx): void {
   'worklet'
   const S = SCENE.starfield
   const cx = ORIGIN_X * s.W
-  const cy = ORIGIN_Y * s.H
+  const cy = s.originY * s.H
   const pr = presence(s, S, cx, cy)
   if (pr < 0.02) return
   const turn = s.t * 0.004

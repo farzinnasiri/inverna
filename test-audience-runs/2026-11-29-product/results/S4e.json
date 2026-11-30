@@ -1,0 +1,45 @@
+{
+  "id": "S4e",
+  "model": "gpt-6.1-terra (high)",
+  "journey": [
+    "1. Read the welcome screen and tapped Get started.",
+    "2. Opened Read the science, looked at the references, and continued.",
+    "3. Reached the sleep-time picker and skipped setup to get to the app.",
+    "4. Opened Kumiko, chose Show me how, turned a piece, and skipped the tutorial.",
+    "5. Returned to Play, opened Sounds, and selected Nocturne.",
+    "6. Tried to open the sleep timer, but the navigation covered it.",
+    "7. Opened Settings and stopped."
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Kumiko",
+    "sound_tried": true,
+    "wind_down_started": false,
+    "settings_opened": true
+  },
+  "left_at": "Settings. I wanted to check what the app had decided for me, but the blocked timer and default bedtime make me want to put the phone down rather than keep configuring it.",
+  "actions_used": 14,
+  "first_impression": "Dark and calm, and the no-refresh line gets the problem. The doomscrolling headline feels a little accusatory, but Skip setup is reassuring.",
+  "good": [
+    "The science sheet offers references I can inspect instead of just asking me to trust a sleep claim.",
+    "Kumiko has a clear first instruction and a quiet, restrained visual treatment.",
+    "Sound choices have descriptive labels, a visible selection, and a volume control.",
+    "Settings exposes the assumed sleep window and lets me turn features on or off."
+  ],
+  "bad": [
+    "Skipping setup still left me with an 11 PM bedtime and a midnight fade; I didn't choose either, and I want to know why those defaults apply.",
+    "A four-step game tutorial feels like more reading than I want at bedtime; I skipped it after the first step.",
+    "The science sheet is a lot to take in at 11 PM, even though I appreciate the links."
+  ],
+  "ugly": [
+    "Theta rain was already shown as playing when I arrived after skipping setup. I prefer choosing whether sound starts myself.",
+    "The navigation overlaps the sound screen's timer and composer controls, which makes the control I wanted hard to reach."
+  ],
+  "did_it_do_its_job": "Only partly. The game looks calm, but I spent the session navigating and checking assumptions instead of settling down. I couldn't hear the sound in this browser, so I can't judge whether it would help me sleep.",
+  "come_back_tomorrow": "Maybe, to try Kumiko and the sounds properly on my phone. I'd want the timer controls to be accessible and the app to make its defaults clearer before I'd rely on it at bedtime.",
+  "tell_a_friend": "It's a nicely quiet collection of sleep puzzles and sounds, though it made a few bedtime choices for me and the timer was covered on my screen.",
+  "bugs": [
+    "On Sounds, after selecting Nocturne, tapping Sleep timer failed because the main navigation covered its click point; the screenshot shows the overlap: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4e-05.png."
+  ]
+}

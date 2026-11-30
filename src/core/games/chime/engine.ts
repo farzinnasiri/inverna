@@ -5,6 +5,7 @@
  * Normalised court coordinates (0..1 width, 0..1 height) so physics are
  * resolution-independent and Expo/Skia-ready.
  */
+import { hasNumbers, isArrayOf, isBoolean, isNumber, isOneOf, isRecord, isString } from '../../decode'
 import { createRng, type Rng } from '../../rng'
 
 export type PieceStone = 'clay' | 'ochre' | 'straw' | 'sage' | 'rosewood' | 'stone' | 'bone'
@@ -994,4 +995,31 @@ export function tickChime(state: ChimeState, dtMs: number, calm: number): ChimeS
     clearEventId,
     resetEventId,
   }
+}
+
+const isStone = isOneOf(['clay', 'ochre', 'straw', 'sage', 'rosewood', 'stone', 'bone'] as const)
+const isBrick = (v: unknown): v is ChimeBrick =>
+  isRecord(v) && isStone(v.color) && hasNumbers(v, ['id', 'col', 'row', 'x', 'y', 'w', 'h']) && isOneOf([1, 2] as const)(v.hp) && isBoolean(v.cracked)
+const isPoint = (v: unknown): v is { x: number; y: number } => isRecord(v) && hasNumbers(v, ['x', 'y'])
+const isBall = (v: unknown): v is ChimeBall =>
+  isRecord(v) && hasNumbers(v, ['x', 'y', 'vx', 'vy', 'radius', 'aimAngle']) && isBoolean(v.attached) && isArrayOf(isPoint)(v.trail)
+const isShard = (v: unknown): v is ChimeShard =>
+  isRecord(v) && isStone(v.color) && hasNumbers(v, ['id', 'x', 'y', 'vx', 'vy', 'w', 'h', 'angle', 'omega', 'ageMs', 'durationMs'])
+const isRing = (v: unknown): v is ChimeRing =>
+  isRecord(v) && isStone(v.color) && hasNumbers(v, ['id', 'x', 'y', 'ageMs', 'durationMs', 'startRadius', 'maxRadius'])
+
+/** A saved wall: bricks, ball and paddle whole, with numbers where the physics needs them. */
+export function isChimeState(v: unknown): v is ChimeState {
+  return (
+    isRecord(v) &&
+    hasNumbers(v, ['levelIndex', 'levelNumber', 'paddleX', 'paddleWidth', 'paddleY', 'paddleHeight', 'score', 'bricksBroken', 'boardsCleared', 'rngState', 'nextId', 'wallEventId', 'paddleEventId', 'crackEventId', 'breakEventId', 'clearEventId', 'resetEventId']) &&
+    (v.wallStartScore === undefined || isNumber(v.wallStartScore)) &&
+    (v.wallStartBricks === undefined || isNumber(v.wallStartBricks)) &&
+    isString(v.patternName) &&
+    isArrayOf(isBrick)(v.bricks) &&
+    isBall(v.ball) &&
+    isArrayOf(isShard)(v.shards) &&
+    isArrayOf(isRing)(v.rings) &&
+    isBoolean(v.solved)
+  )
 }

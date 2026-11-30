@@ -21,6 +21,27 @@ See also: [`VISION.md`](VISION.md) (2027 Editors' Choice roadmap) · [`GLOSSARY.
 **Internal positioning statement:**
 > For tired-but-wired people who keep doomscrolling in bed because empty silence makes their mind race, **Inverna** is a **bedtime wind-down app** that pairs low-arousal slowing games, real-time synthesized sleep sounds, and a warm dimming OLED screen — unlike bright ad-filled games or `$70/yr` meditation subscriptions — because it meets restless hands where they are and gently slows everything down until you're ready to put your phone down.
 
+
+### 1a. Who it's for: first evidence (synthetic test audience, 2026-11-29)
+
+Twenty-five AI personas (five segments of five people, run on two model families) each used the web build once at "bedtime". This shows where the product wins and loses people. It doesn't show that it helps anyone sleep. The full report is in [`test-audience-runs/2026-11-29-product/report.md`](test-audience-runs/2026-11-29-product/report.md).
+
+| Segment | Fit | What they said |
+| :--- | :--- | :--- |
+| **Evening scrollers** (in bed, thumb on Reels/TikTok, know it's a habit) | **Best** | Wind down plus a scoreless game is "a physical cue to stop" and "the clearest reason to use this instead of Reels". The opener "Doomscrolling in bed again?" made them laugh. |
+| **Racing minds** (ADHD-style, can't lie in silence, podcasts keep them up) | **Best** | Kumiko works as "something for the hands"; it "interrupted the workday replay loop". |
+| **"One more round" mobile gamers** | **Best** | "Wind down plus a scoreless game like Pond broke the loop." Any score badge pulls them back in. |
+| **Tired skeptics** (burned by subscriptions and wellness apps) | Good, if respected | They stay *because* there's no account, no subscription, no nagging, and a plain privacy policy. They're the first to leave over brainwave or health claims. |
+| **Irregular sleepers** (shift work, new parents, jet lag) | Half served | The on-demand Wind down button won them ("a lifesaver for jet lag"). The rest of the app assumes one normal night. |
+| **People with a screen-free routine that works** (audiobook + timer, tea and stretching) | **Not for them** | "A solution to a phone habit I don't have." Don't market to them or design for them. |
+
+What this means for positioning:
+- The best-fit segment in §1 holds. Lead with **the phone itself is the problem**, not "sleep better": scrollers, racing minds and "one more round" gamers.
+- Lead with **Wind down** as the hero moment in screenshots and posts. It's what sold the app.
+- **Privacy and pay-once** are reasons to stay for skeptics. Keep them visible, and keep the science plain (no hertz or brainwave bands on first-run screens).
+- Don't chase people who already put the phone down; there's nothing for Inverna to replace.
+- Next step: TestFlight with 5–8 real scrollers and racing minds over three nights. Synthetic users can't tell us whether the sound and the wind-down actually help.
+
 ---
 
 ## 2. The 7 Core Differentiating Pillars
@@ -39,14 +60,14 @@ See also: [`VISION.md`](VISION.md) (2027 Editors' Choice roadmap) · [`GLOSSARY.
 
 - **v1.0 Goal:** Build early users, 4.8★+ ratings, word-of-mouth, and honest feedback — not squeeze `$3` more from the first 20 strangers.
 - **Model:** **Freemium ("Free Taste → Full Unlock")** backed by one StoreKit 2 non-consumable IAP (`com.oooflabs.inverna.unlock`, Family Sharing ON).
-- **US Launch Price:** **`$6.99` once** (target; update App Store Connect SKU from `$9.99` → `$6.99` + apply 4-tier PPP regional pricing: 100% / ~75% / ~50% / ~35–40%). Revisit upward to `$9.99` sequentially once 50–100+ strong ratings exist.
+- **Launch price:** **`$6.99` once**, set in App Store Connect on both apps' unlocks: US base `$6.99`, eurozone pinned at `€6.99`, UK `£6.99` (Apple's own equivalent); every other storefront keeps Apple's automatic equivalent. Regional discounts wait for sales data. Revisit `$9.99` once 50–100+ strong ratings exist.
 - **What's Free Forever (`src/core/access.ts`):**
-  - **4 Games** across every mood: **Kumiko** (Endless loops), **Pond** (Koi pond), **Nine** (Sudoku), **Settle** (Falling blocks).
+  - **3 Games**: the two flagships **Kumiko** (Endless loops) and **Pond** (Koi pond), plus **Settle** (Falling blocks).
   - **4 Sounds** across every family + brown noise: **Theta rain**, **Nocturne**, **Lunar tide**, **Deep delta**.
   - **Sound Composer:** Build, play, edit, and save **1 custom sound** (`FREE_CUSTOM_SOUND_LIMIT = 1`).
   - **Core nightly ritual:** **Adaptive night light & colour**, **Wind-down**, **Sleep timer**, **Evening check-in**, and **Bedtime reminders**.
 - **What Full Unlock Adds:**
-  - All **14 games** (unlocks the other 10: *Hue, Weave, Thread, Drift, Dim, Lanterns, Ember, Cascade, Chime, Rally*).
+  - All **14 games** (unlocks the other 11: *Nine, Hue, Weave, Thread, Drift, Dim, Lanterns, Ember, Cascade, Chime, Rally*).
   - All **12 sound presets** (unlocks the other 8 presets).
   - **Unlimited custom sounds** saved in the Composer.
   - **Manual brightness & warmth** sliders in Settings (`Light & colour`).
@@ -67,12 +88,12 @@ Every field required for App Store submission (character limits verified; zero r
 | **Keywords (100 chars)** | `bedtime,wind,down,calm,relax,cozy,night,light,dim,rain,pink,white,ambient,sudoku,2048,offline,scroll` | **100 / 100 chars.** Zero spaces after commas, zero duplicates, zero competitor trademarks, zero medical triggers. Validate real demand in Apple Ads after launch. |
 | **Promotional Text** | `Swap late-night scrolling for quiet games, synthesized sleep sounds, and a warm OLED night light. Start free — one-time unlock, zero subscriptions, data not collected.` | **167 / 170 chars.** Updatable anytime without a build; not indexed. |
 | **Age Rating** | `4+` | Answer all content-description questions `None`. |
-| **App Privacy** | `Data Not Collected` | Zero tracking, zero analytics SDKs, zero accounts (`src/ui/log.ts` has no sink). |
+| **App Privacy** | `Data Not Collected` | Zero tracking, zero analytics SDKs, zero accounts, no crash reporting. |
 | **Pricing (App)** | `Free` *(with In-App Purchase)* | Single non-consumable `com.oooflabs.inverna.unlock` (`$6.99` US, Family Sharing ON). |
 | **Support URL** | `https://inverna.app/support` *(or `https://inverna.app`)* | Set in App Store Connect (`support@inverna.app`). |
 | **Marketing URL** | `https://inverna.app` | Set in App Store Connect. |
 | **Privacy Policy URL** | `https://inverna.app/privacy` | Must stay identical to `PRIVACY_URL` in `src/ui/links.ts`. |
-| **Terms of Use** | Apple Standard EULA (`https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`) | Linked directly on the Paywall sheet. |
+| **Terms of Use** | Apple Standard EULA (`https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`) | App Store Connect's default licence; the unlock sheet's footer links Restore and Privacy. |
 | **Copyright** | `© 2026 Farzin Nasiri` *(or `OOOF Labs` — match Apple Developer legal entity)* | — |
 
 ### App Store Description (`en-US`, problem-first + Q&A + founder story + honest science)
@@ -82,9 +103,9 @@ Doomscrolling in bed again?
 
 Normal mobile games and social feeds are too bright and stimulating for night — they pull you into "just one more round." Passive meditation and sleep stories do the opposite, leaving a racing mind alone in the dark.
 
-Inverna sits quietly in between: 13 low-arousal classic games, real-time synthesized sleep sounds, and an adaptive warm OLED night light engineered to slow down with you until you're ready to put your phone down.
+Inverna sits quietly in between: 14 low-arousal classic games, real-time synthesized sleep sounds, and an adaptive warm OLED night light engineered to slow down with you until you're ready to put your phone down.
 
-Start free with 4 games, 4 sleep sounds, 1 custom mix in the Composer, and the adaptive night light. Unlock everything with a single one-time purchase — no subscription, no ads, and no account.
+Start free with 3 games, 4 sleep sounds, 1 custom mix in the Composer, and the adaptive night light. Unlock everything with a single one-time purchase — no subscription, no ads, and no account.
 
 WHY I BUILT INVERNA
 I made Inverna because my always-on ADHD brain wouldn't switch off at night. Plain silence made my thoughts louder, and scrolling feeds kept me awake past midnight. Quiet puzzles paired with soft sound were the only thing that actually helped me unwind — so I built a calm home for both, without ads, streaks, or a yearly subscription.
@@ -96,15 +117,15 @@ Not quite. Inverna isn't a meditation lecture, a sleep tracker, or a loud arcade
 • Acoustic descent (Synthesized sound): 12 offline presets plus a 7-layer live Sound Composer (rain, ocean waves, hearth fire, wind, and 1/f brown, pink, and white noise, soft chords, and an optional slowing pulse). Every game tap plays softly in the same musical key as your sound.
 • Circadian-friendly light: True #000000 OLED surfaces stay physically off while adaptive warmth dims harsh blue light toward candlelight.
 
-13 QUIET CLASSICS, REBUILT FOR NIGHT
-Koi pond (Pond) · Colour gradient (Hue) · Sudoku (Nine) · Falling blocks (Settle) · Nonogram (Weave) · 2048 (Ember) · Connect paths (Thread) · Lights out (Dim) · Sliding tiles (Drift) · Light paths (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
+14 QUIET CLASSICS, REBUILT FOR NIGHT
+Endless loops (Kumiko) · Koi pond (Pond) · Colour gradient (Hue) · Sudoku (Nine) · Falling blocks (Settle) · Nonogram (Weave) · 2048 (Ember) · Connect paths (Thread) · Lights out (Dim) · Sliding tiles (Drift) · Light paths (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
 
 TRY FREE. OWN IT ONCE.
-• Free forever: Pond, Hue, Nine, and Settle; Theta rain, Nocturne, Lunar tide, and Deep delta; 1 saved custom sound in the Composer; Adaptive night light, Wind-down, and Sleep timer.
-• Full Unlock (one-time purchase, Family Sharing included): all 14 games, all 12 sound presets, unlimited custom sounds in the Composer, and manual brightness & warmth controls.
+• Free forever: Kumiko, Pond, and Settle; Theta rain, Nocturne, Lunar tide, and Deep delta; 1 saved custom sound in the Composer; the adaptive night light, Wind-down, and a sleep timer that fades your sound at the end of your sleep time.
+• Full Unlock (one-time purchase, Family Sharing included): all 14 games, all 12 sound presets, unlimited custom sounds in the Composer, manual brightness & warmth, timer lengths of your choice, and your own give or take around bedtime.
 
 100% OFFLINE & PRIVATE
-Everything is synthesized right on your iPhone and iPad. Zero tracking, zero cloud, zero data collected.
+Everything is synthesized right on your iPhone. Zero tracking, zero cloud, zero data collected.
 
 — Farzin
 
@@ -117,12 +138,12 @@ Inverna is designed to support an evening wind-down and relaxation habit. It is 
 Inverna is an offline evening wind-down app: 14 quiet games, real-time on-device sound synthesis, and a warm low-blue night light. No account, login, or network is needed.
 
 MONETIZATION & TESTING (com.oooflabs.inverna.unlock)
-Inverna is free to download and use with 4 free games (Pond, Hue, Nine, Settle), 4 free sleep sounds (Theta rain, Nocturne, Lunar tide, Deep delta), 1 saved custom sound in the Composer, Adaptive night light, Wind-down, and Sleep timer.
+Inverna is free to download and use with 3 free games (Kumiko, Pond, Settle), 4 free sleep sounds (Theta rain, Nocturne, Lunar tide, Deep delta), 1 saved custom sound in the Composer, the adaptive night light (it follows the hour on its own), Wind-down, and Sleep timer.
 
-A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 14 games, all 12 sound presets, unlimited custom sounds, and manual night light controls.
+A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 14 games, all 12 sound presets, unlimited custom sounds, manual brightness and warmth for the night light, set sleep-timer lengths, and the give or take around bedtime.
 
 To test the purchase and restore flow:
-1. Complete onboarding (final step shows Free vs. Full Unlock) or tap Start free / Skip to enter Play.
+1. Complete onboarding (final step shows Free vs. Full Unlock) or tap Skip setup (top right) to go straight to Play. Kumiko offers a short walkthrough the first time it opens.
 2. Tap any locked game tile (marked with a lock icon, e.g., Weave or Ember), any locked sound preset on Sounds, or Settings → "Unlock all of Inverna".
 3. The unlock sheet displays the localized StoreKit 2 price, Family Sharing notice (when enabled), Restore Purchases button, and Privacy Policy link.
 4. Complete the purchase with a Sandbox Apple Account to unlock all content immediately; on a second device, open Settings → Unlock all of Inverna → Restore Purchases (or Restore Purchases on onboarding's final step) to verify restore. If ownership has already synced via StoreKit 2, Settings shows the unlocked status directly.
@@ -148,6 +169,29 @@ All lines grounded in real shipped mechanics — zero fake clinical claims, zero
 - *Built to help you put your phone down.*
 - *A paper puzzle book under a dim lamp — with rain in the background.*
 - *The anti-doomscroll nightstand.*
+
+### Welcome Screen (onboarding, first screen; shipped 2026-11-29)
+```text
+Doomscrolling in bed again?
+
+Staring at the ceiling doesn't work either.
+Don't worry, nothing in here refreshes.
+
+Inverna's games and sounds are made
+for the last hour of your day.
+```
+Button: `Get started` · link: `Skip`.
+
+### Night-Voice Lines *(Farzin's picks, 2026-11-29: welcome screen, site, screenshots, posts)*
+Short, said the way a person would say them at night. Use these before writing new ones.
+- *Staring at the ceiling doesn't work.*
+- *Nothing in here refreshes.*
+- *For when you're too tired for a book, but too wired to just lie there.*
+- *Sometimes you just want something to do until you're sleepy.*
+- *No news, no strangers being wrong, no one to reply to. Just a puzzle and the sound of rain.*
+- *Leave the rest of the world out of bed.*
+
+Avoid: leaning on "slow / slower / slows down" and "put the phone down" in every line, and openers like "Same." that pretend to be a reply.
 
 ### Anti-Hook Contrast Lines *(X, Reddit, Product Hunt, Landing Page)*
 - *No feeds. No streaks. No ads. No "just one more round."*
@@ -177,7 +221,7 @@ All lines grounded in real shipped mechanics — zero fake clinical claims, zero
 3. **One benefit per slide, ≤ 7 words:** Readable at phone search-thumbnail size. Passes the hand test (cover the UI and read only the headlines).
 4. **Apple policy compliance (§2.3.3 / §2.3.7):** All slides show **real current Inverna UI** (well above Apple's >50% requirement). **No hardcoded dollar prices** in screenshots, no `TestFlight` in status bars (`9:41`, full battery/signal), no unverifiable `#1` or Apple award badges.
 
-### Recommended 8-Slide Storyboard (iPhone 6.9" + iPad 13")
+### Recommended 8-Slide Storyboard (iPhone 6.9")
 
 | Slide | Role | Headline | Short Subline | Real UI Capture |
 | :---: | :--- | :--- | :--- | :--- |
@@ -199,7 +243,7 @@ All lines grounded in real shipped mechanics — zero fake clinical claims, zero
 ### Screenshot Pipeline Readiness (for Next Session)
 - **Tooling installed/documented:** `asc-shots-pipeline` skill uses `asc screenshots frame` (pinned to `koubou==0.20.0`, supports `iphone-17-pro-max`, `iphone-air`, `ipad-pro-13`) and `asc screenshots upload`.
 - **Prep steps before generating final shots:**
-  1. Capture clean raw screens on **iPhone 17 Pro Max** (6.9" `1320×2868`) and **iPad Pro 13"** (`2064×2752`) with clean status bar (`9:41`, full signal/battery, no `TestFlight`).
+  1. Capture clean raw screens on **iPhone 17 Pro Max** (6.9" `1320×2868`) with clean status bar (`9:41`, full signal/battery, no `TestFlight`).
   2. Composite over our twilight-indigo + brass-halo panoramic template (Koubou / HTML-to-PNG headless export) and run thumbnail legibility check at 120px width.
   3. Test Slide 1 headline later with Apple **Product Page Optimization (PPO)** (only call a winner at ≥90% confidence).
 
@@ -214,12 +258,19 @@ How Apple handles your icon across App Store & iPhone Home Screen:
 
 ---
 
-## 8. Onboarding Pages 1–2 Notes (Next Design Pass)
+## 8. Onboarding Notes
 
-- **Page 1 (`src/ui/copy.ts` — updated to VoC Pick A):**
-  - Tagline: **`Doomscrolling in bed again?`**
-  - Subline: **`Swap the feed for quiet games, soft sounds and warm light that slow down toward bedtime.`**
-  - Footnote: **`Start free. One-time unlock, no subscription.`**
+**Flow (since 2026-11-29, after watching a first-time user at night):** welcome → how it works → bedtime → busy mind → phone habits → (free users) Free vs. Full Unlock. Rules that came out of it:
+- **Read nothing, get it in seconds.** "How it works" is one looping picture (`SignalsLoop`): a tangled line of thought untangles (Attention), slows (Sound), warms (Light), each pillar lighting as it plays. Three short lines, no paragraphs. The full science stays behind "Read the science".
+- **Every question is pre-answered.** Bedtime defaults to 11:30 (11 to 12), the mind slider sits in the middle, no habits picked. Continue always works, so there's no per-page Skip; "Skip setup" (top right) leaves for the app.
+- **No sound choice.** Rain plays from the first screen and carries into the app with the usual fade. People change it in the app.
+- **Cut:** "what makes it harder to sleep" (mostly repeated the mind slider), the sound pick, the name (typing at night), the reminder switch, and give or take (fixed at 30 minutes; Full Unlock in Settings).
+- **Asked later, in the app:** the reminder, once they're back from a first game; their first name on a later night, then after "Not now" in 3 days, then a month, then never.
+
+### Pages 1–2 (next design pass)
+
+- **Page 1 (`src/ui/copy.ts`, `onboarding.intro`):** the welcome copy in §5 ("Welcome Screen"). The question is the headline, `INVERNA` a small label above it.
+  - Footnote (free users): **`Start free. One-time unlock, no subscription.`**
 - **Next visual pass to explore with Farzin:**
   - Shift Page 1's ambient backdrop from bright orange fire (`hearth`) toward deep twilight indigo / starfield-plum so first impression screams *night / calm* instead of campfire.
   - Explore gentle organic brushstroke / Japanese ink-draw animation on `InvernaMark` + splash-to-onboarding handoff.

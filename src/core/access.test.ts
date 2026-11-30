@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  allowedTimer,
+  canChangeGiveOrTake,
   canCreateCustomSound,
   canPlayGame,
   canPlayPreset,
   canUseManualLight,
+  canUseTimer,
   fallbackFreePreset,
   FREE_CUSTOM_SOUND_LIMIT,
   FREE_GAMES,
@@ -12,10 +15,11 @@ import {
   isPresetFree,
 } from './access'
 import { GAMES } from './games/catalog'
+import { UNTIL_LIGHTS_OUT } from './night'
 import { DEFAULT_PRESET_ID, PRESETS } from './sound/catalog'
 
 describe('freemium access boundaries', () => {
-  it('allows the 4 free games when locked and locks the rest until unlocked', () => {
+  it('allows the free games when locked and locks the rest until unlocked', () => {
     for (const id of FREE_GAMES) {
       expect(isGameFree(id)).toBe(true)
       expect(canPlayGame(id, false)).toBe(true)
@@ -56,5 +60,27 @@ describe('freemium access boundaries', () => {
   it('locks manual night light sliders while free and unlocks them after purchase', () => {
     expect(canUseManualLight(false)).toBe(false)
     expect(canUseManualLight(true)).toBe(true)
+  })
+
+  it('keeps the two flagships and Settle free', () => {
+    expect([...FREE_GAMES].sort()).toEqual(['kumiko', 'pond', 'settle'])
+  })
+
+  // Free: the sound fades at the end of the sleep time, or plays all night.
+  it('locks set timer lengths while free, falling back to the end of the sleep time', () => {
+    expect(canUseTimer(UNTIL_LIGHTS_OUT, false)).toBe(true)
+    expect(canUseTimer(0, false)).toBe(true)
+    for (const m of [15, 30, 45, 60]) {
+      expect(canUseTimer(m, false)).toBe(false)
+      expect(canUseTimer(m, true)).toBe(true)
+      expect(allowedTimer(m, false)).toBe(UNTIL_LIGHTS_OUT)
+      expect(allowedTimer(m, true)).toBe(m)
+    }
+    expect(allowedTimer(0, false)).toBe(0)
+  })
+
+  it('locks the give or take around bedtime while free', () => {
+    expect(canChangeGiveOrTake(false)).toBe(false)
+    expect(canChangeGiveOrTake(true)).toBe(true)
   })
 })

@@ -173,7 +173,7 @@ export function isMix(v: unknown): v is Mix {
     num(m.bandGain) &&
     num(m.carrier) &&
     (m.padGain === undefined || num(m.padGain)) &&
-    (m.harmonicKey === undefined || (typeof m.harmonicKey === 'string' && m.harmonicKey in HARMONIC_KEYS)) &&
+    (m.harmonicKey === undefined || (typeof m.harmonicKey === 'string' && Object.hasOwn(HARMONIC_KEYS, m.harmonicKey))) &&
     (m.classicalMotif === undefined || m.classicalMotif === null || MOTIFS.includes(m.classicalMotif as string)) &&
     (m.breathPacing === undefined || typeof m.breathPacing === 'boolean') &&
     (m.spatialMotion === undefined || num(m.spatialMotion))
@@ -223,7 +223,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'theta-rain',
     name: 'Theta rain',
-    hint: 'Soft rain & quiet chords',
+    hint: 'Rain & quiet chords',
     page: 0,
     scene: 'rain',
     icon: 'rain',
@@ -287,7 +287,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'low-tide',
     name: 'Lunar tide',
-    hint: 'Slow surf & moonlit glass',
+    hint: 'Surf & glass chimes',
     page: 0,
     scene: 'waves',
     icon: 'waves',
@@ -308,7 +308,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'deep-drift',
     name: 'Deep delta',
-    hint: 'Velvet dark & slow pulse',
+    hint: 'Dark hum & slow pulse',
     page: 0,
     scene: 'delta',
     icon: 'moon',
@@ -352,7 +352,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'ink-reverie',
     name: 'Ink reverie',
-    hint: 'Soft rain & gentle keys',
+    hint: 'Rain & gentle keys',
     page: 1,
     scene: 'reverie',
     icon: 'feather',
@@ -415,7 +415,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'amber-study',
     name: 'Amber study',
-    hint: 'Quiet hearth & muted keys',
+    hint: 'Hearth & muted keys',
     page: 1,
     scene: 'fire',
     icon: 'book',
@@ -436,7 +436,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'mist-pine',
     name: 'Mist & pine',
-    hint: 'Forest air & light rain',
+    hint: 'Forest air & soft rain',
     page: 1,
     scene: 'wind',
     icon: 'trees',

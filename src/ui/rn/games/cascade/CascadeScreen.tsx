@@ -16,6 +16,7 @@ import {
   undoCascade,
   type CascadeState,
   type CellCoord,
+  isCascadeState,
 } from '@/core/games/cascade/engine'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
@@ -52,7 +53,7 @@ interface UiMeta {
   fallingEmpty: boolean
 }
 
-/** The save around the board; the board itself is checked on load (isValidCascadeState). */
+/** The save around the board; the board itself is checked on load (isCascadeState). */
 function isValidSave(v: unknown): v is CascadeSave {
   return isRecord(v) && v.version === 1 && isNumber(v.bestScore) && isNumber(v.boardsCleared) && isNumber(v.plays)
 }
@@ -88,29 +89,6 @@ const JEWEL_STONES: Record<string, JewelStop> = {
   bone: { top: '#CFD7E3', bottom: '#8792A3', rim: '#EDF2FA', sheen: 'rgba(255, 255, 255, 0.42)' },     // Pearl Silver
 }
 
-function isValidCascadeState(v: unknown): v is CascadeState {
-  if (!v || typeof v !== 'object') return false
-  const s = v as Partial<CascadeState>
-  return (
-    typeof s.rows === 'number' &&
-    s.rows >= 5 &&
-    s.rows <= 16 &&
-    typeof s.cols === 'number' &&
-    s.cols >= 5 &&
-    s.cols <= 16 &&
-    Array.isArray(s.board) &&
-    s.board.length === s.rows &&
-    Array.isArray(s.falling) &&
-    Array.isArray(s.undo) &&
-    Array.isArray(s.initialGrid) &&
-    typeof s.score === 'number' &&
-    typeof s.cleared === 'number' &&
-    typeof s.boardsCleared === 'number' &&
-    typeof s.boardComplete === 'boolean' &&
-    typeof s.rngState === 'number' &&
-    typeof s.nextId === 'number'
-  )
-}
 
 function extractMeta(state: CascadeState): UiMeta {
   return {
@@ -185,7 +163,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
 
   const initialStateRef = useRef<CascadeState | null>(null)
   if (initialStateRef.current === null) {
-    initialStateRef.current = isValidCascadeState(saved.state)
+    initialStateRef.current = isCascadeState(saved.state)
       ? stripEphemeralForSave(saved.state)
       : createCascade({ seed: Date.now() >>> 0, calm, boardsCleared: saved.boardsCleared })
   }
@@ -339,7 +317,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
         cue('tap', 0.22)
       }
     },
-    [cue, haptic, persist, redraw, syncUiMeta],
+    [cue, haptic, persist, redraw, syncUiMeta, wake],
   )
 
   const interactionRef = useRef({ cellFromLocalPoint, clusterKeySet, applyTap, redraw })
@@ -427,7 +405,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
     redraw()
     cue('undo', 0.65)
     persist(next)
-  }, [cue, haptic, persist, redraw, syncUiMeta])
+  }, [cue, persist, redraw, syncUiMeta, wake])
 
   const handleRestart = useCallback(() => {
     const next = restartBoard(stateRef.current)
@@ -439,7 +417,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
     redraw()
     cue('undo', 0.55)
     persist(next, true)
-  }, [cue, haptic, persist, redraw, syncUiMeta])
+  }, [cue, persist, redraw, syncUiMeta, wake])
 
   const handleNextBoard = useCallback(() => {
     const next = nextBoard(stateRef.current, calmRef.current)
@@ -451,7 +429,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
     redraw()
     cue('tap', 0.55)
     persist(next, true)
-  }, [cue, haptic, persist, redraw, syncUiMeta])
+  }, [cue, persist, redraw, syncUiMeta, wake])
 
   const handlePauseChange = useCallback(
     (nextPaused: boolean) => {

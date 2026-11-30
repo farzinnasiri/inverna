@@ -6,15 +6,19 @@ import {
   BatteryLow,
   Bed,
   Brain,
+  CircleCheck,
   Clock,
+  Coffee,
   CloudLightning,
   Eye,
   Frown,
+  Heart,
   Leaf,
   Lock,
   Moon,
   Pause,
   Play,
+  Smile,
   Sun,
   type LucideIcon,
 } from 'lucide-react-native'
@@ -40,7 +44,9 @@ type Step = 'day' | 'now' | 'result'
 
 /** Every answer gets a picture as well as a word. */
 const DAY_ICON: Record<DayAnswer, LucideIcon> = {
+  happy: Smile,
   good: Sun,
+  productive: CircleCheck,
   calm: Leaf,
   busy: Clock,
   stressful: CloudLightning,
@@ -48,8 +54,10 @@ const DAY_ICON: Record<DayAnswer, LucideIcon> = {
   sad: Frown,
 }
 const NOW_ICON: Record<NowAnswer, LucideIcon> = {
-  sleepy: Moon,
+  good: Heart,
+  cosy: Coffee,
   relaxed: Armchair,
+  sleepy: Moon,
   worn_out: Bed,
   overthinking: Brain,
   wide_awake: Eye,
@@ -59,41 +67,38 @@ const NOW_ICON: Record<NowAnswer, LucideIcon> = {
 /**
  * Two plain questions near bedtime: how was your day, how do you feel now.
  * Inverna decides the rest (which games lead, which sound) and shows two sounds
- * to try. Opened automatically on Play near bedtime, from a reminder, or from
- * "Help me pick a sound" on Sounds. One complete question per step, nothing
- * around it; six answers each, so the grid is even.
+ * to try. Only ever opened when asked ("Help me pick a sound" on Sounds):
+ * popping up by itself near bedtime was where most testers gave up. One complete question per step, nothing
+ * around it; eight answers each, so the grid is even.
  */
 export function NightCheckIn() {
   const { color } = useTokenColors()
   const reduced = useReducedMotion()
-  const mode = useNav((s) => s.checkIn)
-  const setMode = useNav((s) => s.setCheckIn)
+  const open = useNav((s) => s.checkIn)
+  const setOpen = useNav((s) => s.setCheckIn)
   const set = useSettings((s) => s.set)
   const playing = useSound((s) => s.playing)
   const presetId = useSound((s) => s.presetId)
   const playPreset = useSound((s) => s.playPreset)
   const stopSound = useSound((s) => s.stop)
   const unlocked = useIsUnlocked()
-
   const [step, setStep] = useState<Step>('day')
   const [day, setDay] = useState<DayAnswer | null>(null)
   const [now, setNow] = useState<NowAnswer | null>(null)
   const [suggested, setSuggested] = useState<readonly string[]>([])
 
   useEffect(() => {
-    if (!mode) return
+    if (!open) return
     setStep('day')
     setDay(null)
     setNow(null)
     setSuggested([])
-  }, [mode])
+  }, [open])
 
   const tap = () => feel('tick')
 
   const close = () => {
-    // Asked once a night, answered or not.
-    if (mode === 'tonight') set({ checkInAskedNight: nightKey(new Date()) })
-    setMode(null)
+    setOpen(false)
   }
 
   const pickDay = (d: DayAnswer) => {
@@ -111,7 +116,6 @@ export function NightCheckIn() {
       tonightDay: day ?? 'calm',
       tonightNow: n,
       tonightIntent: plan.intent,
-      checkInAskedNight: nightKey(new Date()),
       checkInAnsweredNight: nightKey(new Date()),
       // Tonight's sound, unless one is already playing (always a playable preset when locked).
       ...(useSound.getState().playing ? null : { sessionPreset: playablePick }),
@@ -123,7 +127,7 @@ export function NightCheckIn() {
   const toggleSound = (id: string) => {
     tap()
     if (!canPlayPreset(id, unlocked)) {
-      setMode(null)
+      setOpen(false)
       useNav.getState().openPaywall('sound', presetById(id)?.name)
       return
     }
@@ -140,15 +144,19 @@ export function NightCheckIn() {
       ? DAY_ANSWERS.map((id) => ({ id, label: copy.day[id], Icon: DAY_ICON[id], picked: day === id, onPress: () => pickDay(id) }))
       : NOW_ANSWERS.map((id) => ({ id, label: copy.now[id], Icon: NOW_ICON[id], picked: now === id, onPress: () => pickNow(id) }))
 
+  const title = step === 'day' ? copy.dayQuestion : step === 'now' ? copy.nowQuestion : soundsHelp.heading
+
   return (
-    <Sheet open={mode !== null} onClose={close} label="Check-in">
+    <Sheet open={open} onClose={close} label="Check-in">
       {/* The question hands over in place: old words lift away, new ones rise. */}
-      <HandoffTitle
-        text={step === 'day' ? copy.dayQuestion : step === 'now' ? copy.nowQuestion : soundsHelp.heading}
-        reduced={reduced}
-        style={styles.titleBox}
-        textStyle={[styles.title, { color: color.ink }]}
-      />
+      {/* An invisible copy in normal flow sets the height, so a question that
+          wraps at large text sizes pushes the answers down instead of covering them. */}
+      <View style={styles.titleBox}>
+        <Text style={[styles.title, styles.sizer]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {title}
+        </Text>
+        <HandoffTitle text={title} reduced={reduced} style={StyleSheet.absoluteFill} textStyle={[styles.title, { color: color.ink }]} />
+      </View>
 
       {/* Answers swap and rise in; no exit, so the old ones never sit above the new ones. */}
       <Animated.View key={step}>
@@ -228,7 +236,7 @@ export function NightCheckIn() {
           <View />
         )}
         {step === 'result' ? (
-          <Button variant="primary" onPress={() => setMode(null)} style={styles.done}>
+          <Button variant="primary" onPress={() => setOpen(false)} style={styles.done}>
             {copy.done}
           </Button>
         ) : (
@@ -243,8 +251,11 @@ export function NightCheckIn() {
 
 const styles = StyleSheet.create({
   titleBox: {
-    height: 36,
+    minHeight: 36,
     marginTop: 2,
+  },
+  sizer: {
+    opacity: 0,
   },
   title: {
     fontSize: 26,
@@ -259,7 +270,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   option: {
-    // Two even columns, three rows.
+    // Two even columns, four rows.
     width: '48%',
     flexGrow: 1,
   },

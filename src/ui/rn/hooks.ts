@@ -43,6 +43,16 @@ export function useGameLoop(callback: (dtMs: number) => void, running: boolean):
  * not one per painted cell); `flush()` writes what's waiting, and leaving the
  * game does too.
  */
+const acceptedSaves = new Map<GameId, boolean>()
+
+/**
+ * Whether the game's own check accepted its save when it opened (its door
+ * offers Continue only then). The game reads its save before its shell.
+ */
+export function savedGameAccepted(id: GameId): boolean {
+  return acceptedSaves.get(id) ?? false
+}
+
 export function useGameSave<T extends object>(
   id: GameId,
   /** A value, or a function so a fresh board is only made when there's no save. */
@@ -53,6 +63,7 @@ export function useGameSave<T extends object>(
   const [value, setValue] = useState<T>(() => {
     const NONE = {} as T
     const loaded = loadSaved<T>(key, NONE, isSave)
+    acceptedSaves.set(id, loaded !== NONE)
     return loaded !== NONE ? loaded : typeof fallback === 'function' ? (fallback as () => T)() : fallback
   })
   const latest = useRef(value)
@@ -77,6 +88,14 @@ export function useGameSave<T extends object>(
     writeJSON(key, latest.current)
   }, [key])
   useEffect(() => flush, [flush])
+  // Going to the background can be the last chance: a deferred change (a
+  // stroke in progress, a hint) is written before iOS may end the app.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') flush()
+    })
+    return () => sub.remove()
+  }, [flush])
   return [value, set, flush]
 }
 
@@ -95,11 +114,17 @@ export function useHighScore(
   const record = useHighScores((s) => s.record)
   const [isNewBest, setIsNewBest] = useState(false)
   const best = bestFor(table, gameId, variant)
+  // The record that stood when this game opened. Beating your own empty
+  // record on the second move isn't news: the first game just sets it quietly.
+  const standing = useRef<{ key: string; best: number | null } | null>(null)
+  const key = `${gameId}:${variant ?? ''}`
+  if (standing.current?.key !== key) standing.current = { key, best }
 
   useEffect(() => {
     if (!shouldCommit || candidate == null || candidate <= 0) return
     const res = record(gameId, candidate, variant)
-    if (res.isNewBest) {
+    const before = standing.current?.best ?? null
+    if (res.isNewBest && before !== null && candidate > before) {
       setIsNewBest(true)
     }
   }, [gameId, candidate, shouldCommit, record, variant])

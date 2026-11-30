@@ -1,0 +1,74 @@
+{
+  "id": "S1e",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Read welcome headline ('Doomscrolling in bed again?'), tapped Get started",
+    "2. Skimmed 'Three quiet signals' slide, tapped Continue",
+    "3. Left default sleep time on bedtime picker, tapped Continue",
+    "4. Left default 50 on 'How busy is your mind at bedtime?' slider, tapped Continue",
+    "5. Checked 'Play games' on 'What do you usually do on your phone in bed?'",
+    "6. Tapped Continue to finish onboarding and land on Play tab",
+    "7. Opened Cascade (Tile match) since I usually play match-3 in bed",
+    "8. Tapped 'Just play' on the Cascade intro sheet",
+    "9. Cleared a 4-tile green cluster in Cascade (saw 'New best: 12' badge appear)",
+    "10. Cleared a grey tile cluster in Cascade",
+    "11. Cleared a yellow tile cluster in Cascade (score hit 24, 'New best: 24')",
+    "12. Tapped Back to return to the Play grid",
+    "13. Opened Kumiko (Endless loops), which was suggested for tonight",
+    "14. Tapped 'Just play' on the Kumiko intro sheet",
+    "15. Rotated a corner tile in Kumiko",
+    "16. Rotated a second tile in Kumiko, felt a bit confused by the dim angular top vs curved glowing bottom",
+    "17. Tapped Back to return to the Play grid",
+    "18. Switched to the Sounds tab to see what was playing and look for brown noise",
+    "19. Switched soundscape from Theta rain to Hearth & drift",
+    "20. Switched to the Settings tab to check bedtime, light, and unlock details",
+    "21. Switched back to the Play tab",
+    "22. Tapped Wind down at the bottom of the Play tab",
+    "23. Selected 15 min in the Wind down sheet",
+    "24. Tapped 'Start winding down', which opened a 'How was your day?' check-in sheet",
+    "25. Tapped Exhausting on 'How was your day?'",
+    "26. Tapped Worn out on 'How do you feel right now?'",
+    "27. Tapped Done on the sound suggestion sheet ('Try one of these tonight')",
+    "28. Opened Pond (Koi pond), which the app had just highlighted as suggested for tonight",
+    "29. Tapped 'Just play' on the Pond intro sheet",
+    "30. Guided the koi fish once in the dimmed, warm-amber Pond screen and put the phone down"
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Cascade",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "Inside Pond while Wind down was active with 14 minutes left. The warm dimmed screen and slow koi fish actually felt like a good stopping point to set the phone on my nightstand and sleep instead of booting up my usual gacha dailies.",
+  "actions_used": 30,
+  "first_impression": "Dark, warm, and doesn't blind me in bed—already way better than opening a mobile game splash screen at 11 PM. The 'nothing in here refreshes' line got a quiet chuckle out of me.",
+  "good": [
+    "Wind down mode is the killer feature for my 'one more round' problem—warming and dimming the whole screen while slowing games down and fading sound out actually gives me a physical cue to stop.",
+    "Pond and Kumiko have zero scores, timers, or lives, so they scratch the 'do something with my thumbs' itch without triggering my gamer optimization brain.",
+    "The mood check-in after starting Wind down actually updated the suggested games on the home grid (swapping in Pond for Exhausting + Worn out), which felt genuinely responsive rather than fake.",
+    "Onboarding was short and didn't force an account, login, or paywall before letting me play."
+  ],
+  "bad": [
+    "Cascade shows a live score counter and a glowing gold 'New best: 24' ribbon that updates on every single move of your first game, plus puts a trophy badge on the Play grid—as someone trying to break a match-3/high-score habit, that immediately nudges me into score-chasing.",
+    "The store subtitle promised 'Brown Noise', so I went to Sounds expecting a straightforward brown noise option, but everything is named poetically ('Theta rain', 'Hearth & drift', 'Deep delta', 'Still horizon') and I couldn't tell at a glance where plain brown noise is.",
+    "Every single game pops up the same 3-button intro sheet ('Show me how', 'Just play', 'How to play') where 'Show me how' and 'How to play' feel redundant, and hitting 'Just play' on Kumiko left me briefly confused about why half the lines were dim and angular while the other half were bright and curved.",
+    "Starting Wind down interrupted me with a 3-step check-in modal ('How was your day?' -> 'How do you feel right now?' -> 'Try one of these tonight'); when I'm already tired and just tapped a 15-minute timer, I didn't expect a mini-survey."
+  ],
+  "ugly": [
+    "The floating top tab pill ('Play / Sounds / Settings') overlaps the top header on every single tab—it cuts through 'Good evening / Bedtime is at 11:00 PM' on Play, covers the '14' in '14 minutes until bed' during Wind down, hides the Sleep timer and '5.0 Hz' buttons on Sounds, and slices through the 'Settings' title on Settings.",
+    "A developer toggle ('Preview free tier — Dev only — test locked games, sounds, custom mix limit & paywall without paying') is sitting right there at the bottom of Settings.",
+    "The bottom sound pill on the Play screen truncates 'Hearth & drift' to 'Hearth ...' even though it's one of the app's own built-in presets."
+  ],
+  "did_it_do_its_job": "Honestly, yeah—once I turned on Wind down and tried Pond, it got me way closer to putting my phone down than my usual match-3 or gacha games do. Cascade still felt a little too score-chasy for me, but the warm dim screen plus a scoreless game like Pond actually broke the 'one more round' loop.",
+  "come_back_tomorrow": "Yeah, I would open it again tomorrow night, mostly for Wind down and the scoreless games like Pond. It scratches that late-night urge to tap at my phone in bed without dragging me into dailies or chasing combos. I would probably skip Cascade though, since the high-score badge pokes the exact competitive itch I am trying to avoid before bed.",
+  "tell_a_friend": "It's basically a dark-mode box of chill, no-BS puzzle games that slowly dims your screen until you actually put your phone down, though the top nav bar is weirdly overlapping everything right now.",
+  "bugs": [
+    "Play tab: opened home screen after onboarding; the floating 'Play / Sounds / Settings' pill bar overlaps 'Good evening' and 'Bedtime is at 11:00 PM' (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1e-02.png)",
+    "Play tab during Wind down: started 15 min Wind down; the floating top tab pill completely covers the giant '14' in '14 minutes until bed' (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1e-16.png)",
+    "Sounds tab: tapped Sounds tab; the floating top tab pill overlaps the Sleep timer button on the left and the '5.0 Hz' Composer button on the right (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1e-10.png)",
+    "Settings tab: tapped Settings tab; the floating top tab pill overlaps the 'Settings' heading, and a 'Preview free tier (Dev only)' switch is exposed at the bottom (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1e-11.png)",
+    "Play tab bottom bar: switched soundscape to 'Hearth & drift' and returned to Play; the sound pill truncates the title to 'Hearth ...' (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1e-16.png)"
+  ]
+}

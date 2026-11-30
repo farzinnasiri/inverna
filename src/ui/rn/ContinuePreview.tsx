@@ -1,7 +1,12 @@
 import { StyleSheet, View } from 'react-native'
 import Svg, { Circle, Rect } from 'react-native-svg'
 import type { GameId } from '@/core/games/catalog'
-import { readJSON } from '@/core/storage'
+import { isRecord } from '@/core/decode'
+import { isCascadeState } from '@/core/games/cascade/engine'
+import { isHueState } from '@/core/games/hue/engine'
+import { isKindleState } from '@/core/games/kindle/engine'
+import { isThreadState } from '@/core/games/thread/engine'
+import { loadSaved } from '@/core/storage'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 
 const KINDLE_RAMP: Record<number, string> = {
@@ -16,6 +21,15 @@ const KINDLE_RAMP: Record<number, string> = {
   512: '#B89450',
   1024: '#C9B07C',
   2048: '#DCE0E6',
+}
+
+/**
+ * A game's saved board, only once its own check accepts it: a damaged save
+ * shows no preview instead of breaking Play.
+ */
+function savedState<T>(id: GameId, isState: (v: unknown) => v is T): T | null {
+  const save = loadSaved<Record<string, unknown> | null>(`game:${id}`, null, (v): v is Record<string, unknown> => isRecord(v))
+  return save && isState(save.state) ? save.state : null
 }
 
 /** Static native SVG miniature preview of a saved board (Play's lead tile). */
@@ -51,8 +65,7 @@ export function ContinuePreview({ id, demo, size = 48 }: { id: GameId; demo?: bo
       grid[14] = 128
       grid[15] = 16
     } else {
-      const save = readJSON<{ state?: { tiles?: { row: number; col: number; value: number }[] } }>('game:kindle', {})
-      const tiles = save.state?.tiles
+      const tiles = savedState('kindle', isKindleState)?.tiles
       if (!tiles || tiles.length === 0) return null
       for (const t of tiles) {
         if (t.row >= 0 && t.row < 4 && t.col >= 0 && t.col < 4) grid[t.row * 4 + t.col] = t.value
@@ -82,11 +95,9 @@ export function ContinuePreview({ id, demo, size = 48 }: { id: GameId; demo?: bo
   }
 
   if (id === 'hue') {
-    const save = readJSON<{ state?: { cols?: number; rows?: number; tiles?: { color: string }[] } }>('game:hue', {})
-    const tiles = save.state?.tiles
-    const cols = save.state?.cols ?? 5
-    const rows = save.state?.rows ?? 6
-    if (!tiles || tiles.length === 0) return null
+    const state = savedState('hue', isHueState)
+    if (!state) return null
+    const { tiles, cols, rows } = state
     const inner = size - 6
     const cw = inner / cols
     const ch = inner / rows
@@ -110,17 +121,11 @@ export function ContinuePreview({ id, demo, size = 48 }: { id: GameId; demo?: bo
   }
 
   if (id === 'cascade') {
-    // The board is rows of standing tiles (or gaps); there was never a `tiles` list.
-    const save = readJSON<{
-      state?: { cols?: number; rows?: number; board?: ({ row: number; col: number; color: string } | null)[][] }
-    }>('game:cascade', {})
-    const board = save.state?.board
-    const tiles = Array.isArray(board)
-      ? board.flatMap((r) => (Array.isArray(r) ? r : [])).filter((t): t is { row: number; col: number; color: string } => Boolean(t))
-      : null
-    const cols = save.state?.cols ?? 9
-    const rows = save.state?.rows ?? 11
-    if (!tiles || tiles.length === 0) return null
+    const state = savedState('cascade', isCascadeState)
+    if (!state) return null
+    const { cols, rows } = state
+    const tiles = state.board.flat().filter((t) => t !== null)
+    if (tiles.length === 0) return null
     const inner = size - 6
     const cw = inner / cols
     const ch = inner / rows
@@ -144,12 +149,9 @@ export function ContinuePreview({ id, demo, size = 48 }: { id: GameId; demo?: bo
   }
 
   if (id === 'thread') {
-    const save = readJSON<{
-      state?: { size?: number; pairs?: { color: string; a: { row: number; col: number }; b: { row: number; col: number } }[] }
-    }>('game:thread', {})
-    const n = save.state?.size
-    const pairs = save.state?.pairs
-    if (!n || !pairs) return null
+    const state = savedState('thread', isThreadState)
+    if (!state) return null
+    const { size: n, pairs } = state
     const inner = size - 6
     const step = inner / n
     return (

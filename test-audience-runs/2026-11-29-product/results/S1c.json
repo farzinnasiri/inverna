@@ -1,0 +1,58 @@
+{
+  "id": "S1c",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened the app, read 'Doomscrolling in bed again?', took screenshot S1c-01.png, tapped Get started",
+    "2. Skimmed 'Three quiet signals, working together.' (ignored 'Read the science'), tapped Continue",
+    "3. On Step 1 of 3 ('Most nights, when do you fall asleep?'), selected 2 and AM in the wheel picker and tapped Continue",
+    "4. On Step 2 of 3 ('How busy is your mind at bedtime?'), left it at 'A little busy' and tapped Continue",
+    "5. On Step 3 of 3 ('What do you usually do on your phone in bed?'), checked 'Scroll Instagram, TikTok or YouTube' and tapped Continue",
+    "6. Landed on Play tab, noticed it set 'Bedtime is at 2:00 AM' and 'Fades out at 2:59 AM', took screenshot S1c-02.png",
+    "7. Tapped suggested game 'Settle' (Falling blocks), skipped the walkthrough by tapping 'Just play'",
+    "8. Played a couple pieces in Settle (moved, rotated, hard dropped) and took screenshot S1c-03.png",
+    "9. Tapped 'Now playing Theta rain' inside Settle to open Sound & light, switched to 'Hearth & drift' and set timer to 30 min, took screenshot S1c-04.png",
+    "10. Tried to close the Sound & light sheet by tapping the close area (blocked by sheet overlay), dismissed it with Escape, then went Back to Play tab",
+    "11. Tapped 'Pond' (Koi pond), saw a weird Difficulty + Pictures/Endless sheet, tapped 'Just play', saw 'You can put the phone down', took screenshot S1c-05.png, went Back",
+    "12. Opened the Sounds tab, browsed the 12 presets, selected 'Deep delta', took screenshot S1c-06.png",
+    "13. Opened Settings tab, saw 'Asleep between 2:00 AM - 3:00 AM' and a 'Preview free tier (Dev only)' switch",
+    "14. Returned to Play tab, tapped 'Wind down', saw the length picker (S1c-07.png), chose 15 min and tapped 'Start winding down'",
+    "15. Got hit with a 'How was your day?' mood check-in sheet (S1c-08.png), tapped Skip, took final screenshot S1c-09.png, and closed the app"
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Settle",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "Back on the Play tab with a 15-minute wind-down running and Deep delta playing, right after skipping the 'How was your day?' pop-up. I'd had enough poking around and was ready to either zone out on Settle for a few minutes or just lock my phone and sleep.",
+  "actions_used": 36,
+  "first_impression": "The 'Doomscrolling in bed again?' opener actually made me laugh because it called me out immediately, and having a 'Skip setup' button right at the top made me less annoyed about doing onboarding.",
+  "good": [
+    "Onboarding was only 3 quick steps and didn't feel like a therapy intake form or homework.",
+    "Asking what I usually do in bed and then actually surfacing 'Settle' and 'Kumiko' as suggested for tonight felt relevant instead of generic.",
+    "Settle (falling blocks) is genuinely chill—no high score, no countdown stress, just lines and pieces, and you can open the sound/timer drawer right from the game.",
+    "The 'Wind down' mode (15 min / 30 min / 45 min / 1 hour that dims the screen, slows games, and fades out sound) is the clearest reason to use this instead of Reels because it creates an actual stopping point.",
+    "Having a big mix of games (from mindless ones like Settle/Ember/Pond to puzzles) means I can ignore the Sudoku/Nonogram stuff that feels like homework."
+  ],
+  "bad": [
+    "Onboarding asks 'Most nights, when do you fall asleep?' so I answered honestly (2:00 AM), and then the app treated 2:00 AM as my target bedtime ('Bedtime is at 2:00 AM', 'Fades out at 2:59 AM'). I downloaded this to stop staying up until 2am, not to have it wait until 2am to wind me down.",
+    "The App Store subtitle promises 'Brown Noise', but on the Sounds tab none of the 12 presets is actually called Brown noise—they're all poetic names like 'Theta rain', 'Ink reverie', and 'Adagio dusk', so I had to guess what they sound like.",
+    "Starting 'Wind down' immediately interrupted me with a 'How was your day?' mood check-in. That felt like journaling homework right when I was trying to turn my brain off.",
+    "Game intro sheets stack 'Show me how', 'Just play', and 'How to play' all together, which feels cluttered when I just want to jump in."
+  ],
+  "ugly": [
+    "Pond ('Koi pond') shows a setup sheet with Difficulty (Easy/Medium/Hard) and Mode (Pictures/Endless)—which makes zero sense for an ambient koi pond that just says 'You can put the phone down'. Looks like a broken copy-paste from Nonogram.",
+    "The Sound & light bottom sheet inside Settle had no visible close button and tapping the dismiss area failed because the sheet content covered it.",
+    "Settings exposes a 'Preview free tier — Dev only' toggle at the bottom, which makes the app look unfinished."
+  ],
+  "did_it_do_its_job": "Surprisingly close, yeah. Settle plus a 15-minute Wind down actually feels like something my hands can do instead of flipping through Reels, without waking my brain up—as long as I ignore the mood check-in and don't let the 2am bedtime setting mess up the fade-out.",
+  "come_back_tomorrow": "Yeah, I'd probably give it another shot tomorrow night when I catch myself opening Instagram in bed. Playing chill falling blocks on a short wind-down timer feels way less awful than doomscrolling, and it didn't lecture me too much. If that mood check-in keeps popping up every single night though, I'll get annoyed pretty fast.",
+  "tell_a_friend": "It's basically chill dark-mode Tetris and rain sounds with a timer so you stop scrolling Reels at night, though it weirdly thought my 2am doomscroll habit was my goal bedtime.",
+  "bugs": [
+    "Opening 'Pond' (Koi pond) from the Play tab displays a setup sheet asking for Difficulty (Easy/Medium/Hard) and Mode (Pictures/Endless), even though tapping 'Just play' opens a passive koi pond screen saying 'You can put the phone down'. Screenshot: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1c-05.png",
+    "Inside Settle, after opening the 'Sound & light' sheet via 'Now playing Theta rain', clicking the 'Close sheet' dismiss target was blocked by an overlapping sheet div (<div.css-146c3p1.r-n6v787>), with no dedicated close button; had to press Escape to dismiss. Screenshot: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1c-04.png",
+    "Settings shows a 'Preview free tier' toggle labeled 'Dev only — test locked games, sounds, custom mix limit & paywall without paying.' in the main user settings list."
+  ]
+}

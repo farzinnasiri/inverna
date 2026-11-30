@@ -1,0 +1,41 @@
+{
+  "id": "S3b",
+  "model": "gpt-6.1-terra (high)",
+  "journey": [
+    "1. Opened the app and read the welcome.",
+    "2. Started setup and opened the science sheet.",
+    "3. Closed the sheet, continued to the bedtime question, then skipped setup.",
+    "4. Opened Settings and read the privacy policy.",
+    "5. Returned to the app, opened Kumiko, started the tutorial, then skipped it.",
+    "6. Turned two puzzle pieces and stopped."
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Kumiko",
+    "sound_tried": false,
+    "wind_down_started": false,
+    "settings_opened": true
+  },
+  "left_at": "Kumiko, after turning a couple of pieces. It is late and I do not want to learn a whole new system right now.",
+  "actions_used": 17,
+  "first_impression": "The dark, quiet presentation fits bedtime, but “Doomscrolling in bed again?” feels a bit presumptuous.",
+  "good": [
+    "Skip setup got me straight to the games.",
+    "The privacy policy is unusually direct: no account, ads, tracking or analytics, and it explains local storage and backups.",
+    "The puzzle lets me turn pieces immediately, and explicitly says I can put the phone down."
+  ],
+  "bad": [
+    "The bedtime question came before I had tried anything; I did not know why it needed my sleep time.",
+    "The science sheet links to broad Wikipedia topics rather than making it easy to judge what is actually established for this app.",
+    "I could not establish whether the app works offline from this session."
+  ],
+  "ugly": [
+    "The main screen showed “Pause Theta rain” immediately after skipping setup, suggesting sound had started without me choosing it. I cannot hear audio in this browser to confirm.",
+    "The default 11 PM bedtime appeared after I skipped the question; I had not actually set it."
+  ],
+  "did_it_do_its_job": "A little: turning pieces was calmer than scrolling, but the setup and science pitch kept me thinking about the app rather than sleep.",
+  "come_back_tomorrow": "Maybe, because the privacy explanation is reassuring and the puzzle is low pressure. I would want to check offline use and whether sound starts on its own first.",
+  "tell_a_friend": "It is a quiet puzzle app with a clear privacy policy, though it starts with a bit of sleep-science marketing.",
+  "bugs": []
+}

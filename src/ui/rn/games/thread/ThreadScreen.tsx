@@ -34,6 +34,7 @@ import {
   type Cell,
   type PieceColor,
   type ThreadState,
+  isThreadState,
 } from '@/core/games/thread/engine'
 import { legacyPieceMap, radius, type ResolvedTokens } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -68,18 +69,7 @@ const BEZEL_INSET = BEZEL_PADDING + BEZEL_BORDER
 function isValidSave(value: unknown): value is ThreadSave {
   if (!value || typeof value !== 'object') return false
   const v = value as Partial<ThreadSave>
-  const s = v.state
-  return (
-    v.version === 1 &&
-    !!s &&
-    (s.size === 5 || s.size === 6 || s.size === 7) &&
-    Array.isArray(s.pairs) &&
-    s.pairs.length >= 4 &&
-    !!s.paths &&
-    typeof s.paths === 'object' &&
-    Array.isArray(s.history) &&
-    typeof s.puzzleNumber === 'number'
-  )
+  return v.version === 1 && isThreadState(v.state)
 }
 
 function sanitizeLoadedState(s: ThreadState): ThreadState {
@@ -440,7 +430,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
     setState(next)
     persistState(next)
     cue('undo', 0.7)
-  }, [paused, persistState, cue, haptic])
+  }, [paused, persistState, cue])
 
   const handleClear = useCallback(() => {
     const prev = stateRef.current
@@ -456,7 +446,21 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
     setState(next)
     persistState(next)
     cue('undo', 0.7)
-  }, [persistState, cue, haptic])
+  }, [persistState, cue])
+
+  /** Replay: the same puzzle from an empty board, with nothing to undo back into. */
+  const handleReplay = useCallback(() => {
+    const next = { ...clearBoard(stateRef.current), history: [] }
+    if (completionTimerRef.current) {
+      clearTimeout(completionTimerRef.current)
+      completionTimerRef.current = null
+    }
+    strokeRef.current = null
+    setShowCompletion(false)
+    stateRef.current = next
+    setState(next)
+    persistState(next)
+  }, [persistState])
 
   const handleCancelActive = useCallback(() => {
     if (!strokeRef.current) return
@@ -564,7 +568,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
       ]}
       paused={paused}
       onPauseChange={handlePauseChange}
-      onRestart={handleClear}
+      onRestart={handleReplay}
       onNewGame={handleNextPuzzle}
       onExit={onExit}
       controls={

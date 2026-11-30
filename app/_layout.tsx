@@ -11,22 +11,17 @@ import { notifications, skipPaywall, sound, store } from '@/platform'
 import { NightCheckIn } from '@/ui/rn/NightCheckIn'
 import { PaywallSheet } from '@/ui/rn/Paywall'
 import { DeviceInsetsProvider } from '@/ui/rn/insets'
+import { NameOfferSheet } from '@/ui/rn/NameOfferSheet'
 import { ReminderOfferSheet } from '@/ui/rn/ReminderOfferSheet'
 import { NightFilterOverlay } from '@/ui/rn/NightFilterOverlay'
 import { LaunchVeil } from '@/ui/rn/LaunchVeil'
 import { useReminderPlanner } from '@/ui/rn/reminders'
 import { SessionCurtain } from '@/ui/rn/SessionCurtain'
 import { noteNightUsedNow } from '@/ui/rn/reviewPrompt'
-import { WindDownSheet } from '@/ui/rn/WindDownSheet'
-import { useNav } from '@/ui/state/nav'
 import { useSession } from '@/ui/state/session'
 import { useSettings } from '@/ui/state/settings'
 import { useSound } from '@/ui/state/sound'
 import { useUnlock } from '@/ui/state/unlock'
-import { installCrashLogging } from '@/ui/log'
-
-// Uncaught errors become one event each (no sink: nothing leaves the phone).
-installCrashLogging()
 
 // Initialize design tokens synchronously before first render.
 applyTokens({ warmth: 0, force: true })
@@ -75,7 +70,8 @@ export default function RootLayout() {
     }
   }, [])
 
-  // A tapped wind-down reminder opens Play with the check-in.
+  // A tapped wind-down reminder opens Play. The check-in is never opened for
+  // them; it's there when they ask for it ("Help me pick a sound").
   useEffect(
     () =>
       notifications.onReminderOpened(() => {
@@ -84,7 +80,6 @@ export default function RootLayout() {
         } catch {
           /* navigation not ready; Play is the first screen anyway */
         }
-        useNav.getState().setCheckIn('tonight')
       }),
     [],
   )
@@ -161,9 +156,9 @@ export default function RootLayout() {
               />
             </Stack>
 
-            <WindDownSheet />
             <NightCheckIn />
             <ReminderOfferSheet />
+            <NameOfferSheet />
             <PaywallSheet />
             <SessionCurtain />
             <NightFilterOverlay />

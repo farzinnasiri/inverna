@@ -1,0 +1,57 @@
+{
+  "id": "S3a",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened the app, read the welcome headline and noticed Skip setup at the top; tapped Get started to see if onboarding had an account or paywall catch.",
+    "2. Skimmed the 'Three quiet signals, working together' explainer and tapped Continue.",
+    "3. Left the default bedtime window (11:00 PM - 12:00 AM), appreciated 'This stays on your phone', and tapped Continue.",
+    "4. Left the 'How busy is your mind at bedtime?' slider at default and tapped Continue.",
+    "5. Selected 'Read X or the news' and 'Play games' on Step 3 of 3 and tapped Continue.",
+    "6. Landed on the Play tab with no paywall or login prompt; immediately tapped Settings to inspect pricing, account, and data policies.",
+    "7. Found 'Full Inverna unlocked' already active plus a 'Preview free tier (Dev only)' toggle; switched on Preview free tier to see the real catch.",
+    "8. Tapped 'Unlock all of Inverna ($6.99)' to inspect the paywall; saw a one-time $6.99 purchase with no subscription or ads, then tapped Not now.",
+    "9. Returned to the Play tab and saw 3 free games (Kumiko, Pond, Settle) and 11 locked games.",
+    "10. Opened the Sounds tab, saw 4 free soundscapes and 8 locked ones, and switched from Theta rain to Nocturne.",
+    "11. Tried to tap 'Sleep timer' at the top left of the Sounds tab, but the tap was blocked by the overlapping top navigation bar.",
+    "12. Returned to the Play tab, opened Kumiko, chose 'Just play' to skip the walkthrough, tapped three tiles to test the feel, and tapped Back.",
+    "13. Tapped 'Wind down', chose 15 min, and tapped 'Start winding down'.",
+    "14. Got a 'How was your day?' mood check-in sheet and tapped Skip.",
+    "15. Tapped the locked game Nine once to confirm the paywall stayed polite, dismissed it with Not now, and put the phone down."
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Kumiko",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "Back on the Play tab with a 15-minute wind-down running and Nocturne selected, after checking a locked game's paywall. I found the answers I came looking for—no account, no subscription, no nagging—so I'm ready to put the phone down for the night.",
+  "actions_used": 28,
+  "first_impression": "Pleasantly surprised that it didn't immediately demand an account, notifications, or a credit card, and having 'Skip setup' right there lowered my guard a bit—though I immediately went hunting in Settings for where the catch was hiding.",
+  "good": [
+    "No account creation, no email harvest, no notification-permission nag, and no ambush paywall at the end of onboarding.",
+    "The $6.99 one-time unlock sheet is unusually straightforward: 'Pay once', 'Plays offline', 'No ads', 'No data collected', and a plain 'Not now' button with zero guilt-tripping.",
+    "Seeing 'This stays on your phone' during setup and a clear 'Erase all data' button in Settings directly addressed my privacy skepticism.",
+    "Onboarding was short (3 quick steps) and offered 'Skip setup' on every screen.",
+    "Kumiko was calm and unhurried—no score, no countdown timer, no streaks, and a 'Just play' button so I wasn't forced through a tutorial."
+  ],
+  "bad": [
+    "Almost all the familiar logic puzzles (Sudoku, Nonogram, 2048, Connect paths) are locked in the free tier, leaving only 3 more abstract games free; for someone who likes classic puzzles, that makes it harder to judge before paying.",
+    "Starting 'Wind down' immediately interrupted me with a 'How was your day?' mood check-in; when I just set a 15-minute timer at bedtime, I don't want to log my mood or wonder why the app is asking.",
+    "Theta rain started playing automatically as soon as onboarding finished—at 11 PM in bed, an app auto-playing audio before I hit play is a quick way to wake up a partner.",
+    "In Settings, 'Slow down before bed' looked turned off even though the onboarding pitched slowing sound as one of the app's three main pillars."
+  ],
+  "ugly": [
+    "Seeing 'Full Inverna unlocked' before I paid anything alongside an exposed 'Preview free tier (Dev only)' switch in Settings felt unfinished and initially made me wonder if the free-vs-paid terms were hiding something.",
+    "The 'Sleep timer' button on the Sounds tab is physically covered by the top Play/Sounds/Settings navigation bar on an iPhone screen, so you cannot tap it."
+  ],
+  "did_it_do_its_job": "Mostly yes. Because it didn't ambush me with a subscription pitch, streaks, or noisy feeds, my blood pressure stayed down and the 15-minute wind-down with a quiet loop puzzle genuinely felt like an off-ramp instead of another trap.",
+  "come_back_tomorrow": "Yes, I would open it again tomorrow night, mostly because it respected my time and did not try to lock me into a subscription or nag me for an account. I want to see how the sounds actually feel in bed and whether the free games hold my attention without feeling too thin. If I am still using it by the end of the week, I would actually consider paying the flat unlock price just to get Sudoku and Nonogram.",
+  "tell_a_friend": "It's a quiet bedtime puzzle and rain-sound app that doesn't make you create an account or sign up for a subscription—just a flat $6.99 unlock if you want all the puzzles.",
+  "bugs": [
+    "Sounds tab: Tapped 'Sleep timer' at the top left; the click was intercepted because the top navigation bar (Play / Sounds / Settings) overlaps the button on a 390x844 viewport. Screenshot: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3a-06.png",
+    "Settings tab: App launched with 'Full Inverna unlocked' active and a 'Preview free tier (Dev only)' switch visible; after toggling the switch, its accessible state still reported checked=false even though the free tier activated. Screenshots: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3a-03.png and /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3a-04.png",
+    "Sounds tab: The 'Soundscape volume' slider reported value 50 in accessibility while the label next to it showed 85%. Screenshot: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3a-06.png"
+  ]
+}

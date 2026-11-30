@@ -23,6 +23,7 @@ import {
   getShapeCells,
   hardDrop,
   hold,
+  isSettleState,
   moveLeft,
   moveRight,
   PIECE_COLORS,
@@ -65,7 +66,6 @@ const DEFAULT_SAVE: SettleSave = {
   plays: 1,
 }
 
-
 const MODE_OPTIONS: readonly { value: SettleMode; label: string }[] = [
   { value: 'endless', label: 'Endless' },
   { value: 'classic', label: 'Classic' },
@@ -78,23 +78,6 @@ const VB_W = BOARD_COLS * CELL_PITCH
 const VB_H = BOARD_ROWS * CELL_PITCH
 const WELL_INSET = 4
 const ARENA_GAP = 12
-
-function isValidSettleState(v: unknown): v is SettleState {
-  if (!v || typeof v !== 'object') return false
-  const s = v as Partial<SettleState>
-  return (
-    Array.isArray(s.board) &&
-    s.board.length === BOARD_ROWS &&
-    Array.isArray(s.queue) &&
-    s.queue.length >= 3 &&
-    typeof s.rngState === 'number' &&
-    typeof s.lines === 'number' &&
-    typeof s.pieces === 'number' &&
-    Array.isArray(s.clearingRows) &&
-    (s.mode === 'endless' || s.mode === 'classic') &&
-    typeof s.gameOver === 'boolean'
-  )
-}
 
 function piecePalette(colorKey: PieceColor, tokens: ResolvedTokens): { fill: string; edge: string; pip: string } {
   const stone = legacyPieceMap[colorKey]
@@ -231,7 +214,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
   const [saved, setSaved] = useGameSave('settle', DEFAULT_SAVE, isValidSave)
 
   const [state, setState] = useState<SettleState>(() => {
-    if (isValidSettleState(saved.state)) {
+    if (isSettleState(saved.state)) {
       return saved.state
     }
     return createSettle({ seed: Date.now() >>> 0, calm })

@@ -40,6 +40,8 @@ uniform float4 wave;
 uniform float4 wave2;
 // the invitation rising into the island: radius, strength
 uniform float4 beckon;
+// Where a scene grows from and Deep delta's rings start: the Sounds orb's centre, or up the screen.
+uniform float2 focus;
 
 const float PI = 3.14159265;
 
@@ -166,7 +168,7 @@ float4 sTide(float2 p, float asp, float3 c1, float3 c2, float3 c3) {
 
 // 4 Deep delta: velvet dark; one slow ring of light per breath.
 float4 sDelta(float2 p, float asp, float3 c1, float3 c2, float3 c3) {
-  float2 o = float2(0.5, 0.3 * asp);
+  float2 o = focus;
   float d = length(p - o);
   float r = pulse * 1.9;
   float k = (d - r) / (0.06 + 0.12 * pulse);
@@ -231,7 +233,7 @@ float4 sAdagio(float2 p, float asp, float3 c1, float3 c2, float3 c4) {
 
 // 8 Starfield: a dusty galactic band turning slowly around the dial.
 float4 sStarfield(float2 p, float asp, float3 c2, float3 c3) {
-  float2 o = float2(0.5, 0.3 * asp);
+  float2 o = focus;
   float ang = t * 0.004;
   float cs = cos(ang);
   float sn = sin(ang);
@@ -418,7 +420,7 @@ half4 main(float2 fc) {
   }
   // Mid-change: each pixel only works out the scene(s) it actually shows.
   // Inside the front it's all the new scene, outside all the old.
-  float2 o = float2(0.5, 0.3 * asp);
+  float2 o = focus;
   float d = length(p - o) + (fbm(p * 3.0 + 7.0) - 0.5) * 0.25;
   float m = 1.0 - smoothstep(edge - 0.22, edge + 0.22, d);
   float4 col;

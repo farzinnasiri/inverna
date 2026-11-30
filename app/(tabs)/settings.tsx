@@ -2,22 +2,22 @@ import { useState } from 'react'
 import { Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated'
 import { router } from 'expo-router'
-import { Check, ChevronDown, ChevronRight, ChevronUp, ExternalLink, Flame, Lock, LockOpen, Moon, Snowflake, Sun, Trash2 } from 'lucide-react-native'
-import { canUseManualLight } from '@/core/access'
-import { brightnessForDim, formatRange } from '@/core/night'
+import { Check, ChevronDown, ChevronRight, ChevronUp, ExternalLink, LockOpen, Trash2 } from 'lucide-react-native'
+import { canChangeGiveOrTake, canUseManualLight } from '@/core/access'
+import { formatRange } from '@/core/night'
 import { feel } from '@/ui/feel'
 import { clearAll } from '@/core/storage'
 import { canPreviewFreeTier, notifications } from '@/platform'
 import { about, settingsCopy } from '@/ui/copy'
-import { planRemindersNow } from '@/ui/rn/reminders'
+import { planRemindersNow, useReminderPermission } from '@/ui/rn/reminders'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { Button, FRAME_MAX_WIDTH, HoldButton, PillSlider, Sheet, Toggle } from '@/ui/rn/controls'
+import { Button, FRAME_MAX_WIDTH, HoldButton, Sheet, Toggle } from '@/ui/rn/controls'
 import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
 import { UPGRADE_INK } from '@/ui/rn/Paywall'
 import { scrollEndClearance, useResponsiveLayout } from '@/ui/rn/hooks'
 import { SleepAround } from '@/ui/rn/SleepAround'
 import { IslandBreath, useIslandBreath } from '@/ui/rn/IslandBreath'
-import { useNightFilterMetrics } from '@/ui/rn/NightFilterOverlay'
+import { LightControls } from '@/ui/rn/LightControls'
 import { ScienceSheet } from '@/ui/rn/ScienceSheet'
 import { MakerPortrait } from '@/ui/rn/portrait/MakerPortrait'
 import { PRIVACY_URL, SUPPORT_URL } from '@/ui/links'
@@ -55,12 +55,21 @@ export default function SettingsScreen() {
   const devPreviewFree = useUnlock((s) => s.devPreviewFree)
   const setDevPreviewFree = useUnlock((s) => s.setDevPreviewFree)
 
+  // `reminders` is what they asked for; iOS may still say no. The switch shows
+  // whether reminders can actually arrive, and comes on by itself once they're
+  // allowed in iPhone Settings.
+  const permission = useReminderPermission()
+  const blocked = reminders && permission === 'denied'
   const setReminders = async (on: boolean) => {
-    set({ reminders: on })
     setReminderStatus(null)
+    if (on && blocked) {
+      void Linking.openSettings()
+      return
+    }
+    set({ reminders: on })
     if (!on) return
     const res = await planRemindersNow({ ask: true })
-    if (res === 'denied' && Platform.OS !== 'web') setReminderStatus(settingsCopy.reminderDenied)
+    if (res === 'failed') setReminderStatus(settingsCopy.reminderFailed)
   }
 
   // Erase everything and start again from the first onboarding page.
@@ -70,7 +79,7 @@ export default function SettingsScreen() {
     useSound.getState().reset()
     useSession.getState().dismiss()
     useHighScores.getState().clearAll()
-    useNav.setState({ checkIn: null, windDownOpen: false, mixOpen: false, paywall: null })
+    useNav.setState({ checkIn: false, mixOpen: false, paywall: null })
     // Scheduled ones and any still in Notification Centre (they can carry their name).
     void notifications.clearReminders({ delivered: true })
     clearAll()
@@ -198,6 +207,7 @@ export default function SettingsScreen() {
                 <SleepAround
                   compact
                   showSummary={false}
+                  giveOrTake={canChangeGiveOrTake(unlocked) ? 'edit' : 'locked'}
                   schedule={schedule}
                   onChange={(patch) => setSchedule({ ...patch, enabled: true })}
                 />
@@ -209,10 +219,10 @@ export default function SettingsScreen() {
                 <View style={styles.rowText}>
                   <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.reminderLabel}</Text>
                   <Text style={[styles.rowNote, { color: color.ink3 }]}>
-                    {reminderStatus ?? settingsCopy.reminderNote}
+                    {reminderStatus ?? (blocked ? settingsCopy.reminderDenied : settingsCopy.reminderNote)}
                   </Text>
                 </View>
-                <Toggle label={settingsCopy.reminderLabel} checked={reminders} onChange={(v) => void setReminders(v)} />
+                <Toggle label={settingsCopy.reminderLabel} checked={reminders && !blocked} onChange={(v) => void setReminders(v)} />
               </View>
             ) : null}
 
@@ -365,7 +375,7 @@ export default function SettingsScreen() {
 
       <ScienceSheet open={scienceOpen} onClose={() => setScienceOpen(false)} />
 
-      <Sheet open={aboutOpen} onClose={() => setAboutOpen(false)} label={about.title}>
+      <Sheet open={aboutOpen} onClose={() => setAboutOpen(false)} label={about.title} closeButton>
         {/* The note starts beside the portrait and carries on full width below it. */}
         <View style={styles.aboutHead}>
           <View style={styles.aboutHeadText}>
@@ -568,36 +578,12 @@ const styles = StyleSheet.create({
 function LightAndColour({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { color } = useTokenColors()
   const unlocked = useIsUnlocked()
-  const manualAllowed = canUseManualLight(unlocked)
   const adaptive = useSettings((s) => s.adaptiveLight)
-  const effectiveAdaptive = manualAllowed ? adaptive : true
-  const warmth = useSettings((s) => s.warmth)
-  const brightness = useSettings((s) => s.brightness)
-  const set = useSettings((s) => s.set)
-  const { base } = useNightFilterMetrics()
-
-  const shownWarmth = effectiveAdaptive ? base.warmth : warmth
-  const shownBrightness = effectiveAdaptive ? brightnessForDim(base.dim) : brightness
-
-  const setAdaptive = (on: boolean) => {
-    if (!on && !manualAllowed) {
-      feel('tick')
-      useNav.getState().openPaywall('manual-light')
-      return
-    }
-    set(on ? { adaptiveLight: true } : { adaptiveLight: false, warmth: base.warmth, brightness: brightnessForDim(base.dim) })
-  }
+  const effectiveAdaptive = canUseManualLight(unlocked) ? adaptive : true
 
   return (
     <GlassSurface variant="card" radius={22} style={styles.card}>
-      <Pressable
-        onPress={() => {
-          onToggle()
-        }}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={styles.row}
-      >
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.row}>
         <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.lightLabel}</Text>
         <View style={styles.bedRight}>
           <Text style={[styles.lightSummary, { color: effectiveAdaptive ? color.accent : color.ink2 }]}>
@@ -613,54 +599,7 @@ function LightAndColour({ open, onToggle }: { open: boolean; onToggle: () => voi
 
       {open ? (
         <View style={[styles.lightBody, { borderTopColor: color.line }]}>
-          <View style={[styles.row, styles.rowTall, { paddingHorizontal: 0, paddingVertical: 0 }]}>
-            <View style={styles.rowText}>
-              <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.adaptiveLabel}</Text>
-              <Text style={[styles.rowNote, { color: color.ink3 }]}>
-                {manualAllowed ? settingsCopy.adaptiveNote : settingsCopy.manualLightLocked}
-              </Text>
-            </View>
-            <Toggle label={settingsCopy.adaptiveLabel} checked={effectiveAdaptive} onChange={setAdaptive} />
-          </View>
-          <Pressable
-            disabled={manualAllowed}
-            onPress={() => {
-              feel('tick')
-              useNav.getState().openPaywall('manual-light')
-            }}
-            accessibilityRole={manualAllowed ? undefined : 'button'}
-            accessibilityLabel={manualAllowed ? undefined : 'Unlock manual brightness and warmth'}
-            style={{ gap: 18 }}
-          >
-            {!manualAllowed ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: -8 }}>
-                <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
-                <Text style={[styles.rowNote, { color: UPGRADE_INK, marginTop: 0 }]}>Manual controls · Full Unlock</Text>
-              </View>
-            ) : null}
-            <View pointerEvents={manualAllowed ? 'auto' : 'none'} style={{ gap: 18 }}>
-              <PillSlider
-                title={settingsCopy.brightness}
-                value={shownBrightness}
-                onChange={(b) => set({ brightness: b })}
-                valueLabel={settingsCopy.brightnessStage}
-                disabled={effectiveAdaptive}
-                fillColors={['rgba(255, 255, 255, 0.04)', 'rgba(255, 255, 255, 0.30)']}
-                left={<Moon size={16} strokeWidth={1.65} color={color.ink3} />}
-                right={<Sun size={17} strokeWidth={1.65} color={color.ink} />}
-              />
-              <PillSlider
-                title={settingsCopy.warmth}
-                value={shownWarmth}
-                onChange={(w) => set({ warmth: w })}
-                valueLabel={settingsCopy.warmthStage}
-                disabled={effectiveAdaptive}
-                fillColors={['rgba(150, 185, 255, 0.16)', 'rgba(255, 140, 50, 0.48)']}
-                left={<Snowflake size={16} strokeWidth={1.65} color={color.ink3} />}
-                right={<Flame size={17} strokeWidth={1.65} color={color.accent} />}
-              />
-            </View>
-          </Pressable>
+          <LightControls />
         </View>
       ) : null}
     </GlassSurface>

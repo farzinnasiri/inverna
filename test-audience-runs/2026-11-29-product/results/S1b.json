@@ -1,0 +1,23 @@
+{
+  "id": "S1b",
+  "model": "gpt-6.1-terra (high)",
+  "journey": [
+    "1. Opened the app, waited through a black screen, and read the doomscrolling welcome.",
+    "2. Tapped Get started and Continue, then skipped setup at the sleep-time question because I wanted to get on with it.",
+    "3. Opened Kumiko, chose Show me how, tapped a piece, and stepped through the instructions.",
+    "4. Turned a couple of pieces, tried a hint, and went back without completing a puzzle.",
+    "5. Opened Sounds and selected Hearth & drift.",
+    "6. Returned to Play, chose a 15-minute wind down and started it; stopped at the day-rating prompt."
+  ],
+  "reached": {"onboarding_done": true, "first_game_played": true, "game_name": "Kumiko", "sound_tried": true, "wind_down_started": true, "settings_opened": false},
+  "left_at": "The 'How was your day?' prompt after starting wind down. I'm already in bed and don't feel like answering another question; I'd put the phone down here.",
+  "actions_used": 21,
+  "first_impression": "At first I thought it was stuck on a black screen. Once it loaded, the doomscrolling line felt uncomfortably accurate and the dark look was easy on my eyes.",
+  "good": ["Skipping setup let me get to the games without filling in a bedtime form.", "Kumiko's little guided instructions made the rotating pieces approachable, and a hint was available when I wasn't sure.", "A 15-minute wind down feels like a manageable boundary, and the screen shows the sound will fade at the end."],
+  "bad": ["I wanted to try something quickly, but there were several introductory screens before the game and then another four-step tutorial.", "The game list has lots of names that don't immediately tell me what I'll be doing; picking one felt a bit arbitrary.", "After I started winding down, being asked to rate my day added another decision when I was ready to stop interacting."],
+  "ugly": ["The initial black screen gave me no indication that anything was loading.", "Skipping setup still presented 11:00 PM as my bedtime even though I hadn't set it, which felt presumptuous."],
+  "did_it_do_its_job": "A little: it pulled me away from Shorts and the short wind-down gave me a stopping point. The extra questions kept me interacting, though, and I can't judge whether the sound would actually help because I couldn't hear it in this build.",
+  "come_back_tomorrow": "Maybe, especially to see whether the sound helps on my phone. I'd want to get straight into a familiar game or the timer without working through questions again.",
+  "tell_a_friend": "It's a dark little sleep app with quiet puzzles and a wind-down timer, though it asks a few more questions than I wanted at bedtime.",
+  "bugs": ["On opening, the first screenshot was entirely black before the welcome appeared after waiting: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1b-01.png. It may have been loading, but there was no visible indication."]
+}

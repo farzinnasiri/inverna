@@ -22,11 +22,15 @@ import type {
 export type NowPlayingState = 'playing' | 'paused' | 'stopped'
 
 export interface NeuroEngineHooks {
-  /** Called right before audio starts (e.g., configure native AVAudioSession). */
-  onPrepareSession?: () => Promise<void> | void
+  /**
+   * Called right before audio starts (e.g., configure native AVAudioSession).
+   * `cues`: only game sounds, which play alongside another app's music;
+   * `ambient`: Inverna's own sound, which takes the audio over.
+   */
+  onPrepareSession?: (purpose: 'ambient' | 'cues') => Promise<void> | void
   /** Called when ambient sound plays, pauses, or fully stops (Lock Screen / Dynamic Island). */
   onNowPlayingUpdate?: (meta: NowPlayingMeta | null, state: NowPlayingState) => void
-  /** The sleep timer ran out and everything stopped: let the OS put audio to sleep. */
+  /** Everything stopped and the graph is suspended: hand the audio back to the OS and other apps. */
   onIdle?: () => void
   /** Wire OS remote pause/play events back into the engine. */
   bindRemoteControls?: (handlers: {
@@ -529,6 +533,7 @@ export function createNeuroSoundEngine({
       mute.connect(g.ctx.destination)
       source.onended = () => {
         if (generation !== expiryGeneration) return
+        source.onended = null
         safeDisconnect(source)
         safeDisconnect(mute)
         expiry = null
@@ -597,7 +602,13 @@ export function createNeuroSoundEngine({
     idleSuspendTimer = setTimeout(() => {
       idleSuspendTimer = null
       if (running || g.ctx.state !== 'running' || typeof g.ctx.suspend !== 'function') return
-      void g.ctx.suspend().catch(() => {})
+      void g.ctx
+        .suspend()
+        .then(() => {
+          // Something may have started while suspending: it keeps the audio.
+          if (!running && g.ctx.state !== 'running') hooks?.onIdle?.()
+        })
+        .catch(() => {})
     }, delayMs)
   }
 
@@ -618,7 +629,7 @@ export function createNeuroSoundEngine({
     }
 
     ensureRemoteControls()
-    const sessionReady = Promise.resolve(hooks?.onPrepareSession?.()).catch(() => {})
+    const sessionReady = Promise.resolve(hooks?.onPrepareSession?.('ambient')).catch(() => {})
 
     const g = ensureGraph()
     if (!g) return
@@ -724,7 +735,7 @@ export function createNeuroSoundEngine({
       unlocked = true
       ensureRemoteControls()
       try {
-        await hooks?.onPrepareSession?.()
+        await hooks?.onPrepareSession?.('ambient')
       } catch {
         /* ignore */
       }
@@ -801,7 +812,10 @@ export function createNeuroSoundEngine({
       const emit = () => {
         if (!cuesEnabled || g.ctx.state !== 'running') return
         try {
-          playHarmonicCue(g.ctx, g.cueBloom.input, name, volume, activeKey, step, descent.cueDarkness, running)
+          // Over music the echo's repeats land on the music's next notes and
+          // muddy it, so game sounds play dry then; on their own they keep it.
+          const into = running ? g.masterGain : g.cueBloom.input
+          playHarmonicCue(g.ctx, into, name, volume, activeKey, step, descent.cueDarkness, running)
         } catch {
           // Never throw from feedback cues.
         }
@@ -815,7 +829,7 @@ export function createNeuroSoundEngine({
       }
 
       if (g.ctx.state !== 'closed') {
-        void Promise.resolve(hooks?.onPrepareSession?.()).catch(() => {})
+        void Promise.resolve(hooks?.onPrepareSession?.('cues')).catch(() => {})
         if (!unlocked) {
           void resumeContext(g.ctx).then((ok) => {
             if (ok) {

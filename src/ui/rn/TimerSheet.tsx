@@ -1,24 +1,30 @@
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { Infinity as InfinityIcon, Moon } from 'lucide-react-native'
+import { Infinity as InfinityIcon, Lock, Moon } from 'lucide-react-native'
+import { allowedTimer, canUseTimer } from '@/core/access'
 import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { soundTimer as copy } from '@/ui/copy'
+import { useNav } from '@/ui/state/nav'
+import { useSession } from '@/ui/state/session'
 import { UNTIL_LIGHTS_OUT } from '@/ui/state/sound'
+import { useIsUnlocked } from '@/ui/state/unlock'
 import { Sheet } from './controls'
 import { GlassSurface } from './Glass'
+import { UPGRADE_INK } from './Paywall'
 
 const MINUTES = [15, 30, 45, 60] as const
 
 /**
- * When the sound fades out, as tiles you can take in at a glance: the end of
+ * The sound timer: when the sound fades out, as tiles you can take in at a glance: the end of
  * your sleep time (with its clock time) on top, four lengths in a row, all
- * night at the bottom. Picking one closes the sheet.
+ * night at the bottom. Picking one closes the sheet. The four lengths are
+ * Full Unlock; free users see them with a lock that opens the unlock sheet.
  */
 export function TimerSheet({
   open,
   onClose,
-  value,
+  value: requested,
   endClock,
   fadingAt,
   onSelect,
@@ -34,16 +40,24 @@ export function TimerSheet({
   onSelect: (choice: number) => void
 }) {
   const { color } = useTokenColors()
+  const unlocked = useIsUnlocked()
+  // A length kept from an unlocked time shows as what plays now: the free default.
+  const value = allowedTimer(requested, unlocked)
+  const windingDown = useSession((s) => Boolean(s.session && !s.ended))
   const pick = (choice: number) => {
     feel('tick')
-    onSelect(choice)
     onClose()
+    if (!canUseTimer(choice, unlocked)) {
+      useNav.getState().openPaywall('timer')
+      return
+    }
+    onSelect(choice)
   }
 
   return (
     <Sheet open={open} onClose={onClose} label={copy.title}>
       <Text style={[styles.title, { color: color.ink }]}>{copy.title}</Text>
-      <Text style={[styles.sub, { color: color.ink3 }]}>{fadingAt ? copy.fadingAt(fadingAt) : copy.sub}</Text>
+      <Text style={[styles.sub, { color: color.ink3 }]}>{fadingAt ? (windingDown ? copy.windDown(fadingAt) : copy.fadingAt(fadingAt)) : copy.sub}</Text>
 
       <View style={styles.grid}>
         <Tile selected={value === UNTIL_LIGHTS_OUT} onPress={() => pick(UNTIL_LIGHTS_OUT)} label={copy.untilEnd(endClock)} wide>
@@ -55,12 +69,18 @@ export function TimerSheet({
         </Tile>
 
         <View style={styles.row}>
-          {MINUTES.map((m) => (
-            <Tile key={m} selected={value === m} onPress={() => pick(m)} label={copy.after(m)}>
-              <Text style={[styles.big, { color: value === m ? color.accent : color.ink }]}>{m === 60 ? '1' : m}</Text>
-              <Text style={[styles.small, { color: color.ink3 }]}>{m === 60 ? copy.hour : copy.min}</Text>
-            </Tile>
-          ))}
+          {MINUTES.map((m) => {
+            const locked = !canUseTimer(m, unlocked)
+            return (
+              <Tile key={m} selected={value === m} onPress={() => pick(m)} label={locked ? `${copy.after(m)}, locked` : copy.after(m)}>
+                <Text style={[styles.big, { color: value === m ? color.accent : locked ? color.ink3 : color.ink }]}>{m === 60 ? '1' : m}</Text>
+                <View style={styles.unit}>
+                  {locked ? <Lock size={10} strokeWidth={2} color={UPGRADE_INK} /> : null}
+                  <Text style={[styles.small, { color: color.ink3 }]}>{m === 60 ? copy.hour : copy.min}</Text>
+                </View>
+              </Tile>
+            )
+          })}
         </View>
 
         <Tile selected={value === 0} onPress={() => pick(0)} label={copy.allNight} wide>
@@ -142,6 +162,11 @@ const styles = StyleSheet.create({
   },
   wideText: {
     gap: 1,
+  },
+  unit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
   },
   big: {
     fontSize: 24,

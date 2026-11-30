@@ -1,0 +1,54 @@
+{
+  "id": "S1a",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened the app, saw 'Doomscrolling in bed again?' and tapped Get started.",
+    "2. Skimmed 'Three quiet signals, working together' and immediately tapped Continue without reading the science.",
+    "3. Hit the 'Most nights, when do you fall asleep?' time wheel, lost patience, and tapped Skip setup.",
+    "4. Landed on the Play tab with 14 games and Theta rain already playing; tapped Hue (Colour gradient).",
+    "5. Dismissed the 'Show me how / Just play' popup with Just play, tapped Hint, swapped two tiles on the board, then went Back.",
+    "6. Tapped Ember (2048), dismissed another 'Show me how / Just play' popup, and made two moves (immediately got a 'New best: 4' badge).",
+    "7. Tapped 'Now playing Theta rain' from inside Ember and switched the sound to Hearth & drift.",
+    "8. Tried to tap the backdrop to close the Sound and light sheet (blocked by an overlapping element), dismissed it, and went Back to Play.",
+    "9. Opened the Sounds tab looking for the advertised brown noise, scanned all 12 poetic presets, and didn't see brown noise anywhere.",
+    "10. Returned to Play, tapped Wind down, and started a 15-minute wind-down timer.",
+    "11. Got interrupted by a 'How was your day?' mood check-in popup, tapped Skip (felt sluggish to close), and stopped on the active wind-down home screen."
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Hue",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": false
+  },
+  "left_at": "Left on the Play screen right after starting a 15-minute Wind down and skipping the 'How was your day?' popup. I'd already spent my ~1 minute deciding if this beats TikTok—at this point I'd either play Ember for a few minutes while the timer dims the screen or just lock my phone, not poke around Settings.",
+  "actions_used": 20,
+  "first_impression": "The 'Doomscrolling in bed again?' line definitely felt like it knew I came straight from TikTok, which was mildly relatable, but the second screen ('Three quiet signals' + 'Read the science') immediately felt too lecture-y for 11:40pm. I was relieved 'Skip setup' was right there and didn't trap me in a 10-question quiz or instant paywall.",
+  "good": [
+    "Zero sign-up wall and no aggressive paywall after skipping onboarding—I was playing a real game within 15 seconds, which is way better than most TikTok-ad apps.",
+    "14 recognizable, actually playable low-key games (Hue, 2048/Ember, Sudoku, Nonogram, Tile match) right on the home screen.",
+    "The Wind down concept ('The screen warms and dims, games slow down, and your sound fades out gently') is genuinely appealing and feels like the one feature that actually helps me stop scrolling.",
+    "Sound starts playing automatically in the background and you can switch presets right from inside a game without leaving your puzzle."
+  ],
+  "bad": [
+    "The App Store subtitle literally promises 'Brown Noise'—which is huge on TikTok—but none of the 12 sound presets are called Brown Noise; they're all vague poetic names like 'Hearth & drift', 'Ink reverie', and 'Adagio dusk'.",
+    "Every single game I opened popped up a 'Show me how / Just play' sheet first, even for 2048. When my thumb is fast and I'm tired, extra sheets kill the momentum.",
+    "Starting Wind down immediately interrupted me with a 'How was your day?' mood tracker popup. I just told the app I want to wind down and go to sleep, not journal my feelings.",
+    "Onboarding screen 2 ('Three quiet signals, working together' + 'Read the science') and screen 3 (giant bedtime scroll wheel) felt like homework at 11:40pm.",
+    "Redundant controls in games: Hue had both a 'New game' icon in the top bar and a 'New' button at the bottom."
+  ],
+  "ugly": [
+    "Ember (2048) flashed a 'New best: 4' high-score badge on my second move—putting competitive score badges in a sleep app feels weirdly counter to chilling out.",
+    "The 'θ 5.0 Hz' composer badge on the Sounds tab felt overly clinical/woo-woo when all I wanted was simple brown noise.",
+    "Tapping outside the in-game Sound and light sheet to close it didn't work because an overlapping element intercepted the tap."
+  ],
+  "did_it_do_its_job": "Sort of—it got me off TikTok for a minute and the 15-minute Wind down timer + 2048/Hue combo is actually calmer than endless short-form video. If I hadn't gotten annoyed by the repeated tutorial popups and the mood check-in interrupting Wind down, I'd probably have actually zoned out with Ember until the timer faded out.",
+  "come_back_tomorrow": "Yeah, I might actually open it again tomorrow night when I catch myself scrolling too late, mostly for the wind-down timer and the quiet puzzle games. It didn't try to scam me with a subscription wall right away, which earned it some goodwill. If it keeps throwing tutorial popups and mood check-ins at me every time I tap something, though, I'll probably forget about it and go back to TikTok.",
+  "tell_a_friend": "It's basically a chill bundle of offline-style games like 2048 and I Love Hue with a bedtime dimmer timer and no annoying subscription popups, though good luck finding actual brown noise.",
+  "bugs": [
+    "In Ember's Sound and light bottom sheet, tapping the 'Close sheet' backdrop was blocked by an overlapping element (<div.css-146c3p1.r-n6v787>), so I couldn't dismiss it by tapping outside (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1a-07.png).",
+    "In the Sounds tab, the volume slider reports 50 while the percentage label beside it displays 85%; in the in-game Sound and light sheet, the 'Play' switch appears unchecked even while the track is actively playing (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1a-07.png, /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1a-08.png).",
+    "On the 'How was your day?' sheet triggered after starting Wind down, tapping 'Skip' felt noticeably sluggish to dismiss and remained visible long enough to make me tap it twice (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S1a-10.png)."
+  ]
+}

@@ -7,7 +7,7 @@ import type { SoundEngine } from '@/core/sound/engine'
 import { deviceStorage } from './storage'
 import { deviceHaptics, type HapticsAdapter } from './haptics'
 import { createPlatformSoundEngine } from './sound'
-import { clearReminders, downloadReminderCalendar, onReminderOpened, planReminders } from './notifications'
+import { clearReminders, downloadReminderCalendar, onReminderOpened, planReminders, reminderPermission } from './notifications'
 import { Platform } from 'react-native'
 import Constants from 'expo-constants'
 import { createStore } from './store'
@@ -25,6 +25,7 @@ export const sound: SoundEngine = createPlatformSoundEngine()
 export const haptics: HapticsAdapter = deviceHaptics
 export const notifications = {
   planReminders,
+  reminderPermission,
   clearReminders,
   onReminderOpened,
   downloadReminderCalendar,

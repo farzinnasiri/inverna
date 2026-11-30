@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
 import { canPlayGame } from '@/core/access'
 import { GAMES, gameMeta, type GameId } from '@/core/games/catalog'
+import { GameErrorBoundary } from '@/ui/rn/GameErrorBoundary'
 import { GAME_SCREENS } from '@/ui/rn/games/registry'
 import { useNav } from '@/ui/state/nav'
 import { useUnlock, useIsUnlocked } from '@/ui/state/unlock'
@@ -30,5 +31,9 @@ export default function GameRoute() {
   // A deep link straight to a locked game returns to Play and opens the unlock sheet.
   if (!allowed && checking) return null
   if (!allowed) return <Redirect href="/" />
-  return <Screen onExit={handleExit} />
+  return (
+    <GameErrorBoundary gameId={validId} onGiveUp={handleExit}>
+      <Screen onExit={handleExit} />
+    </GameErrorBoundary>
+  )
 }

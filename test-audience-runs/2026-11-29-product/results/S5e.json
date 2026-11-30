@@ -1,0 +1,60 @@
+{
+  "id": "S5e",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened Inverna, read 'Doomscrolling in bed again?' welcome screen, tapped Get started.",
+    "2. Skimmed 'Three quiet signals, working together.' and skipped 'Read the science', tapped Continue.",
+    "3. On step 1 of 3 ('Most nights, when do you fall asleep?'), set the wheel picker to 3:00 AM for my bartender schedule and tapped Continue.",
+    "4. On step 2 of 3 ('How busy is your mind at bedtime?'), tried to push the slider higher than 'A little busy' (50) since I'm wired after shift, couldn't budge it, tapped Continue.",
+    "5. On step 3 of 3 ('What do you usually do on your phone in bed?'), picked 'Scroll Instagram, TikTok or YouTube' and 'Listen to music or podcasts', tapped Continue.",
+    "6. Landed on Play tab showing 'See you tonight / Bedtime is at 2:30 AM', 'Fades out at 3:30 AM', 14 games, and 'Theta rain' already playing automatically.",
+    "7. Tapped the suggested game Kumiko ('Endless loops').",
+    "8. Got a bottom sheet with 'Show me how', 'Just play', and 'How to play'; normal taps on the sheet didn't dismiss it, and 'You can put your phone down / Wake Kumiko' was already sitting behind it.",
+    "9. Managed to trigger 'Show me how' and read the 'How to play Kumiko' rules, but the sheet overlay stayed stuck blocking the game board.",
+    "10. Also hit a 'How was your day?' Check-in popup when bedtime was closer to evening; tapping 'Busy', 'Skip', or 'Close sheet' wouldn't dismiss it.",
+    "11. Switched to the Sounds tab, saw the sleep timer synced to 3:30 AM and 12 poetic soundscapes (no plain 'Brown noise' preset despite the App Store subtitle), and switched from 'Theta rain' to 'Deep delta'.",
+    "12. Went back to Play and tapped 'Wind down', picked 30 min, and tapped 'Start winding down'.",
+    "13. Opened Settings to see what was customizable; noticed 'Asleep between 2:30 AM – 3:30 AM' was saved, 'Slow down before bed' was off by default, and a 'Preview free tier (Dev only)' switch was visible.",
+    "14. Went back to Play and opened Ember (2048), chose 'Just play', and played 7 moves (reaching score 4, 'New best: 4').",
+    "15. Put the phone down after a few moves of Ember because the high-score vibe and clunky sheets made me lose interest."
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Ember",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "Inside Ember (2048) after playing a handful of moves. Between fighting stuck bottom sheets on Kumiko and seeing a 'New best' score counter in 2048, it stopped feeling chill and I'd rather just put on a podcast or brown noise and turn my screen off.",
+  "actions_used": 22,
+  "first_impression": "Honestly pretty relatable—'Doomscrolling in bed again?' hit right at home after a late shift, and I liked that it didn't shove a login wall or subscription paywall in my face right away. Setup was quick and actually let me set a 3:00 AM sleep time without making me feel like a degenerate.",
+  "good": [
+    "No account signup or paywall ambush—getting straight into the app at 2:30 AM without making an account or starting a free trial is huge.",
+    "Respects late-shift schedules: setting my sleep time to 3:00 AM carried through cleanly to 'Bedtime is at 2:30 AM', 'Fades out at 3:30 AM', and the Sounds sleep timer.",
+    "The 'Wind down' concept (15/30/45/60 min options that warm/dim the screen, slow games down, and fade out sound) actually matches what I need when I'm still buzzing with adrenaline after closing the bar.",
+    "Nice variety of familiar low-stakes games (2048, Sudoku, falling blocks, brick breaker, nonogram) alongside quieter original ones."
+  ],
+  "bad": [
+    "The store subtitle literally promises 'Quiet Puzzles & Brown Noise', but in the Sounds tab there is no plain Brown Noise, White Noise, or Fan option—just 12 poetic soundscapes like 'Hearth & drift' (cello) and 'Still horizon' (harp). After five hours of loud bar music, I do not want chamber strings or a soft harp.",
+    "Ember (2048) tracks score, moves, and flashes 'New best: 4'—chasing a high score wakes my brain back up instead of shutting it off.",
+    "14 games dumped in one big grid right after onboarding feels slightly overwhelming at 2:30 AM when I just want one obvious mindless thing to tap.",
+    "Kumiko's intro dialog has both 'Show me how' and 'How to play' right next to each other, and the rules copy ('crest', 'stamp its seal', 'tonight's cloth') is way too poetic when I'm exhausted and just want to know what tapping a tile does.",
+    "Ember has two separate 'New' / 'New game' buttons on screen at the same time (one in the top bar and one at the bottom)."
+  ],
+  "ugly": [
+    "Bottom sheets (Kumiko's intro sheet, How to play, and the 'How was your day?' Check-in popup) refused to dismiss on normal taps and stayed stuck blocking the screen behind them—instant rage-quit fuel when you're tired.",
+    "A 'Dev only — Preview free tier' toggle is sitting right there in Settings, which makes the app feel unfinished.",
+    "'Slow down before bed' is switched OFF by default in Settings even though the onboarding just sold me on the app slowing down before bed.",
+    "There's a random 'Your name' text field at the top of Settings with zero explanation of why a quiet offline sleep app wants my name."
+  ],
+  "did_it_do_its_job": "Not really tonight. The idea is dead-on for coming down after a bar shift, and the 30-minute wind-down timer + 3:00 AM schedule support felt thoughtful, but fighting broken popups that wouldn't close and not finding plain brown noise actually annoyed me more than it relaxed me.",
+  "come_back_tomorrow": "Maybe once, just to see if the sounds actually help when I can hear them and if another game like Pond or Drift plays smoothly without getting stuck behind a popup. If the sheets still freeze up or the sounds are all moody piano and harp instead of plain noise, I will delete it and go back to a basic noise generator. It feels close to something I would actually keep after late shifts, just not quite there yet.",
+  "tell_a_friend": "Cool idea for replacing late-night doomscrolling after a shift without a subscription, but the popups kept getting stuck and it didn't even have plain brown noise.",
+  "bugs": [
+    "Kumiko intro bottom sheet ('Show me how' / 'Just play' / 'How to play' / 'Close sheet') did not dismiss on click and remained covering the board, blocking interaction with the puzzle; also 'Wake Kumiko / You can put your phone down' appeared behind the intro sheet before playing (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5e-04.png).",
+    "Evening Check-in sheet ('How was your day?') popped up over the Play tab and could not be dismissed by clicking a mood ('Busy'), 'Skip', 'Close sheet', or pressing Escape, completely blocking all games and tabs underneath.",
+    "Onboarding step 2 slider ('How busy is your mind at bedtime?') stayed stuck at 50 ('A little busy') when focused and adjusted with arrow keys.",
+    "Dev-only switch ('Preview free tier — Dev only') is exposed in Settings, and 'Slow down before bed' defaults to off."
+  ]
+}

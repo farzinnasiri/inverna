@@ -1,8 +1,13 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Lock } from 'lucide-react-native'
 import { formatRange, giveOrTakeOf, GIVE_OR_TAKE_MIN, rangeAround, rangeCentre, type Schedule } from '@/core/night'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { sleepAround as copy } from '@/ui/copy'
+import { feel } from '@/ui/feel'
+import { useNav } from '@/ui/state/nav'
 import { Segmented } from './controls'
+import { GlassSurface } from './Glass'
+import { UPGRADE_INK } from './Paywall'
 import { TimeWheel } from './TimeWheel'
 
 const GIVE_OR_TAKE_OPTIONS = GIVE_OR_TAKE_MIN.map((g) => ({ value: g, label: copy.giveOrTakeLabel(g) }))
@@ -15,17 +20,23 @@ const GIVE_OR_TAKE_OPTIONS = GIVE_OR_TAKE_MIN.map((g) => ({ value: g, label: cop
  *
  * `showSummary` spells the range out underneath; leave it off where the range
  * is already shown just above (Settings).
+ *
+ * `giveOrTake`: 'edit' shows the choices; 'locked' shows the current one with a
+ * lock that opens Full Unlock (free tier); 'hidden' leaves it at what it is
+ * (30 minutes by default), as onboarding does.
  */
 export function SleepAround({
   schedule,
   onChange,
   compact = false,
   showSummary = true,
+  giveOrTake: mode = 'edit',
 }: {
   schedule: Schedule
   onChange: (patch: Pick<Schedule, 'bedtime' | 'rangeMinutes'>) => void
   compact?: boolean
   showSummary?: boolean
+  giveOrTake?: 'edit' | 'locked' | 'hidden'
 }) {
   const { color } = useTokenColors()
   const centre = rangeCentre(schedule)
@@ -36,15 +47,35 @@ export function SleepAround({
       <Text style={[styles.label, { color: color.ink3 }]}>{copy.around}</Text>
       <TimeWheel compact={compact} value={centre} onChange={(hhmm) => onChange(rangeAround(hhmm, giveOrTake))} />
 
-      <View style={styles.giveOrTake}>
-        <Text style={[styles.label, { color: color.ink3 }]}>{copy.giveOrTake}</Text>
-        <Segmented
-          label={copy.giveOrTake}
-          options={GIVE_OR_TAKE_OPTIONS}
-          value={giveOrTake}
-          onChange={(g) => onChange(rangeAround(centre, g))}
-        />
-      </View>
+      {mode === 'edit' ? (
+        <View style={styles.giveOrTake}>
+          <Text style={[styles.label, { color: color.ink3 }]}>{copy.giveOrTake}</Text>
+          <Segmented
+            label={copy.giveOrTake}
+            options={GIVE_OR_TAKE_OPTIONS}
+            value={giveOrTake}
+            onChange={(g) => onChange(rangeAround(centre, g))}
+          />
+        </View>
+      ) : mode === 'locked' ? (
+        <Pressable
+          onPress={() => {
+            feel('tick')
+            useNav.getState().openPaywall('give-or-take')
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`${copy.giveOrTake}, ${copy.giveOrTakeLabel(giveOrTake)}, locked`}
+          style={({ pressed }) => [styles.giveOrTake, { opacity: pressed ? 0.8 : 1 }]}
+        >
+          <GlassSurface variant="pill" radius={999} style={styles.lockedRow}>
+            <Text style={[styles.lockedLabel, { color: color.ink2 }]}>{copy.giveOrTake}</Text>
+            <View style={styles.lockedValue}>
+              <Text style={[styles.lockedLabel, { color: color.ink }]}>{copy.giveOrTakeLabel(giveOrTake)}</Text>
+              <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
+            </View>
+          </GlassSurface>
+        </Pressable>
+      ) : null}
       {showSummary ? (
         <Text style={[styles.summary, { color: color.ink3 }]} accessibilityLiveRegion="polite">
           {copy.summary(formatRange(schedule))}
@@ -65,6 +96,22 @@ const styles = StyleSheet.create({
   giveOrTake: {
     gap: 8,
     marginTop: 10,
+  },
+  lockedRow: {
+    height: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+  },
+  lockedValue: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  lockedLabel: {
+    fontSize: 14,
+    fontWeight: '500',
   },
   summary: {
     fontSize: 13,

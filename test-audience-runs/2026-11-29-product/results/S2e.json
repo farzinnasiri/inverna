@@ -1,0 +1,23 @@
+{
+  "id": "S2e",
+  "model": "gpt-6.1-terra (high)",
+  "journey": [
+    "1. Opened the app and read the doomscrolling welcome.",
+    "2. Tapped Get started and continued through the three signals explanation.",
+    "3. Reached the bedtime picker and skipped setup; I wanted to try a game.",
+    "4. Opened Kumiko, chose Show me how, stepped through two tutorial screens and skipped the rest.",
+    "5. Tapped two puzzle positions, then tried to wake Kumiko; the wake control was covered.",
+    "6. Went back, opened Sounds and selected Nocturne, then left."
+  ],
+  "reached": {"onboarding_done": true, "first_game_played": true, "game_name": "Kumiko", "sound_tried": true, "wind_down_started": false, "settings_opened": false},
+  "left_at": "Sounds, after picking Nocturne. The game had me fiddling and second-guessing instead of drifting off, and I don't feel like investigating another system tonight.",
+  "actions_used": 18,
+  "first_impression": "The doomscrolling opening knows why I'm here, but it immediately feels like a sleep product explaining itself to me when I'd rather just play something quiet.",
+  "good": ["Skip setup got me to the actual games without finishing the bedtime questions.", "Kumiko's sparse lines and dark palette have a quiet, distinctive look; it doesn't throw points or rewards at me.", "The sound picker switches straight to Nocturne and shows the selected sound clearly."],
+  "bad": ["The three-signals explanation and bedtime picker put more onboarding between me and the game than I wanted at 11 pm.", "Kumiko's guided introduction took multiple Next taps before I could just experiment; I skipped it and wasn't confident what I was meant to do.", "The puzzle and controls became so dim that it was hard to read the state at a glance."],
+  "ugly": ["After tapping puzzle positions I saw a Wake Kumiko control, but my attempt to activate it was blocked by another button. I couldn't tell whether I was in a sleep state or had stumbled into a broken interaction.", "Theta rain was already indicated as playing after I skipped setup; I hadn't deliberately chosen it. I couldn't judge the audio in this browser."],
+  "did_it_do_its_job": "Not really tonight. The visual restraint is promising, but I spent my attention figuring out the interface rather than getting gently absorbed.",
+  "come_back_tomorrow": "Maybe once, to try another game if I'm less tired. I wouldn't count on Kumiko as my bedtime ritual yet because I never got a comfortable sense of its interaction.",
+  "tell_a_friend": "It's a nicely restrained sleep-game app, but the first puzzle left me fiddling with the interface instead of relaxing.",
+  "bugs": ["In Kumiko after skipping the tutorial and tapping two grid positions, attempting Wake Kumiko failed because another button covered its click point; screenshot: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S2e-06.png"]
+}

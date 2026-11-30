@@ -173,6 +173,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
 
   const liveRef = useRef(state)
   liveRef.current = state
+  const handoffPendingRef = useRef(false)
 
   const activeBand = state.bands[0]!
   const upcomingBand = state.bands[1] ?? null
@@ -269,6 +270,18 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       const { state: clean, events } = takeEvents(rawNext)
       liveRef.current = clean
       setState(clean)
+      // The night's one offer is recorded the moment it's made, and saved with
+      // this turn; only its appearance waits for the piece to seat. A quicker
+      // next turn shows it at once rather than losing it.
+      if (handoffPendingRef.current && seatTimerRef.current) {
+        handoffPendingRef.current = false
+        setHandoffOpen(true)
+        chromeOpacity.set(withTiming(1, { duration: 360 }))
+      }
+      if (events.some((e) => e.type === 'handoff')) {
+        offeredNight.current = nightKey(new Date())
+        handoffPendingRef.current = true
+      }
 
       const primary = events.find((e) => e.type !== 'handoff')
       if (primary?.tileIndex !== undefined) setLastTurnTile(primary.tileIndex)
@@ -283,8 +296,8 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
           setSweepingStrands(new Set())
         }
         playFeedback(events, clean.pacing)
-        if (events.some((e) => e.type === 'handoff')) {
-          offeredNight.current = nightKey(new Date())
+        if (handoffPendingRef.current) {
+          handoffPendingRef.current = false
           setHandoffOpen(true)
           chromeOpacity.set(withTiming(1, { duration: 360 }))
         }
@@ -330,20 +343,14 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
     if (now < hintLockUntilRef.current) return
 
     const cur = liveRef.current
+    // A solved panel is holding before what comes next (a room's review, the
+    // night's end): Hint waits for it rather than skipping past.
+    if (cur.bands[0]?.solved) return
     const ctx = readNightContext()
     const clock = activeClock.current
     const activeMs = clock.total + (clock.since === null ? 0 : now - clock.since)
     const next = hintTile(cur, ctx, activeMs)
     if (next === cur) return
-
-    // If Hint advanced a solved holding panel straight to the next panel, settle immediately.
-    if (next.bands[0]?.id !== cur.bands[0]?.id) {
-      setHintedTileIndex(null)
-      setSweepingStrands(new Set())
-      hintLockUntilRef.current = now + Math.min(480, kumikoKinetics(next.pacing, calm).glideMs)
-      commit(next, false, 0)
-      return
-    }
 
     const hintEvent = next.events.find((e) => e.hinted)
     const rotMs = kumikoKinetics(next.pacing, calm).rotateMs
@@ -396,14 +403,15 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
     return () => clearTimeout(id)
   }, [activeBand.id, activeBand.crestDiscovered, settledBand.id, settledBand.solved, enabled, reduced, advance, chromeOpacity])
 
+  // The review waits while Pause or a sheet covers the board, and runs again when it's seen.
   useEffect(() => {
-    if (reviewRoom === null) return
+    if (reviewRoom === null || !visible) return
     const id = setTimeout(() => {
       setReviewRoom(null)
       advance()
     }, ROOM_REVIEW_MS)
     return () => clearTimeout(id)
-  }, [reviewRoom, advance])
+  }, [reviewRoom, advance, visible])
 
   const keepWeaving = useCallback(() => {
     setNightDone(false)
@@ -442,11 +450,13 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       st.set({ bedtimeNudgeNight: nightKey(now), lastLightsOutNight: nightKey(now) })
       st.recordSleep('lightsOut', now)
 
+      // Resting ends the wind-down, so the screen can sleep (its wake lock
+      // goes with it); what's playing keeps the moment it fades.
+      useSession.getState().dismiss()
       if (typeof timerMinutes === 'number' && timerMinutes > 0) {
         if (soundSt.playing) {
           soundSt.setTimer(timerMinutes)
         } else {
-          useSession.getState().dismiss()
           soundSt.playPreset(
             fallbackFreePreset(st.sessionPreset ?? 'theta-rain', isAppUnlocked()),
             timerMinutes,
@@ -455,6 +465,9 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       }
 
       setHandoffOpen(false)
+      // A turn's pending "bring the controls back" must not undo this.
+      if (chromeTimerRef.current) clearTimeout(chromeTimerRef.current)
+      chromeTimerRef.current = null
       chromeOpacity.set(withTiming(0, { duration: 480 }))
 
       const hasCloth = liveRef.current.recentBands.length >= 2 && !reduced
@@ -523,7 +536,6 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
         setPaused(p)
         if (p) flushSave()
       }}
-      onRestart={handleNewGame}
       onNewGame={handleNewGame}
       onExit={() => {
         flushSave()

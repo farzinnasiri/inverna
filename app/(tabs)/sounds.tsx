@@ -10,8 +10,10 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native'
 import Animated from 'react-native-reanimated'
+import { useIsFocused } from 'expo-router'
+import { sceneFocus } from '@/ui/rn/backdrop/breath'
 import { Compass, Lock, PenLine, Plus, SlidersHorizontal, Timer, Volume2 } from 'lucide-react-native'
-import { FREE_CUSTOM_SOUND_LIMIT, canUseSavedSound, canCreateCustomSound, canPlayPreset, fallbackFreePreset } from '@/core/access'
+import { FREE_CUSTOM_SOUND_LIMIT, allowedTimer, canUseSavedSound, canCreateCustomSound, canPlayPreset, fallbackFreePreset } from '@/core/access'
 import { soundsHelp, soundTimer, studioCopy } from '@/ui/copy'
 import { feel } from '@/ui/feel'
 import { formatBedtime12h, formatHHMM } from '@/core/night'
@@ -352,15 +354,17 @@ export default function SoundsScreen() {
   // pulse is in right now (both from the descent, so they always agree).
   // The rate actually playing, as the Composer shows it (NAT-03).
   const pulseHz = pulseRate(displayMix.band, descent)
-  const rhythmGreek = pulseHz === null ? '' : pulseHz >= 7.2 ? 'α' : pulseHz >= 3.6 ? 'θ' : 'δ'
-  const rhythmChip = pulseHz === null ? null : `${rhythmGreek} ${pulseHz.toFixed(1)} Hz`
+  // In plain words ("Drift off"), not Greek letters and hertz: the numbers live in the Composer.
+  const rhythmBand = pulseHz === null ? null : pulseHz >= 7.2 ? 'alpha' : pulseHz >= 3.6 ? 'theta' : 'delta'
+  const rhythmChip = rhythmBand === null ? null : studioCopy.bands[rhythmBand].name
 
   // The chip says what the timer does: the clock time it stops, a length, or all night.
   const endClock = clockIn(resolveTimer(UNTIL_LIGHTS_OUT))
   const stopAt = useSound((s) => s.stopAt)
   const fadingAt = playing && stopAt ? clockIn(Math.max(0, Math.round((stopAt - Date.now()) / 60_000))) : null
+  const shownTimer = allowedTimer(sleepTimer, unlocked)
   const timerSummary =
-    sleepTimer === UNTIL_LIGHTS_OUT ? soundTimer.untilEnd(endClock) : sleepTimer > 0 ? soundTimer.after(sleepTimer) : soundTimer.allNight
+    shownTimer === UNTIL_LIGHTS_OUT ? soundTimer.untilEnd(endClock) : shownTimer > 0 ? soundTimer.after(shownTimer) : soundTimer.allNight
 
   // Everything fits one screen on any phone: the orb takes whatever height
   // the rest of the page leaves. The page should end a fixed gap above the
@@ -378,6 +382,22 @@ export default function SoundsScreen() {
   const pageEnd = (viewportH > 0 ? viewportH : height) - tabBarClearance(insets.bottom) - 8
   const orbSize =
     restH > 0 ? Math.round(Math.max(160, Math.min(280, pageEnd - padTop - restH))) : isCompact ? 176 : 210
+  // A new sound's scene grows out of the orb: tell the backdrop where it is
+  // while Sounds is on screen (Play has no orb; it goes back up the screen).
+  const orbRef = useRef<ComponentRef<typeof View>>(null)
+  const soundsFocused = useIsFocused()
+  const placeFocus = () => {
+    orbRef.current?.measureInWindow((_x, y, _w, h) => {
+      if (soundsFocused && h > 0) sceneFocus.set(y + h / 2)
+    })
+  }
+  useEffect(() => {
+    if (!soundsFocused) return
+    placeFocus()
+    return () => sceneFocus.set(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soundsFocused, orbSize])
+
   const orbRendered = useRef(orbSize)
   orbRendered.current = orbSize
   const measureRest = (e: LayoutChangeEvent) => {
@@ -441,7 +461,7 @@ export default function SoundsScreen() {
             <Pressable
               onPress={() => openStudio(currentCustom ? { kind: 'saved', sound: currentCustom } : { kind: 'current' })}
               accessibilityRole="button"
-              accessibilityLabel={rhythmChip && pulseHz !== null ? `Composer, pulse ${pulseHz.toFixed(1)} hertz` : 'Composer'}
+              accessibilityLabel={rhythmChip ? `Composer, pulse set to ${rhythmChip}` : 'Composer'}
               style={({ pressed }) => [{ opacity: pressed ? 0.78 : 1 }]}
             >
               <GlassSurface variant="pill" radius={999} interactive style={styles.topChip}>
@@ -454,6 +474,7 @@ export default function SoundsScreen() {
 
           {/* The orb, then what's playing: its name, what it is, and its rhythm. */}
           <View style={styles.heroCenter}>
+            <View ref={orbRef} onLayout={placeFocus} collapsable={false}>
             <SoundField
               size={orbSize}
               mix={displayMix}
@@ -465,6 +486,7 @@ export default function SoundsScreen() {
               onToggle={togglePlayback}
               onSwipe={swipePreset}
             />
+            </View>
 
             <View style={styles.nowPlaying}>
               <Text
@@ -615,7 +637,7 @@ export default function SoundsScreen() {
           {/* Two ways to a sound you'll like: be asked (two questions), or make your own. */}
           <View style={styles.actionRow}>
             <Pressable
-              onPress={() => useNav.getState().setCheckIn('sound')}
+              onPress={() => useNav.getState().setCheckIn(true)}
               accessibilityRole="button"
               style={({ pressed }) => [styles.helpCell, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
             >

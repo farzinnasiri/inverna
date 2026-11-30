@@ -1,0 +1,25 @@
+{
+  "id": "S4c",
+  "model": "gpt-6.1-terra (high)",
+  "journey": [
+    "1. Read the welcome and tapped Get started.",
+    "2. Continued past the three signals explanation.",
+    "3. Chose 11 for bedtime and continued.",
+    "4. Left the busy-mind slider in the middle and continued.",
+    "5. Chose Read a book and continued to Play.",
+    "6. Opened the suggested Nine Sudoku and chose Just play.",
+    "7. Selected an empty square and placed a 9, then went back.",
+    "8. Opened Sounds, selected Nocturne, and paused it."
+  ],
+  "reached": { "onboarding_done": true, "first_game_played": true, "game_name": "Nine", "sound_tried": true, "wind_down_started": false, "settings_opened": false },
+  "left_at": "Sounds, with Nocturne paused. I've had enough phone for tonight and would rather pick up my Kindle.",
+  "actions_used": 15,
+  "first_impression": "The bedtime question and dark appearance feel appropriate, though the doomscrolling assumption isn't really me.",
+  "good": ["The bedtime questions were short and offered reading a book as an answer.", "Sudoku was familiar, and selecting a square then a number was straightforward.", "The sound screen has a visible pause button and a sleep timer."],
+  "bad": ["I had to go through several setup screens before seeing the games, when I was already ready for bed.", "Names like Theta rain and Nocturne don't tell me plainly what a sound will be like.", "The sleep-time wheel took a moment to understand; a simple time entry would feel clearer."],
+  "ugly": ["The app showed Theta rain as playing as soon as I reached Play, without my choosing it. As a light sleeper I would want to choose before sound starts."],
+  "did_it_do_its_job": "A little: the Sudoku was quiet and familiar, but setting it up and picking through sound choices kept me looking at the phone. I can't judge the sound in this browser.",
+  "come_back_tomorrow": "Perhaps for a quick Sudoku, now that setup is over. I'd want to know whether the sound starts by itself again before using it in bed.",
+  "tell_a_friend": "It's a bedtime app with Sudoku and sleep sounds, though it started a sound for me before I chose one.",
+  "bugs": []
+}

@@ -11,12 +11,12 @@ here, and a new idea gets a row here first.
 |---|---|---|---|
 | **Night** | One evening-to-morning, from noon to 06:00 the next day. Everything "tonight" belongs to one night. | `nightKey()` (`src/core/night.ts`) | day, date (for this) |
 | **Bedtime** | The time they usually go to bed: the early edge of their sleep range. | `schedule.bedtime` | lights out, sleep time |
-| **Sleep range** | Bedtime plus "give or take": when they're usually asleep. Learned from their nights. | `schedule.rangeMinutes`, `src/core/sleepRange.ts` | window (that's the wind-down window) |
+| **Sleep range** | Bedtime plus "give or take": when they're usually asleep. 30 minutes either side unless changed (Full Unlock, in Settings); learned from their nights. | `schedule.rangeMinutes`, `src/core/sleepRange.ts` | window (that's the evening's warm-up window) |
 | **Tonight's bedtime** | A bedtime changed for one night only, by tapping the time on Play. | `tonightBedtime` | override (in copy) |
-| **Evening** | The hour before bedtime, when Play turns to winding down. | `evening` (`src/core/night.ts`) | pre-bed |
-| **Wind-down** | A timed session they start from Play: the screen warms and dims, the sound slows, and it ends at bedtime. "Wind down" (two words) is the verb and the button. | `Session`, `src/core/session.ts` | session (in copy), routine |
-| **Goodnight** | The curtain at the end of a wind-down. | `SessionCurtain` | end screen |
-| **Check-in** | Two questions in the evening ("How was your day?", "How do you feel right now?") that decide tonight's games and sound. | `NightCheckIn`, `src/core/tonight.ts` | survey, quiz |
+| **Evening** | The hour before bedtime, when the night light starts warming and Play counts down to bed. | `evening` (`src/core/night.ts`) | pre-bed |
+| **Unplug** | A timed session they start with one tap on Play's Unplug bar (15, 30, 45 or 60 minutes; the last length is remembered, and it's 15 by default once it's bedtime or later): the screen warms and dims, games ease, and it ends at lights out. The sound plays on half an hour past lights out, then fades. "Unplug" is the button and the verb; "Unplugging" while it runs. | `Session`, `src/core/session.ts`, `src/ui/windDown.ts` (code still says wind-down) | wind down (old name), session (in copy), routine |
+| **Goodnight** | The curtain at the end of an unplug. | `SessionCurtain` | end screen |
+| **Check-in** | Two questions ("How was your day?", "How do you feel right now?") that suggest tonight's games and sound. Only when asked ("Help me pick a sound"); it never opens by itself. | `NightCheckIn`, `src/core/tonight.ts` | survey, quiz |
 | **Tonight's pick** | A game or sound suggested for tonight from the check-in or what they like. Shown with a warm tint. | `picks`, `playLayout` | recommendation |
 | **Reminder** | The notification an hour before bedtime. | `src/ui/rn/reminders.ts` | alert, push |
 | **Reminder offer** | The sheet that now and then offers the reminder while it's off. | `ReminderOfferSheet`, `src/core/reminderOffer.ts` | nag, upsell |
@@ -39,7 +39,7 @@ here, and a new idea gets a row here first.
 | **Round** | One play of a game, from start to its end. | engine state | match, run |
 | **Mode** | A game's way of playing (Classic, Endless, Pictures). | per engine | variant |
 | **Difficulty** | Easy, Medium, Hard. | `Difficulty` | level |
-| **Calm** | 0..1: how forgiving and slow a game is, from difficulty and the wind-down. | `useCalm()`, engine `calm` | ease |
+| **Calm** | 0..1: how forgiving and slow a game is, from difficulty and Unplug. | `useCalm()`, engine `calm` | ease |
 
 ## Sound
 
@@ -54,7 +54,9 @@ here, and a new idea gets a row here first.
 | **Soft chords** | The four held notes under a sound. **Chord colour** is their mood (Wistful, Nocturne, ...). | `padGain`, `harmonicKey` | pad, key (in copy) |
 | **Pulse** | The slow rhythm woven into a sound: Off, Relax (α), Drift off (θ), Deep sleep (δ). **Strength** is Gentle or Strong. | `band`, `bandGain`, `modulationDepth` | binaural beats, brainwaves (in copy) |
 | **Slow down before bed** | The pulse and sound slowing across the hour before bedtime. | `autoDescent`, `descent` (`src/core/sound/arc.ts`) | descent (in copy) |
-| **Sleep timer** | When the sound fades out. | `sleepTimer` | timer alone |
+| **Sound timer** | When the sound fades out, and nothing more. Unplug overrides it (half an hour past lights out), except All night. | `sleepTimer`, `PLAYS_PAST_LIGHTS_OUT_MIN` | sleep timer (old name), timer alone |
+| **Pin** | A game kept on Play's first page, in the order they chose (press and hold, Pin; hold a pinned game to move it). Up to five. | `pinnedGames`, `playOrder` | favourite (that's learned from plays) |
+| **Page** | Play shows the games a page at a time, sideways like Sounds: five, five, four. The first game on a page is wide. | `placeGames`, `src/core/games/arrange.ts` | grid, bento |
 | **Orb** | The glass sphere on Sounds that plays and shows the sound. | `SoundField` | dial |
 | **Ribbon** | The strands of light on Play that move with the sound. | `SoundRibbon` | waveform |
 | **Breath** | Pull any tab down past its top to breathe in, hold for a count of four, let go: a wave of light leaves the island and crosses the scene (and Play's tiles), with a rolled chord in the key that's playing. Until they've tried it, Play now and then **invites** them: a pulse of light rises into the island. | `IslandBreath`, `useBreathInvite`, `breatheIn` / `breatheOut` / `beckon` (`src/core/backdrop/sim.ts`), cue `exhale` | pull to refresh, easter egg |
@@ -75,11 +77,10 @@ here, and a new idea gets a row here first.
 
 | Term | What it is | In code | Don't say |
 |---|---|---|---|
-| **Free tier** | What everyone has without paying: four games, four sounds, one saved sound, adaptive night light, wind-down, sleep timer, check-in. | `src/core/access.ts` | trial, lite |
+| **Free tier** | What everyone has without paying: four games, four sounds, one saved sound, adaptive night light, unplug, sound timer, check-in. | `src/core/access.ts` | trial, lite |
 | **Full Unlock** | The one-time purchase that opens everything else: all games and sounds, unlimited saved sounds, manual light. Once seen in a run of the app it stays until the next launch. | `useUnlock`, `isAppUnlocked`, `src/platform/store.*.ts` | subscription, premium, pro |
 | **Paywall** | The sheet that offers Full Unlock, opened from whatever locked thing was tapped, and the last page of onboarding. | `PaywallSheet`, `useNav().openPaywall` | upgrade screen |
 | **Rating prompt** | Apple's own rating sheet, asked rarely. | `src/ui/rn/reviewPrompt.ts`, `src/core/reviewPrompt.ts` | review popup |
-| **Wide event** | One structured record of a unit of work, for debugging. Switched off; nothing leaves the phone. | `src/ui/log.ts` | analytics, tracking |
 
 ## The apps
 

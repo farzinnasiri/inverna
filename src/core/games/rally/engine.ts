@@ -1,3 +1,4 @@
+import { hasNumbers, isArrayOf, isNullable, isNumber, isOneOf, isRecord } from '../../decode'
 import { createRng, type Rng } from '../../rng'
 
 export type RallyDifficulty = 'easy' | 'medium' | 'hard'
@@ -627,4 +628,25 @@ export function tickRally(state: RallyState, dtMs: number, calm: number): RallyS
     timeMs,
     rngState: rng.state(),
   }
+}
+
+const isKind = isOneOf(['paddle', 'wall', 'scorePlayer', 'scoreAi'] as const)
+const isVec = (v: unknown): v is Vec2 => isRecord(v) && hasNumbers(v, ['x', 'y'])
+const isRipple = (v: unknown): v is RallyRipple =>
+  isRecord(v) && isKind(v.kind) && hasNumbers(v, ['id', 'x', 'y', 'ageMs', 'durationMs', 'maxRadius'])
+
+/** A saved rally: the ball moving, paddles placed, numbers wherever the physics reads them. */
+export function isRallyState(v: unknown): v is RallyState {
+  return (
+    isRecord(v) &&
+    isOneOf(['easy', 'medium', 'hard'] as const)(v.difficulty) &&
+    hasNumbers(v, ['playerX', 'playerDir', 'playerVel', 'aiX', 'aiAimOffset', 'paddleWidth', 'serveDelayMs', 'playerScore', 'aiScore', 'rally', 'bestRally', 'eventId', 'trailTimerMs', 'nextRippleId', 'timeMs', 'rngState']) &&
+    isNullable(isNumber)(v.playerTargetX) &&
+    isRecord(v.ball) &&
+    hasNumbers(v.ball, ['x', 'y', 'vx', 'vy']) &&
+    isOneOf([1, -1] as const)(v.serveDir) &&
+    isNullable(isKind)(v.event) &&
+    isArrayOf(isVec)(v.trail) &&
+    isArrayOf(isRipple)(v.ripples)
+  )
 }

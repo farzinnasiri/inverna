@@ -32,9 +32,12 @@ describe('game shell', () => {
     expect(shellPause(open, closed)).toBeNull()
   })
 
-  it('New game plays at once', () => {
-    const s = run([{ type: 'enter' }, { type: 'open', sheet: 'new', paused: true }, { type: 'startOver' }])
-    expect(s).toEqual({ sheet: null, returnTo: 'play' })
+  // A new game started from Pause used to open behind Pause again.
+  it('New game from Pause plays at once', () => {
+    const open = run([{ type: 'enter' }, { type: 'open', sheet: 'new', paused: true }])
+    const started = shellReducer(open, { type: 'startOver' })
+    expect(started.sheet).toBeNull()
+    expect(shellPause(open, started)).toBe(false)
   })
 
   it('bedtime never interrupts the door or another sheet', () => {

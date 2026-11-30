@@ -1,0 +1,23 @@
+{
+  "id": "S5d",
+  "model": "gpt-6.1-terra (high)",
+  "journey": [
+    "1. Opened the app and tapped Get started.",
+    "2. Continued through the introduction and set bedtime to 7:00 AM.",
+    "3. Left the mind slider in the middle, chose scrolling, and continued.",
+    "4. Opened Settle, chose Just play, moved a piece and dropped it.",
+    "5. Went back, opened Sounds and selected Nocturne.",
+    "6. Tried to open the sleep timer, but the navigation covered it; stopped there."
+  ],
+  "reached": {"onboarding_done": true, "first_game_played": true, "game_name": "Settle", "sound_tried": true, "wind_down_started": false, "settings_opened": false},
+  "left_at": "Sounds. I wanted to check when it would stop, but I couldn't tap the timer. I've just finished a shift and I'm done fiddling with it.",
+  "actions_used": 17,
+  "first_impression": "It looks calm and the scrolling question feels familiar, but I want to get to sleep, not fill out a long form.",
+  "good": ["It accepted 7:00 AM as my bedtime, which matters on nights after a shift.", "Settle got me into familiar falling blocks quickly with Just play.", "The sound selection showed Nocturne as playing after I selected it."],
+  "bad": ["The home screen says See you tonight even though I set a morning bedtime. It makes the app feel aimed at a different schedule.", "There were several setup questions before I reached anything useful.", "The timer says the end of my sleep time is 7:59 AM, only about an hour after my bedtime; I don't understand why."],
+  "ugly": ["The sleep timer was covered by the navigation when I tried to open it, exactly when I wanted to make sure the sound would stop."],
+  "did_it_do_its_job": "Not really. The game was easy to start, but worrying about the timer and fighting the screen kept me on the phone. I couldn't judge the sound in this browser.",
+  "come_back_tomorrow": "Maybe, if I could set the timer without fighting the screen. After a shift I need something that works straight away, and I'd want to hear the sounds before deciding.",
+  "tell_a_friend": "It's got a quiet block game and sleep sounds, but the timer gave me trouble.",
+  "bugs": ["On Sounds, tapping Sleep timer failed because the navigation menu covered its click point. Screenshot: /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S5d-05.png"]
+}

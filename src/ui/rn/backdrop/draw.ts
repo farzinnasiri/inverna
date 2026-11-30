@@ -404,7 +404,7 @@ export function drawFrame(canvas: SkCanvas, s: Sim, g: Gfx): void {
 }
 
 /** Uniforms for FIELD_SKSL. */
-export function fieldUniforms(s: Sim, fieldW: number, fieldH: number, edge: number): Uniforms {
+export function fieldUniforms(s: Sim, fieldW: number, fieldH: number, edge: number, focus: readonly [number, number]): Uniforms {
   'worklet'
   const pal: number[][] = []
   for (let side = 0; side < 2; side++) {
@@ -445,5 +445,6 @@ export function fieldUniforms(s: Sim, fieldW: number, fieldH: number, edge: numb
     wave: [Math.max(0, s.waveR) / s.W, waveAmp(s), Math.max(0, waveProgress(s)), 0],
     wave2: [Math.max(0, s.echoR) / s.W, echoAmp(s), 0, 0],
     beckon: [Math.max(0, s.beckonR) / s.W, beckonAmp(s), 0, 0],
+    focus: [focus[0], focus[1]],
   }
 }

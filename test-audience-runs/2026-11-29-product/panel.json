@@ -1,0 +1,145 @@
+{
+ "anchor_sets": {
+  "plain": [
+   "I would definitely not open it again tomorrow night.",
+   "I probably would not open it again tomorrow night.",
+   "I might or might not open it again tomorrow night, I'm not sure.",
+   "I would probably open it again tomorrow night.",
+   "I would definitely open it again tomorrow night."
+  ],
+  "conversational": [
+   "No, I'm done with it, I'll go back to what I had.",
+   "I doubt it, it didn't give me a reason to come back.",
+   "Maybe, I'd give it one more look but I'm not convinced.",
+   "Yes, I'd likely use it again tomorrow night.",
+   "Yes, it's going into my bedtime routine."
+  ]
+ },
+ "responses": [
+  {
+   "variant": "evening scroller",
+   "segment": "gemini",
+   "text": "Yeah, I might actually open it again tomorrow night when I catch myself scrolling too late, mostly for the wind-down timer and the quiet puzzle games. It didn't try to scam me with a subscription wall right away, which earned it some goodwill. If it keeps throwing tutorial popups and mood check-ins at me every time I tap something, though, I'll probably forget about it and go back to TikTok."
+  },
+  {
+   "variant": "evening scroller",
+   "segment": "gpt",
+   "text": "Maybe, especially to see whether the sound helps on my phone. I'd want to get straight into a familiar game or the timer without working through questions again."
+  },
+  {
+   "variant": "evening scroller",
+   "segment": "gemini",
+   "text": "Yeah, I'd probably give it another shot tomorrow night when I catch myself opening Instagram in bed. Playing chill falling blocks on a short wind-down timer feels way less awful than doomscrolling, and it didn't lecture me too much. If that mood check-in keeps popping up every single night though, I'll get annoyed pretty fast."
+  },
+  {
+   "variant": "evening scroller",
+   "segment": "gpt",
+   "text": "Maybe, to try the pond properly when I have a little more patience. I would want to get straight to something calming without the questions, and I would check the sound before using it in bed."
+  },
+  {
+   "variant": "evening scroller",
+   "segment": "gemini",
+   "text": "Yeah, I would open it again tomorrow night, mostly for Wind down and the scoreless games like Pond. It scratches that late-night urge to tap at my phone in bed without dragging me into dailies or chasing combos. I would probably skip Cascade though, since the high-score badge pokes the exact competitive itch I am trying to avoid before bed."
+  },
+  {
+   "variant": "racing mind",
+   "segment": "gpt",
+   "text": "Maybe, to give the puzzle and the actual sound a proper try on my phone. I'd skip setup again if I could, and I'd want to get into playing faster."
+  },
+  {
+   "variant": "racing mind",
+   "segment": "gemini",
+   "text": "I would definitely open it again tomorrow night, mostly for Kumiko and the wind-down timer to see if it actually helps me drop the podcast habit. I just hope the real iPhone version lets me grab plain brown noise right away without getting sucked into the sound mixer, and that Hue actually responds smoothly when I touch it. If the mood check-in pops up every single night when I'm trying to switch my brain off, though, I'll start resenting it pretty fast."
+  },
+  {
+   "variant": "racing mind",
+   "segment": "gpt",
+   "text": "Maybe, because there are a lot of different games to try and I get bored fast. I'd skip straight to a different one and hope it doesn't make me sit through another long tutorial."
+  },
+  {
+   "variant": "racing mind",
+   "segment": "gemini",
+   "text": "Yeah, I would probably give it another try tomorrow night, especially on a real phone where I can actually hear Deep delta and feel the haptics. The combination of a mindless loop puzzle and a warm fading timer fits my overthinking problem much better than plain white noise. If the overlapping headers and fiddly controls were still getting in the way after a few nights, though, I'd drift back to my old routine."
+  },
+  {
+   "variant": "racing mind",
+   "segment": "gpt",
+   "text": "Maybe once, to try another game if I'm less tired. I wouldn't count on Kumiko as my bedtime ritual yet because I never got a comfortable sense of its interaction."
+  },
+  {
+   "variant": "tired skeptic",
+   "segment": "gemini",
+   "text": "Yes, I would open it again tomorrow night, mostly because it respected my time and did not try to lock me into a subscription or nag me for an account. I want to see how the sounds actually feel in bed and whether the free games hold my attention without feeling too thin. If I am still using it by the end of the week, I would actually consider paying the flat unlock price just to get Sudoku and Nonogram."
+  },
+  {
+   "variant": "tired skeptic",
+   "segment": "gpt",
+   "text": "Maybe, because the privacy explanation is reassuring and the puzzle is low pressure. I would want to check offline use and whether sound starts on its own first."
+  },
+  {
+   "variant": "tired skeptic",
+   "segment": "gemini",
+   "text": "I would probably give it another night before deciding whether to keep it for good. The quiet Sudoku and the automatic screen dimming during wind down actually felt useful rather than gimmicky. If it stays out of my way and stops asking how my day was, I could see using it instead of checking the news in bed."
+  },
+  {
+   "variant": "tired skeptic",
+   "segment": "gpt",
+   "text": "Maybe, to try Kumiko again now that I know I can skip setup. I'd be more inclined to return if the wind-down could start without another prompt and audio didn't seem to start on its own."
+  },
+  {
+   "variant": "tired skeptic",
+   "segment": "gemini",
+   "text": "Yeah, I probably would open it again tomorrow night, mostly for Kumiko and the auto-fading background sound. I'd ignore the brainwave labels and skip the evening mood check-in, because the core loop of a dark, zero-pressure puzzle while the screen dims is actually useful after a long shift. The overlapping top navigation bar is distracting, though, so I'd hope that gets fixed quickly."
+  },
+  {
+   "variant": "light sleeper w/ routine",
+   "segment": "gpt",
+   "text": "Probably not yet. I would need to hear whether the sound offers something more restful than my audiobook, and I didn't see a compelling reason to replace a routine that already works."
+  },
+  {
+   "variant": "light sleeper w/ routine",
+   "segment": "gemini",
+   "text": "Probably once more, mostly to see if I can save a pure brown noise preset while I am still awake and give Hue a proper try under the warm screen filter. If it still takes a bunch of fader tweaking to get plain brown noise, or if the overlapping top bar keeps bugging my eyes, I will go right back to my dedicated brown noise app. There is a really nice core idea here, it just feels a bit too busy for bedtime right now."
+  },
+  {
+   "variant": "light sleeper w/ routine",
+   "segment": "gpt",
+   "text": "Perhaps for a quick Sudoku, now that setup is over. I'd want to know whether the sound starts by itself again before using it in bed."
+  },
+  {
+   "variant": "light sleeper w/ routine",
+   "segment": "gemini",
+   "text": "Probably not. My own analog wind-down ritual already gets me to sleep without bringing a glowing screen into bed, and the games feel like a solution to a phone habit I do not have. The only reason I might ever reopen it is to start a soundscape and immediately set the phone face-down across the room."
+  },
+  {
+   "variant": "light sleeper w/ routine",
+   "segment": "gpt",
+   "text": "Maybe, to try Kumiko and the sounds properly on my phone. I'd want the timer controls to be accessible and the app to make its defaults clearer before I'd rely on it at bedtime."
+  },
+  {
+   "variant": "irregular sleeper",
+   "segment": "gemini",
+   "text": "I'd probably give it one more shot after my next shift, mainly because the manual thirty-minute wind-down button and Kumiko actually felt calming once I got past the setup friction. If the fixed bedtime schedule and 'normal colours in the day' adaptive mode keep fighting me when I switch between morning and night sleep, though, I'd stop opening it pretty quickly."
+  },
+  {
+   "variant": "irregular sleeper",
+   "segment": "gpt",
+   "text": "Maybe, if the sound is actually soothing and doesn't wake the baby. I'd skip the puzzle unless I have more time to figure it out."
+  },
+  {
+   "variant": "irregular sleeper",
+   "segment": "gemini",
+   "text": "Yeah, I would open it again on my next layover, mainly for the on-demand wind down and a few quiet minutes of Kumiko instead of scrolling. It feels calm and doesn't nag me with streaks or subscriptions, which is rare. I just hope I don't have to fight the fixed bedtime schedule or hunt for simple brown noise when I'm wiped out."
+  },
+  {
+   "variant": "irregular sleeper",
+   "segment": "gpt",
+   "text": "Maybe, if I could set the timer without fighting the screen. After a shift I need something that works straight away, and I'd want to hear the sounds before deciding."
+  },
+  {
+   "variant": "irregular sleeper",
+   "segment": "gemini",
+   "text": "Maybe once, just to see if the sounds actually help when I can hear them and if another game like Pond or Drift plays smoothly without getting stuck behind a popup. If the sheets still freeze up or the sounds are all moody piano and harp instead of plain noise, I will delete it and go back to a basic noise generator. It feels close to something I would actually keep after late shifts, just not quite there yet."
+  }
+ ]
+}

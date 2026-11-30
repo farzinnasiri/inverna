@@ -325,7 +325,7 @@ export function EdgeSwipeBack({
           if (go) scheduleOnRN(goBack)
         }),
     // goBack reads the latest onBack through the ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     [enabled, width, x],
   )
 

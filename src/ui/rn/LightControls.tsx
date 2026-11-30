@@ -1,0 +1,127 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Flame, Lock, Moon, Snowflake, Sun } from 'lucide-react-native'
+import { canUseManualLight } from '@/core/access'
+import { brightnessForDim } from '@/core/night'
+import { settingsCopy } from '@/ui/copy'
+import { feel } from '@/ui/feel'
+import { useTokenColors } from '@/ui/hooks/useTokenColors'
+import { useNav } from '@/ui/state/nav'
+import { useSettings } from '@/ui/state/settings'
+import { useIsUnlocked } from '@/ui/state/unlock'
+import { PillSlider, Toggle } from './controls'
+import { useNightFilterMetrics } from './NightFilterOverlay'
+import { UPGRADE_INK } from './Paywall'
+
+/**
+ * The night light: adaptive (free, follows the hour), or brightness and warmth
+ * by hand (Full Unlock). Settings and a game's Sound & light sheet both use it.
+ */
+export function LightControls() {
+  const { color } = useTokenColors()
+  const unlocked = useIsUnlocked()
+  const manualAllowed = canUseManualLight(unlocked)
+  const adaptive = useSettings((s) => s.adaptiveLight)
+  const effectiveAdaptive = manualAllowed ? adaptive : true
+  const warmth = useSettings((s) => s.warmth)
+  const brightness = useSettings((s) => s.brightness)
+  const set = useSettings((s) => s.set)
+  const { base } = useNightFilterMetrics()
+
+  const shownWarmth = effectiveAdaptive ? base.warmth : warmth
+  const shownBrightness = effectiveAdaptive ? brightnessForDim(base.dim) : brightness
+
+  const setAdaptive = (on: boolean) => {
+    if (!on && !manualAllowed) {
+      feel('tick')
+      useNav.getState().openPaywall('manual-light')
+      return
+    }
+    set(on ? { adaptiveLight: true } : { adaptiveLight: false, warmth: base.warmth, brightness: brightnessForDim(base.dim) })
+  }
+
+  return (
+    <View style={styles.body}>
+      <View style={styles.row}>
+        <View style={styles.rowText}>
+          <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.adaptiveLabel}</Text>
+          <Text style={[styles.rowNote, { color: color.ink3 }]}>
+            {manualAllowed ? settingsCopy.adaptiveNote : settingsCopy.manualLightLocked}
+          </Text>
+        </View>
+        <Toggle label={settingsCopy.adaptiveLabel} checked={effectiveAdaptive} onChange={setAdaptive} />
+      </View>
+      <Pressable
+        disabled={manualAllowed}
+        onPress={() => {
+          feel('tick')
+          useNav.getState().openPaywall('manual-light')
+        }}
+        accessibilityRole={manualAllowed ? undefined : 'button'}
+        accessibilityLabel={manualAllowed ? undefined : 'Unlock manual brightness and warmth'}
+        style={styles.sliders}
+      >
+        {!manualAllowed ? (
+          <View style={styles.lockLine}>
+            <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
+            <Text style={[styles.rowNote, { color: UPGRADE_INK, marginTop: 0 }]}>Manual controls · Full Unlock</Text>
+          </View>
+        ) : null}
+        <View pointerEvents={manualAllowed ? 'auto' : 'none'} style={styles.sliders}>
+          <PillSlider
+            title={settingsCopy.brightness}
+            value={shownBrightness}
+            onChange={(b) => set({ brightness: b })}
+            valueLabel={settingsCopy.brightnessStage}
+            disabled={effectiveAdaptive}
+            fillColors={['rgba(255, 255, 255, 0.04)', 'rgba(255, 255, 255, 0.30)']}
+            left={<Moon size={16} strokeWidth={1.65} color={color.ink3} />}
+            right={<Sun size={17} strokeWidth={1.65} color={color.ink} />}
+          />
+          <PillSlider
+            title={settingsCopy.warmth}
+            value={shownWarmth}
+            onChange={(w) => set({ warmth: w })}
+            valueLabel={settingsCopy.warmthStage}
+            disabled={effectiveAdaptive}
+            fillColors={['rgba(150, 185, 255, 0.16)', 'rgba(255, 140, 50, 0.48)']}
+            left={<Snowflake size={16} strokeWidth={1.65} color={color.ink3} />}
+            right={<Flame size={17} strokeWidth={1.65} color={color.accent} />}
+          />
+        </View>
+      </Pressable>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  body: {
+    gap: 18,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  rowText: {
+    flex: 1,
+    flexShrink: 1,
+  },
+  rowLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  rowNote: {
+    fontSize: 12.5,
+    marginTop: 2,
+  },
+  sliders: {
+    gap: 18,
+  },
+  lockLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: -8,
+  },
+})

@@ -1,0 +1,31 @@
+{
+  "id": "S5b",
+  "model": "gpt-6.1-terra (high)",
+  "journey": [
+    "1. Read the welcome screen and tapped Skip setup.",
+    "2. Opened Kumiko from Play and chose Just play.",
+    "3. Tapped a puzzle piece, but wasn't sure what I was trying to make.",
+    "4. Went back, opened Sounds, and selected Nocturne.",
+    "5. Left on the sound screen to try to sleep."
+  ],
+  "reached": { "onboarding_done": true, "first_game_played": true, "game_name": "Kumiko", "sound_tried": true, "wind_down_started": false, "settings_opened": false },
+  "left_at": "Sounds, with Nocturne selected. I need to put the phone down now before the baby wakes again.",
+  "actions_used": 7,
+  "first_impression": "Dark and calm, and the skip setup button is exactly what I want when I'm tired. The doomscrolling line feels a bit generic, but at least I can get past it.",
+  "good": [
+    "Skip setup took me straight to the games without a long questionnaire.",
+    "The game screen is dark and uncluttered, and the sound screen shows a sleep timer and a clear pause control.",
+    "Selecting Nocturne immediately changed the displayed playing sound, with no setup."
+  ],
+  "bad": [
+    "I chose Just play to save time, but the abstract lines didn't tell me what I was supposed to do. After one tap I didn't feel like learning a puzzle tonight.",
+    "There are lots of sound names, but names like Nocturne don't tell me quickly what I'll hear. I couldn't assess audio in this browser test."
+  ],
+  "ugly": [
+    "Theta rain appeared to be playing immediately after I skipped setup; with a sleeping baby nearby I'd rather know before a sound starts. I couldn't hear whether it actually played in this test."
+  ],
+  "did_it_do_its_job": "Partly: I got to a sound quickly and can put the phone down, but I couldn't hear it here, so I can't honestly say it helped me fall asleep. The puzzle demanded more thought than I wanted.",
+  "come_back_tomorrow": "Maybe, if the sound is actually soothing and doesn't wake the baby. I'd skip the puzzle unless I have more time to figure it out.",
+  "tell_a_friend": "It's a dark, quiet-looking sleep app with quick sounds, but the first puzzle left me guessing.",
+  "bugs": []
+}

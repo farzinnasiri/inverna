@@ -4,7 +4,7 @@ import { persist } from 'zustand/middleware'
 import { isArrayOf, isBoolean, isNullable, isNumber, isOneOf, isRecord, isRecordOf, isString, pickValid } from '@/core/decode'
 import { GAMES, type GameId, type NightIntent } from '@/core/games/catalog'
 import { PHONE_HABITS, SLEEP_FACTORS, type Difficulty, type SleepProfile } from '@/core/profile'
-import type { DayAnswer, NowAnswer } from '@/core/tonight'
+import { DAY_ANSWERS, NOW_ANSWERS, type DayAnswer, type NowAnswer } from '@/core/tonight'
 import {
   DEFAULT_SCHEDULE,
   effectiveSchedule,
@@ -31,7 +31,6 @@ export interface PlayLayout {
   /** Whether Full Unlock was active when this layout was built (free tier keeps free games on top). */
   unlocked?: boolean
   order: GameId[]
-  wide: GameId[]
   /** Games marked for tonight before any check-in (a check-in tonight replaces them). */
   picks: GameId[]
 }
@@ -62,10 +61,8 @@ export interface SettingsState {
   sleepTimer: number
   /** Whether the initial tuning has been completed/skipped. */
   onboarded: boolean
-  /** Most recently opened game (gets the 2-wide Continue tile on Home). */
+  /** Most recently opened game. */
   lastGame: GameId | null
-  /** nightKey() of the night the check-in was last offered, so it asks once a night. */
-  checkInAskedNight: string | null
   /** nightKey() of the night the answers below belong to. */
   checkInAnsweredNight: string | null
   /** The last check-in's answers (tonight's only when checkInAnsweredNight is tonight). */
@@ -83,6 +80,10 @@ export interface SettingsState {
   reminderOfferAt: number | null
   /** Times they said "Not now" to it. */
   reminderOfferDeclines: number
+  /** When the "what should I call you?" offer was last shown (ms). */
+  nameOfferAt: number | null
+  /** Times they said "Not now" to it (core/nameOffer). */
+  nameOfferDeclines: number
   /** nightKey()s of nights Inverna was opened, the last 30 (for the rating prompt). */
   nightsUsed: string[]
   /** When the rating prompt was last asked for (ms). */
@@ -93,12 +94,16 @@ export interface SettingsState {
   defaultDifficulty: Difficulty
   /** What onboarding learned (stays on the device); null if skipped. */
   profile: SleepProfile | null
-  /** Times each game was opened; Play gives the favourites the wide tiles. */
+  /** Times each game was opened; Play puts their favourite first. */
   plays: Partial<Record<GameId, number>>
   /** Games whose first-time walkthrough has been offered (taken or not), so it's asked once. */
   walkthroughsOffered: GameId[]
   /** Play's tile layout, set once a night so tiles never move while in use. */
   playLayout: PlayLayout | null
+  /** Games pinned to Play's first page, in their order there (press and hold a game, Pin). */
+  pinnedGames: GameId[]
+  /** Play has shown, once, that the games page sideways (a small nudge after onboarding). */
+  playNudged: boolean
   /** Sound volume, 0..1, kept between launches. */
   volume: number
   /** nightKey() of the night the in-game bedtime prompt was answered, so it asks once. */
@@ -109,6 +114,11 @@ export interface SettingsState {
   lastLightsOutNight: string | null
   /** They've let out a breath from the island at least once (the invitation stops). */
   breathTried: boolean
+  /**
+   * The bedtime is still the one Inverna starts with: setup was skipped before
+   * they set it. Play says so ("for now") instead of presenting it as theirs.
+   */
+  bedtimeDefault: boolean
   /** How many times Play has invited them to try the breath. */
   breathInvites: number
   /** Bedtime changed for one night only (tapping the time on Play). Expires at 06:00. */
@@ -143,7 +153,6 @@ const isPlayLayout = (v: unknown): v is PlayLayout =>
   (v.usual === null || isIntent(v.usual)) &&
   (v.unlocked === undefined || isBoolean(v.unlocked)) &&
   isArrayOf(isGameId)(v.order) &&
-  isArrayOf(isGameId)(v.wide) &&
   isArrayOf(isGameId)(v.picks)
 
 const isSleepSignal = (v: unknown): v is SleepSignal =>
@@ -172,16 +181,17 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   sleepTimer: isNumber,
   onboarded: isBoolean,
   lastGame: isNullable(isGameId),
-  checkInAskedNight: isNullable(isString),
   checkInAnsweredNight: isNullable(isString),
-  tonightDay: isNullable(isOneOf(['good', 'calm', 'busy', 'stressful', 'exhausting', 'sad'] as const)),
-  tonightNow: isNullable(isOneOf(['sleepy', 'relaxed', 'worn_out', 'overthinking', 'wide_awake', 'restless'] as const)),
+  tonightDay: isNullable(isOneOf(DAY_ANSWERS)),
+  tonightNow: isNullable(isOneOf(NOW_ANSWERS)),
   tonightIntent: isNullable(isIntent),
   userName: isString,
   reminders: isBoolean,
   onboardedNight: isNullable(isString),
   reminderOfferAt: isNullable(isNumber),
   reminderOfferDeclines: isNumber,
+  nameOfferAt: isNullable(isNumber),
+  nameOfferDeclines: isNumber,
   nightsUsed: isArrayOf(isString),
   reviewAskedAt: isNullable(isNumber),
   difficulty: (v) => isRecord(v) && Object.entries(v).every(([k, d]) => isGameId(k) && isDifficulty(d)),
@@ -190,11 +200,14 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   plays: (v) => isRecord(v) && Object.entries(v).every(([k, n]) => isGameId(k) && isNumber(n)),
   walkthroughsOffered: isArrayOf(isGameId),
   playLayout: isNullable(isPlayLayout),
+  pinnedGames: isArrayOf(isGameId),
+  playNudged: isBoolean,
   volume: isUnit,
   bedtimeNudgeNight: isNullable(isString),
   lastLightsOut: isNullable(isString),
   lastLightsOutNight: isNullable(isString),
   breathTried: isBoolean,
+  bedtimeDefault: isBoolean,
   breathInvites: isNumber,
   tonightBedtime: isNullable(isBedtimeOverride),
   sleepSignals: isArrayOf(isSleepSignal),
@@ -220,7 +233,6 @@ export const useSettings = create<SettingsState>()(
       sleepTimer: -1, // until lights out
       onboarded: false,
       lastGame: null,
-      checkInAskedNight: null,
       checkInAnsweredNight: null,
       tonightDay: null,
       tonightNow: null,
@@ -230,6 +242,8 @@ export const useSettings = create<SettingsState>()(
       onboardedNight: null,
       reminderOfferAt: null,
       reminderOfferDeclines: 0,
+      nameOfferAt: null,
+      nameOfferDeclines: 0,
       nightsUsed: [],
       reviewAskedAt: null,
       difficulty: {},
@@ -238,11 +252,14 @@ export const useSettings = create<SettingsState>()(
       plays: {},
       walkthroughsOffered: [],
       playLayout: null,
+      pinnedGames: [],
+      playNudged: false,
       volume: 0.85,
       bedtimeNudgeNight: null,
       lastLightsOut: null,
       lastLightsOutNight: null,
       breathTried: false,
+      bedtimeDefault: false,
       breathInvites: 0,
       tonightBedtime: null,
       sleepSignals: [],
@@ -252,7 +269,7 @@ export const useSettings = create<SettingsState>()(
         set((s) => {
           const schedule = { ...s.schedule, ...patch }
           const rangeMoved = schedule.bedtime !== s.schedule.bedtime || schedule.rangeMinutes !== s.schedule.rangeMinutes
-          return rangeMoved ? { schedule, sleepSignals: [], rangeLearnedNights: null } : { schedule }
+          return rangeMoved ? { schedule, sleepSignals: [], rangeLearnedNights: null, bedtimeDefault: false } : { schedule }
         }),
       recordSleep: (kind, at = new Date()) =>
         set((s) => {
@@ -262,6 +279,7 @@ export const useSettings = create<SettingsState>()(
           return {
             sleepSignals,
             rangeLearnedNights: learned.nights,
+            bedtimeDefault: false,
             schedule: { ...s.schedule, bedtime: learned.bedtime, rangeMinutes: learned.rangeMinutes },
           }
         }),

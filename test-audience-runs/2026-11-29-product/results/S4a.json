@@ -1,0 +1,44 @@
+{
+  "id": "S4a",
+  "model": "gpt-6.1-terra (high)",
+  "journey": [
+    "1. Opened the app and waited for the welcome screen.",
+    "2. Tapped Get started and continued past the three signals explanation.",
+    "3. Skipped setup at the bedtime question to get to the app.",
+    "4. Opened Sounds, tried the sleep timer, and selected Nocturne.",
+    "5. Returned to Play and opened Kumiko; chose Show me how, then skipped the tutorial and tapped two tiles.",
+    "6. Went back, started a 30-minute wind down, and skipped the question about my day.",
+    "7. Opened Settings and left."
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Kumiko",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "Settings, after starting a 30-minute wind down. I would put this away and go back to my audiobook; I still don't know whether this is better for me.",
+  "actions_used": 20,
+  "first_impression": "The dark screen took a moment to become a welcome page. It looks suitably quiet, but the doomscrolling assumption isn't really me: I already listen to a book.",
+  "good": [
+    "Skipping setup got me straight to the choices.",
+    "The 30-minute wind down is familiar and easy to select, and the screen showed when the sound would fade.",
+    "Sound choices have short descriptions, and Nocturne stayed selected when I opened the game."
+  ],
+  "bad": [
+    "The bedtime setup started asking questions before I could tell what the app adds to my audiobook routine.",
+    "Kumiko required learning a puzzle when I was already ready to sleep; I skipped the tutorial and tapped a couple of tiles without feeling sure what I was achieving.",
+    "The question about my day interrupted the wind down just after I started it."
+  ],
+  "ugly": [
+    "The navigation bar covered the sleep timer control on the Sounds screen, making the timer hard to access.",
+    "The app appeared to start Theta rain on its own after I skipped setup; I would prefer to choose before sound starts."
+  ],
+  "did_it_do_its_job": "Only partly. I found a familiar 30-minute wind down, but the puzzle and questions kept me interacting with the phone. I couldn't hear the sound in this test, so I can't judge whether it would help me sleep.",
+  "come_back_tomorrow": "Probably not yet. I would need to hear whether the sound offers something more restful than my audiobook, and I didn't see a compelling reason to replace a routine that already works.",
+  "tell_a_friend": "It has sleepy sounds and little puzzles with a timer, but I couldn't see why I'd swap my audiobook for it.",
+  "bugs": [
+    "On Sounds, tapping the sleep timer failed because the top navigation covered its click point; the overlap is visible at /Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S4a-04.png."
+  ]
+}

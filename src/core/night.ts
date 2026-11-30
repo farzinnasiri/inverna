@@ -50,6 +50,9 @@ export function isSchedule(v: unknown): v is Schedule {
   )
 }
 
+/** Sleep-timer choice meaning "fade out at the end of my sleep time" (the late edge of the range). */
+export const UNTIL_LIGHTS_OUT = -1
+
 /** The range onboarding and Settings set: one hour, slid along the night. */
 export const DEFAULT_RANGE_MIN = 60
 

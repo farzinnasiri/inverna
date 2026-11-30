@@ -129,6 +129,10 @@ function headingFor(ctx: PaywallContext | null): { title: string; body: string }
       return { title: copy.titleForCustomSound, body: copy.bodyForCustomSound }
     case 'manual-light':
       return { title: copy.titleForManualLight, body: copy.bodyForManualLight }
+    case 'timer':
+      return { title: copy.titleForTimer, body: copy.bodyForTimer }
+    case 'give-or-take':
+      return { title: copy.titleForGiveOrTake, body: copy.bodyForGiveOrTake }
     default:
       return { title: copy.title, body: copy.body }
   }

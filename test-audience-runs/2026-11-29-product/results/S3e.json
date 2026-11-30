@@ -1,0 +1,59 @@
+{
+  "id": "S3e",
+  "model": "gemini-4-neon (medium)",
+  "journey": [
+    "1. Opened the app, read 'Doomscrolling in bed again?', tapped Get started",
+    "2. Saw 'Three quiet signals, working together' with an EEG-style wave, tapped 'Read the science ›' to check the claims",
+    "3. Scrolled through the 'How Inverna works' sheet (cognitive load, 'neuroacoustics' / Alpha-Theta ~7.8 Hz, circadian optics, Wikipedia links, and non-medical disclaimer)",
+    "4. Dismissed the science sheet with Got it and tapped Continue",
+    "5. Left default 11:30 PM fall-asleep time and tapped Continue",
+    "6. Left bedtime mind slider at 'A little busy' (50) and tapped Continue",
+    "7. Selected 'Read X or the news' and 'Listen to music or podcasts', tapped Continue to finish onboarding",
+    "8. Landed on Play tab, noticed top tab pill overlapping the 'Good evening / Bedtime is at 11:00 PM' header and 'Theta rain' already playing",
+    "9. Opened Kumiko ('Endless loops'), chose 'Just play'",
+    "10. Rotated a tile to complete the first loop and tapped two tiles on the second puzzle",
+    "11. Opened the in-game Sound & light sheet and switched from 'Theta rain' to 'Hearth & drift'",
+    "12. Pressed Escape to close the sheet (clicking the backdrop was blocked) and returned to the Play tab",
+    "13. Opened the Sounds tab, saw the top pill overlapping the Sleep timer and '5.0 Hz' composer buttons",
+    "14. Opened Settings, verified 'Slow down before bed' and 'Erase all data', noticed the top pill overlapping the Settings heading",
+    "15. Returned to Play tab and tapped 'Wind down', then started a 30-minute wind down",
+    "16. Completed the follow-up mood check-in ('Exhausting' -> 'Worn out'), dismissed the 'Try one of these tonight' suggestion sheet, and put the phone down"
+  ],
+  "reached": {
+    "onboarding_done": true,
+    "first_game_played": true,
+    "game_name": "Kumiko",
+    "sound_tried": true,
+    "wind_down_started": true,
+    "settings_opened": true
+  },
+  "left_at": "Back on the Play tab right after starting a 30-minute Wind down with Hearth & drift running and finishing the mood check-in. The screen was warm and dim, I'd already played a couple loops of Kumiko, and it felt like a natural point to set the phone down and actually try to sleep.",
+  "actions_used": 26,
+  "first_impression": "Pleasantly surprised at first. The welcome screen ('Doomscrolling in bed again? Staring at the ceiling doesn't work either. Don't worry, nothing in here refreshes.') was dark, calm, and refreshingly blunt instead of promising to cure my insomnia in five minutes, and having a visible Skip setup button right away earned some trust.",
+  "good": [
+    "The opening copy and overall vibe are grounded and low-pressure—no streaks, no timers, no failure states, and a clear 'This stays on your phone' privacy note.",
+    "Kumiko is genuinely soothing: true black background, muted lines, no score or countdown, and a soft gold glow when a loop closes. It actually does give an overtired brain something light to hold onto instead of reading the news.",
+    "The bottom of 'How Inverna works' includes an honest disclaimer that it isn't a medical device and doesn't diagnose or treat sleep problems.",
+    "Wind down + Adaptive light & colour visibly warmed and dimmed the screen, and the sleep timer fading audio out automatically makes it easy to put the phone face-down."
+  ],
+  "bad": [
+    "Under 'Read the science ›', Pillar 2 leans into wellness-app 'neuroacoustics' and brainwave-band language—interactive Beta/Alpha/Theta/Delta tabs and 'acoustic descent begins near the Alpha-Theta border (~7.8 Hz)'—which immediately triggers my skepticism as a clinician. Auditory brainwave entrainment for sleep has weak evidence, and ~7.8 Hz sounds like Schumann-resonance woo.",
+    "Calling it 'Read the science ›' and then linking out to Wikipedia articles (Working memory, Neural oscillation, Melanopsin, etc.) instead of real literature feels dressed-up and lightweight.",
+    "Brainwave branding bleeds into the actual UI ('Theta rain', 'Deep delta', and a '5.0 Hz' pulse badge on the Sounds tab), even when I just wanted plain ambient sound.",
+    "Starting Wind down immediately popped up a three-step 'How was your day?' / 'How do you feel right now?' / 'Try one of these tonight' questionnaire—when I'm already exhausted at 11 PM, I don't want more prompts, especially ones recommending 'Deep delta'."
+  ],
+  "ugly": [
+    "The floating 'Play | Sounds | Settings' pill at the top overlaps and obscures the header on every single main tab: 'Good evening / Bedtime is at 11:00 PM' and '30 minutes until bed' on Play, the Sleep timer and '5.0 Hz' buttons on Sounds, and the 'Settings' title on Settings. It looks noticeably broken.",
+    "On the in-game Sound & light sheet, the Brightness slider thumb overlaps the sun icon on the right, and tapping the backdrop to close the sheet was blocked by an overlaying element.",
+    "A 'Preview free tier (Dev only)' toggle is visible at the bottom of Settings."
+  ],
+  "did_it_do_its_job": "Mostly yes, despite the brainwave fluff. Kumiko plus the warm dimming screen and fading fire/cello sound actually broke the urge to scroll the news and left me ready to put the phone down. If it just called itself quiet puzzles and brown noise—like the store blurb—without the Alpha/Theta neuroacoustics pitch, I'd respect it a lot more.",
+  "come_back_tomorrow": "Yeah, I probably would open it again tomorrow night, mostly for Kumiko and the auto-fading background sound. I'd ignore the brainwave labels and skip the evening mood check-in, because the core loop of a dark, zero-pressure puzzle while the screen dims is actually useful after a long shift. The overlapping top navigation bar is distracting, though, so I'd hope that gets fixed quickly.",
+  "tell_a_friend": "It's actually a pretty calming dark-mode puzzle and ambient sound app for breaking late-night scrolling, as long as you roll your eyes past the 'Theta/Delta brainwave' marketing.",
+  "bugs": [
+    "Floating top navigation pill ('Play | Sounds | Settings') overlaps the page header on all three tabs: covers 'Good evening / Bedtime is at 11:00 PM' on Play (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3e-08.png), covers the '30' in '30 minutes until bed' during Wind down (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3e-17.png), covers the Sleep timer and '5.0 Hz' composer buttons on Sounds (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3e-13.png), and covers 'Settings' title (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3e-14.png).",
+    "On the bedtime onboarding screen, the decorative moon graphic overlaps the words 'when do' in the headline 'Most nights, when do you fall asleep?' (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3e-05.png).",
+    "In the in-game Sound & light sheet, the Brightness slider handle overlaps the right-side sun icon when at Full (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3e-12.png), and clicking the 'Close sheet' backdrop failed because it was covered by another element (had to use Escape).",
+    "Subtitles truncate awkwardly on several sound cards: 'Slow surf & moonlit gla...' on Sounds (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3e-13.png), 'Hearth ...' on the Play bottom pill (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3e-15.png), and 'Velvet dark & slow pu...' on the Wind down suggestion card (/Users/farzin/.t3/scratch/2026-11-23-from-my-personal-experience-the-79fdcf71/ta-run/shots/S3e-20.png)."
+  ]
+}

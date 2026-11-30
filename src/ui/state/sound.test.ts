@@ -61,9 +61,10 @@ const engine = vi.hoisted(() => {
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }))
 vi.mock('@/platform', () => ({ sound: engine.sound, bootPlatform: () => {}, skipPaywall: false, canPreviewFreeTier: false }))
 
-const { useSound } = await import('./sound')
+const { PLAYS_PAST_LIGHTS_OUT_MIN, useSound } = await import('./sound')
 const { saveCustomSound, useSettings } = await import('./settings')
 const { useSession } = await import('./session')
+const { useUnlock } = await import('./unlock')
 
 const RAIN: Mix = { ...SILENT_MIX, layers: { rain: 0.6 } }
 const preset = PRESETS[0]!
@@ -77,6 +78,8 @@ beforeEach(() => {
   useSound.setState({ presetId: null, mix: null, mixMeta: null })
   useSettings.setState({ sleepTimer: 30 })
   useSession.setState({ session: null, ended: false })
+  // Set timer lengths are Full Unlock; most tests here are about how they run.
+  useUnlock.setState({ status: 'unlocked' })
   engine.calls.length = 0
   vi.useRealTimers()
 })
@@ -91,6 +94,15 @@ describe('sound store: start, edit, stop', () => {
     expect(st.stopAt).toBeGreaterThanOrEqual(before + 30 * 60_000)
     expect(last('scheduleSleepFade')?.args[0]).toBe(30 * 60)
     expect(last('setMix')?.args[0]).toEqual(preset.mix)
+  })
+
+  it('a free user\'s set length fades at the end of the sleep time instead', () => {
+    useUnlock.setState({ status: 'locked' })
+    useSettings.setState({ schedule: { ...useSettings.getState().schedule, bedtime: '23:00', rangeMinutes: 60 } })
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 2, 22, 0) })
+    useSound.getState().playPreset(preset.id, 30)
+    // 10pm, sleep time 11 to midnight: fades at midnight, not at 10:30.
+    expect(useSound.getState().stopAt).toBe(new Date(2026, 10, 3, 0, 0).getTime())
   })
 
   it('a timer of 0 plays all night', () => {
@@ -214,20 +226,35 @@ describe("sound store: when the engine can't start", () => {
 })
 
 describe('sound store: one deadline', () => {
-  it('a wind-down in progress ends the sound with it, even with a longer timer', () => {
+  const PAST = PLAYS_PAST_LIGHTS_OUT_MIN * 60_000
+
+  it('a wind-down in progress overrides the timer: the sound plays on half an hour past lights out', () => {
     useSession.setState({ session: { startedAt: Date.now(), minutes: 20, presetId: null }, ended: false })
     useSound.getState().playPreset(preset.id, 60)
     const end = useSession.getState().session!.startedAt + 20 * 60_000
-    expect(useSound.getState().stopAt).toBe(end)
+    expect(useSound.getState().stopAt).toBe(end + PAST)
   })
 
   it('starting a wind-down moves the deadline of what is playing', () => {
-    useSound.getState().playPreset(preset.id, 0)
-    expect(useSound.getState().stopAt).toBeNull()
+    useSound.getState().playPreset(preset.id, 15)
     useSession.getState().start(15, preset.id)
-    expect(useSound.getState().stopAt).toBe(useSession.getState().session!.startedAt + 15 * 60_000)
-    useSession.getState().dismiss()
+    expect(useSound.getState().stopAt).toBe(useSession.getState().session!.startedAt + 15 * 60_000 + PAST)
+  })
+
+  it('keeps "all night" all night through a wind-down', () => {
+    useSound.getState().playPreset(preset.id, 0)
+    useSession.getState().start(15, preset.id)
     expect(useSound.getState().stopAt).toBeNull()
+  })
+
+  // "Put my phone down" ends the wind-down so the screen can sleep; the sound
+  // used to lose its fade then and play all night.
+  it('putting a wind-down away keeps the moment the sound fades', () => {
+    useSound.getState().playPreset(preset.id, 15)
+    useSession.getState().start(15, preset.id)
+    const fade = useSound.getState().stopAt
+    useSession.getState().dismiss()
+    expect(useSound.getState().stopAt).toBe(fade)
   })
 
   // Erase all data leaves nothing to show or resume on the lock screen.

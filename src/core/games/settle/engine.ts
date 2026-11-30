@@ -10,6 +10,7 @@
  *   bottom 4 rows dissolve into embers so play continues seamlessly.
  */
 import { createRng } from '../../rng'
+import { isArrayOf, isBoolean, isNullable, isNumber, isOneOf, isRecord } from '../../decode'
 
 export const BOARD_COLS = 10
 export const BOARD_ROWS = 20
@@ -462,7 +463,8 @@ export function getGhostY(state: SettleState): number | null {
   if (!state.active) return null
   const { type, x, rotation } = state.active
   let y = state.active.y
-  while (canPlace(state.board, type, x, y + 1, rotation)) {
+  // Bounded by the board's height, so a bad position can't loop forever.
+  for (let step = 0; step <= BOARD_ROWS + 4 && canPlace(state.board, type, x, y + 1, rotation); step++) {
     y += 1
   }
   return y
@@ -859,4 +861,51 @@ export function tickSettle(state: SettleState, dtMs: number, calm: number): Sett
     lockResets,
     lowestY,
   }
+}
+
+const isType = isOneOf(TETROMINO_TYPES)
+const isCell = isNullable(isOneOf(Object.values(PIECE_COLORS)))
+const isInt = (v: unknown): v is number => isNumber(v) && Number.isInteger(v)
+const isRow = (v: unknown): v is Cell[] => isArrayOf(isCell)(v) && v.length === BOARD_COLS
+
+const isActive = (v: unknown): v is ActivePiece =>
+  isRecord(v) &&
+  isType(v.type) &&
+  isInt(v.x) &&
+  isInt(v.y) &&
+  v.x >= -2 &&
+  v.x < BOARD_COLS + 2 &&
+  v.y >= -2 &&
+  v.y < BOARD_ROWS &&
+  isOneOf([0, 1, 2, 3] as const)(v.rotation)
+
+/** A saved game: the board, the falling piece and the queue, each the right shape. */
+export function isSettleState(v: unknown): v is SettleState {
+  return (
+    isRecord(v) &&
+    isOneOf(['endless', 'classic'] as const)(v.mode) &&
+    isBoolean(v.gameOver) &&
+    isArrayOf(isRow)(v.board) &&
+    v.board.length === BOARD_ROWS &&
+    (v.active === null || isActive(v.active)) &&
+    isNullable(isType)(v.hold) &&
+    isBoolean(v.canHold) &&
+    isArrayOf(isType)(v.queue) &&
+    v.queue.length >= 3 &&
+    isNumber(v.rngState) &&
+    isInt(v.lines) &&
+    isInt(v.pieces) &&
+    isNumber(v.gravityTimerMs) &&
+    isNumber(v.lockTimerMs) &&
+    isInt(v.lockResets) &&
+    isNumber(v.lowestY) &&
+    isArrayOf(isInt)(v.clearingRows) &&
+    v.clearingRows.every((r) => r >= 0 && r < BOARD_ROWS) &&
+    isNumber(v.clearTimerMs) &&
+    isInt(v.clearEventId) &&
+    isInt(v.lastClearCount) &&
+    isInt(v.dissolveCount) &&
+    (v.dissolving === null ||
+      (isRecord(v.dissolving) && isInt(v.dissolving.id) && isArrayOf(isRow)(v.dissolving.rows) && isNumber(v.dissolving.remainingMs)))
+  )
 }
