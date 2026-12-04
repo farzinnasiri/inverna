@@ -42,7 +42,7 @@ export const HIGH_SCORE_SPECS: Record<GameId, HighScoreSpec> = {
   hue: { mode: 'lower', kind: 'record', unit: 'moves', unitSingular: 'move' },
   thread: { mode: 'higher', kind: 'total', unit: 'puzzles solved', unitSingular: 'puzzle solved' },
   kindle: { mode: 'higher', kind: 'record', unit: 'points', unitSingular: 'point' },
-  pond: { mode: 'higher', kind: 'record', unit: 'lanterns', unitSingular: 'lantern' },
+  pond: { mode: 'higher', kind: 'record', unit: 'paintings', unitSingular: 'painting' },
   drift: { mode: 'lower', kind: 'record', unit: 'moves', unitSingular: 'move' },
   nine: { mode: 'higher', kind: 'total', unit: 'puzzles solved', unitSingular: 'puzzle solved' },
   weave: { mode: 'higher', kind: 'total', unit: 'pictures woven', unitSingular: 'picture woven' },

@@ -411,22 +411,6 @@ export function ScienceSheet({ open, onClose }: { open: boolean; onClose: () => 
   )
 }
 
-/** Subtle link pill used on Onboarding page 2 to open the science sheet. */
-export function ScienceLink({ onPress, label }: { onPress: () => void; label: string }) {
-  const { color } = useTokenColors()
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={8}
-      style={({ pressed }) => [styles.moreBtn, { opacity: pressed ? 0.65 : 1 }]}
-    >
-      <Text style={[styles.moreText, { color: color.accent }]}>{label}</Text>
-    </Pressable>
-  )
-}
-
 const styles = StyleSheet.create({
   sheetTitle: {
     fontSize: 26,
@@ -661,14 +645,5 @@ const styles = StyleSheet.create({
   sheetFooter: {
     marginTop: 16,
     marginBottom: 4,
-  },
-  moreBtn: {
-    alignSelf: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-  },
-  moreText: {
-    fontSize: 14,
-    fontWeight: '500',
   },
 })

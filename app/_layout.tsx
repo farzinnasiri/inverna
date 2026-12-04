@@ -36,7 +36,7 @@ const UNLOCK_RETRY_MS = [4_000, 15_000, 45_000]
 export default function RootLayout() {
   useReminderPlanner()
 
-  // Ask StoreKit whether Full Unlock is owned at launch, on every foreground
+  // Ask StoreKit whether Inverna Premium is owned at launch, on every foreground
   // resume (an Ask-to-Buy approval, a purchase on another device), and when
   // StoreKit sends a transaction update. Only launch can take it away (a
   // refund, Family Sharing ending): see `status` in src/ui/state/unlock.ts.

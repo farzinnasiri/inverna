@@ -45,7 +45,8 @@ export function LightCalibrator() {
     <Animated.View style={[StyleSheet.absoluteFill, styles.root, style]} pointerEvents={open ? 'auto' : 'none'}>
       {/* Its own still night behind it, not the settings: the screen is what they're judging. */}
       <AmbientBackdrop still dim={0.8} />
-      {open ? <Calibrate reduced={reduced} /> : null}
+      {/* Stays while it fades out, so the dials go with it instead of vanishing first. */}
+      <Calibrate reduced={reduced} />
     </Animated.View>
   )
 }
@@ -86,10 +87,19 @@ function Calibrate({ reduced }: { reduced: boolean }) {
       return next
     })
 
+  const released = useRef(false)
   const leave = () => {
+    released.current = true
     releaseLightPreview(900)
     close()
   }
+  // Gone some other way (Erase, a relaunch of the tab): the screen light is never left held.
+  useEffect(
+    () => () => {
+      if (!released.current) releaseLightPreview(300)
+    },
+    [],
+  )
   const keep = () => {
     if (!steps) return
     if (part === 'brightness') {

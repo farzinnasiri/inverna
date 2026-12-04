@@ -245,18 +245,29 @@ export function minutesUntilRangeEnd(schedule: Schedule, now: Date): number | nu
 
 export type NightPhase = 'day' | 'winding' | 'bedtime'
 
+/** A daytime bedtime (a night shift's) is held this long. */
+const DAY_SLEEP_HOLD_MS = 8 * 3600_000
+
+/**
+ * How long a bedtime holds the night (full warmth and dim, the sound's
+ * deepest) once it's passed: an evening or night bedtime until 6:00 the next
+ * morning (the same edge as nightKey), however early it was; a daytime one
+ * (sleeping after a night shift) for eight hours.
+ */
+export function asleepUntil(bedtime: Date): Date {
+  const h = bedtime.getHours()
+  if (h >= 6 && h < 18) return new Date(bedtime.getTime() + DAY_SLEEP_HOLD_MS)
+  const morning = new Date(bedtime)
+  if (h >= 18) morning.setDate(morning.getDate() + 1)
+  morning.setHours(6, 0, 0, 0)
+  return morning
+}
+
 /** Where we are relative to tonight's bedtime. */
 export function nightPhase(schedule: Schedule, now: Date): { phase: NightPhase; progress: number } {
   if (!schedule.enabled || schedule.days.length === 0) return { phase: 'day', progress: 0 }
   const { previous, next } = bedtimeAround(schedule, now)
-  const morning = new Date(now)
-  morning.setHours(6, 0, 0, 0)
-  if (previous && now.getTime() - previous.getTime() < 8 * 3600_000 && now < morning) {
-    return { phase: 'bedtime', progress: 1 }
-  }
-  if (previous && now.getTime() - previous.getTime() < 3 * 3600_000 && now.getHours() >= 12) {
-    return { phase: 'bedtime', progress: 1 }
-  }
+  if (previous && now < asleepUntil(previous)) return { phase: 'bedtime', progress: 1 }
   if (next) {
     const lead = schedule.leadMinutes * 60_000
     const until = next.getTime() - now.getTime()

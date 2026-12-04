@@ -143,7 +143,10 @@ export function createPlatformSoundEngine(): SoundEngine {
     compensateBufferSampleRate: true,
     createContext: () => {
       try {
-        void prepareSession()
+        // Set up for game sounds, which mix with another app's music: making
+        // the engine (game sounds warming up at launch) must never pause
+        // someone's podcast. Inverna's own sound asks for the audio when it starts.
+        void prepareSession('cues')
         // 'playback' asks iOS for a 4096-frame IO buffer (~85 ms). Locked on a
         // charger with the Always-On Display, iOS runs audio on its slowest
         // cores; the bigger buffer gives the render thread slack. The cost is

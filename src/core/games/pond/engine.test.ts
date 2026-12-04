@@ -93,6 +93,21 @@ describe('pond: a picture of lotus buds', () => {
     expect(isPondState({ version: 2, koi: { spine: [] } })).toBe(false)
   })
 
+  it('turns away a save whose insides are damaged, so the next tick never throws', () => {
+    const good = JSON.parse(JSON.stringify(fresh({ seed: 7 })))
+    for (const damage of [
+      (s: Record<string, unknown>) => (s.stroke = {}),
+      (s: Record<string, unknown>) => (s.route = { points: [{ x: 0 }] }),
+      (s: Record<string, unknown>) => (s.inks = [{ id: 1 }]),
+      (s: Record<string, unknown>) => (s.plans = [{ kind: 'loop' }]),
+      (s: Record<string, unknown>) => (s.buds = [{ x: 0, y: 0 }]),
+    ]) {
+      const bad = JSON.parse(JSON.stringify(good))
+      damage(bad)
+      expect(isPondState(bad)).toBe(false)
+    }
+  })
+
   it('lays out every picture inside the water, families matching its strokes', () => {
     for (const pic of PICTURES) {
       const s = fresh({ picture: pic.id })
@@ -454,10 +469,10 @@ describe('pond: first play', () => {
 describe('microseasons', () => {
   it('has all 72 and finds the season for a date, across the new year', () => {
     expect(MICROSEASONS).toHaveLength(72)
-    expect(microseasonFor(11, 26).english).toBe('Rainbows hide')
+    expect(microseasonFor(11, 26).english).toBe('Rainbows go into hiding')
     expect(microseasonFor(11, 27).kanji).toBe('朔風払葉')
-    expect(microseasonFor(1, 1).english).toBe('Wheat sprouts under snow')
-    expect(microseasonFor(2, 4).english).toBe('East wind melts the ice')
-    expect(microseasonFor(2, 3).english).toBe('Hens start laying eggs')
+    expect(microseasonFor(1, 1).english).toBe('Barley stirs under the snow')
+    expect(microseasonFor(2, 4).english).toBe('The east wind thaws the ice')
+    expect(microseasonFor(2, 3).english).toBe('Hens begin to brood')
   })
 })

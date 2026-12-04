@@ -684,6 +684,14 @@ export function createNeuroSoundEngine({
     const resumed = await resumeContext(g.ctx)
     if (!stillWanted()) await suspendIfIdle(g)
     else if (resumed && !readyImmediately) playCue?.()
+    else if (!resumed && purpose === 'ambient' && prepared) {
+      // The audio session was set up and the engine still wouldn't start (on
+      // iOS, another app holding the audio, or a failed activation): say it's
+      // stopped, so Sounds and the lock screen don't show a silent phone as playing.
+      // (On the web a context waits for a tap instead, so only the native path gets here.)
+      stopAmbient(0, false)
+      for (const fn of externalPauseListeners) fn()
+    }
   }
 
   const applyMix = (mix: Mix, fadeSeconds = 1.5) => {
@@ -905,13 +913,13 @@ export function createNeuroSoundEngine({
       if (!cuesEnabled && graph && !running && idleSuspendTimer !== null) suspendWhenIdle(graph, 0)
     },
 
-    keepCuesReady(seconds: number) {
+    keepCuesReady(seconds: number, now = false) {
       cuesReadyUntil = Number.isFinite(seconds) && seconds > 0 ? Date.now() + seconds * 1000 : 0
       // Ambient sound keeps it awake anyway; when that stops, the stop honours the window.
       if (running || (!graph && cuesReadyUntil === 0)) return
       if (cuesReadyUntil === 0 || !cuesEnabled) {
-        // Back to the usual short wait after the last game sound.
-        if (graph && idleSuspendTimer !== null) suspendWhenIdle(graph, CUE_IDLE_MS)
+        // Back to the usual short wait after the last game sound, or at once (leaving the app).
+        if (graph && idleSuspendTimer !== null) suspendWhenIdle(graph, now ? 0 : CUE_IDLE_MS)
         return
       }
       const g = ensureGraph()

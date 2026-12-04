@@ -28,6 +28,8 @@ export interface RecapExtras {
   light?: { warmthStep: number | null; brightnessStep: number | null } | null
   /** They kept their own sound: it's shown to them next, so the recap ends with "one more thing". */
   soundNext?: boolean
+  /** Question pages they skipped: nothing is said back for those (their answer is only Inverna's default). */
+  skipped?: readonly string[]
 }
 
 /** The question pages a recap line can answer: its step dot comes down to light it. */
@@ -42,7 +44,7 @@ export interface RecapLine {
 /**
  * The closing bridge's words: each answer said back to them (when they fall
  * asleep, how busy their mind is, what they do in bed, how they like their
- * screen), then that Inverna will use them, said simply (`copy.recap.closing`);
+ * screen; a skipped question isn't said back), then that Inverna will use them, said simply (`copy.recap.closing`);
  * or, when their own sound is shown next, "one more thing".
  */
 export function composeRecap(
@@ -54,11 +56,14 @@ export function composeRecap(
   const verbs = profile.habits
     .filter((h): h is Exclude<PhoneHabit, 'other'> => h !== 'other')
     .map((h) => copy.recap.habitVerbs[h])
-  const lines: RecapLine[] = [
-    { text: copy.recap.asleep(clock), page: 'bedtime' },
-    { text: copy.recap.mind(mindStageOf(profile.mind)), page: 'mind' },
-    { text: verbs.length > 0 ? copy.recap.habits(orList(verbs)) : copy.recap.habitsNone, page: 'habits' },
-  ]
+  const skipped = new Set(extras.skipped ?? [])
+  const lines: RecapLine[] = (
+    [
+      { text: copy.recap.asleep(clock), page: 'bedtime' },
+      { text: copy.recap.mind(mindStageOf(profile.mind)), page: 'mind' },
+      { text: verbs.length > 0 ? copy.recap.habits(orList(verbs)) : copy.recap.habitsNone, page: 'habits' },
+    ] as RecapLine[]
+  ).filter((line) => !skipped.has(line.page))
   // One line for the night light, "warm and dim", or the one dial they set; its drop comes from the last of them.
   const w = extras.light?.warmthStep ?? null
   const b = extras.light?.brightnessStep ?? null

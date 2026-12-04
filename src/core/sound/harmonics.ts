@@ -18,8 +18,6 @@ export type CueTimbre = 'felt' | 'warm-bell' | 'glass' | 'velvet' | 'harp'
 
 export interface HarmonicKeyMeta {
   id: HarmonicKeyId
-  /** Friendly evocative mood name shown in UI instead of music-theory jargon. */
-  moodName: string
   /** Technical musical scale name (kept for internal reference / subtle display). */
   label: string
   mood: string
@@ -37,7 +35,6 @@ export const DEFAULT_HARMONIC_KEY: HarmonicKeyId = 'd-dorian'
 export const HARMONIC_KEYS: Record<HarmonicKeyId, HarmonicKeyMeta> = {
   'd-dorian': {
     id: 'd-dorian',
-    moodName: 'Rain',
     label: 'D Dorian',
     mood: 'Contemplative rain warmth',
     rootHz: 146.83, // D3
@@ -47,7 +44,6 @@ export const HARMONIC_KEYS: Record<HarmonicKeyId, HarmonicKeyMeta> = {
   },
   'e-min-classical': {
     id: 'e-min-classical',
-    moodName: 'Nocturne',
     label: 'E Minor',
     mood: 'Satie & Chopin twilight piano',
     rootHz: 164.81, // E3
@@ -57,7 +53,6 @@ export const HARMONIC_KEYS: Record<HarmonicKeyId, HarmonicKeyMeta> = {
   },
   'f-lydian': {
     id: 'f-lydian',
-    moodName: 'Hearth',
     label: 'F Lydian',
     mood: 'Glowing hearth resonance',
     rootHz: 174.61, // F3
@@ -67,7 +62,6 @@ export const HARMONIC_KEYS: Record<HarmonicKeyId, HarmonicKeyMeta> = {
   },
   'c-maj9': {
     id: 'c-maj9',
-    moodName: 'Tide',
     label: 'C Major 9',
     mood: 'Open lunar horizon',
     rootHz: 130.81, // C3
@@ -77,7 +71,6 @@ export const HARMONIC_KEYS: Record<HarmonicKeyId, HarmonicKeyMeta> = {
   },
   'g-min9': {
     id: 'g-min9',
-    moodName: 'Velvet',
     label: 'G Minor 9',
     mood: 'Velvet deep-sleep floor',
     rootHz: 146.83, // D3
@@ -87,7 +80,6 @@ export const HARMONIC_KEYS: Record<HarmonicKeyId, HarmonicKeyMeta> = {
   },
   'a-min9': {
     id: 'a-min9',
-    moodName: 'Air',
     label: 'A Minor 9',
     mood: 'Weightless twilight air',
     rootHz: 164.81, // E3

@@ -43,6 +43,19 @@ describe('night schedule & filter', () => {
     expect(nightPhase(sched, new Date(2026, 10, 24, 1, 0)).phase).toBe('bedtime')
   })
 
+  it('holds the night after an early bedtime until morning, and a daytime sleep for eight hours', () => {
+    // 20:30: no flash of daylight at 23:30, and still night at 3 AM.
+    const early = { ...DEFAULT_SCHEDULE, bedtime: '20:30', leadMinutes: 60 }
+    expect(nightPhase(early, new Date(2026, 10, 23, 23, 45)).phase).toBe('bedtime')
+    expect(nightPhase(early, new Date(2026, 10, 24, 3, 0)).phase).toBe('bedtime')
+    expect(nightPhase(early, new Date(2026, 10, 24, 7, 0)).phase).toBe('day')
+    // After a night shift, asleep at 8:30 AM: night until 4:30 PM.
+    const shift = { ...DEFAULT_SCHEDULE, bedtime: '08:30', leadMinutes: 60 }
+    expect(nightPhase(shift, new Date(2026, 10, 23, 8, 45)).phase).toBe('bedtime')
+    expect(nightPhase(shift, new Date(2026, 10, 23, 16, 0)).phase).toBe('bedtime')
+    expect(nightPhase(shift, new Date(2026, 10, 23, 17, 0)).phase).toBe('day')
+  })
+
   it('adaptive light leaves the day alone and is off with no bedtime', () => {
     const sched = { ...DEFAULT_SCHEDULE, bedtime: '23:00', leadMinutes: 60 }
     expect(adaptiveFilter(sched, new Date(2026, 10, 23, 14, 0))).toEqual({ warmth: 0, dim: 0 })

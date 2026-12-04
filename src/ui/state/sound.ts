@@ -1,8 +1,9 @@
+import { useMemo } from 'react'
 import { AppState } from 'react-native'
 import { create } from 'zustand'
 import { allowedTimer, canUseSavedSound, canPlayPreset, tonightsSound, type TonightsSound } from '@/core/access'
 import { computeDescent, type DescentSnapshot } from '@/core/sound/arc'
-import { minutesUntilRangeEnd, UNTIL_LIGHTS_OUT } from '@/core/night'
+import { formatBedtime12h, formatHHMM, minutesUntilRangeEnd, UNTIL_LIGHTS_OUT } from '@/core/night'
 import { sessionEnd, sessionLevels } from '@/core/session'
 import { DEFAULT_PRESET_ID, isSilent, presetById, type CustomSound, type Mix, type SoundIconId } from '@/core/sound/catalog'
 import { DEFAULT_HARMONIC_KEY, type HarmonicKeyId } from '@/core/sound/harmonics'
@@ -40,8 +41,12 @@ interface SoundState {
   /** What the lock screen calls a mix: a saved sound's name, or "Your mix". */
   mixMeta: MixMeta | null
   playMix: (mix: Mix, timerMinutes?: number, meta?: MixMeta | null) => void
-  /** `meta` renames what's playing; left out, the name stays. */
-  updateMix: (mix: Mix, meta?: MixMeta | null) => void
+  /**
+   * An edit of what's loaded: the deadline stays. `meta` renames it (left
+   * out, the name stays); `presetId` when the edit lands exactly on a preset
+   * (the Composer's Reset).
+   */
+  updateMix: (mix: Mix, meta?: MixMeta | null, presetId?: string | null) => void
   /** `rampSeconds`: how long the change takes (a slider follows the finger; a return to their volume is slow). */
   setVolume: (volume: number, rampSeconds?: number) => void
   /** Scales the live master gain temporarily (0..1 of their volume) without changing saved volume (onboarding rain swell). */
@@ -145,6 +150,22 @@ function armDeadline(stopAt: number | null, now = Date.now()) {
   else sound.cancelSleepFade?.()
 }
 
+let volumeSaveTimer: ReturnType<typeof setTimeout> | null = null
+let volumeToSave: number | null = null
+function saveVolumeNow() {
+  if (volumeSaveTimer) clearTimeout(volumeSaveTimer)
+  volumeSaveTimer = null
+  if (volumeToSave === null) return
+  const volume = volumeToSave
+  volumeToSave = null
+  if (useSettings.getState().volume !== volume) useSettings.getState().set({ volume })
+}
+function saveVolumeSoon(volume: number) {
+  volumeToSave = volume
+  if (volumeSaveTimer) clearTimeout(volumeSaveTimer)
+  volumeSaveTimer = setTimeout(saveVolumeNow, 400)
+}
+
 /** The descent for what's loaded: `mix` is the sound's own (its pulse band). */
 function buildDescentSnapshot(presetId: string | null, mix: Mix | null, now = new Date()): DescentSnapshot {
   const settings = useSettings.getState()
@@ -160,22 +181,27 @@ function buildDescentSnapshot(presetId: string | null, mix: Mix | null, now = ne
   })
 }
 
-/** The lock screen's title and line for what's loaded. */
-function nowPlayingFor(presetId: string | null, meta: MixMeta | null, choice: number) {
+/**
+ * The lock screen's title and line for what's loaded. The line says when it
+ * really stops (`stopAt`, after a wind down or lights out took over the
+ * timer), so it is set again whenever that moves.
+ */
+function nowPlayingFor(presetId: string | null, meta: MixMeta | null, stopAt: number | null) {
   const preset = presetId ? presetById(presetId) : null
   if (preset) {
-    return { title: preset.name, subtitle: nowPlayingSubtitle(preset.hint, choice), icon: preset.icon, scene: preset.scene }
+    return { title: preset.name, subtitle: nowPlayingSubtitle(preset.hint, stopAt), icon: preset.icon, scene: preset.scene }
   }
   return {
     title: meta?.title ?? 'Your mix',
-    subtitle: nowPlayingSubtitle(meta?.hint || 'Your own sleep sound', choice),
+    subtitle: nowPlayingSubtitle(meta?.hint || 'Your own sleep sound', stopAt),
     icon: meta?.icon ?? 'mix',
   }
 }
 
-function nowPlayingSubtitle(hint: string, choice: number): string {
-  if (choice === UNTIL_LIGHTS_OUT) return resolveTimer(choice) > 0 ? `${hint} (stops at bedtime)` : hint
-  return choice > 0 ? `${hint} (${choice} min timer)` : hint
+function nowPlayingSubtitle(hint: string, stopAt: number | null): string {
+  if (stopAt === null) return hint
+  const at = new Date(stopAt)
+  return `${hint} · until ${formatBedtime12h(formatHHMM(at.getHours(), at.getMinutes()))}`
 }
 
 export const useSound = create<SoundState>()((set, get) => {
@@ -195,6 +221,7 @@ export const useSound = create<SoundState>()((set, get) => {
     const now = Date.now()
     const stopAt = deadlineFor(get().timer, now)
     armDeadline(stopAt, now)
+    sound.setNowPlayingMeta?.(nowPlayingFor(get().presetId, get().mixMeta, stopAt))
     // The engine resumes the last mix that made sound, which may not be the
     // store's if the mix was turned all the way down since.
     const current = get().mix
@@ -233,6 +260,7 @@ export const useSound = create<SoundState>()((set, get) => {
     const now = Date.now()
     const stopAt = deadlineFor(get().timer, now)
     armDeadline(stopAt, now)
+    sound.setNowPlayingMeta?.(nowPlayingFor(get().presetId, get().mixMeta, stopAt))
     set({ stopAt })
   })
 
@@ -265,7 +293,10 @@ export const useSound = create<SoundState>()((set, get) => {
   AppState.addEventListener('change', (next) => {
     // Coming back keeps what onboarding asked for, and counts as opening the app.
     if (next === 'active') keepCuesReadyFor(CUES_READY_AFTER_OPEN_S, true)
-    else if (next === 'background') sound.keepCuesReady?.(0)
+    else if (next === 'background') {
+      sound.keepCuesReady?.(0, true)
+      saveVolumeNow()
+    }
   })
   setTimeout(() => keepCuesReadyFor(CUES_READY_AFTER_OPEN_S, true), CUES_READY_LAUNCH_DELAY_MS)
 
@@ -305,7 +336,7 @@ export const useSound = create<SoundState>()((set, get) => {
       const descent = buildDescentSnapshot(preset.id, preset.mix)
       sound.setHarmonicKey?.(preset.harmonicKey)
       sound.setDescent?.(descent, 0.6)
-      sound.setNowPlayingMeta?.(nowPlayingFor(preset.id, null, choice))
+      sound.setNowPlayingMeta?.(nowPlayingFor(preset.id, null, stopAt))
       sound.setMaster(get().volume * (opts?.level ?? 1), 0.5)
       sound.setMix(preset.mix, opts?.fadeIn ?? 1.4)
       // Playing only if the engine really started (no audio context: stays stopped).
@@ -341,7 +372,7 @@ export const useSound = create<SoundState>()((set, get) => {
       const descent = buildDescentSnapshot(null, mix)
       sound.setHarmonicKey?.(key)
       sound.setDescent?.(descent, 0.6)
-      sound.setNowPlayingMeta?.(nowPlayingFor(null, meta, choice))
+      sound.setNowPlayingMeta?.(nowPlayingFor(null, meta, stopAt))
       sound.setMaster(get().volume, 0.5)
       sound.setMix(keyed, 1.2)
       if (!sound.isRunning) return
@@ -350,14 +381,14 @@ export const useSound = create<SoundState>()((set, get) => {
     },
 
     // An edit: what's heard changes, the deadline and its fade don't.
-    updateMix: (mix, meta) => {
+    updateMix: (mix, meta, presetId = null) => {
       const mixMeta = meta === undefined ? get().mixMeta : meta
       if (mixMeta?.id && !canUseSavedSound(mixMeta.id, useSettings.getState().customSounds, isAppUnlocked())) return
       const key = mix.harmonicKey ?? get().harmonicKey ?? DEFAULT_HARMONIC_KEY
       const nextMix = { ...mix, harmonicKey: key }
       sound.setHarmonicKey?.(key)
       if (get().playing) {
-        sound.setNowPlayingMeta?.(nowPlayingFor(null, mixMeta, get().timer))
+        sound.setNowPlayingMeta?.(nowPlayingFor(presetId, mixMeta, get().stopAt))
         sound.setMix(nextMix, 0.25)
       }
       // A new pulse band moves the rate (and what the Sounds chip says).
@@ -370,17 +401,18 @@ export const useSound = create<SoundState>()((set, get) => {
       // or Play shows a sound that isn't playing and the sleep timer keeps running.
       if (get().playing && isSilent(nextMix)) {
         sound.cancelSleepFade?.()
-        set({ mix: nextMix, mixMeta, presetId: null, harmonicKey: key, playing: false, stopAt: null })
+        set({ mix: nextMix, mixMeta, presetId, harmonicKey: key, playing: false, stopAt: null })
         return
       }
-      set({ mix: nextMix, mixMeta, presetId: null, harmonicKey: key })
+      set({ mix: nextMix, mixMeta, presetId, harmonicKey: key })
     },
 
     setVolume: (raw, rampSeconds = 0.12) => {
       const volume = Math.min(1, Math.max(0, raw))
       sound.setMaster(volume, rampSeconds)
       set({ volume })
-      useSettings.getState().set({ volume })
+      // A slider sends about a dozen a second: the gain follows each, the saved setting only the last.
+      saveVolumeSoon(volume)
     },
 
     setLevel: (raw, rampSeconds = 2.0) => {
@@ -392,13 +424,19 @@ export const useSound = create<SoundState>()((set, get) => {
       sound.setMuffle?.(amount, rampSeconds)
     },
 
+    // The choice always sticks to what's loaded, so Play on the lock screen
+    // (or the end of a call) uses it too. Only a sound that's playing, or
+    // paused by a call, has a deadline to move.
     setTimer: (choice) => {
       const st = get()
-      if (!st.playing) return
+      if (!st.playing && !st.interrupted) {
+        set({ timer: choice })
+        return
+      }
       const now = Date.now()
       const stopAt = deadlineFor(choice, now)
-      sound.setNowPlayingMeta?.(nowPlayingFor(st.presetId, st.mixMeta, choice))
-      armDeadline(stopAt, now)
+      sound.setNowPlayingMeta?.(nowPlayingFor(st.presetId, st.mixMeta, stopAt))
+      if (st.playing) armDeadline(stopAt, now)
       set({ stopAt, timer: choice })
     },
 
@@ -408,6 +446,7 @@ export const useSound = create<SoundState>()((set, get) => {
       const now = Date.now()
       const stopAt = afterLightsOut(st.timer, at)
       armDeadline(stopAt, now)
+      sound.setNowPlayingMeta?.(nowPlayingFor(st.presetId, st.mixMeta, stopAt))
       set({ stopAt })
     },
 
@@ -446,25 +485,109 @@ export const useSound = create<SoundState>()((set, get) => {
     },
 
     reset: () => {
+      volumeToSave = null
+      if (volumeSaveTimer) clearTimeout(volumeSaveTimer)
+      volumeSaveTimer = null
       sound.cancelSleepFade?.()
       if (sound.reset) sound.reset()
       else sound.stop(0, { hideNotification: true })
       // Settings go back to their defaults too; the volume with them.
-      const volume = useSettings.getInitialState().volume
+      const initial = useSettings.getInitialState()
+      const volume = initial.volume
+      const descent = buildDescentSnapshot(DEFAULT_PRESET_ID, null)
       sound.setMaster(volume, 0)
-      set({ playing: false, presetId: null, mix: null, mixMeta: null, stopAt: null, interrupted: false, preview: false, volume })
+      sound.setHarmonicKey?.(DEFAULT_HARMONIC_KEY)
+      sound.setDescent?.(descent, 0.1)
+      set({
+        playing: false,
+        presetId: null,
+        mix: null,
+        mixMeta: null,
+        stopAt: null,
+        interrupted: false,
+        preview: false,
+        volume,
+        timer: initial.sleepTimer,
+        harmonicKey: DEFAULT_HARMONIC_KEY,
+        descent,
+      })
     },
 
     keepCuesReady: (seconds) => keepCuesReadyFor(seconds, false),
   }
 })
 
-/** Starts tonight's sound: one of their own sounds, or a preset. */
-export function playTonightsSound(timerMinutes: number): void {
-  const tonight = currentTonight()
+/**
+ * What Play's sound pill names and plays next: what played last this launch
+ * (a preset, a saved sound by its name, or Your mix) if it may still play,
+ * else tonight's sound. The one answer for the pill, the game bar, getting
+ * ready for bed and going to sleep.
+ */
+export type NextSound =
+  | { kind: 'mix'; mix: Mix; meta: MixMeta | null; name: string; icon: SoundIconId }
+  | { kind: 'saved'; sound: CustomSound; name: string; icon: SoundIconId }
+  | { kind: 'preset'; presetId: string; name: string; icon: SoundIconId }
+
+export function nextSound(
+  loaded: { presetId: string | null; mix: Mix | null; mixMeta: MixMeta | null },
+  sessionPreset: string | null,
+  sounds: readonly CustomSound[],
+  unlocked: boolean,
+): NextSound {
+  const { presetId, mix, mixMeta } = loaded
+  // A saved sound that was deleted, or is locked now, isn't offered again.
+  const lastIsMix = presetId === null && mix !== null && !isSilent(mix) && (!mixMeta?.id || canUseSavedSound(mixMeta.id, sounds, unlocked))
+  if (lastIsMix) return { kind: 'mix', mix, meta: mixMeta, name: mixMeta?.title ?? 'Your mix', icon: mixMeta?.icon ?? 'mix' }
+  const next = tonightsSound(presetId ?? sessionPreset, sounds, unlocked)
+  if (next.saved) return { kind: 'saved', sound: next.saved, name: next.saved.name, icon: next.saved.icon }
+  const preset = presetById(next.presetId)
+  return { kind: 'preset', presetId: next.presetId, name: preset?.name ?? 'Sound', icon: preset?.icon ?? 'rain' }
+}
+
+/**
+ * The scene for the sound Play shows (its colours on Play, and the lamps in
+ * Kumiko and Lanterns): what's playing, else the one the pill would play.
+ */
+export function sceneSound(
+  loaded: { playing: boolean; presetId: string | null; mix: Mix | null; mixMeta: MixMeta | null },
+  sessionPreset: string | null,
+  sounds: readonly CustomSound[],
+  unlocked: boolean,
+): { presetId: string | null; mix: Mix | null } {
+  if (loaded.playing) return { presetId: loaded.presetId, mix: loaded.mix }
+  const next = nextSound(loaded, sessionPreset, sounds, unlocked)
+  if (next.kind === 'mix') return { presetId: null, mix: next.mix }
+  if (next.kind === 'saved') return { presetId: null, mix: next.sound.mix }
+  return { presetId: next.presetId, mix: presetById(next.presetId)?.mix ?? null }
+}
+
+/** `sceneSound` for what's loaded now. */
+export function useSceneSound(): { presetId: string | null; mix: Mix | null } {
+  const playing = useSound((s) => s.playing)
+  const presetId = useSound((s) => s.presetId)
+  const mix = useSound((s) => s.mix)
+  const mixMeta = useSound((s) => s.mixMeta)
+  const sessionPreset = useSettings((s) => s.sessionPreset)
+  const sounds = useSettings((s) => s.customSounds)
+  const unlocked = useIsUnlocked()
+  return useMemo(
+    () => sceneSound({ playing, presetId, mix, mixMeta }, sessionPreset, sounds, unlocked),
+    [playing, presetId, mix, mixMeta, sessionPreset, sounds, unlocked],
+  )
+}
+
+function playNext(next: NextSound, timerMinutes: number): void {
   const st = useSound.getState()
-  if (tonight.saved) st.playMix(tonight.saved.mix, timerMinutes, mixMetaOf(tonight.saved))
-  else st.playPreset(tonight.presetId, timerMinutes)
+  if (next.kind === 'mix') st.playMix(next.mix, timerMinutes, next.meta)
+  else if (next.kind === 'saved') st.playMix(next.sound.mix, timerMinutes, mixMetaOf(next.sound))
+  else st.playPreset(next.presetId, timerMinutes)
+}
+
+/** Starts the sound Play's pill shows (see `nextSound`): getting ready for bed and going to sleep bring this one. */
+export function playTonightsSound(timerMinutes: number): void {
+  const st = useSound.getState()
+  const { sessionPreset, customSounds } = useSettings.getState()
+  playNext(nextSound(st, sessionPreset, customSounds, isAppUnlocked()), timerMinutes)
 }
 
 /** Tonight's sound, for a screen to name or paint. */
@@ -487,19 +610,11 @@ export function useAmbientToggle(): { playing: boolean; name: string; icon: Soun
   const sessionPreset = useSettings((s) => s.sessionPreset)
   const sounds = useSettings((s) => s.customSounds)
   const unlocked = useIsUnlocked()
-  const lastIsMix = presetId === null && mix !== null && !isSilent(mix)
-  // What played last this launch, else tonight's sound.
-  const next = tonightsSound(presetId ?? sessionPreset, sounds, unlocked)
-  const preset = next.presetId ? presetById(next.presetId) : undefined
-  const name = lastIsMix ? (mixMeta?.title ?? 'Your mix') : (next.saved?.name ?? preset?.name ?? 'Sound')
-  const icon: SoundIconId = lastIsMix ? (mixMeta?.icon ?? 'mix') : (next.saved?.icon ?? preset?.icon ?? 'rain')
+  const next = nextSound({ presetId, mix, mixMeta }, sessionPreset, sounds, unlocked)
   const toggle = () => {
     const st = useSound.getState()
-    const timer = useSettings.getState().sleepTimer
     if (st.playing) st.stop(0.8)
-    else if (lastIsMix && st.mix) st.playMix(st.mix, timer, st.mixMeta)
-    else if (next.saved) st.playMix(next.saved.mix, timer, mixMetaOf(next.saved))
-    else st.playPreset(next.presetId, timer)
+    else playTonightsSound(useSettings.getState().sleepTimer)
   }
-  return { playing, name, icon, toggle }
+  return { playing, name: next.name, icon: next.icon, toggle }
 }

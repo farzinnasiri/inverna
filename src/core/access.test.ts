@@ -48,10 +48,11 @@ describe('freemium access boundaries', () => {
   })
 
   // The free tier made its one sound in the Composer; now that only happens in onboarding.
-  it('keeps making sounds in the Composer for Full Unlock, and keeps one of their own on the free tier', () => {
+  it('keeps making sounds in the Composer for Inverna Premium, and keeps one of their own on the free tier', () => {
     expect(FREE_CUSTOM_SOUND_LIMIT).toBe(1)
-    expect(canCreateCustomSound(false)).toBe(false)
-    expect(canCreateCustomSound(true)).toBe(true)
+    expect(canCreateCustomSound(false, 0)).toBe(true)
+    expect(canCreateCustomSound(false, 1)).toBe(false)
+    expect(canCreateCustomSound(true, 5)).toBe(true)
   })
 
   it('locks manual night light sliders while free and unlocks them after purchase', () => {
@@ -87,7 +88,7 @@ describe('freemium access boundaries', () => {
     const sound = (id: string): CustomSound => ({ id, name: id, hint: '', icon: 'mix', mix: SILENT_MIX, createdAt: 0 })
     const sounds = [sound('mine-1'), sound('mine-2')]
     expect(tonightsSound('mine-1', sounds, false)).toEqual({ presetId: null, saved: sounds[0] })
-    // A second sound from a lapsed Full Unlock stays on disk but isn't theirs to play.
+    // A second sound from a lapsed Inverna Premium stays on disk but isn't theirs to play.
     expect(tonightsSound('mine-2', sounds, false)).toEqual({ presetId: DEFAULT_PRESET_ID, saved: null })
     expect(tonightsSound('mine-2', sounds, true)).toEqual({ presetId: null, saved: sounds[1] })
     // Deleted, the default rain.
@@ -95,5 +96,21 @@ describe('freemium access boundaries', () => {
     const locked = PRESETS.find((p) => !isPresetFree(p.id))!
     expect(tonightsSound(locked.id, sounds, false)).toEqual({ presetId: DEFAULT_PRESET_ID, saved: null })
     expect(tonightsSound(locked.id, sounds, true)).toEqual({ presetId: locked.id, saved: null })
+  })
+})
+
+describe('check-in suggestions on the free plan', () => {
+  it('never ends on two locked sounds', async () => {
+    const { planTonight, DAY_ANSWERS, NOW_ANSWERS } = await import('./tonight')
+    const { playableSuggestions, canPlayPreset } = await import('./access')
+    for (const day of DAY_ANSWERS) {
+      for (const now of NOW_ANSWERS) {
+        const plan = planTonight(day, now)
+        const picks = playableSuggestions(plan.sounds, plan.intent, false)
+        expect(picks.some((id) => canPlayPreset(id, false))).toBe(true)
+        expect(new Set(picks).size).toBe(2)
+        expect(playableSuggestions(plan.sounds, plan.intent, true)).toEqual(plan.sounds)
+      }
+    }
   })
 })

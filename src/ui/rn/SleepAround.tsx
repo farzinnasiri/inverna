@@ -3,7 +3,6 @@ import { Lock } from 'lucide-react-native'
 import { formatRange, giveOrTakeOf, GIVE_OR_TAKE_MIN, rangeAround, rangeCentre, type Schedule } from '@/core/night'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { sleepAround as copy } from '@/ui/copy'
-import { feel } from '@/ui/feel'
 import { useNav } from '@/ui/state/nav'
 import { Segmented } from './controls'
 import { GlassSurface } from './Glass'
@@ -22,7 +21,7 @@ const GIVE_OR_TAKE_OPTIONS = GIVE_OR_TAKE_MIN.map((g) => ({ value: g, label: cop
  * is already shown just above (Settings).
  *
  * `giveOrTake`: 'edit' shows the choices; 'locked' shows the current one with a
- * lock that opens Full Unlock (free tier); 'hidden' leaves it at what it is
+ * lock that opens Inverna Premium (free tier); 'hidden' leaves it at what it is
  * (30 minutes by default), as onboarding does.
  */
 export function SleepAround({
@@ -61,10 +60,7 @@ export function SleepAround({
         </View>
       ) : mode === 'locked' ? (
         <Pressable
-          onPress={() => {
-            feel('tick')
-            useNav.getState().openPaywall('give-or-take')
-          }}
+          onPress={() => useNav.getState().openPaywall('give-or-take')}
           accessibilityRole="button"
           accessibilityLabel={`${copy.giveOrTake}, ${copy.giveOrTakeLabel(giveOrTake)}, locked`}
           style={({ pressed }) => [styles.giveOrTake, { opacity: pressed ? 0.8 : 1 }]}

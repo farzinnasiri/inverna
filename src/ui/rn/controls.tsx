@@ -37,6 +37,9 @@ import { useSettings } from '@/ui/state/settings'
 import { getNativeGlassBinding, GLASS_TINT, GlassSurface } from './Glass'
 import { Layer } from './Layer'
 
+/** A sheet's own surface: one step up from the OLED black behind it. */
+export const SHEET_BG = '#0E1016'
+
 export const FRAME_MAX_WIDTH = 440
 
 /* --- Buttons ------------------------------------------------------------- */
@@ -1057,7 +1060,7 @@ const styles = StyleSheet.create({
     width: '100%',
     // Shrinks to the frame (86% of the screen) so long sheets scroll inside instead of running off screen.
     flexShrink: 1,
-    backgroundColor: '#0E1016',
+    backgroundColor: SHEET_BG,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     borderBottomLeftRadius: 0,
@@ -1078,7 +1081,7 @@ const styles = StyleSheet.create({
   },
   sheetFooter: {
     paddingTop: 10,
-    backgroundColor: '#0E1016',
+    backgroundColor: SHEET_BG,
   },
   sheetClose: {
     position: 'absolute',

@@ -466,10 +466,10 @@ export function IslandBreath({ breath }: { breath: IslandBreathHandle }) {
   return (
     <Animated.View
       pointerEvents="none"
-      // The invitation is said aloud; the rest follows a gesture VoiceOver doesn't make.
-      accessibilityElementsHidden={!inviting}
-      importantForAccessibility={inviting ? 'yes' : 'no-hide-descendants'}
-      accessibilityLiveRegion={inviting ? 'polite' : 'none'}
+      // All of it follows a pull VoiceOver doesn't make, so none of it is read out
+      // (an invitation to a gesture they can't do would only be in the way).
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
       onLayout={(e) => wordsH.set(e.nativeEvent.layout.height)}
       style={[styles.words, style]}
     >

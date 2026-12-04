@@ -24,7 +24,7 @@ import {
 } from '@/core/games/drift/engine'
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
+import { Completion, GameActionButton, NewGameAction, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
 import { stoneLook, stoneView } from '@/ui/rn/games/material'
 import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
@@ -475,12 +475,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
             disabled={paused || state.solved || undoStack.length === 0}
             onPress={doUndo}
           />
-          <GameActionButton
-            icon={<Shuffle size={16} strokeWidth={1.6} color={color.ink2} />}
-            label="Shuffle"
-            disabled={paused || state.solved}
-            onPress={doShuffle}
-          />
+          <NewGameAction icon={<Shuffle size={16} strokeWidth={1.6} color={color.ink2} />} label="Shuffle" disabled={paused || state.solved} />
         </GameControlBar>
       }
     >

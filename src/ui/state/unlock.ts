@@ -21,6 +21,12 @@ interface UnlockState {
   status: UnlockStatus
   /** StoreKit couldn't be reached the last time it was asked. */
   unreachable: boolean
+  /**
+   * StoreKit couldn't say whether it's bought (offline, or no answer in
+   * time). Features stay locked, but Inverna never offers Premium by itself
+   * then: it may be someone who already paid. Cleared by the next answer.
+   */
+  ownershipUnknown: boolean
   /** Why the last price didn't load, in StoreKit's terms; Inverna Beta shows it under the paywall's note. */
   storeDetail: string | null
   /** True while fetching localized product metadata (price, Family Sharing) from StoreKit. */
@@ -86,6 +92,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
   return {
     status: skipPaywall ? 'unlocked' : 'checking',
     unreachable: false,
+    ownershipUnknown: false,
     storeDetail: null,
     loadingProduct: false,
     price: skipPaywall ? '$6.99' : null,
@@ -101,12 +108,12 @@ export const useUnlock = create<UnlockState>()((set, get) => {
       const owned = await store.owned()
       if (revision !== ownershipRevision) return
       if (owned === true) {
-        set({ status: 'unlocked', unreachable: false })
+        set({ status: 'unlocked', unreachable: false, ownershipUnknown: false })
       } else if (owned === false) {
         // Never taken away mid-session (see `status`).
-        set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: false }))
+        set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: false, ownershipUnknown: false }))
       } else {
-        set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: true }))
+        set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: true, ownershipUnknown: true }))
       }
       if (!owned && get().status === 'locked') await loadProduct(owned === null)
       else set({ loadingProduct: false })
@@ -115,7 +122,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
     buy: async () => {
       if (get().busy) return 'cancelled'
       if (canPreviewFreeTier && get().devPreviewFree) {
-        set({ ...previewFree(false), status: 'unlocked', unreachable: false })
+        set({ ...previewFree(false), status: 'unlocked', unreachable: false, ownershipUnknown: false })
         return 'bought'
       }
       set({ busy: 'buy' })
@@ -123,7 +130,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
         const res = await store.buy()
         if (res === 'bought') {
           ownershipRevision++
-          set({ status: 'unlocked', unreachable: false })
+          set({ status: 'unlocked', unreachable: false, ownershipUnknown: false })
         }
         return res
       } finally {
@@ -134,7 +141,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
     restore: async () => {
       if (get().busy) return null
       if (canPreviewFreeTier && get().devPreviewFree) {
-        set({ ...previewFree(false), status: 'unlocked', unreachable: false })
+        set({ ...previewFree(false), status: 'unlocked', unreachable: false, ownershipUnknown: false })
         return true
       }
       set({ busy: 'restore' })
@@ -142,7 +149,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
         const owned = await store.restore()
         if (owned !== null) ownershipRevision++
         if (owned === true) {
-          set({ status: 'unlocked', unreachable: false })
+          set({ status: 'unlocked', unreachable: false, ownershipUnknown: false })
         } else if (owned === false) {
           set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: false }))
         } else {
@@ -159,7 +166,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
       if (get().busy) return null
       // Dev and web can't reach the App Store: the preview stands in for a code that worked.
       if (canPreviewFreeTier && get().devPreviewFree) {
-        set({ ...previewFree(false), status: 'unlocked', unreachable: false })
+        set({ ...previewFree(false), status: 'unlocked', unreachable: false, ownershipUnknown: false })
         return true
       }
       set({ busy: 'redeem' })
@@ -167,7 +174,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
         const owned = await store.redeemCode()
         if (owned === true) {
           ownershipRevision++
-          set({ status: 'unlocked', unreachable: false })
+          set({ status: 'unlocked', unreachable: false, ownershipUnknown: false })
         }
         return owned
       } finally {

@@ -8,6 +8,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native'
+import { colourInWords, ScreenReaderGrid } from '../ScreenReaderGrid'
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
 import {
   RotateCcw as _RotateCcw,
@@ -26,7 +27,7 @@ import {
 } from '@/core/games/hue/engine'
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
+import { Completion, GameActionButton, NewGameAction, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
 import { useCalm, useDifficulty, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
 import type { Difficulty } from '@/ui/state/settings'
@@ -533,11 +534,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
               onPress={handleRestart}
               disabled={state.moves === 0 && !state.solved && selectedIndex === null && hintIndices === null}
             />
-            <GameActionButton
-              label="New"
-              icon={<Shuffle size={16} strokeWidth={1.5} color={color.ink2} />}
-              onPress={handleNextPalette}
-            />
+            <NewGameAction label="New" icon={<Shuffle size={16} strokeWidth={1.5} color={color.ink2} />} />
           </GameControlBar>
         </View>
       }
@@ -627,6 +624,24 @@ export function HueScreen({ onExit }: GameScreenProps) {
                   collapsable={false}
                   accessibilityLabel={`${state.paletteTitle} colour gradient`}
                   style={StyleSheet.absoluteFill}
+                />
+                {/* VoiceOver: each tile its own button (double tap to pick it up, then another to swap). */}
+                <ScreenReaderGrid
+                  rows={state.rows}
+                  cols={state.cols}
+                  cellSize={metrics.pitch}
+                  cell={(r, c) => {
+                    const i = r * state.cols + c
+                    const tile = state.tiles[i]
+                    const picked = selectedIndex === i
+                    return {
+                      label: `Row ${r + 1}, column ${c + 1}, ${tile ? colourInWords(tile.color) : 'empty'}${tile?.pinned ? ', fixed' : ''}${picked ? ', picked up' : ''}`,
+                      hint: tile?.pinned ? undefined : selectedIndex === null ? 'Double tap to pick it up.' : picked ? 'Double tap to put it back.' : 'Double tap to swap with the tile you picked up.',
+                      selected: picked,
+                      disabled: tile?.pinned || state.solved,
+                    }
+                  }}
+                  onActivate={(r, c) => handleTileSelect(r * state.cols + c)}
                 />
               </View>
             </Board>

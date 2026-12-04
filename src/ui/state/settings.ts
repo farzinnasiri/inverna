@@ -332,7 +332,7 @@ export function saveCustomSound(
     set({ customSounds: customSounds.map((sound) => sound.id === editingId ? edited : sound) })
     return edited
   }
-  if (!fromOnboarding && !canCreateCustomSound(unlocked)) return null
+  if (!fromOnboarding && !canCreateCustomSound(unlocked, customSounds.length)) return null
   const createdAt = Date.now()
   const prefix = `mine-${createdAt.toString(36)}`
   let id = prefix

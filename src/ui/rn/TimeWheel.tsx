@@ -174,10 +174,30 @@ function DrumColumn({
     commitOffset(e.nativeEvent.contentOffset.y, true)
   }
 
+  // VoiceOver: one adjustable drum (swipe up or down to step), not sixty looped rows.
+  const stepBy = (dir: 1 | -1) => {
+    const row = activeRowRef.current + dir
+    if (row < 0 || row >= displayRows.length) return
+    draggingRef.current = false
+    scrollRef.current?.scrollTo({ y: row * ITEM_H, animated: false })
+    commitOffset(row * ITEM_H, true)
+  }
+  const shownIdx = loop ? ((activeRow % baseLen) + baseLen) % baseLen : activeRow
+
   return (
-    <View style={[styles.colWrap, { width }]} accessibilityLabel={accessibilityLabel}>
+    <View
+      style={[styles.colWrap, { width }]}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityValue={{ text: items[shownIdx] ?? '' }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => stepBy(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+    >
       <ScrollView
         ref={scrollRef}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
         showsVerticalScrollIndicator={false}
         snapToInterval={ITEM_H}
         decelerationRate="fast"
@@ -186,6 +206,9 @@ function DrumColumn({
         contentOffset={{ x: 0, y: centerRowFor(selectedIndex) * ITEM_H }}
         contentContainerStyle={{ paddingVertical: PAD_V }}
         onScrollBeginDrag={() => {
+          // A quick second drag: the first one's settle must not snap the drum under the finger.
+          if (settleTimer.current) clearTimeout(settleTimer.current)
+          settleTimer.current = null
           draggingRef.current = true
         }}
         onScroll={handleScroll}

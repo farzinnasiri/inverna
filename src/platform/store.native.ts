@@ -120,6 +120,12 @@ export function createStore(productId: string): Store {
         settle = resolve
       })
       let fallback: ReturnType<typeof setTimeout> | undefined
+      // The whole wait is bounded from the moment Buy is pressed, even if the
+      // request itself never comes back (a StoreKit bridge that goes quiet):
+      // then ownership is checked one last time and the sheet gets its answer,
+      // so Buy, Restore and Redeem never stay busy. A purchase approved later
+      // still unlocks through `subscribe`.
+      const deadline = setTimeout(() => void verify().then(settle), PURCHASE_WAIT_MS)
       let closed = false
       const updated = purchaseUpdatedListener((purchase) => {
         if (closed || purchase.productId !== productId || isRevoked(purchase)) return
@@ -154,14 +160,17 @@ export function createStore(productId: string): Store {
           // through `subscribe`.
           fallback = setTimeout(() => {
             void verify().then((early) => {
-              if (early === 'bought') return settle(early)
-              if (closed) return
-              fallback = setTimeout(() => void verify().then(settle), PURCHASE_WAIT_MS - ANSWER_MS)
+              if (early === 'bought') settle(early)
             })
           }, ANSWER_MS)
-          if (purchases.some((p) => p.productId === productId && p.purchaseState === 'purchased' && !isRevoked(p))) {
+          const bought = purchases.find((p) => p.productId === productId && p.purchaseState === 'purchased' && !isRevoked(p))
+          if (bought) {
             const verified = await verify()
-            if (verified === 'bought') settle(verified)
+            if (verified === 'bought') {
+              // Usually also delivered as an update (and finished there); finishing twice is harmless.
+              finishOnce(bought)
+              settle(verified)
+            }
           }
         } catch (error) {
           if (!closed) settle(await classifyError(error))
@@ -173,6 +182,7 @@ export function createStore(productId: string): Store {
       } finally {
         closed = true
         clearTimeout(fallback)
+        clearTimeout(deadline)
         updated.remove()
         failed.remove()
       }

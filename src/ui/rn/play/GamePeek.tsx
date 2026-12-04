@@ -92,7 +92,7 @@ export function GamePeek({
               <Pin size={15} strokeWidth={1.8} color={canPin ? color.ink : color.ink3} />
             )}
             <Text style={[styles.peekPin, { color: canPin ? color.ink : color.ink3 }]}>
-              {pinned ? copy.unpin : pinsFull ? copy.pinsFull : copy.pin}
+              {pinned ? copy.unpin : pinsFull && !pinLocked ? copy.pinsFull : copy.pin}
             </Text>
           </Button>
         ) : null}

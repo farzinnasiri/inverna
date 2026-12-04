@@ -107,13 +107,16 @@ decisive key with a brass edge.
 ## Typography
 
 One UI family: **SF Pro** on Apple devices, **Inter Variable** elsewhere. No
-serif. Five strict classes:
+serif. Six strict classes:
 
 - `.t-hero` — 64/1.0, weight 200, `-0.03em`, `tnum` (time only)
 - `.t-title` — 22/1.2, weight 600, `-0.015em` (sheet titles, onboarding questions)
 - `.t-headline` — 16/1.3, weight 500, `-0.005em` (names, row labels)
 - `.t-body` — 15/1.4, weight 400, `ink2` (at most one supporting line)
 - `.t-label` — 13/1.25, weight 500, `ink3`, sentence case (never uppercase)
+- `.t-kicker` — 11.5–13, weight 600, letter-spacing ~1.1, uppercase. Only a
+  short tag above a name ("Tonight", a game's kind, "Made by you"); never a
+  sentence or a button.
 
 ## Copy rules
 

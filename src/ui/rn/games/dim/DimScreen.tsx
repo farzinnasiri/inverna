@@ -15,7 +15,7 @@ import { Lightbulb, Shuffle, Undo2 } from 'lucide-react-native'
 import { createDim, hint, litCount, nextPuzzle, press, restartPuzzle, type DimState, isDimState } from '@/core/games/dim/engine'
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
+import { Completion, GameActionButton, NewGameAction, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
 import { LINE, stoneLook, stoneView } from '@/ui/rn/games/material'
 import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
@@ -322,12 +322,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
             disabled={paused || state.solved}
             onPress={doHint}
           />
-          <GameActionButton
-            icon={<Shuffle size={16} strokeWidth={1.6} color={color.ink2} />}
-            label="New"
-            disabled={paused}
-            onPress={doNewBoard}
-          />
+          <NewGameAction icon={<Shuffle size={16} strokeWidth={1.6} color={color.ink2} />} label="New" disabled={paused} />
         </GameControlBar>
       }
     >

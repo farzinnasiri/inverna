@@ -109,6 +109,12 @@ export function useHighScore(
   const key = `${gameId}:${variant ?? ''}`
   if (standing.current?.key !== key) standing.current = { key, best }
 
+  // A new round (no score yet) or another board size: the last record is old news.
+  useEffect(() => {
+    if (candidate == null) setIsNewBest(false)
+  }, [candidate])
+  useEffect(() => setIsNewBest(false), [key])
+
   useEffect(() => {
     if (!shouldCommit || candidate == null || candidate <= 0) return
     const res = record(gameId, candidate, variant)

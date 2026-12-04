@@ -1,6 +1,10 @@
+import { AppState } from 'react-native'
+import { useSession } from '@/ui/state/session'
+
 /**
- * Keeps Inverna's own prompts (the check-in, the reminder offer) from landing
- * on top of an iOS permission dialog or the end of onboarding (NAT-05).
+ * Keeps Inverna's own prompts (the check-in, the reminder offer, Apple's
+ * rating sheet) from landing on top of an iOS permission dialog, the end of
+ * onboarding (NAT-05), Goodnight, or an app that isn't in front.
  */
 let quietUntil = 0
 let asking = 0
@@ -10,9 +14,9 @@ export function holdPrompts(ms: number): void {
   quietUntil = Math.max(quietUntil, Date.now() + ms)
 }
 
-/** True while a permission dialog may be up, or prompts are held. */
+/** True while a permission dialog may be up, prompts are held, Goodnight is showing, or the app is in the background. */
 export function promptsHeld(): boolean {
-  return asking > 0 || Date.now() < quietUntil
+  return asking > 0 || Date.now() < quietUntil || useSession.getState().ended || AppState.currentState !== 'active'
 }
 
 /** True while something that may show the iOS permission dialog is running. */

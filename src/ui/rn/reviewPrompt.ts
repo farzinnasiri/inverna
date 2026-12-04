@@ -3,13 +3,14 @@ import { nightKey } from '@/core/night'
 import { noteNightUsed, reviewDue } from '@/core/reviewPrompt'
 import { skipPaywall } from '@/platform'
 import { useSettings } from '@/ui/state/settings'
+import { promptsHeld } from './promptGate'
 
 /** Note that Inverna was used tonight (launch and coming back). */
 export function noteNightUsedNow(): void {
   const st = useSettings.getState()
   if (!st.onboarded) return
   const nightsUsed = noteNightUsed(st.nightsUsed, nightKey(new Date()))
-  if (nightsUsed.length !== st.nightsUsed.length) st.set({ nightsUsed })
+  if (nightsUsed.join() !== st.nightsUsed.join()) st.set({ nightsUsed })
 }
 
 /**
@@ -22,6 +23,8 @@ export function maybeAskForReview(delayMs = 1400): void {
   const st = useSettings.getState()
   if (!reviewDue({ nightsUsed: st.nightsUsed, lastAskAt: st.reviewAskedAt }, new Date())) return
   setTimeout(() => {
+    // Said goodnight, opened a sheet or left in the meantime: not now.
+    if (promptsHeld()) return
     void (async () => {
       try {
         if (!(await StoreReview.hasAction())) return

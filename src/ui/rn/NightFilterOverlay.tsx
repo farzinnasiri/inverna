@@ -24,7 +24,7 @@ export function NightFilterProvider({ children }: { children: ReactNode }) {
   const brightness = useSettings((s) => s.brightness)
   const adaptive = useSettings((s) => s.adaptiveLight)
   const calibrations = useSettings((s) => s.lightCalibrations)
-  // Manual warmth & brightness require Full Unlock; free tier always uses Adaptive.
+  // Manual warmth & brightness require Inverna Premium; free tier always uses Adaptive.
   const effectiveAdaptive = canUseManualLight(unlocked) ? adaptive : true
   const session = useSession((s) => s.session)
   const [now, setNow] = useState(() => Date.now())

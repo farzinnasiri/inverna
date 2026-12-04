@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import {
+  AccessibilityInfo,
   PanResponder,
   StyleSheet,
   Text,
@@ -40,6 +41,7 @@ import { legacyPieceMap, radius, type ResolvedTokens } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
+import { ScreenReaderGrid } from '@/ui/rn/games/ScreenReaderGrid'
 import { inUnits, LINE, stoneLook } from '@/ui/rn/games/material'
 import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
 
@@ -372,6 +374,62 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
 
   /* --- Board actions ------------------------------------------------------ */
 
+  /**
+   * VoiceOver, a square at a time: double tap a shape (or a thread) to start
+   * drawing from it, then the squares next to its end one by one; reaching
+   * its twin joins them. Double tapping the end again puts the thread down.
+   */
+  const handleReaderCell = (row: number, col: number) => {
+    const prev = stateRef.current
+    if (pausedRef.current || prev.solved) return
+    const cell = { row, col }
+    const say = (words: string) => AccessibilityInfo.announceForAccessibility(words)
+    const settle = (next: ThreadState) => {
+      const done = endPath(next)
+      stateRef.current = done
+      setState(done)
+      const justSolved = !prev.solved && done.solved
+      persistState(done, justSolved)
+      if (justSolved) {
+        cue('chime', 0.9)
+        haptic('complete')
+        scheduleCompletion()
+      }
+      return done
+    }
+    if (!prev.activeColor) {
+      const next = startPath(prev, cell)
+      if (!next.activeColor) return say('Start on a shape, or on a thread you drew.')
+      stateRef.current = next
+      setState(next)
+      cue('tap', 0.42)
+      return say(`Drawing ${next.activeColor}. Double tap a square next to its end.`)
+    }
+    const active = prev.activeColor
+    const path = prev.paths[active]
+    const tip = path?.[path.length - 1]
+    if (tip && sameCell(tip, cell)) {
+      settle(prev)
+      return say(`${active} thread put down.`)
+    }
+    const next = extendAtCell(prev, null, cell)
+    if (next === prev) return say('Only a free square next to the end of the thread.')
+    const pair = prev.pairs.find((p) => p.color === active)
+    if (next.solved || (pair && isPairConnected(pair, next.paths[active]))) {
+      const done = settle(next)
+      if (!done.solved) {
+        cue('clear', 0.85)
+        haptic('reward')
+        say(`${active} joined.`)
+      }
+      return
+    }
+    stateRef.current = next
+    setState(next)
+    cue('tap', 0.42)
+    haptic('tick')
+  }
+
   const handleUndo = useCallback(() => {
     if (paused || stateRef.current.solved) return
     const prev = stateRef.current
@@ -667,6 +725,24 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
                   collapsable={false}
                   accessibilityLabel={`Thread ${state.size} by ${state.size} board, ${connectedCount} of ${state.pairs.length} pairs connected, ${fillPercent} percent filled`}
                   style={StyleSheet.absoluteFill}
+                />
+                <ScreenReaderGrid
+                  rows={state.size}
+                  cols={state.size}
+                  cellSize={gridSize / state.size}
+                  cell={(r, c) => {
+                    const cell = { row: r, col: c }
+                    const end = getEndpointAt(state, cell)
+                    const owner = getPathOwnerAt(state, cell)
+                    const path = state.activeColor ? state.paths[state.activeColor] : undefined
+                    const tip = path?.[path.length - 1]
+                    const what = end ? `${end.color} shape` : owner ? `${owner.color} thread` : 'empty'
+                    return {
+                      label: `Row ${r + 1}, column ${c + 1}, ${what}${tip && sameCell(tip, cell) ? ', end of the thread you are drawing' : ''}`,
+                      disabled: state.solved,
+                    }
+                  }}
+                  onActivate={handleReaderCell}
                 />
               </View>
             </Board>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, TextInput, View } from 'react-native'
 import { UserRound } from 'lucide-react-native'
 import { feel } from '@/ui/feel'
@@ -20,17 +20,25 @@ export function NameOfferSheet() {
   const setOpen = useNav((s) => s.setNameOffer)
   const [name, setName] = useState('')
   const [saved, setSaved] = useState<string | null>(null)
+  // The thank-you's pause and the reset after closing: cleared if the sheet goes first.
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
+  const later = (ms: number, run: () => void) => {
+    timers.current.push(setTimeout(run, ms))
+  }
 
   const close = (declined: boolean) => {
     if (declined && saved === null) {
       const st = useSettings.getState()
       st.set({ nameOfferDeclines: st.nameOfferDeclines + 1 })
     }
+    timers.current.forEach(clearTimeout)
+    timers.current = []
     setOpen(false)
-    setTimeout(() => {
+    later(300, () => {
       setName('')
       setSaved(null)
-    }, 300)
+    })
   }
 
   const save = () => {
@@ -39,7 +47,7 @@ export function NameOfferSheet() {
     feel('commit')
     useSettings.getState().set({ userName: first.slice(0, 24) })
     setSaved(first)
-    setTimeout(() => close(false), 1400)
+    later(1400, () => close(false))
   }
 
   return (

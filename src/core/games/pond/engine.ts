@@ -1075,7 +1075,37 @@ export function tickPond(state: PondState, dtMs: number, calm: number, tuning: P
   return s
 }
 
-/** Saved state from an older version (or a broken blob) starts a fresh pond. */
+const isVec = (v: unknown): v is Vec2 => isRecord(v) && hasNumbers(v, ['x', 'y'])
+const isVecs = (v: unknown): v is Vec2[] => Array.isArray(v) && v.every(isVec)
+const isNumbers = (v: unknown): v is number[] => Array.isArray(v) && v.every((n) => typeof n === 'number' && Number.isFinite(n))
+const isNullableNumber = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v))
+const isPlan = (v: unknown): v is Plan =>
+  isRecord(v) &&
+  ((v.kind === 'loop' && isVecs(v.points) && typeof v.auto === 'boolean' && typeof v.ellipse === 'boolean') ||
+    (v.kind === 'glide' && isVec(v.to)) ||
+    (v.kind === 'path' && isVecs(v.points)))
+const isRoute = (v: unknown): v is Route =>
+  isRecord(v) &&
+  isVecs(v.points) &&
+  isNumbers(v.dist) &&
+  v.dist.length === v.points.length &&
+  hasNumbers(v, ['s', 'loopFrom', 'inkId']) &&
+  isPlan(v.plan)
+const isStroke = (v: unknown): v is DrawnStroke =>
+  isRecord(v) && isVecs(v.points) && hasNumbers(v, ['length', 'lastRipple']) && typeof v.spent === 'boolean'
+const isInk = (v: unknown): v is Ink =>
+  isRecord(v) && isVecs(v.points) && hasNumbers(v, ['id', 'traced', 'k']) && isNullableNumber(v.closedAt) && typeof v.auto === 'boolean'
+const isBud = (v: unknown): v is Bud =>
+  isRecord(v) && hasNumbers(v, ['x', 'y', 'id', 'family', 'phase']) && isNullableNumber(v.openAt)
+const isFamily = (v: unknown): v is Family =>
+  isRecord(v) && typeof v.id === 'number' && isNumbers(v.buds) && typeof v.closed === 'boolean' && isNullableNumber(v.doneAt)
+const isGhost = (v: unknown): v is Ghost => isRecord(v) && typeof v.family === 'number' && isVecs(v.points)
+
+/**
+ * Saved state from an older version (or a broken blob) starts a fresh pond.
+ * Everything the engine reaches into is checked, down to each point, so a
+ * damaged save can't crash the tick that follows (it used to, on every open).
+ */
 export function isPondState(v: unknown): v is PondState {
   if (!v || typeof v !== 'object') return false
   const s = v as Partial<PondState>
@@ -1084,24 +1114,35 @@ export function isPondState(v: unknown): v is PondState {
     typeof s.picture === 'string' &&
     (pictureById(s.picture) !== undefined || Boolean(s.custom)) &&
     Array.isArray(s.sleepers) &&
+    s.sleepers.every((sl) => isVec(sl) && hasNumbers(sl as unknown as Record<string, unknown>, ['id', 'phase'])) &&
     Array.isArray(s.culprits) &&
-    typeof s.aspect === 'number' &&
-    typeof s.timeMs === 'number' &&
+    s.culprits.every((c) => isVec(c) && typeof (c as { at?: unknown }).at === 'number') &&
+    hasNumbers(s as Record<string, unknown>, ['aspect', 'timeMs', 'top', 'bottom', 'lastTouchMs', 'nextId', 'wander', 'teach', 'loopsMade', 'muddy', 'level']) &&
+    isNullableNumber(s.completedAt) &&
+    isNullableNumber(s.restedAt) &&
     Boolean(s.koi) &&
     Array.isArray(s.koi?.spine) &&
     s.koi.spine.length === SPINE_POINTS &&
-    hasNumbers(s.koi as unknown as Record<string, unknown>, ['x', 'y', 'heading', 'speed']) &&
-    s.koi.spine.every((pt) => isRecord(pt) && hasNumbers(pt, ['x', 'y'])) &&
+    hasNumbers(s.koi as unknown as Record<string, unknown>, ['x', 'y', 'heading', 'speed', 'phase', 'turnRate']) &&
+    s.koi.spine.every(isVec) &&
     Array.isArray(s.buds) &&
-    s.buds.every(isRecord) &&
+    s.buds.every(isBud) &&
     Array.isArray(s.families) &&
-    s.families.every(isRecord) &&
+    s.families.every(isFamily) &&
     Array.isArray(s.trail) &&
+    s.trail.every((t) => isVec(t) && typeof (t as { t?: unknown }).t === 'number') &&
+    (s.route === null || isRoute(s.route)) &&
     Array.isArray(s.plans) &&
+    s.plans.every(isPlan) &&
+    (s.stroke === null || isStroke(s.stroke)) &&
     Array.isArray(s.inks) &&
+    s.inks.every(isInk) &&
     Array.isArray(s.ripples) &&
+    s.ripples.every((r) => isVec(r) && hasNumbers(r as unknown as Record<string, unknown>, ['id', 'at', 'amp'])) &&
+    (s.ghost === null || s.ghost === undefined || isGhost(s.ghost)) &&
     Array.isArray(s.events) &&
-    isRecord(s.frame)
+    isRecord(s.frame) &&
+    hasNumbers(s.frame, ['x', 'y', 'scale'])
   )
 }
 

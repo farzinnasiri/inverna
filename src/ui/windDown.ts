@@ -13,6 +13,7 @@
  */
 import { markHintUsed } from '@/ui/state/hints'
 import { formatBedtime12h, formatHHMM, nightKey } from '@/core/night'
+import { eveningMinute } from '@/core/sleepRange'
 import { feel } from '@/ui/feel'
 import { useSession } from '@/ui/state/session'
 import { useSettings } from '@/ui/state/settings'
@@ -49,16 +50,23 @@ export function startWindDown(minutes: number): void {
   }
 }
 
-/** Lights out, at `at`: recorded for the morning check-in, the sound's half hour starts, Goodnight shows. */
+/**
+ * Lights out, at `at`: recorded for the morning check-in, the sound's half
+ * hour starts, Goodnight shows. It is also tonight's bedtime from here on (the
+ * same one-night override getting ready for bed sets), so tonight's reminder
+ * and the night light don't still head for the later bedtime they slept before.
+ */
 export function lightsOut(at: Date): void {
   const st = useSettings.getState()
+  const hhmm = formatHHMM(at.getHours(), at.getMinutes())
   st.set({
-    lastLightsOut: formatBedtime12h(formatHHMM(at.getHours(), at.getMinutes())),
+    lastLightsOut: formatBedtime12h(hhmm),
     lastLightsOutNight: nightKey(at),
+    unplugLightsOut: { night: nightKey(at), bedtime: hhmm },
   })
   st.recordSleep('lightsOut', at)
   useSound.getState().lightsOut(at.getTime())
-  useSession.getState().goodnight()
+  useSession.getState().goodnight(at.getTime())
 }
 
 /**
@@ -87,6 +95,17 @@ export function takeANap(): void {
   }
   useSound.getState().lightsOut(Date.now())
   useSession.getState().goodnight()
+}
+
+/** Whether it's the evening or night, when going to sleep is tonight's lights out (else it's a nap). */
+export function isSleepTime(now: Date = new Date()): boolean {
+  return eveningMinute(now.getHours(), now.getMinutes()) !== null
+}
+
+/** "I'm going to sleep" from inside a game: lights out at night, a nap in the daytime. */
+export function sleepOrNap(): void {
+  if (isSleepTime()) goToSleep()
+  else takeANap()
 }
 
 /** Stop early: the sound fades, and tonight goes back to their bedtime (tonight's, if they set one). */

@@ -162,7 +162,6 @@ export interface KumikoState {
   recentCrests: string[]
   bandsSinceCrest: number
   elapsedMs: number
-  resting: boolean
   pacing: PacingState
   events: KumikoEvent[]
 }

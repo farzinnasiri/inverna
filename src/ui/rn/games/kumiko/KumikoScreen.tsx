@@ -19,7 +19,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
-import { Lightbulb, Lock } from 'lucide-react-native'
+import { Lightbulb } from 'lucide-react-native'
 import { paletteFamily, resolveBackdrop, SCENE_PALETTES } from '@/core/backdrop/scenes'
 import { isArrayOf, isRecord, isString } from '@/core/decode'
 import { eveningState, windowProgress } from '@/core/evening'
@@ -33,11 +33,9 @@ import {
   DEFAULT_NIGHT_CONTEXT,
   hintTile,
   kumikoKinetics,
-  restKumiko,
   restoreKumiko,
   takeEvents,
   tapTile,
-  wakeKumiko,
   type KumikoBand,
   type KumikoEvent,
   type KumikoNightContext,
@@ -53,8 +51,8 @@ import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
 import { useAppActive, useCalm, useFeedback, useGameSave, useReducedMotion } from '@/ui/rn/hooks'
 import { currentSchedule, useSettings } from '@/ui/state/settings'
-import { useSound, useTonightsSound } from '@/ui/state/sound'
-import { goToSleep } from '@/ui/windDown'
+import { useSceneSound, useSound } from '@/ui/state/sound'
+import { sleepOrNap } from '@/ui/windDown'
 import { RoomCaption, RoomLamp } from '../RoomLamp'
 import { KumikoBoard } from './KumikoBoard'
 
@@ -77,7 +75,6 @@ const CREST_HOLD_MS = 960
 const CLOTH_PREVIEW_MS = 2300
 /** How long a finished room is shown, pulled back, before the next room begins. */
 const ROOM_REVIEW_MS = 2600
-const REST_NOTE_MS = 5200
 
 export function KumikoScreen({ onExit }: GameScreenProps) {
   const { color } = useTokenColors()
@@ -100,15 +97,12 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
   const [hintedTileIndex, setHintedTileIndex] = useState<number | null>(null)
 
   const chromeOpacity = useSharedValue(1)
-  const restVeil = useSharedValue(0)
-  const restNoteOpacity = useSharedValue(0)
 
   const chromeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const seatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const hintLockUntilRef = useRef(0)
   const hintFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const clothTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const restNoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const readNightContext = useCallback((): KumikoNightContext => {
     const now = new Date()
@@ -143,7 +137,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
 
   const [state, setState] = useState<KumikoState>(() => {
     const restored = restoreKumiko(saved.state)
-    if (restored) return { ...restored, resting: false }
+    if (restored) return restored
     return createKumiko({
       seed: Date.now() >>> 0,
       context: readNightContext(),
@@ -162,16 +156,11 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
   const kinetics = useMemo(() => kumikoKinetics(state.pacing, calm), [state.pacing, calm])
 
   // Sound-aware Shoji Light caustic colour from the playing sound or saved night preset.
-  const presetId = useSound((s) => s.presetId)
-  const mix = useSound((s) => s.mix)
-  const tonight = useTonightsSound()
-  const palette = useMemo(
-    () => SCENE_PALETTES[paletteFamily(resolveBackdrop(presetId ?? tonight.presetId, mix ?? tonight.saved?.mix ?? null))],
-    [presetId, tonight.presetId, tonight.saved, mix],
-  )
+  const sceneOf = useSceneSound()
+  const palette = useMemo(() => SCENE_PALETTES[paletteFamily(resolveBackdrop(sceneOf.presetId, sceneOf.mix))], [sceneOf])
   const shojiColor = palette.caustic
 
-  const visible = appActive && !covered && !paused && !state.resting && !showingCloth
+  const visible = appActive && !covered && !paused && !showingCloth
   const enabled = visible && reviewRoom === null && !nightDone
 
   // Track active play-clock elapsed time (pauses cleanly when covered/paused).
@@ -200,23 +189,8 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       if (seatTimerRef.current) clearTimeout(seatTimerRef.current)
       if (hintFlashTimerRef.current) clearTimeout(hintFlashTimerRef.current)
       if (clothTimerRef.current) clearTimeout(clothTimerRef.current)
-      if (restNoteTimerRef.current) clearTimeout(restNoteTimerRef.current)
     }
   }, [])
-
-  // Fade the `#000000` OLED rest veil after Tonight's weave finishes its quiet pullback.
-  useEffect(() => {
-    restVeil.set(withTiming(state.resting ? 1 : 0, { duration: reduced ? 160 : 950, easing: Easing.out(Easing.quad) }))
-    if (state.resting) {
-      restNoteOpacity.set(withTiming(1, { duration: 500 }))
-      if (restNoteTimerRef.current) clearTimeout(restNoteTimerRef.current)
-      restNoteTimerRef.current = setTimeout(() => {
-        restNoteOpacity.set(withTiming(0, { duration: 1400 }))
-      }, REST_NOTE_MS)
-    } else {
-      restNoteOpacity.set(withTiming(0, { duration: 180 }))
-    }
-  }, [state.resting, reduced, restVeil, restNoteOpacity])
 
   const playFeedback = useCallback(
     (events: readonly KumikoEvent[], nextPacing: KumikoState['pacing']) => {
@@ -397,8 +371,9 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
 
   /**
    * "I'm going to sleep": Tonight's weave pulls back if panels were woven
-   * tonight, then lights out (goToSleep: the same rule as everywhere else,
-   * so the sound plays on half an hour) and Goodnight.
+   * tonight, then lights out (sleepOrNap: the same rule as the moon in every
+   * game, so the sound plays on half an hour, and in the daytime it's a nap).
+   * Goodnight covers the weave; a tap back in finds it where it was.
    */
   const acceptRest = useCallback(() => {
     // A turn's pending "bring the controls back" must not undo this.
@@ -407,8 +382,9 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
     chromeOpacity.set(withTiming(0, { duration: 480 }))
 
     const rest = () => {
-      commit(restKumiko(liveRef.current), false, 0)
-      goToSleep()
+      setShowingCloth(false)
+      chromeOpacity.set(withTiming(1, { duration: 400 }))
+      sleepOrNap()
     }
     const hasCloth = liveRef.current.recentBands.length >= 2 && !reduced
     if (hasCloth) {
@@ -418,14 +394,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
     } else {
       rest()
     }
-  }, [chromeOpacity, commit, reduced])
-
-  const wakeFromRest = useCallback(() => {
-    if (clothTimerRef.current) clearTimeout(clothTimerRef.current)
-    setShowingCloth(false)
-    chromeOpacity.set(withTiming(1, { duration: 400 }))
-    commit(wakeKumiko(liveRef.current), false, 0)
-  }, [chromeOpacity, commit])
+  }, [chromeOpacity, reduced])
 
 
   // Kumiko's own room over GameShell's shared backdrop: black, with one still lamp
@@ -445,8 +414,6 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
     [chromeOpacity, lampColor, roomCrest],
   )
 
-  const restVeilStyle = useAnimatedStyle(() => ({ opacity: restVeil.get() }))
-  const restNoteStyle = useAnimatedStyle(() => ({ opacity: restNoteOpacity.get() }))
   const hintChromeStyle = useAnimatedStyle(() => ({ opacity: chromeOpacity.get() }))
 
   return (
@@ -489,7 +456,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
         />
 
         {/* How far through the room: a mark a panel, the crest last. */}
-        {!state.resting && !showingCloth ? (
+        {!showingCloth ? (
           <RoomMarks
             step={reviewRoom !== null ? progress.length + 1 : progress.step}
             length={progress.length}
@@ -500,12 +467,13 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
         ) : null}
 
         {/* Tonight's weave is finished: the whole cloth shows, and it waits for a choice. */}
-        {nightDone && !state.resting ? (
+        {nightDone ? (
           <View style={styles.nightDoneWrap}>
             <GlassSurface variant="card" radius={18} style={styles.nightDoneCard}>
               <Text style={[styles.nightDoneTitle, { color: color.ink }]}>{kumikoCopy.nightDone}</Text>
               <View style={styles.nightDoneActions}>
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => {
                     setNightDone(false)
                     acceptRest()
@@ -516,7 +484,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
                     <Text style={[styles.pillText, { color: color.ink }]}>{kumikoCopy.goingToSleep}</Text>
                   </GlassSurface>
                 </Pressable>
-                <Pressable onPress={keepWeaving} style={styles.pillPress}>
+                <Pressable accessibilityRole="button" onPress={keepWeaving} style={styles.pillPress}>
                   <GlassSurface variant="pill" radius={12} style={styles.pill}>
                     <Text style={[styles.pillText, { color: color.ink2 }]}>{kumikoCopy.keepWeaving}</Text>
                   </GlassSurface>
@@ -527,7 +495,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
         ) : null}
 
         {/* Quiet 44pt Liquid Glass Hint button at bottom right (1 quarter-turn per tap) */}
-        {!state.resting && !showingCloth ? (
+        {!showingCloth ? (
           <Animated.View style={[styles.hintWrap, hintChromeStyle]}>
             <GlassSurface variant="chrome" radius={22} style={styles.hintGlass}>
               <IconButton label={kumikoCopy.hint} onPress={handleHint} style={styles.hintBtn}>
@@ -537,23 +505,6 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
           </Animated.View>
         ) : null}
 
-        {/* Pure `#000000` OLED fade-to-black rest veil while audio keeps playing */}
-        <Animated.View
-          pointerEvents={state.resting ? 'auto' : 'none'}
-          style={[StyleSheet.absoluteFill, styles.restVeil, restVeilStyle]}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Wake Kumiko"
-            style={styles.restTouch}
-            onPress={wakeFromRest}
-          >
-            <Animated.View style={[styles.restNote, restNoteStyle]}>
-              <Lock size={14} color={color.ink3} />
-              <Text style={[styles.restText, { color: color.ink3 }]}>{kumikoCopy.restNote}</Text>
-            </Animated.View>
-          </Pressable>
-        </Animated.View>
       </View>
     </GameShell>
   )
@@ -720,22 +671,5 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  restVeil: {
-    backgroundColor: '#000000',
-    zIndex: 12,
-  },
-  restTouch: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-  },
-  restNote: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  restText: {
-    flexShrink: 1,
-    fontSize: 14,
-    fontWeight: '400',
-    textAlign: 'center',
   },
 })

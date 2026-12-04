@@ -10,12 +10,10 @@ import {
   hintTile,
   nightProgress,
   isKumikoState,
-  restKumiko,
   restoreKumiko,
   takeEvents,
   tapTile,
   threadBelow,
-  wakeKumiko,
   type KumikoState,
 } from './engine'
 import { GENTLE_CREST_TILES, generateNextBand, panelShape, turnsToCanonical } from './generator'
@@ -354,13 +352,5 @@ describe('Kumiko engine', () => {
     const noNight = JSON.parse(JSON.stringify(state))
     noNight.nightRooms = 0
     expect(restoreKumiko(noNight)).toBeNull()
-  })
-
-  it('rests and wakes cleanly on touch', () => {
-    let state = createKumiko({ seed: 77, calm: 0.8 })
-    state = restKumiko(state)
-    expect(state.resting).toBe(true)
-    state = wakeKumiko(state)
-    expect(state.resting).toBe(false)
   })
 })

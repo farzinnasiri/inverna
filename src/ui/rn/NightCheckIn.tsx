@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { UPGRADE_INK } from '@/ui/rn/Paywall'
 import {
   Activity,
   Armchair,
@@ -23,7 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native'
 import Animated from 'react-native-reanimated'
-import { canPlayPreset, fallbackFreePreset } from '@/core/access'
+import { canPlayPreset, fallbackFreePreset, playableSuggestions } from '@/core/access'
 import { nightKey } from '@/core/night'
 import { feel } from '@/ui/feel'
 import { presetById } from '@/core/sound/catalog'
@@ -109,7 +110,8 @@ export function NightCheckIn() {
   const pickNow = (n: NowAnswer) => {
     tap()
     const plan = planTonight(day ?? 'calm', n)
-    const playablePick = plan.sounds.find((id) => canPlayPreset(id, unlocked)) ?? fallbackFreePreset(plan.sounds[0], unlocked)
+    const sounds = playableSuggestions(plan.sounds, plan.intent, unlocked)
+    const playablePick = sounds.find((id) => canPlayPreset(id, unlocked)) ?? fallbackFreePreset(sounds[0], unlocked)
     setNow(n)
     set({
       tonightDay: day ?? 'calm',
@@ -119,7 +121,7 @@ export function NightCheckIn() {
       // Tonight's sound, unless one is already playing (always a playable preset when locked).
       ...(useSound.getState().playing ? null : { sessionPreset: playablePick }),
     })
-    setSuggested(plan.sounds)
+    setSuggested(sounds)
     setStep('result')
   }
 
@@ -200,9 +202,9 @@ export function NightCheckIn() {
                       <View style={styles.soundTop}>
                         <SoundGlyph icon={p.icon} size={22} color={live ? color.accent : color.ink2} />
                         {/* Shows it plays on tap, or unlocks on tap. */}
-                        <View style={[styles.playDot, { borderColor: live || locked ? color.accent : 'rgba(255,255,255,0.18)' }]}>
+                        <View style={[styles.playDot, { borderColor: locked ? UPGRADE_INK : live ? color.accent : 'rgba(255,255,255,0.18)' }]}>
                           {locked ? (
-                            <Lock size={12} strokeWidth={1.9} color={color.accent} />
+                            <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
                           ) : live ? (
                             <Pause size={13} strokeWidth={2} color={color.accent} fill={color.accent} />
                           ) : (

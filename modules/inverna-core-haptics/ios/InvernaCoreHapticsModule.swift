@@ -82,13 +82,19 @@ public final class InvernaCoreHapticsModule: Module {
         let created = try CHHapticEngine()
         created.playsHapticsOnly = true
         created.isAutoShutdownEnabled = true
+        // Core Haptics calls these on its own queue; everything else here runs
+        // on the main queue, so the state is only touched there.
         created.stoppedHandler = { [weak self] _ in
-          self?.engineRunning = false
+          DispatchQueue.main.async {
+            self?.engineRunning = false
+          }
         }
         created.resetHandler = { [weak self] in
-          self?.engineRunning = false
-          self?.gritPlayer = nil
-          self?.activePlayer = nil
+          DispatchQueue.main.async {
+            self?.engineRunning = false
+            self?.gritPlayer = nil
+            self?.activePlayer = nil
+          }
         }
         engine = created
       } catch {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { PanResponder, Pressable, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native'
+import { UPGRADE_INK } from '@/ui/rn/Paywall'
 import Svg, { Path } from 'react-native-svg'
 import { ArrowDown, ArrowUp, ChevronLeft, Info, Lock, Pause, Play, RotateCcw } from 'lucide-react-native'
 import { canCreateCustomSound } from '@/core/access'
@@ -209,10 +210,7 @@ function SectionHead({ title, onInfo }: { title: string; onInfo: () => void }) {
   const { color } = useTokenColors()
   return (
     <Pressable
-      onPress={() => {
-        feel('tick')
-        onInfo()
-      }}
+      onPress={onInfo}
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${copy.guide}`}
@@ -383,7 +381,8 @@ export function MixSheet({
   const modulationDepth = useSettings((s) => s.modulationDepth)
   const setSettings = useSettings((s) => s.set)
   const unlocked = useIsUnlocked()
-  const canCreateNew = canCreateCustomSound(unlocked)
+  const savedCount = useSettings((s) => s.customSounds.length)
+  const canCreateNew = canCreateCustomSound(unlocked, savedCount)
 
   const [step, setStep] = useState<'mix' | 'name'>('mix')
   const [guide, setGuide] = useState<GuideTopic | null>(null)
@@ -523,7 +522,6 @@ export function MixSheet({
           size="sm"
           variant={!saved && !canCreateNew ? 'upgrade' : 'primary'}
           onPress={() => {
-            feel('tick')
             if (!saved && !canCreateNew) {
               onClose()
               useNav.getState().openPaywall('custom-sound')
@@ -805,7 +803,7 @@ export function MixSheet({
               save(true)
             }}
           >
-            {!canCreateNew ? <Lock size={14} strokeWidth={2} color={color.accent} /> : null}
+            {!canCreateNew ? <Lock size={14} strokeWidth={2} color={UPGRADE_INK} /> : null}
             {copy.saveAsNew}
           </Button>
           <HoldButton label={copy.deleteHold} onConfirm={() => onDelete(saved.id)} />

@@ -68,8 +68,18 @@ export function ReminderOfferSheet() {
             </Button>
           </View>
         </>
-      ) : state === 'done' || state === 'failed' ? (
-        <Text style={[styles.body, { color: color.ink2 }]}>{state === 'done' ? copy.done : copy.failed}</Text>
+      ) : state === 'done' ? (
+        <Text style={[styles.body, { color: color.ink2 }]}>{copy.done}</Text>
+      ) : state === 'failed' ? (
+        // It stays open to be read, so it needs a way out that looks like one.
+        <>
+          <Text style={[styles.body, { color: color.ink2 }]}>{copy.failed}</Text>
+          <View style={styles.actions}>
+            <Button variant="quiet" block onPress={() => close(false)}>
+              {copy.okay}
+            </Button>
+          </View>
+        </>
       ) : (
         <>
           <Text style={[styles.body, { color: color.ink2 }]}>{copy.body}</Text>

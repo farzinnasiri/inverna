@@ -98,7 +98,7 @@ beforeEach(() => {
   useSound.setState({ presetId: null, mix: null, mixMeta: null })
   useSettings.setState({ sleepTimer: 30 })
   useSession.setState({ session: null, ended: false })
-  // Set timer lengths are Full Unlock; most tests here are about how they run.
+  // Set timer lengths are Inverna Premium; most tests here are about how they run.
   useUnlock.setState({ status: 'unlocked' })
   engine.calls.length = 0
   vi.useRealTimers()
@@ -460,15 +460,20 @@ it('keeps the first saved sound playable after a downgrade and preserves the res
   expect(useSettings.getState().customSounds).toEqual(library)
 })
 
-// The free tier's one sound is made in onboarding: the Composer can change it, never add another.
-it('lets the free tier keep and edit its onboarding sound, but not make one in the Composer', () => {
+// The free tier keeps one sound: onboarding's, or with none saved, one made in the Composer. Never a second.
+it('lets the free tier keep and edit one sound of its own, made in onboarding or the Composer', () => {
   useSettings.setState({ customSounds: [] })
   const fields = { mix: RAIN, name: 'First', hint: '', icon: 'rain' as const }
-  expect(saveCustomSound(fields, null, false)).toBeNull()
-  const first = saveCustomSound(fields, null, false, { fromOnboarding: true })!
+  const first = saveCustomSound(fields, null, false)!
+  expect(first).not.toBeNull()
   expect(saveCustomSound(fields, null, false)).toBeNull()
   expect(saveCustomSound({ ...fields, name: 'Edited' }, first.id, false)?.id).toBe(first.id)
   expect(useSettings.getState().customSounds.map((sound) => sound.name)).toEqual(['Edited'])
+  // Onboarding's sound always comes first, on any plan.
+  useSettings.setState({ customSounds: [] })
+  const made = saveCustomSound(fields, null, false, { fromOnboarding: true })!
+  expect(useSettings.getState().customSounds[0]!.id).toBe(made.id)
+  expect(saveCustomSound(fields, null, false)).toBeNull()
 })
 
 it('scales live tour rain level without overwriting saved user volume', () => {

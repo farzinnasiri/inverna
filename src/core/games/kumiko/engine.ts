@@ -164,7 +164,6 @@ export function createKumiko(opts: {
     recentCrests: [],
     bandsSinceCrest: 0,
     elapsedMs: 0,
-    resting: false,
     pacing: createPacing(ctx),
     nightRooms: nightRoomsFor(ctx),
     events: [],
@@ -178,7 +177,7 @@ export function advancePattern(
   ctx = DEFAULT_NIGHT_CONTEXT,
 ): KumikoState {
   const current = state.bands[0]
-  if (state.resting || current?.id !== expectedId || !current.solved) return state
+  if (current?.id !== expectedId || !current.solved) return state
   const next = {
     ...state,
     patternsAdvanced: state.patternsAdvanced + 1,
@@ -199,7 +198,7 @@ function applyTileTurn(
   hinted: boolean,
 ): KumikoState {
   const band = state.bands[0]!
-  if (state.resting || band.id !== bandId) return state
+  if (band.id !== bandId) return state
   const tile = band.tiles[index]
   if (!tile) return state
 
@@ -272,7 +271,7 @@ export function tapTile(
   activeMs = state.elapsedMs,
 ): KumikoState {
   const band = state.bands[0]
-  if (!band || state.resting || band.id !== bandId) return state
+  if (!band || band.id !== bandId) return state
   const index = band.tiles.findIndex((t) => t.r === r && t.c === c)
   if (index < 0) return state
   return applyTileTurn(state, bandId, index, ctx, activeMs, false)
@@ -290,7 +289,7 @@ export function hintTile(
   activeMs = state.elapsedMs,
 ): KumikoState {
   const band = state.bands[0]
-  if (!band || state.resting) return state
+  if (!band) return state
   if (band.solved) return advancePattern(state, band.id, ctx)
 
   const analysis = analyzeBand(band)
@@ -315,17 +314,6 @@ export function hintTile(
 
   if (bestIndex < 0) return state
   return applyTileTurn(state, band.id, bestIndex, ctx, activeMs, true)
-}
-
-/** Rest: the weave fades to black while the sound plays on ("I'm going to sleep" on tonight's finished weave). */
-export function restKumiko(state: KumikoState): KumikoState {
-  return state.resting ? state : { ...state, resting: true }
-}
-
-/** Wake the weave gently if the player touches the screen while resting. */
-export function wakeKumiko(state: KumikoState): KumikoState {
-  if (!state.resting) return state
-  return { ...state, resting: false }
 }
 
 /** Drain queued events without mutating the previous snapshot. */
@@ -441,7 +429,6 @@ function hasBoardData(
     isArrayOf(isString)(v.recentCrests) &&
     isNumber(v.bandsSinceCrest) &&
     isNumber(v.elapsedMs) &&
-    isBoolean(v.resting) &&
     isPacingState(v.pacing) &&
     Array.isArray(v.events)
   )

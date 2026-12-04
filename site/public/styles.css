@@ -338,14 +338,12 @@ h1, h2, h3, p {
   transform: translateY(8px);
 }
 
-.appstore-badge {
-  display: inline-flex;
-  border-radius: 12px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-}
-
-.appstore-badge svg {
-  display: block;
+.appstore-soon {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--c-ink-2, rgba(226, 230, 238, 0.8));
 }
 
 .gate-skip {

@@ -561,6 +561,9 @@ export function Onboarding() {
       // Tonight's sound, and pinned first in Sounds on any plan: beside Inverna's other sounds, not alone on a last page.
       if (saved) set({ sessionPreset: saved.id, pinnedSounds: [saved.id, ...useSettings.getState().pinnedSounds.filter((id) => id !== saved.id)] })
       if (saved && st.playing && st.presetId === null) st.updateMix(mix, mixMetaOf(saved))
+    } else {
+      // No sound of their own: the one Inverna matched them (it played in the recap) is tonight's sound from now on.
+      set({ sessionPreset: matched })
     }
 
     if (reduced || !withPhrase) {
@@ -737,8 +740,11 @@ export function Onboarding() {
           ? { warmthStep: warmthKept ? warmthStep : null, brightnessStep: brightnessKept ? brightnessStep : null }
           : null,
       soundNext: ownKept,
+      // Read again whenever the page changes (Skip moves it on).
+      skipped: [...skipped.current],
     }),
-    [warmthKept, brightnessKept, warmthStep, brightnessStep, ownKept],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- skipped is a ref; safeIndex moves with every Skip
+    [warmthKept, brightnessKept, warmthStep, brightnessStep, ownKept, safeIndex],
   )
   const frameWidth = Math.min(FRAME_MAX_WIDTH, windowWidth) - 2 * (sideMargin + 4)
 

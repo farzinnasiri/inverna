@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type ComponentType } from 'react'
 import { PanResponder, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { ScreenReaderGrid } from '@/ui/rn/games/ScreenReaderGrid'
 import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg'
 import { RefreshCw as _RefreshCw, Undo2 as _Undo2 } from 'lucide-react-native'
 import {
@@ -648,6 +649,24 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
               onLayout={handleBoardLayout}
               style={[styles.hitSurface, { left: boardX, top: boardY, width: boardW, height: boardH }]}
             />
+            {/* VoiceOver: each stone a button, with how many it would clear. */}
+            <View pointerEvents="box-none" style={[styles.hitSurface, { left: boardX, top: boardY, width: boardW, height: boardH }]}>
+              <ScreenReaderGrid
+                rows={cur.rows}
+                cols={cur.cols}
+                cellSize={layout.cellW}
+                cell={(r, c) => {
+                  const tile = cur.board[r]?.[c]
+                  if (!tile) return { label: `Row ${r + 1}, column ${c + 1}, empty`, disabled: true }
+                  const group = findCluster(cur, r, c).length
+                  return {
+                    label: `Row ${r + 1}, column ${c + 1}, ${tile.color} stone, ${group === 1 ? 'on its own' : `group of ${group}`}`,
+                    hint: group > 1 ? 'Double tap to clear the group.' : undefined,
+                  }
+                }}
+                onActivate={applyTap}
+              />
+            </View>
           </>
         )}
       </View>

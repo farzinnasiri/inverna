@@ -63,9 +63,15 @@ jobs:
           import json, os, re
           with open('/tmp/eas-plan.json') as fh:
               plan = json.load(fh)
+          # Only the keys later steps read become outputs; anything else is dropped.
+          used = {
+              'android_package', 'app_name', 'app_version', 'build_configuration',
+              'cache_disabled', 'corepack', 'distribution', 'export_method',
+              'gradle_command', 'ios_bundle_identifier', 'node_version',
+              'package_manager', 'ref', 'scheme', 'simulator', 'without_credentials',
+          }
           for key, value in plan.items():
-              # env comes from eas.json below; the message is free text no step uses.
-              if key in ('env_json', 'message'):
+              if key not in used:
                   continue
               text = str(value)
               # Later steps paste these into scripts: plain characters only, so
@@ -94,7 +100,7 @@ jobs:
             echo "::error::eas.json is missing from this commit."
             exit 1
           fi
-          echo "Building profile '${{ inputs.profile }}' from eas.json"
+          echo "Building profile '$EAS_PROFILE' from eas.json"
 
       - name: Export build environment
         shell: bash

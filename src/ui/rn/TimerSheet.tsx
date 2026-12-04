@@ -19,7 +19,7 @@ const MINUTES = [15, 30, 45, 60] as const
  * The sound timer: when the sound fades out, as tiles you can take in at a glance: the end of
  * your sleep time (with its clock time) on top, four lengths in a row, all
  * night at the bottom. Picking one closes the sheet. The four lengths are
- * Full Unlock; free users see them with a lock that opens the unlock sheet.
+ * Inverna Premium; free users see them with a lock that opens the unlock sheet.
  */
 export function TimerSheet({
   open,

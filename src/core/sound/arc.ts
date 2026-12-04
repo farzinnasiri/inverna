@@ -1,4 +1,4 @@
-import { bedtimeAround, type Schedule } from '../night'
+import { asleepUntil, bedtimeAround, type Schedule } from '../night'
 import { sessionProgress, type Session } from '../session'
 import { bandHz, type BandId, type Preset } from './catalog'
 
@@ -86,7 +86,7 @@ function bandLabelForHz(hz: number): string {
 
 /**
  * Compute bedtime-based descent progress (0..1 across the final 60m before bed,
- * holding at 1.0 during the overnight bedtime window until 06:00).
+ * holding at 1.0 while they're asleep: see `asleepUntil`).
  */
 export function bedtimeDescentProgress(
   schedule: Schedule,
@@ -97,13 +97,8 @@ export function bedtimeDescentProgress(
   }
 
   const { previous, next } = bedtimeAround(schedule, now)
-  const morning = new Date(now)
-  morning.setHours(6, 0, 0, 0)
-
-  if (previous && now.getTime() - previous.getTime() < 8 * 3600_000 && now < morning) {
-    return { progress: 1, minutesToBed: 0, inWindow: true }
-  }
-  if (previous && now.getTime() - previous.getTime() < 3 * 3600_000 && now.getHours() >= 12) {
+  // The same hold as the night light's (nightPhase): one rule for light and sound.
+  if (previous && now < asleepUntil(previous)) {
     return { progress: 1, minutesToBed: 0, inWindow: true }
   }
 

@@ -34,7 +34,7 @@ beforeEach(() =>
 )
 
 describe('the purchase', () => {
-  it('opens Full Unlock when StoreKit says it is bought', async () => {
+  it('opens Inverna Premium when StoreKit says it is bought', async () => {
     fake.owned = true
     await useUnlock.getState().check()
     expect(useUnlock.getState().status).toBe('unlocked')
@@ -54,7 +54,7 @@ describe('the purchase', () => {
     expect(isAppUnlocked()).toBe(false)
   })
 
-  it('never takes Full Unlock away mid-session, even if StoreKit briefly says it is not bought', async () => {
+  it('never takes Inverna Premium away mid-session, even if StoreKit briefly says it is not bought', async () => {
     fake.owned = true
     await useUnlock.getState().check()
     expect(isAppUnlocked()).toBe(true)

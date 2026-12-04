@@ -39,7 +39,7 @@ import { IconButton } from '@/ui/rn/controls'
 import { GameShell, useStageBleed, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GlassSurface } from '@/ui/rn/Glass'
 import { useAppActive, useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
-import { useSound, useTonightsSound } from '@/ui/state/sound'
+import { useSceneSound } from '@/ui/state/sound'
 import { RoomCaption, RoomLamp } from '../RoomLamp'
 import { LanternsTower } from './Lanterns'
 import type { ActivePiece, LanternLook, StaticFloor, TowerSocket } from './LanternsCanvas'
@@ -323,15 +323,12 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
   )
 
   // --- The room: the lamp turns to another of the sound's colours at every landing.
-  const presetId = useSound((s) => s.presetId)
-  const mix = useSound((s) => s.mix)
-  const tonight = useTonightsSound()
-  const scene = useMemo(() => SCENE_PALETTES[paletteFamily(resolveBackdrop(presetId ?? tonight.presetId, mix ?? tonight.saved?.mix ?? null))], [presetId, tonight.presetId, tonight.saved, mix])
+  const sceneOf = useSceneSound()
+  const scene = useMemo(() => SCENE_PALETTES[paletteFamily(resolveBackdrop(sceneOf.presetId, sceneOf.mix))], [sceneOf])
   const landing = landingOf(active.id)
   const lampColor = [scene.mid, scene.horizon, scene.canopy][landing % 3]!
   const immersive = useMemo(
     () => ({
-      telemetry: true,
       backdrop: (chrome: { top: number }) => (
         <RoomLamp color={lampColor}>
           {landing > 0 ? (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PanResponder, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
+import { ScreenReaderGrid, useScreenReader } from '@/ui/rn/games/ScreenReaderGrid'
 import Svg, { Path } from 'react-native-svg'
 import { Lightbulb, RotateCcw, Undo2 } from 'lucide-react-native'
 import {
@@ -103,6 +104,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
 
   const [paused, setPaused] = useState(false)
   const [tool, setTool] = useState<WeaveTool>('fill')
+  const screenReader = useScreenReader()
   const [cursor, setCursor] = useState<{ row: number; col: number } | null>(null)
   const [hintCell, setHintCell] = useState<{ row: number; col: number } | null>(null)
   const [showCompletion, setShowCompletion] = useState(state.solved)
@@ -610,7 +612,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
               <View
                 {...panResponder.panHandlers}
                 collapsable={false}
-                accessible
+                accessible={!screenReader}
                 accessibilityLabel={`Weave ${state.rows} by ${state.cols} nonogram`}
                 style={[
                   styles.grid,
@@ -679,6 +681,22 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
                     })}
                   </View>
                 ))}
+                {/* VoiceOver: each square a button, with its row's and column's clues. */}
+                <ScreenReaderGrid
+                  rows={state.rows}
+                  cols={state.cols}
+                  cellSize={cellSize}
+                  cell={(r, c) => {
+                    const v = state.grid[r]![c]!
+                    const clue = (nums: readonly number[]) => (nums.length ? nums.join(' ') : '0')
+                    return {
+                      label: `Row ${r + 1}, column ${c + 1}, ${v === 1 ? 'filled' : v === 2 ? 'marked empty' : 'blank'}`,
+                      hint: `Row clue ${clue(state.rowClues[r] ?? [])}. Column clue ${clue(state.colClues[c] ?? [])}. Double tap to ${tool === 'fill' ? 'fill' : 'mark'} it.`,
+                      disabled: state.solved,
+                    }
+                  }}
+                  onActivate={(r, c) => handleToggleAt(r, c, toolRef.current)}
+                />
               </View>
             </View>
           </Board>

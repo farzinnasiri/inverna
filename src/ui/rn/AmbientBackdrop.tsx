@@ -13,9 +13,10 @@ import Animated, {
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { SCENE_PALETTES, paletteFamily, resolveBackdrop, resolveBlend } from '@/core/backdrop/scenes'
 import { TRANSITION_SECONDS } from '@/core/backdrop/sim'
-import type { TonightsSound } from '@/core/access'
 import { presetById, type Mix, type SoundSceneId } from '@/core/sound/catalog'
-import { currentTonight, useSound, useTonightsSound } from '@/ui/state/sound'
+import { sceneSound, useSound, type MixMeta } from '@/ui/state/sound'
+import { useSettings } from '@/ui/state/settings'
+import { useIsUnlocked } from '@/ui/state/unlock'
 import { useAmbientTime, useCovered } from './ambientClock'
 import { SkiaBackdrop } from './backdrop/SkiaBackdrop'
 import { useAppActive, useReducedMotion } from './hooks'
@@ -198,7 +199,7 @@ interface Held {
   playing: boolean
   mix: Mix | null
   presetId: string | null
-  tonight: TonightsSound
+  mixMeta: MixMeta | null
 }
 
 /** After a sheet closes, how long a change keeps washing in (one whole transition, and a little). */
@@ -218,7 +219,7 @@ function useHeldBehindSheets(covered: boolean): { held: Held | null; washing: bo
     if (covered) {
       wasCovered.current = true
       const s = useSound.getState()
-      setHeld({ playing: s.playing, mix: s.mix, presetId: s.presetId, tonight: currentTonight() })
+      setHeld({ playing: s.playing, mix: s.mix, presetId: s.presetId, mixMeta: s.mixMeta })
       return undefined
     }
     setHeld(null)
@@ -277,27 +278,26 @@ function AmbientBackdropView({
   const { width, height } = useWindowDimensions()
   const covered = useCovered()
   const { held, washing } = useHeldBehindSheets(covered)
-  const liveTonight = useTonightsSound()
   // Behind a sheet the scene shows what it showed when the sheet opened, and
   // these don't even re-render it: the Composer's faders change the sound a
   // dozen times a second.
   const playing = useSound((s) => (held ? held.playing : s.playing))
   const soundMix = useSound((s) => (held ? held.mix : s.mix))
   const soundPreset = useSound((s) => (held ? held.presetId : s.presetId))
+  const soundMeta = useSound((s) => (held ? held.mixMeta : s.mixMeta))
+  const sessionPreset = useSettings((s) => s.sessionPreset)
+  const sounds = useSettings((s) => s.customSounds)
+  const unlocked = useIsUnlocked()
   const breathHz = useSound((s) => s.descent.breathHz)
   const descent = useSound((s) => s.descent.progress)
-  const tonight = held ? held.tonight : liveTonight
   const reduced = useReducedMotion()
 
   // Told what to show (onboarding): that preset, or that mix. Otherwise what plays, or tonight's sound.
   const told = presetId !== undefined || Boolean(mix)
-  const activePresetId = soundPreset ?? tonight.presetId
-  const scenePreset = told ? (presetId ?? null) : playing ? soundPreset : activePresetId
-  const activeMix = told
-    ? presetId
-      ? (presetById(presetId)?.mix ?? null)
-      : (mix ?? null)
-    : (soundMix ?? (activePresetId ? presetById(activePresetId)?.mix : null) ?? tonight.saved?.mix ?? null)
+  // What plays, else what Play's pill would play (sceneSound): the same answer as Play's hero.
+  const shown = sceneSound({ playing, presetId: soundPreset, mix: soundMix, mixMeta: soundMeta }, sessionPreset, sounds, unlocked)
+  const scenePreset = told ? (presetId ?? null) : shown.presetId
+  const activeMix = told ? (presetId ? (presetById(presetId)?.mix ?? null) : (mix ?? null)) : shown.mix
   const backdrop = resolveBackdrop(scenePreset, activeMix)
   // A hand-made mix weaves its other loud layers in (rain and fire: drops and embers).
   const blend = useMemo(() => resolveBlend(scenePreset, activeMix), [scenePreset, activeMix])

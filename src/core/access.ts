@@ -1,5 +1,5 @@
 /**
- * Free taste vs. Full Unlock boundaries. Pure TypeScript: no React, no I/O.
+ * Free taste vs. Inverna Premium boundaries. Pure TypeScript: no React, no I/O.
  *
  * Inverna is free to download and genuinely usable every night:
  * - 3 games: the two flagships (Kumiko, Pond) and Settle
@@ -12,7 +12,7 @@
  * unlimited custom sounds in the Composer, manual brightness & warmth, timer
  * lengths (15 minutes to an hour) and the bedtime's give or take.
  */
-import type { GameId } from './games/catalog'
+import type { GameId, NightIntent } from './games/catalog'
 import { UNTIL_LIGHTS_OUT } from './night'
 import { DEFAULT_PRESET_ID, presetById, type CustomSound } from './sound/catalog'
 
@@ -52,15 +52,15 @@ export function fallbackFreePreset(id: string | null | undefined, unlocked: bool
 }
 
 /**
- * Making a new sound in the Composer is Full Unlock. On the free tier the only
- * way to make one is onboarding's sound page (saveCustomSound's
- * `fromOnboarding`); that sound can be changed and saved again, never added to.
+ * The free plan keeps one saved sound: usually the one made in onboarding
+ * (saveCustomSound's `fromOnboarding`), or, with none saved (onboarding's
+ * sound skipped or deleted), one made in the Composer. More is Premium.
  */
-export function canCreateCustomSound(unlocked: boolean): boolean {
-  return unlocked
+export function canCreateCustomSound(unlocked: boolean, savedCount: number): boolean {
+  return unlocked || savedCount < FREE_CUSTOM_SOUND_LIMIT
 }
 
-/** Adaptive night light is free; manual brightness & warmth sliders require Full Unlock. */
+/** Adaptive night light is free; manual brightness & warmth sliders require Inverna Premium. */
 export function canUseManualLight(unlocked: boolean): boolean {
   return unlocked
 }
@@ -73,7 +73,7 @@ export function canUseSavedSound(id: string, sounds: readonly { id: string }[], 
 
 /**
  * Sleep-timer choices open to everyone: fade at the end of the sleep time (the
- * default) and all night. Set lengths are Full Unlock.
+ * default) and all night. Set lengths are Inverna Premium.
  */
 export function canUseTimer(choice: number, unlocked: boolean): boolean {
   return unlocked || choice === UNTIL_LIGHTS_OUT || choice === 0
@@ -84,7 +84,7 @@ export function allowedTimer(choice: number, unlocked: boolean): number {
   return canUseTimer(choice, unlocked) ? choice : UNTIL_LIGHTS_OUT
 }
 
-/** Free users set their bedtime; the give or take around it (default 30 minutes) is Full Unlock. */
+/** Free users set their bedtime; the give or take around it (default 30 minutes) is Inverna Premium. */
 export function canChangeGiveOrTake(unlocked: boolean): boolean {
   return unlocked
 }
@@ -102,4 +102,17 @@ export function tonightsSound(id: string | null | undefined, sounds: readonly Cu
   const own = id ? sounds.find((sound) => sound.id === id) : undefined
   if (own && canUseSavedSound(own.id, sounds, unlocked)) return { presetId: null, saved: own }
   return { presetId: fallbackFreePreset(id, unlocked), saved: null }
+}
+
+/** The free sound closest to what each kind of night is for. */
+const FREE_FOR_INTENT: Record<NightIntent, string> = { melt: 'deep-drift', focus: 'theta-rain', light: 'nocturne' }
+
+/**
+ * The check-in's two suggestions as a free user sees them: when both picks
+ * are Premium, a free sound for the same kind of night comes first, so the
+ * check-in never ends on two locks. Premium sees the picks as they are.
+ */
+export function playableSuggestions(sounds: readonly [string, string], intent: NightIntent, unlocked: boolean): readonly [string, string] {
+  if (unlocked || sounds.some(isPresetFree)) return sounds
+  return [FREE_FOR_INTENT[intent], sounds[0]]
 }

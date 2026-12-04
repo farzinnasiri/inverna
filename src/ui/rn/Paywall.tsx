@@ -12,7 +12,7 @@ import { useIsUnlocked, useUnlock } from '@/ui/state/unlock'
 import { Button, Sheet } from './controls'
 import { GLASS_TINT, GlassSurface } from './Glass'
 
-/** Twilight Indigo accent dedicated to Full Unlock (brass stays reserved for selections). */
+/** Twilight Indigo accent dedicated to Inverna Premium (brass stays reserved for selections). */
 export const UPGRADE_INK = '#BFB5FF'
 
 /** What Premium gives: the paywall and the Premium sheet show this same list. */
@@ -159,10 +159,12 @@ function usePurchase(context: PaywallContext | null) {
   const loadingProduct = useUnlock((s) => s.loadingProduct)
   const [note, setNote] = useState<string | null>(null)
 
+  // Asked again each time the sheet opens (a fresh price, and ownership); never on close.
+  const open = context !== null
   useEffect(() => {
     setNote(null)
-    void useUnlock.getState().check()
-  }, [context?.reason, context?.label])
+    if (open) void useUnlock.getState().check()
+  }, [open, context?.reason, context?.label])
 
   const retryPrice = () => {
     if (busy || loadingProduct) return
@@ -204,16 +206,13 @@ function PaywallContent({
   context,
   peek,
   onExpand,
-  purchase,
 }: {
   context: PaywallContext | null
   peek: boolean
   onExpand: () => void
-  purchase: Purchase
 }) {
   const { color } = useTokenColors()
   const devPreviewFree = useUnlock((s) => s.devPreviewFree)
-  const busy = useUnlock((s) => s.busy)
   const { title, body } = headingFor(context, peek)
   const inDevPreview = canPreviewFreeTier && devPreviewFree
 
@@ -248,19 +247,6 @@ function PaywallContent({
           <UnlockFeatureStack />
           <TrustPillGrid />
           {inDevPreview ? <Text style={[styles.note, { color: UPGRADE_INK }]}>{copy.devPreviewNote}</Text> : null}
-          <View style={styles.links}>
-            <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => void purchase.restore()} hitSlop={8}>
-              <Text style={[styles.link, { color: color.ink2 }]}>{busy === 'restore' ? '…' : copy.restore}</Text>
-            </Pressable>
-            <Text style={[styles.dot, { color: color.ink3 }]}>·</Text>
-            <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => void purchase.redeem()} hitSlop={8}>
-              <Text style={[styles.link, { color: color.ink2 }]}>{busy === 'redeem' ? '…' : copy.redeem}</Text>
-            </Pressable>
-            <Text style={[styles.dot, { color: color.ink3 }]}>·</Text>
-            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(PRIVACY_URL)} hitSlop={8}>
-              <Text style={[styles.link, { color: color.ink3 }]}>{copy.privacy}</Text>
-            </Pressable>
-          </View>
         </>
       )}
     </View>
@@ -312,6 +298,20 @@ function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismis
       <Button variant="quiet" size="sm" block onPress={onDismiss}>
         {copy.notNow}
       </Button>
+      {/* Restore, Redeem and Privacy at every height: whoever sees Buy can also restore. */}
+      <View style={styles.links}>
+        <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => void purchase.restore()} hitSlop={8}>
+          <Text style={[styles.link, { color: color.ink2 }]}>{busy === 'restore' ? '…' : copy.restore}</Text>
+        </Pressable>
+        <Text style={[styles.dot, { color: color.ink3 }]}>·</Text>
+        <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => void purchase.redeem()} hitSlop={8}>
+          <Text style={[styles.link, { color: color.ink2 }]}>{busy === 'redeem' ? '…' : copy.redeem}</Text>
+        </Pressable>
+        <Text style={[styles.dot, { color: color.ink3 }]}>·</Text>
+        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(PRIVACY_URL).catch(() => {})} hitSlop={8}>
+          <Text style={[styles.link, { color: color.ink3 }]}>{copy.privacy}</Text>
+        </Pressable>
+      </View>
     </View>
   )
 }
@@ -342,10 +342,7 @@ export function PaywallSheet() {
 
   const peek = Boolean(paywall?.peek) && !expanded
 
-  const expand = () => {
-    feel('tick')
-    setExpanded(true)
-  }
+  const expand = () => setExpanded(true)
 
   // "Not now", a drag down or a tap outside.
   const dismiss = () => {
@@ -365,7 +362,7 @@ export function PaywallSheet() {
       label={copy.title}
       footer={<PaywallActions peek={peek} onDismiss={dismiss} purchase={purchase} />}
     >
-      <PaywallContent context={paywall} peek={peek} onExpand={expand} purchase={purchase} />
+      <PaywallContent context={paywall} peek={peek} onExpand={expand} />
     </Sheet>
   )
 }

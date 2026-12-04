@@ -21,10 +21,12 @@ import { SleepAround } from '@/ui/rn/SleepAround'
 import { IslandBreath, useIslandBreath } from '@/ui/rn/IslandBreath'
 import { LightControls } from '@/ui/rn/LightControls'
 import { ScienceSheet } from '@/ui/rn/ScienceSheet'
+import { LICENSES } from '@/ui/licenses.generated'
 import { MakerPortrait } from '@/ui/rn/portrait/MakerPortrait'
 import { PRIVACY_URL, SUPPORT_URL } from '@/ui/links'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { useHighScores } from '@/ui/state/highscores'
+import { useHints } from '@/ui/state/hints'
 import { useNav } from '@/ui/state/nav'
 import { useOnboardingOverlay } from '@/ui/rn/arrival'
 import { useSession } from '@/ui/state/session'
@@ -53,6 +55,7 @@ export default function SettingsScreen() {
   const [reminderStatus, setReminderStatus] = useState<string | null>(null)
   const [confirmWipe, setConfirmWipe] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
+  const [licensesOpen, setLicensesOpen] = useState(false)
   const [scienceOpen, setScienceOpen] = useState(false)
   const [premiumOpen, setPremiumOpen] = useState(false)
 
@@ -94,7 +97,9 @@ export default function SettingsScreen() {
     useSound.getState().reset()
     useSession.getState().dismiss()
     useHighScores.getState().clearAll()
-    useNav.setState({ checkIn: false, mixOpen: false, paywall: null })
+    // Every sheet, offer and hint that was up or waiting goes too.
+    useNav.setState(useNav.getInitialState())
+    useHints.getState().dismiss()
     // Scheduled ones and any still in Notification Centre (they can carry their name).
     clearAll()
     const cleanup = notifications.clearReminders({ delivered: true })
@@ -187,10 +192,7 @@ export default function SettingsScreen() {
           {!unlocked ? (
             <GlassSurface variant="card" radius={22} tint={GLASS_TINT.upgrade} style={styles.card}>
               <Pressable
-                onPress={() => {
-                  feel('tick')
-                  useNav.getState().openPaywall('settings')
-                }}
+                onPress={() => useNav.getState().openPaywall('settings')}
                 accessibilityRole="button"
                 accessibilityLabel={settingsCopy.unlockTitle}
                 style={({ pressed }) => [styles.row, styles.rowTall, { opacity: pressed ? 0.72 : 1 }]}
@@ -292,7 +294,7 @@ export default function SettingsScreen() {
 
           <GlassSurface variant="card" radius={22} style={styles.card}>
             <Pressable
-              onPress={() => void Linking.openURL(SUPPORT_URL)}
+              onPress={() => void Linking.openURL(SUPPORT_URL).catch(() => {})}
               accessibilityRole="link"
               accessibilityLabel={settingsCopy.support}
               style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
@@ -333,13 +335,22 @@ export default function SettingsScreen() {
           {/* The version sits beside the privacy link: one line instead of two. */}
           <View style={styles.privacyLine}>
             <Pressable
-              onPress={() => void Linking.openURL(PRIVACY_URL)}
+              onPress={() => void Linking.openURL(PRIVACY_URL).catch(() => {})}
               accessibilityRole="link"
               accessibilityLabel={settingsCopy.privacy}
               hitSlop={8}
               style={({ pressed }) => [styles.privacyLink, { opacity: pressed ? 0.6 : 1 }]}
             >
               <Text style={[styles.privacyLinkText, { color: color.ink3 }]}>{settingsCopy.privacy}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setLicensesOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={settingsCopy.licenses}
+              hitSlop={8}
+              style={({ pressed }) => [styles.privacyLink, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text style={[styles.privacyLinkText, { color: color.ink3 }]}>{settingsCopy.licenses}</Text>
             </Pressable>
             {APP_VERSION ? (
               <Text style={[styles.versionText, { color: color.ink3 }]}>Inverna v{APP_VERSION}</Text>
@@ -403,6 +414,20 @@ export default function SettingsScreen() {
 
       <ScienceSheet open={scienceOpen} onClose={() => setScienceOpen(false)} />
       <PremiumSheet open={premiumOpen} onClose={() => setPremiumOpen(false)} />
+
+      {/* The notices of the libraries Inverna is built with (scripts/licenses.mjs). */}
+      <Sheet open={licensesOpen} onClose={() => setLicensesOpen(false)} label={settingsCopy.licenses}>
+        <Text style={[styles.aboutTitle, { color: color.ink }]}>{settingsCopy.licenses}</Text>
+        <Text style={[styles.aboutLine, { color: color.ink2 }]}>{settingsCopy.licensesIntro}</Text>
+        {LICENSES.map((notice) => (
+          <View key={notice.name} style={styles.licenseBlock}>
+            <Text style={[styles.licenseName, { color: color.ink }]}>
+              {notice.name} · {notice.license}
+            </Text>
+            <Text style={[styles.licenseText, { color: color.ink3 }]}>{notice.text}</Text>
+          </View>
+        ))}
+      </Sheet>
 
       <Sheet open={aboutOpen} onClose={() => setAboutOpen(false)} label={about.title}>
         {/* The note starts beside the portrait and carries on full width below it. */}
@@ -608,6 +633,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 8,
   },
+  licenseBlock: { marginTop: 18, gap: 6 },
+  licenseName: { fontSize: 15, fontWeight: '600' },
+  licenseText: { fontSize: 11.5, lineHeight: 16 },
   versionText: {
     fontSize: 13.5,
     fontVariant: ['tabular-nums'],

@@ -10,7 +10,6 @@ import { scheduleOnRN } from 'react-native-worklets'
 import { useIsFocused, useRouter } from 'expo-router'
 import { Pause, Play, Timer } from 'lucide-react-native'
 import { paletteFamily, resolveBackdrop, SCENE_PALETTES } from '@/core/backdrop/scenes'
-import { presetById } from '@/core/sound/catalog'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { onboarding as onboardingCopy, play as copy } from '@/ui/copy'
 import { useCovered } from '@/ui/rn/ambientClock'
@@ -22,7 +21,7 @@ import { EASE_OUT, FadeSwap, Rise } from '@/ui/rn/motion'
 import { holdPrompts } from '@/ui/rn/promptGate'
 import { SoundGlyph } from '@/ui/rn/SoundGlyph'
 import { SoundRibbon } from '@/ui/rn/sound/SoundRibbon'
-import { useAmbientToggle, useSound, useTonightsSound } from '@/ui/state/sound'
+import { useAmbientToggle, useSceneSound, useSound } from '@/ui/state/sound'
 import { clock12, type Hero } from './hero'
 
 /** Least height the hero needs: the big line, one line under it, and the accessory slot. */
@@ -278,17 +277,14 @@ const RIBBON_PAD = 22
 function PlayRibbon({ width, active = true }: { width: number; active?: boolean }) {
   const { color } = useTokenColors()
   const playing = useSound((s) => s.playing)
-  const presetId = useSound((s) => s.presetId)
-  const liveMix = useSound((s) => s.mix)
   const breathHz = useSound((s) => s.descent.breathHz)
-  const tonight = useTonightsSound()
   const focused = useIsFocused()
   const appActive = useAppActive()
   const covered = useCovered()
   const reduced = useReducedMotion()
-  const id = presetId ?? tonight.presetId
-  const mix = (playing ? liveMix : null) ?? (id ? presetById(id)?.mix : null) ?? tonight.saved?.mix ?? null
-  const palette = SCENE_PALETTES[paletteFamily(resolveBackdrop(id, mix))]
+  const sceneOf = useSceneSound()
+  const mix = sceneOf.mix
+  const palette = SCENE_PALETTES[paletteFamily(resolveBackdrop(sceneOf.presetId, mix))]
   const l = mix?.layers ?? {}
   const energy = (l.rain ?? 0) + (l.waves ?? 0) + (l.fire ?? 0) + (l.wind ?? 0) + (l.brown ?? 0) + (l.pink ?? 0) + (mix?.padGain ?? 0) * 0.8
   return (
@@ -393,8 +389,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: -0.1,
   },
+  // The time keeps its room on a small iPhone; a long name gives way first.
   soundFade: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 0,
     fontSize: 13,
     fontWeight: '500',
     fontVariant: ['tabular-nums'],

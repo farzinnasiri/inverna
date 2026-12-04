@@ -304,7 +304,8 @@ export default function SoundsScreen() {
       return
     }
     setSelectedId(saved.id)
-    if (playing) playMix(mix, sleepTimer, mixMetaOf(saved))
+    // An edit of what's loaded: it takes the saved name, and the sleep timer runs on as it was.
+    if (playing || useSound.getState().mixMeta?.id === saved.id) updateMix(mix, mixMetaOf(saved))
     setMixOpen(false)
     feel('complete')
     // Show its tile (on the pages as they are once it's in them).
@@ -550,8 +551,7 @@ export default function SoundsScreen() {
                               // Exactly half a row, alone or not: six to a page, always.
                               pagerWidth > 0 ? { width: (pagerWidth - (isCompact ? 9 : 10)) / 2 } : null,
                               {
-                                opacity: pressed ? 0.85 : 1,
-                                transform: [{ scale: pressed ? 0.97 : 1 }],
+                                opacity: pressed ? 0.78 : 1,
                               },
                             ]}
                           >
@@ -635,10 +635,10 @@ export default function SoundsScreen() {
               onPress={() => setTimerOpen(true)}
               accessibilityRole="button"
               accessibilityLabel={soundTimer.label(timerSummary)}
-              style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.96 : 1 }] }]}
+              style={({ pressed }) => [{ opacity: pressed ? 0.78 : 1 }]}
             >
               <GlassSurface variant="card" radius={20} interactive style={styles.timerButton}>
-                <Timer size={18} strokeWidth={1.7} color={sleepTimer !== 0 ? color.accent : color.ink2} />
+                <Timer size={18} strokeWidth={1.7} color={shownTimer !== 0 ? color.accent : color.ink2} />
               </GlassSurface>
             </Pressable>
           </View>
@@ -648,7 +648,7 @@ export default function SoundsScreen() {
             <Pressable
               onPress={() => useNav.getState().setCheckIn(true)}
               accessibilityRole="button"
-              style={({ pressed }) => [styles.helpCell, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+              style={({ pressed }) => [styles.helpCell, { opacity: pressed ? 0.78 : 1 }]}
             >
               <GlassSurface variant="card" radius={20} interactive style={styles.helpRow}>
                 <Compass size={17} strokeWidth={1.7} color={color.accent} />
@@ -659,8 +659,7 @@ export default function SoundsScreen() {
             </Pressable>
             <Pressable
               onPress={() => {
-                if (!canCreateCustomSound(unlocked)) {
-                  feel('tick')
+                if (!canCreateCustomSound(unlocked, customSounds.length)) {
                   useNav.getState().openPaywall('custom-sound')
                   return
                 }
@@ -668,15 +667,15 @@ export default function SoundsScreen() {
               }}
               accessibilityRole="button"
               accessibilityLabel={
-                canCreateCustomSound(unlocked) ? soundsHelp.create : `${soundsHelp.create}, locked`
+                canCreateCustomSound(unlocked, customSounds.length) ? soundsHelp.create : `${soundsHelp.create}, locked`
               }
-              style={({ pressed }) => [styles.createCell, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+              style={({ pressed }) => [styles.createCell, { opacity: pressed ? 0.78 : 1 }]}
             >
               <GlassSurface variant="card" radius={20} interactive style={[styles.helpRow, styles.createRow]}>
-                {canCreateCustomSound(unlocked) ? (
+                {canCreateCustomSound(unlocked, customSounds.length) ? (
                   <Plus size={18} strokeWidth={2} color={color.accent} />
                 ) : (
-                  <Lock size={15} strokeWidth={1.9} color={color.accent} />
+                  <Lock size={15} strokeWidth={1.9} color={UPGRADE_INK} />
                 )}
                 <Text style={[styles.helpText, styles.createText, { color: color.ink }]} numberOfLines={1}>
                   {soundsHelp.create}
@@ -710,7 +709,7 @@ export default function SoundsScreen() {
       <TimerSheet
         open={timerOpen}
         onClose={() => setTimerOpen(false)}
-        value={sleepTimer}
+        value={shownTimer}
         endClock={endClock}
         fadingAt={fadingAt}
         onSelect={(m) => {
@@ -737,7 +736,7 @@ export default function SoundsScreen() {
           setSettings({ mix: SILENT_MIX, hasCustomMix: false })
           setSelectedId(DEFAULT_PRESET_ID)
           setDraft(fallback)
-          if (playing) updateMix(fallback)
+          if (playing) updateMix(fallback, null, DEFAULT_PRESET_ID)
         }}
       />
     </View>

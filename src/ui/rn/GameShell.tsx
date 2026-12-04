@@ -21,8 +21,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useHighScores } from '@/ui/state/highscores'
 import { useSettings, type Difficulty } from '@/ui/state/settings'
 import { gameDoor as doorCopy, walkthroughCopy } from '@/ui/copy'
-import { goToSleep, takeANap } from '@/ui/windDown'
-import { eveningMinute } from '@/core/sleepRange'
+import { goToSleep, isSleepTime, takeANap } from '@/ui/windDown'
 import { hintDue } from '@/core/hints'
 import { nightKey } from '@/core/night'
 import { markHintUsed, useHints, useHintTarget } from '@/ui/state/hints'
@@ -32,7 +31,7 @@ import { SleepSheet } from './SleepSheet'
 import { useAmbientToggle } from '@/ui/state/sound'
 import { GameControlsSheet } from './GameControlsSheet'
 import { AmbientBackdrop } from './AmbientBackdrop'
-import { Button, FRAME_MAX_WIDTH, Segmented, Sheet } from './controls'
+import { Button, FRAME_MAX_WIDTH, Segmented, Sheet, SHEET_BG } from './controls'
 import { GlassSurface } from './Glass'
 import { useAppActive, useBackgroundPause, useDifficulty, useHighScore, useReducedMotion, useResponsiveLayout } from './hooks'
 import { EdgeSwipeBack } from './motion'
@@ -95,8 +94,10 @@ const DIFFICULTIES: readonly { value: Difficulty; label: string }[] = [
 interface GameShellApi {
   /** Open the New game sheet (as the top bar's button does). */
   openNewGame: () => void
+  /** This round just beat their own record (Completion celebrates it). */
+  newBest: boolean
 }
-const GameShellContext = createContext<GameShellApi>({ openNewGame: () => {} })
+const GameShellContext = createContext<GameShellApi>({ openNewGame: () => {}, newBest: false })
 /** For a game's own "New puzzle" button: the shell's New game sheet. */
 export const useGameShell = () => useContext(GameShellContext)
 
@@ -282,8 +283,7 @@ export function GameShell({
   const [napping, setNapping] = useState(false)
   const openSleep = () => {
     markHintUsed('moon')
-    const now = new Date()
-    setNapping(eveningMinute(now.getHours(), now.getMinutes()) === null)
+    setNapping(!isSleepTime())
     openSheet('sleep')
   }
   // The sheet stays up through the out-breath and closes itself as the dark settles.
@@ -296,7 +296,7 @@ export function GameShell({
   const ambientPlaying = ambient.playing
   const activeSoundName = ambientPlaying ? ambient.name : null
 
-  const { formattedBest } = useHighScore(
+  const { formattedBest, isNewBest } = useHighScore(
     gameId,
     hideBest ? null : score,
     !hideBest && commitScore,
@@ -373,7 +373,7 @@ export function GameShell({
   const titleInset = sideMargin + 104
 
   return (
-    <GameShellContext.Provider value={{ openNewGame: () => openSheet('new') }}>
+    <GameShellContext.Provider value={{ openNewGame: () => openSheet('new'), newBest: isNewBest }}>
     <View
       style={[
         styles.root,
@@ -675,8 +675,8 @@ function TopGlassButton({
       accessibilityLabel={label}
       hitSlop={4}
       style={({ pressed }) => ({
-        opacity: pressed ? 0.84 : 1,
-        transform: [{ scale: pressed ? 0.94 : 1 }],
+        // No scale: scaling iOS glass makes it resample and flicker (SleepMoon).
+        opacity: pressed ? 0.78 : 1,
       })}
     >
       <GlassSurface variant="chrome" radius={22} accent={accent} interactive style={styles.topCircleBtn}>
@@ -730,6 +730,15 @@ export function GameControlBar({ children }: { children: ReactNode }) {
   return <View style={styles.controlBar}>{children}</View>
 }
 
+/**
+ * The control bar's "New": opens the New game sheet (Start, or Keep playing)
+ * instead of dealing at once, so a puzzle in progress is never lost to one tap.
+ */
+export function NewGameAction({ icon, label, disabled }: { icon?: ReactNode; label: string; disabled?: boolean }) {
+  const { openNewGame } = useGameShell()
+  return <GameActionButton icon={icon} label={label} disabled={disabled} onPress={openNewGame} />
+}
+
 export function GameActionButton({
   icon,
   label,
@@ -753,8 +762,7 @@ export function GameActionButton({
       accessibilityState={{ disabled: Boolean(disabled), selected: Boolean(active) }}
       style={({ pressed }) => [
         {
-          opacity: disabled ? 0.35 : pressed ? 0.85 : 1,
-          transform: [{ scale: pressed && !disabled ? 0.96 : 1 }],
+          opacity: disabled ? 0.35 : pressed ? 0.78 : 1,
         },
       ]}
     >
@@ -787,8 +795,10 @@ export function Completion({
   onAction: () => void
 }) {
   const { color } = useTokenColors()
+  // The shell knows when this round beat their record; a screen can still say so itself.
+  const shell = useGameShell()
   // A running total (puzzles solved) rises every round; only a real record is celebrated.
-  const isNewBest = Boolean(newBest) && gameId !== undefined && HIGH_SCORE_SPECS[gameId].kind === 'record'
+  const isNewBest = Boolean(newBest ?? shell.newBest) && gameId !== undefined && HIGH_SCORE_SPECS[gameId].kind === 'record'
   const best = useHighScores((s) => (gameId ? s.bestOf(gameId, scoreVariant) : null))
   // A solved round is a good moment to ask, now and then, for a rating.
   useEffect(() => {
@@ -1071,7 +1081,8 @@ const styles = StyleSheet.create({
   walkSheet: {
     width: '100%',
     maxWidth: FRAME_MAX_WIDTH + 40,
-    backgroundColor: '#0E1016',
+    // The same surface as every other sheet.
+    backgroundColor: SHEET_BG,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     borderCurve: 'continuous',

@@ -473,6 +473,8 @@ export const settingsCopy = {
   reminderDenied: 'Notifications are off for Inverna. Tap to allow them in iPhone Settings.',
   reminderFailed: 'Couldn’t set the reminder just now. Try again in a moment.',
   privacy: 'Privacy policy',
+  licenses: 'Licences',
+  licensesIntro: 'Inverna is built with these open-source libraries. Their notices are below.',
   support: 'Help and support',
   howItWorks: 'How Inverna works',
   erase: 'Erase all data',
@@ -541,7 +543,7 @@ export const scienceSheet = {
     key: 'sound' as SciencePillarKey,
     kicker: 'Sound',
     title: 'A sound that slows down',
-    lead: 'As you get sleepy, brain activity slows from fast and busy to slow and even. Inverna’s sound has a soft pulse that slows the same way through the evening. Tap a band to see what it is.',
+    lead: 'As you get sleepy, brain activity slows from fast and busy to slow and even. Inverna’s sound has a soft pulse. When you get ready for bed, it slows the same way until lights out. Tap a band to see what it is.',
     bands: [
       {
         key: 'beta',
@@ -557,7 +559,7 @@ export const scienceSheet = {
         name: 'Alpha',
         hz: '8–12 Hz',
         state: 'Relaxed wakefulness, eyes resting, inner chatter loosening.',
-        role: 'Where the pulse starts as the evening begins.',
+        role: 'Where the pulse starts when you get ready for bed.',
       },
       {
         key: 'theta',
@@ -565,7 +567,7 @@ export const scienceSheet = {
         name: 'Theta',
         hz: '4–8 Hz',
         state: 'Twilight drift, imagery loosening, pre-sleep hypnagogia.',
-        role: 'Where it settles as bed gets close, and the brighter sounds soften.',
+        role: 'Where it settles as lights out gets close, and the brighter sounds soften.',
       },
       {
         key: 'delta',
@@ -668,7 +670,7 @@ export const paywall = {
   bodyForCustomSound: 'Your first saved sound is free. With Premium, save as many as you like.',
   bodyForManualLight: 'The adaptive night light is free. With Premium, you choose how warm and how bright.',
   titleForTimer: 'Choose when it fades',
-  bodyForTimer: 'Fading at your bedtime is free. With Premium, pick any time: 15 minutes, an hour, or anything between.',
+  bodyForTimer: 'Fading at your bedtime is free. With Premium, you can also pick 15, 30, 45 or 60 minutes.',
   titleForPin: 'Pin games and sounds',
   bodyForPin: 'With Premium, pin the games and sounds you like best, and they come first.',
   titleForGiveOrTake: 'Set your give or take',
@@ -715,6 +717,7 @@ export const reminderOffer = {
   openSettings: 'Open Settings',
   done: 'You’ll hear from me an hour before bed.',
   failed: 'I couldn’t set it just now. You can turn it on in Settings.',
+  okay: 'OK',
 }
 
 /** Asked on a later visit, never during onboarding (core/nameOffer decides when). */
@@ -846,7 +849,6 @@ export const kumikoCopy = {
   tileHint: 'Double tap to turn it a quarter turn.',
   goingToSleep: 'I’m going to sleep',
   hint: 'Hint',
-  restNote: 'Lock your phone when you’re ready',
   nightDone: 'You’ve finished tonight’s weave.',
   keepWeaving: 'Keep weaving',
   roomMarks: (step: number, length: number) => `Panel ${step} of ${length} in this room`,

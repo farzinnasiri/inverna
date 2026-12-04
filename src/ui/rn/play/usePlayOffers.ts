@@ -31,10 +31,18 @@ const OPEN_DELAY_MS: Record<PlayOffer, number> = { premium: 2300, reminder: 1500
 export function usePlayOffers(now: Date, sheetOpen: boolean): void {
   const playFocused = useIsFocused()
   const pathname = usePathname()
-  const anySheetOpen = useNav((s) => s.checkIn || s.mixOpen || s.reminderOffer || s.nameOffer || s.paywall !== null) || sheetOpen
+  // Anything else up (a sheet, the light calibrator, a hint) or Goodnight: no offer, and a pending one is cancelled.
+  const goodnight = useSession((s) => s.ended)
+  const hintShowing = useHints((s) => s.active !== null)
+  const anySheetOpen =
+    useNav((s) => s.checkIn || s.mixOpen || s.reminderOffer || s.nameOffer || s.paywall !== null || s.calibrating) ||
+    sheetOpen ||
+    goodnight ||
+    hintShowing
   const paywallOpen = useNav((s) => s.paywall !== null)
-  // Free only once StoreKit has answered: never offer it to a buyer while it's still being asked.
-  const free = useUnlock((s) => s.status !== 'checking' && !isAppUnlocked(s))
+  // Free only once StoreKit has answered that it isn't bought: never offer it
+  // to a buyer while it's still being asked, or when StoreKit couldn't say.
+  const free = useUnlock((s) => s.status !== 'checking' && !s.ownershipUnknown && !isAppUnlocked(s))
 
   const settings = useSettings(
     useShallow((s) => ({

@@ -52,7 +52,7 @@ export interface SoundEngine {
    * them ready): the engine wakes now and doesn't sleep after a quiet moment,
    * so the first tap isn't late. Always bounded; the sound store decides when.
    */
-  keepCuesReady?(seconds: number): void
+  keepCuesReady?(seconds: number, now?: boolean): void
   setNowPlayingMeta?(meta: NowPlayingMeta | null): void
   /** Forget what played (Erase all data): stop now, hide Now Playing, keep nothing to resume. */
   reset?(): void

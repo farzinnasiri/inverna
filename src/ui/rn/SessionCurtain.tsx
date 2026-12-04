@@ -85,6 +85,14 @@ export function SessionCurtain() {
     }
   }, [ended, curtainOpacity, reduced, opacity])
 
+  // Coming back to the app the next day: last night's Goodnight is over.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') useSession.getState().expire(Date.now())
+    })
+    return () => sub.remove()
+  }, [])
+
   // A tap back in lifts the dark, then Goodnight is over (and a paused game's menu can open).
   const comeBack = () => {
     if (lifting) return
