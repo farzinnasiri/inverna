@@ -49,6 +49,12 @@ it('reports failed sync separately from a successful restore with no purchases',
   expect(await store.restore()).toBe(false)
 })
 
+it('says cancelled, not unreachable, when Apple sign-in is closed during restore', async () => {
+  sdk.restorePurchases.mockRejectedValueOnce({ code: 'user-cancelled' })
+  const store = createStore(sku)
+  expect(await store.restore()).toBe('cancelled')
+})
+
 it('finishes once when both the purchase request and replayed updates deliver the same transaction', async () => {
   const store = createStore(sku)
   store.subscribe(async () => true)

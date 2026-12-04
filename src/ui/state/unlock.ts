@@ -40,7 +40,7 @@ interface UnlockState {
   busy: 'buy' | 'restore' | 'redeem' | null
   check: () => Promise<void>
   buy: () => Promise<BuyResult>
-  restore: () => Promise<boolean | null>
+  restore: () => Promise<boolean | null | 'cancelled'>
   /** Apple's offer-code sheet; true once Inverna Premium is owned. */
   redeem: () => Promise<boolean | null>
   setDevPreviewFree: (preview: boolean) => void
@@ -147,6 +147,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
       set({ busy: 'restore' })
       try {
         const owned = await store.restore()
+        if (owned === 'cancelled') return owned
         if (owned !== null) ownershipRevision++
         if (owned === true) {
           set({ status: 'unlocked', unreachable: false, ownershipUnknown: false })

@@ -124,7 +124,7 @@ export function TrustPillGrid({ plain = false }: { plain?: boolean }) {
   )
 }
 
-function headingFor(ctx: PaywallContext | null, peek: boolean): { title: string; body: string } {
+function headingFor(ctx: PaywallContext | null, peek: boolean, freeSound?: string): { title: string; body: string } {
   if (peek) {
     if (ctx?.after === 'game' && ctx.label) return { title: copy.peekAfterGame(ctx.label), body: copy.peekAfterGameSub }
     if (ctx?.after === 'sound' && ctx.label) return { title: copy.peekAfterSound(ctx.label), body: copy.peekAfterSoundSub }
@@ -136,7 +136,8 @@ function headingFor(ctx: PaywallContext | null, peek: boolean): { title: string;
     case 'sound':
       return { title: copy.titleForSound(ctx.label), body: ctx.label ? copy.bodyForNamed : copy.body }
     case 'custom-sound':
-      return { title: copy.titleForCustomSound, body: copy.bodyForCustomSound }
+      // Names the sound already in the free place (often the one made in onboarding), so it isn't a surprise.
+      return { title: copy.titleForCustomSound, body: freeSound ? copy.bodyForCustomSoundNamed(freeSound) : copy.bodyForCustomSound }
     case 'manual-light':
       return { title: copy.titleForManualLight, body: copy.bodyForManualLight }
     case 'timer':
@@ -185,6 +186,7 @@ function usePurchase(context: PaywallContext | null) {
     if (busy) return
     setNote(null)
     const owned = await useUnlock.getState().restore()
+    // Closing Apple's sign-in says nothing, as with Buy.
     if (owned === null) setNote(copy.restoreUnreachable)
     else if (!owned) setNote(copy.nothingToRestore)
   }
@@ -213,7 +215,8 @@ function PaywallContent({
 }) {
   const { color } = useTokenColors()
   const devPreviewFree = useUnlock((s) => s.devPreviewFree)
-  const { title, body } = headingFor(context, peek)
+  const freeSound = useSettings((s) => s.customSounds[0]?.name)
+  const { title, body } = headingFor(context, peek, freeSound)
   const inDevPreview = canPreviewFreeTier && devPreviewFree
 
   return (
@@ -430,7 +433,8 @@ const styles = StyleSheet.create({
   statusWrap: { alignItems: 'center', gap: 4 },
   note: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
   storeDetail: { fontSize: 11.5, lineHeight: 16, textAlign: 'center' },
-  links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
+  // Wraps onto more lines with large text instead of running off the screen.
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 8, rowGap: 4 },
   link: { fontSize: 13 },
   dot: { fontSize: 13 },
   peekExpandPill: {

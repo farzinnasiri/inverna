@@ -1026,7 +1026,12 @@ export function Onboarding() {
   }
 
   return (
-    <View style={[StyleSheet.absoluteFill, styles.overlayRoot]} pointerEvents={handingOff ? 'none' : 'auto'}>
+    <View
+      style={[StyleSheet.absoluteFill, styles.overlayRoot]}
+      pointerEvents={handingOff ? 'none' : 'auto'}
+      // Play is laid out underneath: VoiceOver reads only onboarding until it hands off.
+      accessibilityViewIsModal={!handingOff}
+    >
       {/* Opaque black base + living night scene (fades out during handoff to reveal Play's scene). */}
       <Animated.View style={[StyleSheet.absoluteFill, styles.surface, surfaceStyle]} pointerEvents="none">
         <Animated.View style={[StyleSheet.absoluteFill, flightStyle]}>

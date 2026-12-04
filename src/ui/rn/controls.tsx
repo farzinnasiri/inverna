@@ -70,13 +70,20 @@ export function Button({
   const isPrimary = variant === 'primary'
   const isUpgrade = variant === 'upgrade'
   const fg = isUpgrade ? '#FFFFFF' : color.ink
+  // A floor, not a fixed height: with large text the words wrap and the button grows.
   const height = isSm ? 42 : 52
   const radius = isSm ? 21 : 26
   const textStyle = [styles.btnText, { color: fg, fontSize: isSm ? 15 : 16 }, isPrimary || isUpgrade ? styles.btnTextPrimary : null]
   // Words go in a Text wherever they are, so an icon beside a label works too
   // (a bare string inside the glass View crashes on native).
   const label = Children.map(children, (child) =>
-    typeof child === 'string' || typeof child === 'number' ? <Text style={textStyle}>{child}</Text> : child,
+    typeof child === 'string' || typeof child === 'number' ? (
+      <Text style={[textStyle, styles.btnTextWrap]} maxFontSizeMultiplier={2}>
+        {child}
+      </Text>
+    ) : (
+      child
+    ),
   )
 
   // Every visible button is genuine Liquid Glass (`GlassSurface`):
@@ -105,7 +112,7 @@ export function Button({
           opacity: disabled ? 0.38 : pressed ? 0.88 : 1,
           transform: [{ scale: pressed && !disabled ? 0.975 : 1 }],
         },
-        variant === 'ghost' ? [styles.btn, { height, paddingHorizontal: isSm ? 16 : 22 }, style] : null,
+        variant === 'ghost' ? [styles.btn, { minHeight: height, paddingHorizontal: isSm ? 16 : 22 }, style] : null,
       ]}
     >
       {variant === 'ghost' ? (
@@ -117,7 +124,7 @@ export function Button({
           accent={isPrimary}
           tint={glassTint}
           interactive
-          style={[styles.btn, { height, paddingHorizontal: isSm ? 18 : 24 }, glassBorder, style]}
+          style={[styles.btn, { minHeight: height, paddingVertical: 8, paddingHorizontal: isSm ? 18 : 24 }, glassBorder, style]}
         >
           {label}
         </GlassSurface>
@@ -900,6 +907,10 @@ const styles = StyleSheet.create({
   btnText: {
     fontWeight: '500',
     letterSpacing: -0.1,
+  },
+  btnTextWrap: {
+    flexShrink: 1,
+    textAlign: 'center',
   },
   btnTextPrimary: {
     fontWeight: '600',

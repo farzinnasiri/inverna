@@ -23,7 +23,8 @@ export interface Store {
   owned(): Promise<boolean | null>
   product(): Promise<StoreProduct | StoreMiss>
   buy(): Promise<BuyResult>
-  restore(): Promise<boolean | null>
+  /** Whether it's owned after syncing with the App Store; 'cancelled' when they closed Apple's sign-in. */
+  restore(): Promise<boolean | null | 'cancelled'>
   /**
    * Apple's own sheet for an offer code (a free or cheaper Inverna Premium), then whether it's owned:
    * true, false (closed without one; a redemption that lands later still unlocks through `subscribe`),

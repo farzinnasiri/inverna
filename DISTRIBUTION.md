@@ -65,7 +65,7 @@ What this means for positioning:
   - **3 Games**: the two flagships **Kumiko** (Endless loops) and **Pond** (Koi pond), plus **Settle** (Falling blocks).
   - **4 Sounds** across every family + brown noise: **Theta rain**, **Nocturne**, **Lunar tide**, **Deep delta**.
   - **Sound Composer:** Build, play, edit, and save **1 custom sound** (`FREE_CUSTOM_SOUND_LIMIT = 1`): the one made in onboarding, or one made in the Composer when they have none.
-  - **Core nightly ritual:** **Adaptive night light & colour**, **Wind-down**, **Sleep timer**, **Evening check-in**, and **Bedtime reminders**.
+  - **Core nightly ritual:** **Adaptive night light & colour**, **Wind-down**, **Sound timer**, **Evening check-in**, and **Bedtime reminders**.
 - **What Inverna Premium Adds:**
   - All **14 games** (unlocks the other 11: *Nine, Hue, Weave, Thread, Drift, Dim, Lanterns, Ember, Cascade, Chime, Rally*).
   - All **12 sound presets** (unlocks the other 8 presets).
@@ -119,8 +119,8 @@ BUILT FOR THE LAST HOUR OF YOUR DAY
 Endless loops (Kumiko) · Koi pond (Pond) · Falling blocks (Settle) · Colour gradient (Hue) · Sudoku (Nine) · Nonogram (Weave) · 2048 (Ember) · Connect paths (Thread) · Lights out (Dim) · Sliding tiles (Drift) · Light paths (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
 
 TRY FREE. OWN IT ONCE.
-• Free forever: Kumiko, Pond, and Settle; Theta rain, Nocturne, Lunar tide, and Deep delta; 1 saved custom sound in the Composer; adaptive night light, Wind-down, and a sleep timer.
-• Inverna Premium (one-time purchase, Family Sharing included): all 14 games, all 12 sleep sounds, unlimited saved mixes, manual brightness & warmth, sleep-timer lengths of 15, 30, 45 or 60 minutes, bedtime range controls, and pinning the games and sounds you love first.
+• Free forever: Kumiko, Pond, and Settle; Theta rain, Nocturne, Lunar tide, and Deep delta; 1 saved custom sound in the Composer; adaptive night light, Wind-down, and a sound timer.
+• Inverna Premium (one-time purchase, Family Sharing included): all 14 games, all 12 sleep sounds, unlimited saved mixes, manual brightness & warmth, sound-timer lengths of 15, 30, 45 or 60 minutes, bedtime range controls, and pinning the games and sounds you love first.
 
 PLAY OFFLINE. DATA NOT COLLECTED.
 No news, no strangers being wrong, no one to reply to. Everything runs locally on your iPhone — works in Airplane Mode with zero tracking, zero analytics, and zero data collected.
@@ -136,9 +136,9 @@ Inverna is a relaxation and evening wind-down app, not a medical device, and is 
 Inverna is an offline evening wind-down app: 14 games, real-time on-device sound synthesis, and a warm low-blue night light. No account or login is needed, and everything you do at night works offline; buying, restoring and redeeming use the App Store as usual.
 
 MONETIZATION & TESTING (com.oooflabs.inverna.unlock)
-Inverna is free to download and use with 3 free games (Kumiko, Pond, Settle), 4 free sleep sounds (Theta rain, Nocturne, Lunar tide, Deep delta), 1 saved custom sound in the Composer, the adaptive night light (it follows the hour on its own), Wind-down, and Sleep timer.
+Inverna is free to download and use with 3 free games (Kumiko, Pond, Settle), 4 free sleep sounds (Theta rain, Nocturne, Lunar tide, Deep delta), 1 saved custom sound in the Composer, the adaptive night light (it follows the hour on its own), Wind-down, and the Sound timer.
 
-A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 14 games, all 12 sound presets, unlimited custom sounds, manual brightness and warmth for the night light, sleep-timer lengths of 15, 30, 45 or 60 minutes (free: fade at the end of the sleep time, or play all night), the give or take around bedtime, and pinning games and sounds (the sound made in onboarding is pinned for everyone).
+A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 14 games, all 12 sound presets, unlimited custom sounds, manual brightness and warmth for the night light, Sound timer lengths of 15, 30, 45 or 60 minutes (free: fade at the end of the sleep time, or play all night), the give or take around bedtime, and pinning games and sounds (the sound made in onboarding is pinned for everyone).
 
 To test the purchase and restore flow:
 1. Complete onboarding, tapping Skip (top right) on any setup page to pass it with its defaults; the last screen has its own button into Play. On the first night, coming back to Play from a first game or from Sounds offers the bedtime reminder; the next time you come back (or after about 25 seconds on Play), the Inverna Premium sheet rises at half height (pull up or tap to see all of it; "Not now" closes it, and a small "Free" capsule at Play's top left opens it again). Kumiko offers a short walkthrough the first time it opens.
@@ -147,7 +147,7 @@ To test the purchase and restore flow:
 4. Complete the purchase with a Sandbox Apple Account to unlock all content immediately; on a second device, open Settings → Inverna Premium → Restore to verify restore. If ownership has already synced via StoreKit 2, Settings shows the unlocked status directly.
 
 BACKGROUND AUDIO & PERMISSIONS
-- Sounds tab → tap the center orb → lock the device: synthesized audio continues in the background with Lock Screen controls and fades out automatically with the sleep timer ("End of my sleep time" by default; "All night" keeps playing, and a wind-down, if one is running, lets the sound play 30 minutes past lights out). For a quick fade test, unlock, pick 15 minutes on the timer, and don't start a wind-down.
+- Sounds tab → tap the center orb → lock the device: synthesized audio continues in the background with Lock Screen controls and fades out automatically with the Sound timer (the timer icon on Sounds; "End of my sleep time" by default; "All night" keeps playing, and a wind-down, if one is running, lets the sound play 30 minutes past lights out). For a quick fade test, unlock, pick 15 minutes on the timer, and don't start a wind-down.
 - Inverna never records audio. NSMicrophoneUsageDescription is present solely because react-native-audio-api links AVAudioSession symbols; microphone permission is never requested.
 - Bedtime reminders use local notifications only (off by default); all features work without notifications.
 

@@ -192,8 +192,9 @@ export function createStore(productId: string): Store {
       if (!(await connect())) return null
       try {
         await restorePurchases()
-      } catch {
-        return null
+      } catch (error) {
+        // Closing Apple's sign-in isn't a failure: nothing to say, nothing changes.
+        return isUserCancelledError(error) ? 'cancelled' : null
       }
       return this.owned()
     },

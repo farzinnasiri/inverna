@@ -668,6 +668,8 @@ export const paywall = {
   body: 'Pay once, and it’s yours for life.',
   bodyForNamed: 'Plus everything else. Pay once, keep it for life.',
   bodyForCustomSound: 'Your first saved sound is free. With Premium, save as many as you like.',
+  bodyForCustomSoundNamed: (name: string) =>
+    `Your free saved sound is ${name}. You can change it any time. With Premium, save as many as you like.`,
   bodyForManualLight: 'The adaptive night light is free. With Premium, you choose how warm and how bright.',
   titleForTimer: 'Choose when it fades',
   bodyForTimer: 'Fading at your bedtime is free. With Premium, you can also pick 15, 30, 45 or 60 minutes.',

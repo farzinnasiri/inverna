@@ -35,7 +35,7 @@ here, and a new idea gets a row here first.
 | **Kumiko** | The endless Japanese hairline loop-weaving game that adapts to your pace; its reading of how you've slowed feeds sleepiness. | `'kumiko'`, `src/core/games/kumiko/` | Comico, loops |
 | **Panel** | One woven section in Kumiko; panels stack into one weave. | `KumikoBand`, `src/core/games/kumiko/` | band (that's Pulse), card, post |
 | **Room** | A run of Kumiko panels ending on a crest. Its length shows as marks below the weave; finishing it pulls back to show the room. | `roomLength`, `roomStep`, `src/core/games/kumiko/` | level, chapter |
-| **Tonight’s weave** | Kumiko's night: a few rooms (fewer on a short sleep timer). When the last crest closes, the weave is finished and the game offers rest. | `nightRooms`, `finishesNight`, `src/core/games/kumiko/` | session, run |
+| **Tonight’s weave** | Kumiko's night: a few rooms (fewer on a short Sound timer). When the last crest closes, the weave is finished and the game offers rest. | `nightRooms`, `finishesNight`, `src/core/games/kumiko/` | session, run |
 | **Lanterns** | The game where you turn pipe pieces to carry light up a tower of floors until every lantern glows. | `'lanterns'`, `src/core/games/lanterns/` | memory pairs (the game it replaced), pipes |
 | **Floor** | One section of the Lanterns tower; its light leaves through the top into the next floor. | `LanternFloor`, `src/core/games/lanterns/` | level, stage |
 | **Landing** | Every five floors of the Lanterns tower; at each one the light and the lamp change colour. | `landingOf`, `LANDING_FLOORS`, `src/core/games/lanterns/` | checkpoint, world |

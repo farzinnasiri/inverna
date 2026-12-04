@@ -283,11 +283,12 @@ export function TileFace({
         <GameGlyph id={id} size={artSize} />
       </View>
       <View>
-        <Text style={[styles.tileName, { color: color.ink }]} numberOfLines={1}>
+        {/* The grid is sized to the screen: with large text a name shrinks to fit its tile rather than turn into "K…". */}
+        <Text style={[styles.tileName, { color: color.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.4}>
           {game.name}
         </Text>
         {showKind ? (
-          <Text style={[styles.tileKind, { color: color.ink3 }]} numberOfLines={1}>
+          <Text style={[styles.tileKind, { color: color.ink3 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.4}>
             {lastPlayed ? 'Continue' : game.classic}
           </Text>
         ) : null}
