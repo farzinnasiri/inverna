@@ -62,22 +62,6 @@ const clockIn = (minutes: number) => {
   return formatBedtime12h(formatHHMM(d.getHours(), d.getMinutes()))
 }
 
-function inferIcon(mix: typeof SILENT_MIX): SoundIconId {
-  if (mix.classicalMotif === 'reverie') return 'feather'
-  if (mix.classicalMotif === 'adagio') return 'disc'
-  if (mix.classicalMotif === 'nocturne') return 'piano'
-  const l = mix.layers
-  const ranked: [SoundIconId, number][] = [
-    ['rain', l.rain ?? 0],
-    ['waves', l.waves ?? 0],
-    ['fire', l.fire ?? 0],
-    ['wind', l.wind ?? 0],
-    ['moon', (l.brown ?? 0) + (l.pink ?? 0) * 0.5],
-  ]
-  ranked.sort((a, b) => b[1] - a[1])
-  return ranked[0]![1] > 0.05 ? ranked[0]![0] : 'rain'
-}
-
 /**
  * Balanced Sound Sanctuary:
  * - Top bar holds Timer chip, centered Soundscape Title, and Mix button (zero dead top void, spacious bottom!).
@@ -196,7 +180,7 @@ export default function SoundsScreen() {
   const currentPreset = currentId === 'custom' || currentCustom ? null : (presetById(currentId) ?? PRESETS[0]!)
   const currentName = currentCustom?.name ?? currentPreset?.name ?? studioCopy.yourMix
   const displayMix = playing && activeMix ? activeMix : (currentCustom?.mix ?? currentPreset?.mix ?? customMix)
-  const currentIcon: SoundIconId = currentCustom?.icon ?? currentPreset?.icon ?? inferIcon(displayMix)
+  const currentIcon: SoundIconId = currentCustom?.icon ?? currentPreset?.icon ?? 'mix'
 
   const goToPage = (idx: number) => {
     setPageIdx(idx)
@@ -466,7 +450,8 @@ export default function SoundsScreen() {
             >
               <GlassSurface variant="pill" radius={999} interactive style={styles.topChip}>
                 <SlidersHorizontal size={14} strokeWidth={1.7} color={playing && rhythmChip ? color.accent : color.ink2} />
-                <Text style={[styles.topChipText, { color: color.ink }]}>{rhythmChip ?? 'Compose'}</Text>
+                {/* Always the same words, so the chip never changes size; the pulse shows in the Composer. */}
+                <Text style={[styles.topChipText, { color: color.ink }]}>{studioCopy.openChip}</Text>
               </GlassSurface>
             </Pressable>
             </View>

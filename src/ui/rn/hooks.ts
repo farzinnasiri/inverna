@@ -139,6 +139,14 @@ export function scrollEndClearance(bottomInset: number): number {
   return tabBarClearance(bottomInset) + (Platform.OS === 'web' ? 0 : 28)
 }
 
+/**
+ * A game's difficulty: the one picked under More options in its New game sheet,
+ * else the one the sleep profile set. The only place a game reads it from.
+ */
+export function useDifficulty(gameId: GameId): Difficulty {
+  return useSettings((s) => s.difficulty[gameId] ?? s.defaultDifficulty)
+}
+
 /** How forgiving each difficulty starts out; winding down softens it further. */
 const DIFFICULTY_CALM: Record<Difficulty, number> = { easy: 0.7, medium: 0.3, hard: 0 }
 

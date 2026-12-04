@@ -6,11 +6,15 @@ import {
   Text,
   View,
   type LayoutChangeEvent,
-  type StyleProp,
-  type ViewStyle,
 } from 'react-native'
 import Svg, { Line, Rect } from 'react-native-svg'
-import { ChevronsDown as _ChevronsDown, RotateCw as _RotateCw } from 'lucide-react-native'
+import {
+  ChevronDown as _ChevronDown,
+  ChevronLeft as _ChevronLeft,
+  ChevronRight as _ChevronRight,
+  ChevronsDown as _ChevronsDown,
+  RotateCw as _RotateCw,
+} from 'lucide-react-native'
 import {
   BOARD_COLS,
   BOARD_ROWS,
@@ -27,26 +31,26 @@ import {
   moveLeft,
   moveRight,
   PIECE_COLORS,
-  restart,
   rotateCCW,
   rotateCW,
   softDrop,
   tickSettle,
   type PieceColor,
   type SettleState,
-  type SettleMode,
   type TetrominoType,
 } from '@/core/games/settle/engine'
 import { legacyPieceMap, type ResolvedTokens } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { Segmented } from '@/ui/rn/controls'
-import { Completion, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
-import { GlassPressable, GlassSurface } from '@/ui/rn/Glass'
+import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
+import { inUnits, LINE, STRUCTURE_OPACITY, stoneLook, type StoneState } from '@/ui/rn/games/material'
 import { isNumber, isRecord } from '@/core/decode'
 import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useReducedMotion, useResponsiveLayout } from '@/ui/rn/hooks'
 
 type LucideSvgIcon = ComponentType<{ size?: number; strokeWidth?: number; color?: string }>
 const ChevronsDown = _ChevronsDown as unknown as LucideSvgIcon
+const ChevronLeft = _ChevronLeft as unknown as LucideSvgIcon
+const ChevronRight = _ChevronRight as unknown as LucideSvgIcon
+const ChevronDown = _ChevronDown as unknown as LucideSvgIcon
 const RotateCw = _RotateCw as unknown as LucideSvgIcon
 
 interface SettleSave {
@@ -66,11 +70,6 @@ const DEFAULT_SAVE: SettleSave = {
   plays: 1,
 }
 
-const MODE_OPTIONS: readonly { value: SettleMode; label: string }[] = [
-  { value: 'endless', label: 'Endless' },
-  { value: 'classic', label: 'Classic' },
-]
-
 const CELL_PITCH = 20
 const CELL_GAP = 2
 const CELL_SIZE = CELL_PITCH - CELL_GAP
@@ -79,18 +78,12 @@ const VB_H = BOARD_ROWS * CELL_PITCH
 const WELL_INSET = 4
 const ARENA_GAP = 12
 
-function piecePalette(colorKey: PieceColor, tokens: ResolvedTokens): { fill: string; edge: string; pip: string } {
-  const stone = legacyPieceMap[colorKey]
-  const fill = tokens.pieces[stone]
-  const isLight = colorKey === 'saffron' || colorKey === 'sand'
-  return {
-    fill,
-    edge: isLight ? 'rgba(18, 16, 11, 0.16)' : 'rgba(255, 255, 255, 0.14)',
-    pip: isLight ? 'rgba(18, 16, 11, 0.18)' : 'rgba(255, 255, 255, 0.18)',
-  }
+/** A block in the shared game material (ui/rn/games/material). */
+function blockLook(colorKey: PieceColor, tokens: ResolvedTokens, state: StoneState = 'rest') {
+  return stoneLook(tokens.pieces[legacyPieceMap[colorKey]], state, tokens.color.ink)
 }
 
-function MiniPiece({ type, tokens }: { type: TetrominoType; tokens: ResolvedTokens }) {
+function MiniPiece({ type, tokens, cellPx = 13 }: { type: TetrominoType; tokens: ResolvedTokens; cellPx?: number }) {
   const cells = getShapeCells(type, 0)
   const xs = cells.map(([x]) => x)
   const ys = cells.map(([, y]) => y)
@@ -100,11 +93,10 @@ function MiniPiece({ type, tokens }: { type: TetrominoType; tokens: ResolvedToke
   const maxY = Math.max(...ys)
   const cols = maxX - minX + 1
   const rows = maxY - minY + 1
-  const cellPx = 11
   const gapPx = 1.5
   const w = cols * cellPx + Math.max(0, cols - 1) * gapPx
   const h = rows * cellPx + Math.max(0, rows - 1) * gapPx
-  const pal = piecePalette(PIECE_COLORS[type], tokens)
+  const look = blockLook(PIECE_COLORS[type], tokens)
 
   return (
     <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
@@ -119,9 +111,11 @@ function MiniPiece({ type, tokens }: { type: TetrominoType; tokens: ResolvedToke
             width={cellPx - 1}
             height={cellPx - 1}
             rx={2.5}
-            fill={pal.fill}
-            stroke={pal.edge}
-            strokeWidth={1}
+            fill={look.fill}
+            fillOpacity={look.fillOpacity}
+            stroke={look.stroke}
+            strokeOpacity={look.strokeOpacity}
+            strokeWidth={LINE.form}
           />
         )
       })}
@@ -129,20 +123,28 @@ function MiniPiece({ type, tokens }: { type: TetrominoType; tokens: ResolvedToke
   )
 }
 
-/** Repeat movement after a short delay while the pad is held. */
-function PadButton({
+/**
+ * One round key under the board: a hairline circle on black that fills
+ * softly while pressed. It acts on touch down, so play feels immediate;
+ * `repeat` keys (move, soft drop) repeat after a short delay while held.
+ */
+function Key({
   label,
   disabled,
+  repeat = false,
+  brass = false,
   onTrigger,
-  style,
   children,
 }: {
   label: string
   disabled: boolean
+  repeat?: boolean
+  /** The one decisive key (hard drop): a brass edge. */
+  brass?: boolean
   onTrigger: () => void
-  style?: StyleProp<ViewStyle>
   children: ReactNode
 }) {
+  const { color } = useTokenColors()
   const [pressed, setPressed] = useState(false)
   const triggerRef = useRef(onTrigger)
   triggerRef.current = onTrigger
@@ -171,11 +173,12 @@ function PadButton({
     stop()
     setPressed(true)
     triggerRef.current()
+    if (!repeat) return
     delayRef.current = setTimeout(() => {
       triggerRef.current()
       intervalRef.current = setInterval(() => triggerRef.current(), 68)
     }, 170)
-  }, [disabled, stop])
+  }, [disabled, repeat, stop])
 
   return (
     <Pressable
@@ -188,7 +191,16 @@ function PadButton({
       onAccessibilityAction={() => {
         if (!disabled) triggerRef.current()
       }}
-      style={[style, { opacity: disabled ? 0.36 : pressed ? 0.7 : 1 }]}
+      hitSlop={6}
+      style={[
+        styles.key,
+        {
+          borderColor: brass ? color.accent : color.line,
+          backgroundColor: pressed ? color.surface2 : 'transparent',
+          opacity: disabled ? 0.36 : 1,
+          transform: [{ scale: pressed ? 0.94 : 1 }],
+        },
+      ]}
     >
       {children}
     </Pressable>
@@ -222,7 +234,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
   const [paused, setPaused] = useState(false)
   const [started, setStarted] = useState(false)
   const [arenaSize, setArenaSize] = useState({ w: 0, h: 0 })
-  const playing = started && !paused && !state.gameOver
+  const playing = started && !paused
 
   // Every setState also sets this ref; copying `state` into it on each render
   // would rewind the gravity and lock timers the loop keeps here.
@@ -279,7 +291,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
       cue('undo', 0.55)
     }
 
-    if (piecesChanged || linesChanged || dissolveChanged || state.gameOver) {
+    if (piecesChanged || linesChanged || dissolveChanged) {
       persistState(state)
     }
 
@@ -365,20 +377,8 @@ export function SettleScreen({ onExit }: GameScreenProps) {
   }, [persistState])
 
   const handleRestart = useCallback(() => {
-    const mode = pendingModeRef.current
-    setPendingMode(null)
-    const fresh =
-      mode && mode !== stateRef.current.mode
-        ? createSettle({ seed: Date.now() >>> 0, mode })
-        : restart(stateRef.current, Date.now() >>> 0)
-    resetBoard(fresh, true)
+    resetBoard(createSettle({ seed: Date.now() >>> 0 }), true)
   }, [resetBoard])
-
-  // A mode picked on the door or New game sheet waits for a new game; Continue
-  // keeps the board as it was. An untouched board just takes it.
-  const [pendingMode, setPendingMode] = useState<SettleMode | null>(null)
-  const pendingModeRef = useRef(pendingMode)
-  pendingModeRef.current = pendingMode
 
   const handleExit = useCallback(() => {
     persistState(stateRef.current)
@@ -434,13 +434,15 @@ export function SettleScreen({ onExit }: GameScreenProps) {
   )
 
   // Compute responsive well & rail geometry
-  const railW = Math.min(86, Math.max(68, Math.round(arenaSize.w * 0.22)))
+  const railW = Math.min(96, Math.max(76, Math.round(arenaSize.w * 0.24)))
   const svgW = Math.floor(Math.min(
     arenaSize.w - railW - ARENA_GAP - 2 * WELL_INSET,
     (arenaSize.h - 2 * WELL_INSET) * BOARD_COLS / BOARD_ROWS,
   ))
   const svgH = svgW * BOARD_ROWS / BOARD_COLS
   const wellW = svgW + 2 * WELL_INSET
+  /** Points per viewBox unit, so lines match every other game. */
+  const boardScale = svgW / VB_W
   const wellH = svgH + 2 * WELL_INSET
 
   const cellWidthRef = useRef(svgW / BOARD_COLS)
@@ -591,72 +593,36 @@ export function SettleScreen({ onExit }: GameScreenProps) {
       gameId="settle"
       hadSave={hadSave}
       score={state.lines}
-      stats={[
-        { label: 'Lines', value: state.lines },
-        { label: 'Pieces', value: state.pieces },
-      ]}
       commitScore={started}
       ready={started}
       readyHint="Tap to rotate, drag to move, or use the buttons below."
-      readyExtra={<Segmented label="Mode" options={MODE_OPTIONS} value={pendingMode ?? state.mode} onChange={setPendingMode} />}
-      onReady={() => {
-        const cur = stateRef.current
-        const mode = pendingModeRef.current
-        setPendingMode(null)
-        if (cur.gameOver) handleRestart()
-        else if (mode && mode !== cur.mode && cur.pieces === 0 && cur.lines === 0) {
-          resetBoard(createSettle({ seed: Date.now() >>> 0, mode }), false)
-        }
-        setStarted(true)
-      }}
+      onReady={() => setStarted(true)}
       paused={paused}
       onPauseChange={changePaused}
       onRestart={handleRestart}
       onExit={handleExit}
       controls={
-        <GlassSurface variant="chrome" radius={24} style={[styles.deck, { paddingBottom: isCompact ? 6 : 14 }]}>
-          <View style={styles.moveCluster}>
-            <GlassSurface variant="pill" radius={28} style={styles.movePill}>
-              <PadButton label="Move left" disabled={!playing} onTrigger={doLeft} style={styles.movePad}>
-                <Text style={[styles.arrow, { color: color.ink }]}>◀</Text>
-              </PadButton>
-              <View pointerEvents="none" style={[styles.padDivider, { backgroundColor: color.lineStrong }]} />
-              <PadButton label="Move right" disabled={!playing} onTrigger={doRight} style={styles.movePad}>
-                <Text style={[styles.arrow, { color: color.ink }]}>▶</Text>
-              </PadButton>
-            </GlassSurface>
-            <GlassSurface variant="pill" radius={24}>
-              <PadButton label="Soft drop" disabled={!playing} onTrigger={doSoftDrop} style={styles.softDrop}>
-                <Text style={[styles.arrow, { color: color.ink2 }]}>▼</Text>
-              </PadButton>
-            </GlassSurface>
+        <View style={[styles.deck, { paddingBottom: isCompact ? 4 : 12 }]}>
+          <View style={styles.thumb}>
+            <Key label="Move left" disabled={!playing} repeat onTrigger={doLeft}>
+              <ChevronLeft size={24} strokeWidth={1.5} color={color.ink} />
+            </Key>
+            <Key label="Move right" disabled={!playing} repeat onTrigger={doRight}>
+              <ChevronRight size={24} strokeWidth={1.5} color={color.ink} />
+            </Key>
           </View>
-
-          <View style={styles.rotateCluster}>
-            <View style={styles.dropPosition}>
-              <GlassPressable
-                accessibilityLabel="Rotate clockwise"
-                disabled={!playing}
-                hapticFeedback={false}
-                onPress={doRotateCW}
-                style={styles.dropButton}
-              >
-                <RotateCw size={22} strokeWidth={1.65} color={color.ink} />
-              </GlassPressable>
-            </View>
-            <GlassPressable
-              accessibilityLabel="Hard drop"
-              disabled={!playing}
-              hapticFeedback={false}
-              onPress={doHardDrop}
-              variant="chrome"
-              accent
-              style={styles.rotateButton}
-            >
-              <ChevronsDown size={25} strokeWidth={1.65} color={color.ink} />
-            </GlassPressable>
+          <Key label="Soft drop" disabled={!playing} repeat onTrigger={doSoftDrop}>
+            <ChevronDown size={24} strokeWidth={1.5} color={color.ink2} />
+          </Key>
+          <View style={styles.thumb}>
+            <Key label="Rotate clockwise" disabled={!playing} onTrigger={doRotateCW}>
+              <RotateCw size={22} strokeWidth={1.5} color={color.ink} />
+            </Key>
+            <Key label="Hard drop" disabled={!playing} brass onTrigger={doHardDrop}>
+              <ChevronsDown size={24} strokeWidth={1.5} color={color.accent} />
+            </Key>
           </View>
-        </GlassSurface>
+        </View>
       }
     >
       <View style={styles.arena} onLayout={handleArenaLayout}>
@@ -666,13 +632,13 @@ export function SettleScreen({ onExit }: GameScreenProps) {
               {...panResponder.panHandlers}
               style={[
                 styles.well,
-                { width: wellW, height: wellH, backgroundColor: 'rgba(10, 12, 16, 0.94)', borderColor: color.line },
+                { width: wellW, height: wellH, backgroundColor: 'rgba(0, 0, 0, 0.92)', borderColor: color.line },
               ]}
             >
               <Svg width={svgW} height={svgH} viewBox={`0 0 ${VB_W} ${VB_H}`} pointerEvents="none">
                 {Array.from({ length: BOARD_COLS - 1 }, (_, index) => {
                   const x = (index + 1) * CELL_PITCH
-                  return <Line key={index} x1={x} y1={0} x2={x} y2={VB_H} stroke={color.ink4} strokeOpacity={0.17} strokeWidth={0.5} />
+                  return <Line key={index} x1={x} y1={0} x2={x} y2={VB_H} stroke={color.ink4} strokeOpacity={STRUCTURE_OPACITY} strokeWidth={inUnits(LINE.structure, boardScale)} />
                 })}
 
                 {cells.map((cell) => {
@@ -680,97 +646,67 @@ export function SettleScreen({ onExit }: GameScreenProps) {
                   const x = cell.col * CELL_PITCH + CELL_GAP * 0.5
                   const y = cell.row * CELL_PITCH + CELL_GAP * 0.5
 
+                  // Keys say what a cell is (ghost or stone): react-native-svg keeps a prop
+                  // that's been dropped, so a ghost's line would otherwise stay on the block that lands there.
                   if (cell.kind === 'ghost') {
                     return (
                       <Rect
-                        key={cell.key}
+                        key={`g-${cell.key}`}
                         x={x + 0.6}
                         y={y + 0.6}
                         width={CELL_SIZE - 1.2}
                         height={CELL_SIZE - 1.2}
                         rx={3.2}
                         fill="none"
-                        stroke={color.ink4}
-                        strokeWidth={1.2}
+                        stroke={color.ink3}
+                        strokeOpacity={0.4}
+                        strokeWidth={inUnits(LINE.structure, boardScale)}
                       />
                     )
                   }
 
-                  const pal = piecePalette(cell.color!, tokens)
+                  const edge = inUnits(LINE.form, boardScale)
                   if (cell.clearing) {
-                    const useBone = !reduceMotion && clearProgress >= 0.32
+                    // A cleared line lights up, then goes out.
+                    const lit = !reduceMotion && clearProgress >= 0.12
                     const op = reduceMotion
                       ? Math.max(0, 1 - clearProgress)
                       : clearProgress < 0.42
                         ? 1
                         : Math.max(0, 1 - (clearProgress - 0.42) / 0.58)
+                    const look = lit ? stoneLook(tokens.pieces.bone, 'lit', color.ink) : blockLook(cell.color!, tokens)
                     return (
                       <Rect
-                        key={cell.key}
-                        x={x}
-                        y={y}
-                        width={CELL_SIZE}
-                        height={CELL_SIZE}
+                        key={`x-${cell.key}`}
+                        x={x + edge / 2}
+                        y={y + edge / 2}
+                        width={CELL_SIZE - edge}
+                        height={CELL_SIZE - edge}
                         rx={3.2}
-                        fill={useBone ? tokens.pieces.bone : pal.fill}
+                        fill={look.fill}
+                        fillOpacity={look.fillOpacity}
+                        stroke={look.stroke}
+                        strokeOpacity={look.strokeOpacity}
+                        strokeWidth={lit ? inUnits(LINE.energy, boardScale) : edge}
                         opacity={op}
                       />
                     )
                   }
 
-                  return (
-                    <Rect
-                      key={cell.key}
-                      x={x}
-                      y={y}
-                      width={CELL_SIZE}
-                      height={CELL_SIZE}
-                      rx={3.2}
-                      fill={pal.fill}
-                    />
-                  )
-                })}
-
-                {/* Subtle machined inset chamfer + center watch-component pip for active/locked blocks */}
-                {cells.map((cell) => {
-                  if ((cell.kind !== 'locked' && cell.kind !== 'active') || cell.clearing || !cell.color) {
-                    return null
-                  }
-                  const x = cell.col * CELL_PITCH + CELL_GAP * 0.5
-                  const y = cell.row * CELL_PITCH + CELL_GAP * 0.5
-                  const pal = piecePalette(cell.color, tokens)
+                  const look = blockLook(cell.color!, tokens, cell.kind === 'active' ? 'active' : 'rest')
                   return (
                     <Rect
                       key={`c-${cell.key}`}
-                      x={x + 0.75}
-                      y={y + 0.75}
-                      width={CELL_SIZE - 1.5}
-                      height={CELL_SIZE - 1.5}
-                      rx={2.6}
-                      fill="none"
-                      stroke={pal.edge}
-                      strokeWidth={1}
-                    />
-                  )
-                })}
-
-                {cells.map((cell) => {
-                  if ((cell.kind !== 'locked' && cell.kind !== 'active') || cell.clearing || !cell.color) {
-                    return null
-                  }
-                  const x = cell.col * CELL_PITCH + CELL_GAP * 0.5
-                  const y = cell.row * CELL_PITCH + CELL_GAP * 0.5
-                  const pal = piecePalette(cell.color, tokens)
-                  const pip = 2.6
-                  return (
-                    <Rect
-                      key={`p-${cell.key}`}
-                      x={x + (CELL_SIZE - pip) * 0.5}
-                      y={y + (CELL_SIZE - pip) * 0.5}
-                      width={pip}
-                      height={pip}
-                      rx={0.8}
-                      fill={pal.pip}
+                      x={x + edge / 2}
+                      y={y + edge / 2}
+                      width={CELL_SIZE - edge}
+                      height={CELL_SIZE - edge}
+                      rx={3.2}
+                      fill={look.fill}
+                      fillOpacity={look.fillOpacity}
+                      stroke={look.stroke}
+                      strokeOpacity={look.strokeOpacity}
+                      strokeWidth={edge}
                     />
                   )
                 })}
@@ -783,7 +719,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
                         const boardRow = BOARD_ROWS - DISSOLVE_ROWS + rIdx
                         const x = cIdx * CELL_PITCH + CELL_GAP * 0.5
                         const y = boardRow * CELL_PITCH + CELL_GAP * 0.5
-                        const pal = piecePalette(cellColor, tokens)
+                        const look = blockLook(cellColor, tokens)
                         return (
                           <Rect
                             key={`d-${state.dissolving!.id}-${rIdx}-${cIdx}`}
@@ -792,7 +728,11 @@ export function SettleScreen({ onExit }: GameScreenProps) {
                             width={CELL_SIZE}
                             height={CELL_SIZE}
                             rx={3.2}
-                            fill={pal.fill}
+                            fill={look.fill}
+                            fillOpacity={look.fillOpacity}
+                            stroke={look.stroke}
+                            strokeOpacity={look.strokeOpacity}
+                            strokeWidth={inUnits(LINE.form, boardScale)}
                             opacity={dissolveOpacity}
                           />
                         )
@@ -814,49 +754,40 @@ export function SettleScreen({ onExit }: GameScreenProps) {
               ) : null}
             </View>
 
-            <GlassSurface variant="card" radius={16} style={[styles.rail, { width: railW }]}>
-              <GlassPressable
-                accessibilityLabel={state.hold ? `Hold piece (${state.hold})` : 'Hold piece'}
+            <View style={[styles.rail, { width: railW, borderColor: color.line }]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={state.hold ? `Hold piece, holding ${state.hold}` : 'Hold piece'}
+                accessibilityHint="Or swipe up on the board."
                 disabled={!playing || !state.canHold}
-                hapticFeedback={false}
                 onPress={doHold}
-                style={styles.railHold}
+                style={({ pressed }) => [styles.railSection, pressed ? { backgroundColor: color.surface2 } : null]}
               >
-                <Text style={[styles.labelText, { color: color.ink2 }]}>Hold</Text>
-                <View style={styles.panelSlot}>
+                <Text style={[styles.labelText, { color: color.ink3 }]}>Hold</Text>
+                <View style={[styles.slot, { opacity: state.canHold ? 1 : 0.4 }]}>
                   {state.hold ? (
                     <MiniPiece type={state.hold} tokens={tokens} />
                   ) : (
-                    <View style={[styles.emptyDash, { backgroundColor: color.ink4 }]} />
+                    <View style={[styles.emptySlot, { borderColor: color.ink4 }]} />
                   )}
                 </View>
-              </GlassPressable>
-              <Text style={[styles.labelText, { color: color.ink3 }]}>Next</Text>
-              <View style={styles.nextList}>
+              </Pressable>
+              <View style={[styles.railRule, { backgroundColor: color.line }]} />
+              <View style={styles.railSection}>
+                <Text style={[styles.labelText, { color: color.ink3 }]}>Next</Text>
                 {nextThree.map((type, idx) => (
                   <View
                     key={`${idx}-${type}`}
-                    style={[styles.nextItem, { opacity: idx === 0 ? 1 : idx === 1 ? 0.78 : 0.54 }]}
+                    style={[styles.slot, { opacity: idx === 0 ? 1 : idx === 1 ? 0.6 : 0.36 }]}
                   >
-                    <MiniPiece type={type} tokens={tokens} />
+                    <MiniPiece type={type} tokens={tokens} cellPx={idx === 0 ? 13 : 11} />
                   </View>
                 ))}
               </View>
-            </GlassSurface>
+            </View>
           </View>
         )}
       </View>
-      <Completion
-        open={started && state.gameOver}
-        gameId="settle"
-        title="Board full"
-        line={`${state.lines} ${state.lines === 1 ? 'line' : 'lines'} cleared`}
-        actionLabel="Play again"
-        onAction={() => {
-          handleRestart()
-          setStarted(true)
-        }}
-      />
     </GameShell>
   )
 }
@@ -870,7 +801,7 @@ const styles = StyleSheet.create({
   },
   boardGroup: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: ARENA_GAP,
   },
   well: {
@@ -890,38 +821,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   rail: {
+    borderRadius: 10,
+    borderWidth: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.92)',
+    overflow: 'hidden',
+  },
+  railSection: {
     alignItems: 'center',
-    padding: 6,
-    gap: 8,
+    paddingVertical: 10,
+    gap: 10,
   },
-  railHold: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 52,
-    paddingVertical: 5,
+  railRule: {
+    height: StyleSheet.hairlineWidth,
   },
-  panelSlot: {
-    width: '100%',
-    minHeight: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyDash: {
-    width: 14,
-    height: 2,
-    borderRadius: 99,
-  },
-  nextList: {
-    width: '100%',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 2,
-  },
-  nextItem: {
-    width: '100%',
-    minHeight: 28,
+  slot: {
+    minHeight: 30,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  emptySlot: {
+    width: 28,
+    height: 28,
+    borderRadius: 4,
+    borderWidth: 1,
   },
   labelText: {
     fontSize: 12,
@@ -930,55 +852,20 @@ const styles = StyleSheet.create({
   deck: {
     width: '100%',
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     paddingTop: 8,
   },
-  moveCluster: {
-    alignItems: 'center',
-    gap: 6,
-  },
-  movePill: {
+  thumb: {
     flexDirection: 'row',
-    alignItems: 'center',
+    gap: 10,
   },
-  movePad: {
-    minWidth: 58,
-    height: 54,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  padDivider: {
-    width: 1,
-    height: 22,
-  },
-  arrow: {
-    fontSize: 18,
-  },
-  softDrop: {
-    minWidth: 58,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rotateCluster: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 6,
-  },
-  dropPosition: {
-    marginBottom: 46,
-  },
-  dropButton: {
-    width: 52,
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rotateButton: {
-    width: 62,
-    height: 62,
+  key: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

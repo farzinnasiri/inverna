@@ -16,7 +16,8 @@ import { createDim, hint, litCount, nextPuzzle, press, restartPuzzle, type DimSt
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
-import { GlassSurface } from '@/ui/rn/Glass'
+import { Board } from '@/ui/rn/games/Board'
+import { LINE, stoneLook, stoneView } from '@/ui/rn/games/material'
 import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
 
 interface DimSave {
@@ -102,7 +103,8 @@ function DimStone({
       ring.set(1)
       return
     }
-    ring.set(withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.sin) }), -1, true))
+    // Three slow pulses, then it stays lit: an endless pulse redraws the board (and the glass over it) at 120 Hz.
+    ring.set(withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.sin) }), 5, true))
     return () => cancelAnimation(ring)
   }, [hinted, disabled, ring, reduceMotion])
 
@@ -123,7 +125,7 @@ function DimStone({
       <Animated.View
         style={[
           styles.stone,
-          { backgroundColor: color.surface2, borderColor: color.line, borderCurve: 'continuous' },
+          { borderColor: color.line, borderCurve: 'continuous' },
           bodyStyle,
         ]}
       >
@@ -137,13 +139,20 @@ function DimStone({
             lightStyle,
           ]}
         >
+          {/* A light is rings of brass you can see into, not a solid dot. */}
           <View
             style={[
               styles.core,
-              { width: core * 1.9, height: core * 1.9, borderRadius: core, backgroundColor: color.accent, opacity: 0.16 },
+              { width: core * 1.9, height: core * 1.9, borderRadius: core, borderWidth: LINE.structure, borderColor: color.accent, opacity: 0.5 },
             ]}
           />
-          <View style={[styles.core, { width: core, height: core, borderRadius: core / 2, backgroundColor: color.accent }]} />
+          <View
+            style={[
+              styles.core,
+              { width: core, height: core, borderRadius: core / 2, borderWidth: LINE.form },
+              stoneView(stoneLook(color.accent, 'active')),
+            ]}
+          />
         </Animated.View>
         {hinted ? (
           <Animated.View
@@ -293,11 +302,6 @@ export function DimScreen({ onExit }: GameScreenProps) {
       hadSave={hadSave}
       score={save.completed}
       commitScore={state.solved}
-      stats={[
-        { label: 'Lit', value: lit },
-        { label: 'Moves', value: state.moves },
-        { label: 'Target', value: state.par },
-      ]}
       paused={paused}
       onPauseChange={setPaused}
       onRestart={doRestart}
@@ -329,7 +333,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
     >
       <View style={styles.stage} onLayout={onLayout}>
         {cell > 0 && (
-          <GlassSurface variant="card" radius={radius.lg} accent={state.solved} style={styles.chassis}>
+          <Board radius={radius.lg} lit={state.solved} style={styles.chassis}>
             <View
               accessibilityLabel={`Dim ${n} by ${n}, ${lit} lights on, ${state.moves} moves`}
               style={[styles.grid, { width: track, height: track, gap }]}
@@ -349,7 +353,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
                 />
               ))}
             </View>
-          </GlassSurface>
+          </Board>
         )}
       </View>
 

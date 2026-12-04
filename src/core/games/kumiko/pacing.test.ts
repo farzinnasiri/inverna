@@ -7,6 +7,7 @@ import {
   kumikoKinetics,
   recordKnotClosed,
   recordTap,
+  sleepReading,
 } from './pacing'
 import type { KumikoNightContext } from './types'
 
@@ -34,7 +35,7 @@ describe('Kumiko night-aware pacing and drowsiness sensing', () => {
     expect(initialChallenge(wired)).toBeGreaterThan(initialChallenge(drowsy) + 0.25)
   })
 
-  it('detects sustained tap slowdown and overshoot against the player’s own baseline, offering handoff once', () => {
+  it('detects sustained tap slowdown and overshoot against the player’s own baseline, and hands the sleep prompt a reading', () => {
     const ctx: KumikoNightContext = {
       ...DEFAULT_NIGHT_CONTEXT,
       calm: 0.45,
@@ -53,47 +54,25 @@ describe('Kumiko night-aware pacing and drowsiness sensing', () => {
     expect(p.baselineTapMs).toBeGreaterThan(250)
     expect(p.baselineTapMs).toBeLessThan(500)
     const alertSleepy = p.sleepySignal
+    // Brisk play tells the sleep prompt nothing, even on a worn-out evening (the prompt counts the evening itself).
+    expect(sleepReading(p)).toBeLessThan(0.2)
 
     // Now simulate drifting off: 950ms+ sluggish taps with overshoots and long gaps between knots.
     t = 46_000
-    let offeredCount = 0
     for (let knot = 1; knot <= 4; knot++) {
       for (let i = 0; i < 4; i++) {
         t += 1_050
         p = recordTap(p, t, i % 2 === 0, ctx, knot)
       }
       t += 11_000
-      const res = recordKnotClosed(p, t, ctx, knot)
-      p = res.pacing
-      if (res.shouldOfferHandoff) offeredCount++
+      p = recordKnotClosed(p, t, ctx, knot)
     }
 
     expect(p.sleepySignal).toBeGreaterThan(alertSleepy + 0.25)
     expect(p.sleepySignal).toBeGreaterThanOrEqual(0.68)
-    // Offered once, never spammed on later knots.
-    expect(offeredCount).toBe(1)
+    expect(sleepReading(p)).toBeGreaterThan(0.6)
     expect(kumikoKinetics(p, ctx.calm).gentleCrests).toBe(true)
     expect(kumikoKinetics(p, ctx.calm).rotateMs).toBeGreaterThan(330)
   })
 
-  it('never double-prompts when GameShell’s bedtime nudge already fired tonight', () => {
-    const ctx: KumikoNightContext = {
-      ...DEFAULT_NIGHT_CONTEXT,
-      calm: 0.85,
-      eveningKind: 'past',
-      tonightNow: 'sleepy',
-      bedtimeNudgeAlreadyShown: true,
-    }
-    let p = createPacing(ctx)
-    let t = 50_000
-    for (let k = 1; k <= 5; k++) {
-      for (let i = 0; i < 4; i++) {
-        t += 1_400
-        p = recordTap(p, t, true, ctx, k)
-      }
-      const res = recordKnotClosed(p, t, ctx, k)
-      p = res.pacing
-      expect(res.shouldOfferHandoff).toBe(false)
-    }
-  })
 })

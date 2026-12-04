@@ -25,7 +25,8 @@ import {
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
-import { GlassSurface } from '@/ui/rn/Glass'
+import { Board } from '@/ui/rn/games/Board'
+import { stoneLook, stoneView } from '@/ui/rn/games/material'
 import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
 
 interface DriftUndoEntry {
@@ -94,7 +95,7 @@ function DriftPlateView({
   gap: number
   reduceMotion: boolean
 }) {
-  const { color } = useTokenColors()
+  const { color, pieces } = useTokenColors()
   const targetX = tile.col * (cellSize + gap)
   const targetY = tile.row * (cellSize + gap)
 
@@ -156,11 +157,9 @@ function DriftPlateView({
       <View
         style={[
           styles.plate,
-          {
-            backgroundColor: color.surface2,
-            borderColor: tile.home ? color.accentDim : color.line,
-            borderCurve: 'continuous',
-          },
+          // A stone of pewter; once it's home it turns brass, so the board warms as it comes right.
+          stoneView(tile.home ? stoneLook(color.accent) : stoneLook(pieces.stone)),
+          { borderCurve: 'continuous' },
         ]}
       >
         {tile.home ? (
@@ -462,10 +461,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
       score={state.moves}
       scoreVariant={`${state.size}x${state.size}`}
       commitScore={state.solved}
-      stats={[
-        { label: 'Moves', value: state.moves },
-        { label: 'Placed', value: `${placed}/${totalTiles}` },
-      ]}
+      stats={[{ label: 'Placed', value: `${placed}/${totalTiles}` }]}
       paused={paused}
       onPauseChange={setPaused}
       onRestart={doRestartCurrent}
@@ -490,7 +486,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
     >
       <View style={styles.stage} onLayout={handleStageLayout}>
         {cellSize > 0 && (
-          <GlassSurface variant="card" radius={radius.lg} accent={state.solved} style={styles.chassis}>
+          <Board radius={radius.lg} lit={state.solved} style={styles.chassis}>
             <View
               {...panResponder.panHandlers}
               collapsable={false}
@@ -549,7 +545,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
                 />
               ))}
             </View>
-          </GlassSurface>
+          </Board>
         )}
       </View>
 

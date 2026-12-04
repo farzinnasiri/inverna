@@ -333,10 +333,11 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
   const immersive = useMemo(
     () => ({
       telemetry: true,
-      backdrop: () => (
+      backdrop: (chrome: { top: number }) => (
         <RoomLamp color={lampColor}>
           {landing > 0 ? (
-            <Animated.View key={landing} entering={FadeIn.duration(600)} exiting={FadeOut.duration(600)} style={styles.landingName}>
+            // Below the top bar and the stats row, never under them.
+            <Animated.View key={landing} entering={FadeIn.duration(600)} exiting={FadeOut.duration(600)} style={[styles.landingName, { top: chrome.top + 20 }]}>
               <RoomCaption name={lanternsCopy.landing(landing + 1)} color={color.ink3} />
             </Animated.View>
           ) : null}
@@ -354,7 +355,6 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
       hadSave={hadSave}
       score={state.floorsLit}
       commitScore
-      stats={[{ label: lanternsCopy.floors, value: state.floorsLit }]}
       paused={paused}
       onPauseChange={(p) => {
         setPaused(p)
@@ -452,7 +452,6 @@ const styles = StyleSheet.create({
   },
   landingName: {
     position: 'absolute',
-    top: '15%',
     left: 0,
     right: 0,
     alignItems: 'center',

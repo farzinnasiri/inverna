@@ -7,6 +7,7 @@ export function createStore(_productId: string): Store {
     product: async () => ({ displayPrice: '$6.99', familyShareable: false }),
     buy: async () => 'bought',
     restore: async () => true,
+    redeemCode: async () => true,
     subscribe: () => () => {},
   }
 }

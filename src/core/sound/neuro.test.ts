@@ -78,20 +78,43 @@ describe('Harmonic game-cue quantizer', () => {
     const freqs = Array.from({ length: 6 }, (_, i) => resolveGameNotes('tap', 'd-dorian', i, 0)[0]!.freq)
     expect(new Set(freqs).size).toBeGreaterThanOrEqual(4)
   })
+
+  it('keeps onboarding drop and resolve notes in the rain key and consistent over rain', () => {
+    const scale = HARMONIC_KEYS['d-dorian'].scaleHz
+    const inKey = (f: number) => scale.some((s) => [0.5, 1, 2].some((o) => Math.abs(s * o - f) < 1e-6))
+
+    const steps = [0, 1, 2, 3].map((i) => resolveGameNotes('drop', 'd-dorian', i, 0, true))
+    expect(new Set(steps.map((s) => s[0]!.freq)).size).toBe(4)
+    for (const notes of steps) {
+      notes.forEach((n) => expect(inKey(n.freq)).toBe(true))
+    }
+
+    const alone = resolveGameNotes('drop', 'd-dorian', 1, 0, false)
+    const overRain = resolveGameNotes('drop', 'd-dorian', 1, 0, true)
+    expect(overRain[0]!.freq).toBe(alone[0]!.freq)
+
+    const resolve = resolveGameNotes('resolve', 'd-dorian', 0, 0, true)
+    expect(resolve.length).toBeGreaterThanOrEqual(3)
+    resolve.forEach((n) => expect(inKey(n.freq)).toBe(true))
+    // Resolves onto the root of the scale.
+    expect(resolve[resolve.length - 1]!.freq).toBe(scale[0])
+  })
 })
 
-describe('60-minute Iso-descent engine', () => {
+describe('Unplug Iso-descent engine', () => {
   const schedule: Schedule = { ...DEFAULT_SCHEDULE, bedtime: '23:00', enabled: true }
   const thetaPreset = presetById('theta-rain')!
 
-  it('descends smoothly from Unwind -> Drift -> Still across the final 60 minutes before bedtime', () => {
-    const t60 = new Date(2026, 10, 24, 22, 0, 0) // 60m before 23:00
-    const t30 = new Date(2026, 10, 24, 22, 30, 0) // 30m before 23:00
-    const t05 = new Date(2026, 10, 24, 22, 55, 0) // 5m before 23:00
+  it('descends smoothly from Unwind -> Drift -> Still across an active Unplug session', () => {
+    const start = new Date(2026, 10, 24, 22, 30, 0)
+    const session = { startedAt: start.getTime(), minutes: 30, presetId: thetaPreset.id }
+    const t00 = start
+    const t15 = new Date(start.getTime() + 15 * 60_000)
+    const t27 = new Date(start.getTime() + 27 * 60_000)
 
-    const d1 = computeDescent({ schedule, now: t60, preset: thetaPreset, depth: 'deep', followBedtime: true })
-    const d2 = computeDescent({ schedule, now: t30, preset: thetaPreset, depth: 'deep', followBedtime: true })
-    const d3 = computeDescent({ schedule, now: t05, preset: thetaPreset, depth: 'deep', followBedtime: true })
+    const d1 = computeDescent({ schedule, now: t00, session, preset: thetaPreset, depth: 'deep' })
+    const d2 = computeDescent({ schedule, now: t15, session, preset: thetaPreset, depth: 'deep' })
+    const d3 = computeDescent({ schedule, now: t27, session, preset: thetaPreset, depth: 'deep' })
 
     expect(d1.phase).toBe('unwind')
     expect(d2.phase).toBe('drift')
@@ -107,11 +130,26 @@ describe('60-minute Iso-descent engine', () => {
     expect(d3.breathHz).toBeLessThanOrEqual(0.11)
   })
 
+  it('does not descend passively from bedtime alone when no Unplug session is active', () => {
+    const t30 = new Date(2026, 10, 24, 22, 30, 0)
+    const t05 = new Date(2026, 10, 24, 22, 55, 0)
+
+    const d1 = computeDescent({ schedule, now: t30, preset: thetaPreset, depth: 'deep' })
+    const d2 = computeDescent({ schedule, now: t05, preset: thetaPreset, depth: 'deep' })
+
+    expect(d1.autoActive).toBe(false)
+    expect(d2.autoActive).toBe(false)
+    expect(d1.progress).toBe(0.5)
+    expect(d2.progress).toBe(0.5)
+  })
+
   it('respects modulation depth Off / Subtle / Deep', () => {
-    const now = new Date(2026, 10, 24, 22, 30, 0)
-    const off = computeDescent({ schedule, now, preset: thetaPreset, depth: 'off', followBedtime: true })
-    const subtle = computeDescent({ schedule, now, preset: thetaPreset, depth: 'subtle', followBedtime: true })
-    const deep = computeDescent({ schedule, now, preset: thetaPreset, depth: 'deep', followBedtime: true })
+    const start = new Date(2026, 10, 24, 22, 30, 0)
+    const session = { startedAt: start.getTime(), minutes: 30, presetId: thetaPreset.id }
+    const now = new Date(start.getTime() + 15 * 60_000)
+    const off = computeDescent({ schedule, now, session, preset: thetaPreset, depth: 'off' })
+    const subtle = computeDescent({ schedule, now, session, preset: thetaPreset, depth: 'subtle' })
+    const deep = computeDescent({ schedule, now, session, preset: thetaPreset, depth: 'deep' })
 
     expect(off.amDepth).toBe(0)
     expect(off.binauralScale).toBe(0)

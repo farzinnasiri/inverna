@@ -311,10 +311,11 @@ class MockAudioContext implements AudioContextLike {
   }
 }
 
-function makeTestEngine(opts: MockContextOptions & { compensateBufferSampleRate?: boolean } = {}) {
+function makeTestEngine(opts: MockContextOptions & { compensateBufferSampleRate?: boolean; hooks?: NeuroEngineHooks } = {}) {
   const contexts: MockAudioContext[] = []
   const engine = createNeuroSoundEngine({
     compensateBufferSampleRate: opts.compensateBufferSampleRate,
+    hooks: opts.hooks,
     createContext: () => {
       const ctx = new MockAudioContext(opts)
       contexts.push(ctx)
@@ -630,13 +631,14 @@ describe('createNeuroSoundEngine — background-safe layers, harmonic pad & AM d
     vi.advanceTimersByTime(4000)
     expect(ctx.sources.length).toBe(sourcesBefore)
 
-    // Apply live Iso-descent update -> shifts AM rate and master warmth filter cleanly
+    // Apply live Iso-descent update during Unplug -> shifts AM rate and master warmth filter cleanly
+    const unplugStart = new Date(2026, 10, 24, 22, 30, 0)
     const deepSnapshot = computeDescent({
       schedule: DEFAULT_SCHEDULE,
-      now: new Date(2026, 10, 24, 22, 55, 0),
+      now: new Date(unplugStart.getTime() + 27 * 60_000),
+      session: { startedAt: unplugStart.getTime(), minutes: 30, presetId: 'theta-rain' },
       preset: presetById('theta-rain')!,
       depth: 'deep',
-      followBedtime: true,
     })
     engine.setDescent?.(deepSnapshot, 2.0)
     expect(
@@ -761,6 +763,52 @@ describe('createNeuroSoundEngine — background-safe layers, harmonic pad & AM d
   })
 })
 
+describe('createNeuroSoundEngine — game sounds kept ready', () => {
+  it('stays awake through the window so a late tap plays at once, then sleeps when it ends', async () => {
+    // Without the window the engine naps 4 s after waking, and this tap would wait for the audio session.
+    const ctx = new MockAudioContext()
+    const engine = createNeuroSoundEngine({ createContext: () => ctx })
+    engine.keepCuesReady?.(30)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(ctx.state).toBe('running')
+
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(ctx.state).toBe('running')
+    const before = ctx.oscillators.length
+    engine.cue('tap', 0.8)
+    expect(ctx.oscillators.length).toBeGreaterThan(before)
+
+    // Bounded: the window ends at 30 s and the engine sleeps.
+    await vi.advanceTimersByTimeAsync(10_100)
+    expect(ctx.state).toBe('suspended')
+  })
+
+  it('holds through the end of a sound inside the window, and lets go when told', async () => {
+    const ctx = new MockAudioContext()
+    const engine = createNeuroSoundEngine({ createContext: () => ctx })
+    engine.keepCuesReady?.(600)
+    engine.setMix(PRESETS[0]!.mix, 1)
+    await vi.advanceTimersByTimeAsync(0)
+    engine.stop(1)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(ctx.state).toBe('running')
+
+    engine.keepCuesReady?.(0)
+    await vi.advanceTimersByTimeAsync(4100)
+    expect(ctx.state).toBe('suspended')
+  })
+
+  it('does not stay awake for game sounds that are turned off', async () => {
+    const ctx = new MockAudioContext()
+    const engine = createNeuroSoundEngine({ createContext: () => ctx })
+    engine.keepCuesReady?.(600)
+    await vi.advanceTimersByTimeAsync(0)
+    engine.setCuesEnabled(false)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(ctx.state).toBe('suspended')
+  })
+})
+
 describe('createNeuroSoundEngine — scale-quantized harmonic game cues', () => {
   it('plays a standalone chord when native activation has to finish before the context can resume', async () => {
     const ctx = new MockAudioContext()
@@ -830,5 +878,53 @@ describe('createNeuroSoundEngine — edits', () => {
     const touched = ctx.gains.filter((g, i) => g.gain.calls.length > (before[i] ?? 0)).length
     expect(touched).toBeLessThanOrEqual(2)
     expect(ctx.oscillators.length).toBe(oscBefore)
+  })
+
+  // The Composer lagged: every fader step re-sent the lock screen's Now Playing card
+  // and asked the audio session to start again, a native round trip each time.
+  it('a fader drag neither re-sends Now Playing nor wakes the audio session again', () => {
+    const nowPlaying = vi.fn()
+    const prepare = vi.fn()
+    const hooks = { onNowPlayingUpdate: nowPlaying, onPrepareSession: prepare }
+    const { engine, contexts } = makeTestEngine({ initialState: 'running', hooks })
+    const base = PRESETS[0]!.mix
+    engine.setMix(base, 0.2)
+    const ctx = contexts[0]!
+    const shown = nowPlaying.mock.calls.length
+    const prepared = prepare.mock.calls.length
+    const resumed = ctx.resumeCalls
+    const [layer] = Object.keys(base.layers) as (keyof typeof base.layers)[]
+    for (let i = 1; i <= 12; i++) engine.setMix({ ...base, layers: { ...base.layers, [layer!]: i / 20 } }, 0.25)
+    expect(nowPlaying.mock.calls.length).toBe(shown)
+    expect(prepare.mock.calls.length).toBe(prepared)
+    expect(ctx.resumeCalls).toBe(resumed)
+  })
+
+  it('an edit still wakes a context that was stopped under it', () => {
+    const { engine, contexts } = makeTestEngine({ initialState: 'running' })
+    const base = PRESETS[0]!.mix
+    engine.setMix(base, 0.2)
+    const ctx = contexts[0]!
+    ctx.state = 'suspended'
+    const resumed = ctx.resumeCalls
+    engine.setMix({ ...base, padGain: (base.padGain ?? 0) + 0.1 }, 0.25)
+    expect(ctx.resumeCalls).toBeGreaterThan(resumed)
+  })
+})
+
+describe('createNeuroSoundEngine — muffled', () => {
+  // Onboarding's way in sinks under the water: the rain must sound muffled there,
+  // and come back exactly as it was, or every sound after onboarding stays dull.
+  it('cuts the highs deeply when muffled and returns to the night’s own tilt after', () => {
+    const { engine, contexts } = makeTestEngine({ initialState: 'running' })
+    engine.setMix(PRESETS[0]!.mix, 0.2)
+    const shelf = contexts[0]!.filters.find((f) => f.type === 'highshelf')!
+    const before = { hz: shelf.frequency.value, db: shelf.gain.value }
+    engine.setMuffle?.(1, 1)
+    expect(shelf.gain.value).toBeLessThan(-20)
+    expect(shelf.frequency.value).toBeLessThan(600)
+    engine.setMuffle?.(0, 1)
+    expect(shelf.gain.value).toBeCloseTo(before.db, 5)
+    expect(shelf.frequency.value).toBeCloseTo(before.hz, 5)
   })
 })

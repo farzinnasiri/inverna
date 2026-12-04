@@ -1,55 +1,65 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react'
-import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { AppState, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import Animated, {
   Easing,
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated'
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler'
 import { useIsFocused, useRouter } from 'expo-router'
-import { ChevronRight, Moon } from 'lucide-react-native'
 import { canPlayGame } from '@/core/access'
-import { PAGE_COLUMNS, PIN_LIMIT, type PageSlot } from '@/core/games/arrange'
+import { PAGE_COLUMNS, PAGE_ROWS, PIN_LIMIT, type PageSlot } from '@/core/games/arrange'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { eveningState } from '@/core/evening'
 import { nightKey, overrideActive } from '@/core/night'
-import { sessionEnd, sessionProgress } from '@/core/session'
+import { sessionEnd } from '@/core/session'
 import { feel } from '@/ui/feel'
 import { play as copy } from '@/ui/copy'
-import { Button, FRAME_MAX_WIDTH, Sheet } from '@/ui/rn/controls'
+import { FRAME_MAX_WIDTH, Sheet } from '@/ui/rn/controls'
 import { IslandBreath, useBreathInvite, useIslandBreath, WaveLift } from '@/ui/rn/IslandBreath'
+import { useOnboardingOverlay, type OverlayPhase } from '@/ui/rn/arrival'
+import { feelMoment } from '@/ui/onboardingFeel'
 import { tabBarClearance, useReducedMotion, useResponsiveLayout } from '@/ui/rn/hooks'
-import { Rise } from '@/ui/rn/motion'
+import { EASE_OUT, Rise } from '@/ui/rn/motion'
 import { GamePeek } from '@/ui/rn/play/GamePeek'
 import { GameTile, TileFace, type Rect } from '@/ui/rn/play/GameTile'
 import { clock12, heroFor } from '@/ui/rn/play/hero'
-import { DOTS_H, PageDots } from '@/ui/rn/play/PageDots'
+import { PageDots } from '@/ui/rn/play/PageDots'
 import { HERO_MIN, PlayHero, SOUND_ROW_H } from '@/ui/rn/play/PlayHero'
 import { useGameOrder } from '@/ui/rn/play/useGameOrder'
 import { usePlayOffers } from '@/ui/rn/play/usePlayOffers'
+import { FreeDoor } from '@/ui/rn/play/FreeDoor'
 import { holdPrompts } from '@/ui/rn/promptGate'
 import { WIND_H, WindDownBar } from '@/ui/rn/play/WindDownBar'
 import { TimerSheet } from '@/ui/rn/TimerSheet'
 import { TonightSheet } from '@/ui/rn/TonightSheet'
-import { GameGlyph } from '@/ui/rn/GameGlyph'
+import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav } from '@/ui/state/nav'
 import { useSession } from '@/ui/state/session'
 import { useCurrentSchedule, useSettings } from '@/ui/state/settings'
 import { resolveTimer, UNTIL_LIGHTS_OUT, useAmbientToggle, useSound } from '@/ui/state/sound'
 import { useIsUnlocked } from '@/ui/state/unlock'
-import { endWindDown, nextWindDownLength, startWindDown } from '@/ui/windDown'
+import { endWindDown, goToSleep, nextWindDownLength, startWindDown } from '@/ui/windDown'
 
 /** The wind-down's default once it's already bedtime or later, in minutes. */
 const LATE_WIND_DOWN = 15
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
-const ARRIVE_DOCK = { distance: 14, scaleFrom: 0.98, duration: 420 } as const
-const PAGE_ROWS = 3
+const ARRIVE_DOCK = { distance: 16, scaleFrom: 0.98, duration: 680 } as const
+/** Under the pages: the dots. */
+const PAGER_FOOTER_H = 28
+/**
+ * Arriving from onboarding, the wave down from the island takes its time:
+ * slower than a breath let out on Play (WAVE_SECONDS, 2.8 s), so the app
+ * opens gently rather than all at once.
+ */
+const ARRIVAL_WAVE_SECONDS = 3.6
 
 export default function HomeScreen() {
   const router = useRouter()
@@ -75,15 +85,18 @@ export default function HomeScreen() {
   const [gridY, setGridY] = useState(0)
   const [viewportH, setViewportH] = useState(0)
   const [tonightOpen, setTonightOpen] = useState(false)
-  const [gameSheet, setGameSheet] = useState<{ id: GameId; tonight?: boolean } | null>(null)
+  const [gameSheet, setGameSheet] = useState<{ id: GameId } | null>(null)
   const [gameSheetClosing, setGameSheetClosing] = useState(false)
-  const pendingPin = useRef<{ id: GameId; direction?: -1 | 1 } | null>(null)
+  const pendingPin = useRef<{ id: GameId; reorder?: boolean } | null>(null)
+  /** Reordering the pins: they wiggle and drag, everything else waits (see GameTile). */
+  const [reordering, setReordering] = useState(false)
   const gameSheetMeta = gameSheet ? gameMeta(gameSheet.id) : null
   const [pageIdx, setPageIdx] = useState(0)
   const pagerOffset = useRef(0)
   const schedule = useCurrentSchedule(now)
   const ambient = useAmbientToggle()
   const unlocked = useIsUnlocked()
+  const paywallOpen = useNav((s) => s.paywall !== null)
 
   // Re-read the clock the moment a wind down starts or ends, not at the next tick.
   // Only while Play is the tab on screen; coming back reads it at once.
@@ -98,7 +111,6 @@ export default function HomeScreen() {
   // Bedtime is the pivot: what Play says depends on where tonight stands.
   const evening = eveningState(schedule, now, session?.startedAt ?? null)
   const sleptTonight = lastLightsOutNight === nightKey(now)
-  const askingPastBedtime = evening.kind === 'past' && !sleptTonight
   // Already at or past bedtime: a shorter wind-down by default, so it never
   // stretches a late night. A length they pick now holds for tonight only.
   const lateNight = evening.kind === 'past' || evening.kind === 'asleepRange'
@@ -122,23 +134,41 @@ export default function HomeScreen() {
 
   // The sound timer, opened from the button beside the sound.
   const [timerOpen, setTimerOpen] = useState(false)
-  usePlayOffers(now, timerOpen || tonightOpen || gameSheet !== null)
+  const overlayPhase = useOnboardingOverlay((s) => s.phase)
+  const holdHeroPhrase = useOnboardingOverlay((s) => s.holdHeroPhrase)
+  const handoffId = useOnboardingOverlay((s) => s.handoffId)
+  // Inverna Premium, the reminder and their name: one at a time, when Play is quiet (usePlayOffers).
+  usePlayOffers(now, timerOpen || tonightOpen || gameSheet !== null || overlayPhase !== 'idle' || holdHeroPhrase || reordering)
 
-  const { placed, pageCount, livePins, recommendation } = useGameOrder(now, unlocked)
+  const { placed, pageCount, livePins } = useGameOrder(now, unlocked)
   const [pinReturn, setPinReturn] = useState<{ tiles: typeof placed; pins: typeof livePins } | null>(null)
   const visibleTiles = pinReturn?.tiles ?? placed
   const visiblePins = pinReturn?.pins ?? livePins
   const sheetPinIndex = gameSheet ? livePins.indexOf(gameSheet.id) : -1
-  const showRecommendation = onboarded && !sleptTonight && recommendation !== undefined && (
-    Boolean(session) || lateNight || (evening.minutesToBedtime !== null && evening.minutesToBedtime <= 60)
-  )
-  const pagerFooterH = showRecommendation ? 40 : DOTS_H
-  const openGameSheet = (id: GameId, tonight = false) => {
-    if (gameSheet !== null || pinReturn) return
+  const pagerFooterH = PAGER_FOOTER_H
+  const openGameSheet = (id: GameId) => {
+    if (gameSheet !== null || pinReturn || reordering) return
     holdPrompts(1000)
-    setGameSheet({ id, tonight })
+    setGameSheet({ id })
   }
   const closeGameSheet = () => setGameSheetClosing(true)
+  /** Once the card has slid away: clear it, then apply the pin change it asked for. */
+  const finishGameSheet = useRef(() => {})
+  finishGameSheet.current = () => {
+    const pin = pendingPin.current
+    pendingPin.current = null
+    setGameSheet(null)
+    setGameSheetClosing(false)
+    if (pin?.reorder) startReorder()
+    else if (pin) togglePin(pin.id)
+  }
+  // If the sheet's end-of-slide signal ever goes missing, finish anyway, so
+  // holding a game keeps working (the slide itself takes about 220 ms).
+  useEffect(() => {
+    if (!gameSheetClosing) return
+    const id = setTimeout(() => finishGameSheet.current(), 700)
+    return () => clearTimeout(id)
+  }, [gameSheetClosing])
 
   const launchGame = (id: GameId) => {
     if (!canPlayGame(id, unlocked)) {
@@ -169,15 +199,24 @@ export default function HomeScreen() {
     }
     feel('settle')
   }
-  const movePin = (id: GameId, direction: -1 | 1) => {
+  /** While reordering: the pin takes spot `to` among the pins, and the others make room. */
+  const movePinTo = (id: GameId, to: number) => {
     const from = livePins.indexOf(id)
-    const to = from + direction
-    if (from < 0 || to < 0 || to >= livePins.length) return
-    const next = [...livePins]
-    next.splice(from, 1)
+    if (from < 0 || from === to || to < 0 || to >= livePins.length) return
+    const next = livePins.filter((p) => p !== id)
     next.splice(to, 0, id)
+    feel('tick')
     setSettings({ pinnedGames: next })
+  }
+  const startReorder = () => {
+    if (livePins.length < 2) return
     feel('settle')
+    goToPage(0)
+    setReordering(true)
+  }
+  const endReorder = () => {
+    feel('tick')
+    setReordering(false)
   }
 
   const stopAt = useSound((s) => s.stopAt)
@@ -205,15 +244,39 @@ export default function HomeScreen() {
   const pageStride = gridW + pagerBleed * 2
   const gridX = gridW > 0 ? (width - gridW) / 2 : sideMargin
   const rectOf = (s: PageSlot): Rect => ({
-    x: s.page * pageStride + pagerBleed + (s.wide ? 0 : s.col * (colW + tileGap)),
+    x: s.page * pageStride + pagerBleed + s.col * (colW + tileGap),
     y: s.row * (rowH + tileGap),
-    w: s.wide ? gridW : colW,
+    w: colW,
     h: rowH,
+  })
+
+  /** Where each pin sits on the first page, for dragging one to another's spot. */
+  const pinSlots = livePins.map((id) => {
+    const r = rectOf(placed.find((p) => p.id === id)!)
+    return { x: r.x + r.w / 2, y: r.y + r.h / 2 }
   })
 
   // Pull past the top to breathe in, hold, let go (IslandBreath).
   const breath = useIslandBreath(insets.top)
-  useBreathInvite(breath, clockFocused)
+  useBreathInvite(breath, clockFocused && overlayPhase === 'idle')
+
+  // Arriving from onboarding, the app opens on an exhale as the scene emerges
+  // around "See you tonight": the wave out across the scene and the tiles, its
+  // chord, and a breath let out in the hand.
+  const { release } = breath
+  useEffect(() => {
+    if (overlayPhase !== 'handoff' || handoffId === 0) return
+    let stopFeel = () => {}
+    const t = setTimeout(() => {
+      release(0.85, ARRIVAL_WAVE_SECONDS)
+      stopFeel = feelMoment('exhale')
+    }, 260)
+    return () => {
+      clearTimeout(t)
+      stopFeel()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handoffId])
 
   // The pages scroll like Sounds: a page at a time, with dots under them.
   const pagerRef = useRef<ComponentRef<typeof GestureScrollView>>(null)
@@ -233,6 +296,7 @@ export default function HomeScreen() {
   const goToPage = (idx: number) => {
     setPinReturn(null)
     setPageIdx(idx)
+    if (idx > 0 && !playNudged) setSettings({ playNudged: true })
     if (pageStride > 0) pagerRef.current?.scrollTo({ x: idx * pageStride, animated: !reduced })
   }
 
@@ -258,38 +322,88 @@ export default function HomeScreen() {
     }
   }, [pinReturn, reduced])
 
-  // The first time Play appears, the pages lean a little to show there's more
-  // to the side, and settle back. Never felt, never said.
-  const nudge = useSharedValue(0)
+  // Reordering ends when Play is left, or when there's nothing left to order.
   useEffect(() => {
-    if (playNudged || !onboarded || !clockFocused || gridW === 0) return
-    const t = setTimeout(() => {
-      setSettings({ playNudged: true })
-      if (reduced) return
+    if (reordering && (!clockFocused || livePins.length < 2)) setReordering(false)
+  }, [reordering, clockFocused, livePins.length])
+
+  // Until the user actually scrolls/pages the games, give 2 gentle, clearly visible
+  // sideways leans per app open so they notice the extra pages of games.
+  const nudge = useSharedValue(0)
+  const [openCycle, setOpenCycle] = useState(0)
+  const nudgesShownRef = useRef(0)
+
+  // Reset the 2-nudge budget whenever the app returns to foreground (a new app open).
+  useEffect(() => {
+    let wasBackground = false
+    const sub = AppState.addEventListener('change', (state) => {
+      // Only a real trip to the background; 'inactive' is Control Centre or a notification.
+      if (state === 'background') {
+        wasBackground = true
+      } else if (state === 'active' && wasBackground) {
+        wasBackground = false
+        nudgesShownRef.current = 0
+        setOpenCycle((c) => c + 1)
+      }
+    })
+    return () => sub.remove()
+  }, [])
+
+  useEffect(() => {
+    if (
+      playNudged ||
+      reduced ||
+      !onboarded ||
+      overlayPhase !== 'idle' ||
+      !clockFocused ||
+      gridW === 0 ||
+      colW <= 0 ||
+      pageCount < 2 ||
+      paywallOpen ||
+      timerOpen ||
+      tonightOpen ||
+      gameSheet !== null ||
+      nudgesShownRef.current >= 2
+    ) {
+      return
+    }
+
+    const runNudge = () => {
+      nudgesShownRef.current += 1
       nudge.set(
         withSequence(
-          withTiming(-Math.round(colW * 0.32), {
-            duration: 460,
+          withTiming(-Math.round(colW * 0.42), {
+            duration: 720,
             easing: Easing.bezier(0.33, 0, 0.2, 1),
           }),
-          withSpring(0, {
-            damping: 16,
-            stiffness: 120,
-            mass: 1,
-            reduceMotion: ReduceMotion.System,
-          }),
+          withDelay(
+            160,
+            withSpring(0, {
+              damping: 16,
+              stiffness: 95,
+              mass: 1,
+              reduceMotion: ReduceMotion.System,
+            }),
+          ),
         ),
       )
-    }, 1500)
-    return () => clearTimeout(t)
-  }, [playNudged, onboarded, clockFocused, gridW, colW, reduced, nudge, setSettings])
+    }
+
+    const remaining = 2 - nudgesShownRef.current
+    const t1 = setTimeout(runNudge, nudgesShownRef.current === 0 ? 2500 : 4800)
+    const t2 = remaining > 1 ? setTimeout(runNudge, 7900) : null
+
+    return () => {
+      clearTimeout(t1)
+      if (t2) clearTimeout(t2)
+    }
+  }, [playNudged, reduced, onboarded, overlayPhase, clockFocused, gridW, colW, pageCount, paywallOpen, timerOpen, tonightOpen, gameSheet, openCycle, nudge])
   const nudgeStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: nudge.get() }],
   }))
 
-  // The wind-down's own line while it runs: when lights out is, and how far along.
+  // When lights out is, said on the bar while getting ready.
   const lightsOut = session ? new Date(sessionEnd(session)) : null
-  const windProgress = session ? sessionProgress(session, now.getTime()) : 0
 
   return (
     <View style={styles.root}>
@@ -297,6 +411,7 @@ export default function HomeScreen() {
         onScroll={breath.onScroll}
         scrollEventThrottle={16}
         style={styles.scroll}
+        scrollEnabled={!reordering}
         onLayout={(e: LayoutChangeEvent) => {
           const h = Math.round(e.nativeEvent.layout.height)
           if (h > 0 && Math.abs(h - viewportH) > 1) setViewportH(h)
@@ -315,19 +430,18 @@ export default function HomeScreen() {
         ]}
       >
         <View style={[styles.frame, { gap: sectionGap }]}>
+          <FreeDoor hidden={overlayPhase !== 'idle' || holdHeroPhrase} />
           <PlayHero
             hero={hero}
-            evening={evening}
-            now={now}
             running={Boolean(session)}
-            askingPastBedtime={askingPastBedtime}
             insetTop={insets.top}
             sideMargin={sideMargin}
             width={width}
             isCompact={isCompact}
             reduced={reduced}
+            revealPhase={overlayPhase}
+            holdHeroPhrase={holdHeroPhrase}
             onBedtime={() => setTonightOpen(true)}
-            onUnplug={() => startWindDown(windLength)}
             onTimer={() => setTimerOpen(true)}
           />
 
@@ -345,9 +459,15 @@ export default function HomeScreen() {
               ref={pagerRef}
               horizontal
               pagingEnabled
+              scrollEnabled={!reordering}
               showsHorizontalScrollIndicator={false}
               onScroll={onPagerScroll}
-              onScrollBeginDrag={() => setPinReturn(null)}
+              onScrollBeginDrag={() => {
+                // No offer lands mid-swipe.
+                holdPrompts(3000)
+                setPinReturn(null)
+                if (!playNudged) setSettings({ playNudged: true })
+              }}
               onMomentumScrollEnd={onPagerScrollEnd}
               scrollEventThrottle={32}
               style={{
@@ -379,68 +499,83 @@ export default function HomeScreen() {
                       const rect = rectOf(p)
                       const locked = !canPlayGame(p.id, unlocked)
                       const pinned = visiblePins.includes(p.id)
+                      const pinIndex = livePins.indexOf(p.id)
                       return (
                         <GameTile
                           key={p.id}
                           rect={rect}
                           page={p.page}
-                          screenX={gridX + (p.wide ? 0 : p.col * (colW + tileGap))}
+                          screenX={gridX + p.col * (colW + tileGap)}
                           screenY={insets.top + gridY + rect.y}
                           reduced={reduced}
-                          arriveDelay={85 + p.row * 46 + p.col * 18}
-                          onPress={() => launchGame(p.id)}
+                          arriveDelay={220 + p.row * 95 + p.col * 45}
+                          onPress={() => (reordering ? endReorder() : launchGame(p.id))}
                           onPeek={() => {
                             feel('settle')
                             openGameSheet(p.id)
                           }}
+                          mode={!reordering ? 'normal' : pinIndex >= 0 ? 'drag' : 'dim'}
+                          pinSlots={pinSlots}
+                          pinIndex={pinIndex}
+                          onLift={() => feel('tick')}
+                          onMoveTo={(to) => movePinTo(p.id, to)}
+                          onDrop={() => feel('settle')}
                           accessibilityLabel={`${game.name}${locked ? ', locked' : ''}${pinned ? `, ${copy.pinnedLabel}` : ''}`}
                         >
-                          <TileFace
-                            id={p.id}
-                            wide={p.wide}
-                            rowH={rowH}
-                            locked={locked}
-                            pinned={pinned}
-                            lead={p.page === 0 && p.row === 0}
-                            lastPlayed={!locked && lastGame === p.id}
-                          />
+                          <HandoffStage phase={overlayPhase} delay={950 + (p.row * PAGE_COLUMNS + p.col) * 145} reduced={reduced} fill>
+                            <TileFace
+                              id={p.id}
+                              rowH={rowH}
+                              locked={locked}
+                              pinned={pinned}
+                              lastPlayed={!locked && lastGame === p.id}
+                            />
+                          </HandoffStage>
                         </GameTile>
                       )
                     })
                   : null}
               </Animated.View>
             </GestureScrollView>
-            <View style={[styles.pagerFooter, showRecommendation && styles.withRecommendation, { height: pagerFooterH }]}>
-              <PageDots count={pageCount} active={pageIdx} onPick={goToPage} />
-              {showRecommendation && (
-                <Pressable
-                  onPress={() => openGameSheet(recommendation, true)}
-                  accessibilityRole="button"
-                  style={styles.nightGameButton}
-                >
-                  <Moon size={13} color={color.ink2} />
-                  <Text style={{ color: color.ink2, fontSize: 13 }}>{copy.gameOfTheNight}</Text>
-                  <ChevronRight size={13} color={color.ink2} />
-                </Pressable>
-              )}
-            </View>
+            <HandoffStage phase={overlayPhase} delay={2100} reduced={reduced}>
+              <View style={[styles.pagerFooter, { height: pagerFooterH }]}>
+                <PageDots count={pageCount} active={pageIdx} onPick={goToPage} />
+              </View>
+            </HandoffStage>
           </View>
 
           {/* Wind down, in thumb reach: one tap starts it at the length shown. */}
-          <WaveLift baseX={0} baseY={insets.top} amount={0.8}>
-            <Rise {...ARRIVE_DOCK} delay={310} reduced={reduced}>
-              <WindDownBar
-                running={Boolean(session)}
-                minutes={windLength}
-                lightsOut={lightsOut ? clock12(lightsOut) : ''}
-                progress={windProgress}
-                reduced={reduced}
-                onStart={() => startWindDown(windLength)}
-                onEnd={endWindDown}
-                onLength={changeWindLength}
-              />
-            </Rise>
-          </WaveLift>
+          <HandoffStage phase={overlayPhase} delay={2300} reduced={reduced}>
+            <WaveLift baseX={0} baseY={insets.top} amount={0.8}>
+              <Rise {...ARRIVE_DOCK} delay={560} reduced={reduced}>
+                {reordering ? (
+                  // While reordering, the one way out sits where Unplug was.
+                  <Pressable
+                    onPress={endReorder}
+                    accessibilityRole="button"
+                    accessibilityLabel={copy.reorderDone}
+                    accessibilityHint={copy.reorderDoneHint}
+                    style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+                  >
+                    <GlassSurface variant="pill" radius={WIND_H / 2} tint={GLASS_TINT.primary} style={styles.doneBar}>
+                      <Text style={[styles.doneText, { color: color.ink }]}>{copy.reorderDone}</Text>
+                    </GlassSurface>
+                  </Pressable>
+                ) : (
+                  <WindDownBar
+                    running={Boolean(session)}
+                    minutes={windLength}
+                    lightsOut={lightsOut ? clock12(lightsOut) : ''}
+                    reduced={reduced}
+                    onStart={() => startWindDown(windLength)}
+                    onSleep={goToSleep}
+                    onEnd={endWindDown}
+                    onLength={changeWindLength}
+                  />
+                )}
+              </Rise>
+            </WaveLift>
+          </HandoffStage>
         </View>
       </Animated.ScrollView>
       <IslandBreath breath={breath} />
@@ -460,37 +595,17 @@ export default function HomeScreen() {
       <Sheet
         open={gameSheet !== null && !gameSheetClosing}
         onClose={closeGameSheet}
-        onDismiss={() => {
-          const pin = pendingPin.current
-          pendingPin.current = null
-          setGameSheet(null)
-          setGameSheetClosing(false)
-          if (pin?.direction) movePin(pin.id, pin.direction)
-          else if (pin) togglePin(pin.id)
-        }}
-        label={gameSheet?.tonight ? copy.gameOfTheNight : gameSheetMeta?.name ?? ''}
-        compact={gameSheet?.tonight}
+        onDismiss={() => finishGameSheet.current()}
+        label={gameSheetMeta?.name ?? ''}
       >
-        {gameSheet && gameSheetMeta && (gameSheet.tonight ? (
-          <View style={styles.nightGameSheet}>
-            <Text accessibilityRole="header" style={{ color: color.ink2 }}>{copy.gameOfTheNight}</Text>
-            <GameGlyph id={gameSheet.id} size={52} />
-            <Text style={[styles.nightGameTitle, { color: color.ink }]}>{gameSheetMeta.name}</Text>
-            <Text style={{ color: color.ink2 }}>{gameSheetMeta.effect}</Text>
-            <Button variant="primary" block onPress={() => {
-              closeGameSheet()
-              launchGame(gameSheet.id)
-            }}>{copy.peekPlay}</Button>
-          </View>
-        ) : (
+        {gameSheet && gameSheetMeta && (
           <GamePeek
             id={gameSheet.id}
             locked={!canPlayGame(gameSheet.id, unlocked)}
             pinned={sheetPinIndex >= 0}
-            canMoveEarlier={sheetPinIndex > 0}
-            canMoveLater={sheetPinIndex >= 0 && sheetPinIndex < livePins.length - 1}
-            onMovePin={(direction) => {
-              pendingPin.current = { id: gameSheet.id, direction }
+            canReorder={livePins.length > 1}
+            onReorder={() => {
+              pendingPin.current = { id: gameSheet.id, reorder: true }
               closeGameSheet()
             }}
             pinsFull={livePins.length >= PIN_LIMIT}
@@ -503,18 +618,64 @@ export default function HomeScreen() {
               closeGameSheet()
             }}
           />
-        ))}
+        )}
       </Sheet>
     </View>
   )
 }
 
+/**
+ * Holds Play's tiles and Unplug bar silent underneath onboarding (`active`),
+ * then builds them in one by one around "See you tonight" during `handoff`.
+ * On normal app launches (`idle`), renders straight at full opacity.
+ */
+function HandoffStage({
+  phase,
+  delay,
+  reduced,
+  fill = false,
+  children,
+}: {
+  phase: OverlayPhase
+  delay: number
+  reduced: boolean
+  fill?: boolean
+  children: ReactNode
+}) {
+  const p = useSharedValue(phase === 'active' ? 0 : 1)
+  const prevPhase = useRef(phase)
+  useEffect(() => {
+    const was = prevPhase.current
+    prevPhase.current = phase
+    if (phase === 'active') {
+      p.set(0)
+      return
+    }
+    if (phase === 'handoff') {
+      p.set(0)
+      p.set(
+        reduced
+          ? 1
+          : withDelay(delay, withTiming(1, { duration: 760, easing: EASE_OUT, reduceMotion: ReduceMotion.System })),
+      )
+      return
+    }
+    // The handoff ends before the last of these have built in; they finish on their own.
+    if (was !== 'handoff') p.set(1)
+  }, [phase, delay, reduced, p])
+  // No scale: these hold glass, which resamples (and flickers) under a scale.
+  const style = useAnimatedStyle(() => ({
+    opacity: p.get(),
+    transform: [{ translateY: (1 - p.get()) * 12 }],
+  }))
+  return <Animated.View style={[fill ? styles.handoffFill : undefined, style]}>{children}</Animated.View>
+}
+
 const styles = StyleSheet.create({
+  handoffFill: { flex: 1 },
+  doneBar: { height: WIND_H, alignItems: 'center', justifyContent: 'center' },
+  doneText: { fontSize: 16, fontWeight: '600', letterSpacing: -0.1 },
   pagerFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  withRecommendation: { justifyContent: 'space-between', paddingLeft: 8 },
-  nightGameButton: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  nightGameSheet: { alignItems: 'center', gap: 9, paddingBottom: 8 },
-  nightGameTitle: { fontSize: 26, fontWeight: '600' },
 
   root: {
     flex: 1,

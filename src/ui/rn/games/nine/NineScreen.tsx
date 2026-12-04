@@ -18,16 +18,15 @@ import {
   selectCell,
   toggleNotesMode,
   undoNine,
-  type NineDifficulty,
   type NineState,
   isNineState,
 } from '@/core/games/nine/engine'
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameShell, useGameShell, type GameScreenProps } from '@/ui/rn/GameShell'
-import { Segmented } from '@/ui/rn/controls'
 import { GlassSurface } from '@/ui/rn/Glass'
-import { useCalm, useFeedback, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
+import { Board } from '@/ui/rn/games/Board'
+import { useCalm, useDifficulty, useFeedback, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
 
 interface NineSave {
   version: 1
@@ -36,13 +35,6 @@ interface NineSave {
 }
 
 const KEYPAD_ROWS = [[1, 2, 3], [4, 5, 6], [7, 8, 9]] as const
-const DIFFICULTIES = [
-  { value: 'easy', label: 'Easy' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'hard', label: 'Hard' },
-  { value: 'expert', label: 'Expert' },
-] as const
-
 function selectEmpty(state: NineState): NineState {
   const index = state.values.indexOf(0)
   return selectCell(state, index < 0 ? null : index)
@@ -112,18 +104,18 @@ export function NineScreen({ onExit }: GameScreenProps) {
   const { color, pieces } = useTokenColors()
   const { isCompact, contentWidth } = useResponsiveLayout()
   const calm = useCalm()
+  const difficulty = useDifficulty('nine')
   const { cue, haptic } = useFeedback()
 
   // A fresh puzzle is only generated when there's no save to continue.
   const [save, setSave, , hadSave] = useGameSave(
     'nine',
-    (): NineSave => ({ version: 1, state: createNine({ seed: Date.now() >>> 0, calm, difficulty: 'medium' }), completed: 0 }),
+    (): NineSave => ({ version: 1, state: createNine({ seed: Date.now() >>> 0, calm, difficulty }), completed: 0 }),
     isValidSave,
   )
   const state = save.state
 
   const [started, setStarted] = useState(false)
-  const [difficulty, setDifficulty] = useState<NineDifficulty>(state.difficulty ?? 'medium')
   const [isPaused, setPaused] = useState(false)
   const paused = isPaused || !started
   const [showCompletion, setShowCompletion] = useState(state.solved)
@@ -262,7 +254,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
   const handleNext = useCallback(() => {
     if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
     setShowCompletion(false)
-    const next = selectEmpty(nextPuzzle(stateRef.current, calm))
+    const next = selectEmpty(nextPuzzle(stateRef.current, calm, difficulty))
     stateRef.current = next
     setSave((prev) => ({
       version: 1,
@@ -270,23 +262,18 @@ export function NineScreen({ onExit }: GameScreenProps) {
       completed: isValidSave(prev) ? prev.completed : 0,
     }))
     cue('tap', 0.6)
-  }, [setSave, calm, cue])
+  }, [setSave, calm, difficulty, cue])
 
   const handleBegin = useCallback(() => {
     const current = stateRef.current
-    // Continue keeps a game in progress; an untouched board is dealt again
-    // at the difficulty chosen on the door. Once playing (Replay), never.
-    const untouched = current.undoStack.length === 0 && !current.solved
-    const replace = !started && untouched && difficulty !== (current.difficulty ?? 'medium')
-    const puzzle = replace ? nextPuzzle(current, calm, difficulty) : current
-    const next = selectEmpty(puzzle)
+    const next = selectEmpty(current)
     stateRef.current = next
     setSave((prev) => ({ version: 1, state: next, completed: isValidSave(prev) ? prev.completed : 0 }))
     setShowCompletion(next.solved)
     setStarted(true)
-  }, [difficulty, calm, setSave, started])
+  }, [setSave])
 
-  /** New game sheet: a fresh puzzle at the difficulty picked there. */
+  /** New game sheet: a fresh puzzle at this game's difficulty (useDifficulty). */
   const handleNewGame = useCallback(() => {
     if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
     setShowCompletion(false)
@@ -369,12 +356,8 @@ export function NineScreen({ onExit }: GameScreenProps) {
       gameId="nine"
       hadSave={hadSave}
       score={save.completed}
-      stats={[
-        { label: 'Puzzle', value: state.puzzleNumber },
-        { label: 'Left', value: remaining },
-      ]}
+      stats={[{ label: 'Left', value: remaining }]}
       ready={started}
-      readyExtra={<Segmented label="Difficulty" options={DIFFICULTIES} value={difficulty} onChange={setDifficulty} />}
       onReady={handleBegin}
       paused={isPaused}
       onPauseChange={setPaused}
@@ -461,12 +444,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
     >
       <View style={styles.stage} onLayout={handleStageLayout}>
         {cellSize > 0 && (
-          <GlassSurface
-            variant="card"
-            radius={radius.md}
-            accent={state.solved}
-            style={{ width: innerSize + 2, height: innerSize + 2 }}
-          >
+          <Board radius={radius.md} lit={state.solved} style={{ width: innerSize + 2, height: innerSize + 2 }}>
             {ROWS.map((row) => (
               <View key={row} style={styles.gridRow}>
                 {COLS.map((col) => {
@@ -496,8 +474,8 @@ export function NineScreen({ onExit }: GameScreenProps) {
                     : isMatchingDigit
                       ? color.accentWash
                       : isPeerCell
-                        ? color.surface2
-                        : 'rgba(12, 14, 18, 0.92)'
+                        ? color.line
+                        : 'transparent'
 
                   return (
                     <Pressable
@@ -519,14 +497,11 @@ export function NineScreen({ onExit }: GameScreenProps) {
                           width: cellSize,
                           height: cellSize,
                           backgroundColor: cellBg,
-                          borderRightWidth: col === 8 ? 0 : isBoxRight ? 2 : 1,
-                          borderBottomWidth: row === 8 ? 0 : isBoxBottom ? 2 : 1,
-                          borderRightColor: isBoxRight
-                            ? 'rgba(255, 255, 255, 0.36)'
-                            : 'rgba(255, 255, 255, 0.10)',
-                          borderBottomColor: isBoxBottom
-                            ? 'rgba(255, 255, 255, 0.36)'
-                            : 'rgba(255, 255, 255, 0.10)',
+                          borderRightWidth: col === 8 ? 0 : isBoxRight ? 1.5 : 1,
+                          borderBottomWidth: row === 8 ? 0 : isBoxBottom ? 1.5 : 1,
+                          // Boxes read by a stronger hairline, cells by a faint one: structure, not walls.
+                          borderRightColor: isBoxRight ? color.ink4 : color.lineStrong,
+                          borderBottomColor: isBoxBottom ? color.ink4 : color.lineStrong,
                         },
                       ]}
                     >
@@ -595,7 +570,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
                 })}
               </View>
             ))}
-          </GlassSurface>
+          </Board>
         )}
       </View>
 

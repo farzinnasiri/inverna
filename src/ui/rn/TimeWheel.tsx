@@ -9,7 +9,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native'
-import { formatHHMM, parseHHMM } from '@/core/night'
+import { formatHHMM, parseHHMM, stepWheelHour } from '@/core/night'
 import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { GlassSurface } from './Glass'
@@ -53,15 +53,21 @@ function DrumColumn({
   items,
   selectedIndex,
   onSelect,
+  onCyclePreview,
   width,
   loop = false,
+  animateExternal = false,
   accessibilityLabel,
 }: {
   items: readonly string[]
   selectedIndex: number
-  onSelect: (index: number) => void
+  onSelect: (index: number, cycleCrossings: number) => void
+  /** Fires live while dragging a looping drum whenever the unwrapped 12h cycle changes. */
+  onCyclePreview?: (cycleCrossings: number) => void
   width: number
   loop?: boolean
+  /** Smoothly animate scroll when `selectedIndex` changes externally (e.g. AM/PM auto-flip). */
+  animateExternal?: boolean
   accessibilityLabel: string
 }) {
   const { color } = useTokenColors()
@@ -85,8 +91,10 @@ function DrumColumn({
   const lastModIdxRef = useRef(selectedIndex)
   const activeRowRef = useRef(activeRow)
   const draggingRef = useRef(false)
-  // Last value handed to onSelect: drags only tick; the choice is saved once the wheel settles.
+  // Last value + unwrapped row handed to onSelect: drags only tick; the choice is saved once the wheel settles.
   const committedRef = useRef(selectedIndex)
+  const committedRowRef = useRef(centerRowFor(selectedIndex))
+  const previewCycleRef = useRef(0)
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => {
     if (settleTimer.current) clearTimeout(settleTimer.current)
@@ -94,46 +102,63 @@ function DrumColumn({
   const mountedRef = useRef(false)
 
   useEffect(() => {
+    const changed = committedRef.current !== selectedIndex
     lastModIdxRef.current = selectedIndex
     committedRef.current = selectedIndex
     if (!draggingRef.current) {
       const targetRow = loop ? CENTER_CYCLE * baseLen + selectedIndex : selectedIndex
       activeRowRef.current = targetRow
+      committedRowRef.current = targetRow
+      previewCycleRef.current = 0
       setActiveRow(targetRow)
       // On web initial mount, wait a frame so ScrollView layout is measurable.
-      const scroll = () => scrollRef.current?.scrollTo({ y: targetRow * ITEM_H, animated: false })
+      const scroll = (animated: boolean) => scrollRef.current?.scrollTo({ y: targetRow * ITEM_H, animated })
       if (!mountedRef.current) {
         mountedRef.current = true
-        scroll()
-        requestAnimationFrame(scroll)
+        scroll(false)
+        requestAnimationFrame(() => scroll(false))
       } else {
-        scroll()
+        scroll(animateExternal && changed)
       }
     }
-  }, [selectedIndex, loop, baseLen])
+  }, [selectedIndex, loop, baseLen, animateExternal])
 
   const commitOffset = (y: number, recenter: boolean, commit = recenter) => {
     const rawRow = Math.round(y / ITEM_H)
     const clampedRow = Math.max(0, Math.min(displayRows.length - 1, rawRow))
     const modIdx = loop ? ((clampedRow % baseLen) + baseLen) % baseLen : clampedRow
+    const cycleDelta = loop ? Math.floor(clampedRow / baseLen) - Math.floor(committedRowRef.current / baseLen) : 0
 
     if (clampedRow !== activeRowRef.current) {
       activeRowRef.current = clampedRow
       setActiveRow(clampedRow)
     }
 
+    if (loop && onCyclePreview && !commit && cycleDelta !== previewCycleRef.current) {
+      previewCycleRef.current = cycleDelta
+      onCyclePreview(cycleDelta)
+    }
+
     if (modIdx !== lastModIdxRef.current) {
       lastModIdxRef.current = modIdx
       feel('tick')
     }
-    if (commit && modIdx !== committedRef.current) {
-      committedRef.current = modIdx
-      onSelect(modIdx)
+    if (commit) {
+      if (previewCycleRef.current !== 0) {
+        previewCycleRef.current = 0
+        onCyclePreview?.(0)
+      }
+      if (modIdx !== committedRef.current || cycleDelta !== 0) {
+        committedRef.current = modIdx
+        committedRowRef.current = clampedRow
+        onSelect(modIdx, cycleDelta)
+      }
     }
 
     if (recenter && loop && (clampedRow < baseLen * 2 || clampedRow >= baseLen * (LOOP_CYCLES - 2))) {
       const centered = centerRowFor(modIdx)
       activeRowRef.current = centered
+      committedRowRef.current = centered
       setActiveRow(centered)
       scrollRef.current?.scrollTo({ y: centered * ITEM_H, animated: false })
     }
@@ -192,6 +217,7 @@ function DrumColumn({
               key={row.key}
               onPress={() => {
                 draggingRef.current = false
+                const cycleDelta = loop ? Math.floor(rowIdx / baseLen) - Math.floor(committedRowRef.current / baseLen) : 0
                 activeRowRef.current = rowIdx
                 setActiveRow(rowIdx)
                 scrollRef.current?.scrollTo({ y: rowIdx * ITEM_H, animated: true })
@@ -199,9 +225,10 @@ function DrumColumn({
                   lastModIdxRef.current = row.modIdx
                   feel('tick')
                 }
-                if (row.modIdx !== committedRef.current) {
+                if (row.modIdx !== committedRef.current || cycleDelta !== 0) {
                   committedRef.current = row.modIdx
-                  onSelect(row.modIdx)
+                  committedRowRef.current = rowIdx
+                  onSelect(row.modIdx, cycleDelta)
                 }
               }}
               style={styles.itemRow}
@@ -229,7 +256,8 @@ function DrumColumn({
 
 /**
  * An iOS-style time wheel: hour, minute (5-minute steps) and AM/PM drums that
- * snap, with a tick as each value passes. Hours and minutes loop both ways.
+ * snap, with a tick as each value passes. Hours and minutes loop both ways, and
+ * crossing 11 ↔ 12 automatically flips AM/PM (both live during drag and on commit).
  * The value is "HH:MM", 24h. Used for "Around" in the sleep-time control.
  */
 export function TimeWheel({
@@ -243,11 +271,13 @@ export function TimeWheel({
 }) {
   const { color } = useTokenColors()
   const { hourIdx, minIdx, periodIdx } = to12Hour(value)
+  const [previewFlip, setPreviewFlip] = useState(0)
 
   const hourLabels = useMemo(() => HOURS_12.map((h) => String(h)), [])
   const minLabels = useMemo(() => MINUTES_5.map((m) => String(m).padStart(2, '0')), [])
 
   const wheelHeight = compact ? ITEM_H * 3 : WHEEL_H
+  const shownPeriodIdx = (periodIdx + previewFlip) % 2
 
   return (
     <GlassSurface variant="card" radius={24} style={[styles.shell, { height: wheelHeight }]}>
@@ -272,7 +302,12 @@ export function TimeWheel({
           width={76}
           loop
           accessibilityLabel="Hour"
-          onSelect={(nextH) => onChange(from12Hour(nextH, minIdx, periodIdx))}
+          onCyclePreview={(delta) => setPreviewFlip(Math.abs(delta) % 2)}
+          onSelect={(nextH, cycleCrossings) => {
+            setPreviewFlip(0)
+            const nextHour12 = HOURS_12[nextH] ?? 11
+            onChange(stepWheelHour(value, nextHour12, cycleCrossings))
+          }}
         />
         <Text style={[styles.colon, { color: color.accent }]}>:</Text>
         <DrumColumn
@@ -285,10 +320,14 @@ export function TimeWheel({
         />
         <DrumColumn
           items={PERIODS}
-          selectedIndex={periodIdx}
+          selectedIndex={shownPeriodIdx}
           width={70}
+          animateExternal
           accessibilityLabel="AM or PM"
-          onSelect={(nextP) => onChange(from12Hour(hourIdx, minIdx, nextP))}
+          onSelect={(nextP) => {
+            setPreviewFlip(0)
+            onChange(from12Hour(hourIdx, minIdx, nextP))
+          }}
         />
       </View>
     </GlassSurface>

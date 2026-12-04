@@ -7,7 +7,7 @@ const centre = vi.hoisted(() => ({
   asked: 0,
   dismissed: 0,
   failCancelAll: false,
-  scheduled: new Map<string, { date: Date }>(),
+  scheduled: new Map<string, { date: Date; content: { title?: string; body?: string; sound?: unknown; data?: unknown } }>(),
 }))
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }))
@@ -27,8 +27,16 @@ vi.mock('expo-notifications', () => ({
   dismissAllNotificationsAsync: async () => {
     centre.dismissed++
   },
-  scheduleNotificationAsync: async ({ identifier, trigger }: { identifier: string; trigger: { date: Date } }) => {
-    centre.scheduled.set(identifier, { date: trigger.date })
+  scheduleNotificationAsync: async ({
+    identifier,
+    content,
+    trigger,
+  }: {
+    identifier: string
+    content: { title?: string; body?: string; sound?: unknown; data?: unknown }
+    trigger: { date: Date }
+  }) => {
+    centre.scheduled.set(identifier, { date: trigger.date, content })
     return identifier
   },
 }))
@@ -131,6 +139,14 @@ describe('reminders', () => {
     centre.failCancelAll = false
     expect(await clearReminders()).toBe(true)
     expect(centre.dismissed).toBe(2)
+  })
+
+  it('uses the system default sound so the user’s iOS notification settings stay in charge', async () => {
+    await planReminders(schedule, MESSAGES, { now: new Date(2026, 10, 2, 12, 0) })
+    for (const item of centre.scheduled.values()) {
+      expect(item.content.sound).toBe('default')
+      expect(item.content.data).toEqual({ reminder: true })
+    }
   })
 
   it('Erase all data also clears delivered reminders', async () => {

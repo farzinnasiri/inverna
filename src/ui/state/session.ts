@@ -9,10 +9,15 @@ const isSession = (v: unknown): v is Session =>
 
 interface SessionState {
   session: Session | null
-  /** True once the fade to black has completed; cleared on dismiss. */
+  /**
+   * Lights out has happened and Goodnight is showing (the wind down reached
+   * it, or they said they're going to sleep). The wind down itself is over by
+   * then. Cleared when they tap back in.
+   */
   ended: boolean
   start: (minutes: number, presetId: string | null) => void
-  finish: () => void
+  /** Lights out: the wind down (if any) is over, and Goodnight shows. */
+  goodnight: () => void
   dismiss: () => void
 }
 
@@ -22,7 +27,7 @@ export const useSession = create<SessionState>()(
       session: null,
       ended: false,
       start: (minutes, presetId) => set({ session: { startedAt: Date.now(), minutes, presetId }, ended: false }),
-      finish: () => set({ ended: true }),
+      goodnight: () => set({ session: null, ended: true }),
       dismiss: () => set({ session: null, ended: false }),
     }),
     {

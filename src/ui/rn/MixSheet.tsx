@@ -26,7 +26,7 @@ import { useIsUnlocked } from '@/ui/state/unlock'
 import { Button, HoldButton, PillSlider, Sheet, useSheetScrollLock } from './controls'
 import { GLASS_TINT, GlassSurface } from './Glass'
 import { useAppActive, useReducedMotion } from './hooks'
-import { ROW_CHORDS, ROW_COUNT, ROW_H, ROW_PULSE, StudioScope } from './sound/StudioScope'
+import { ROW_CHORDS, ROW_COUNT, ROW_H, ROW_PULSE, SCOPE_H, StudioScope } from './sound/StudioScope'
 import { SoundGlyph } from './SoundGlyph'
 
 /**
@@ -224,16 +224,22 @@ function SectionHead({ title, onInfo }: { title: string; onInfo: () => void }) {
   )
 }
 
+/** The nature layers wear their picture; the noises, the shape of their wave. */
+const NATURE_ICON: Partial<Record<LayerId, SoundIconId>> = { rain: 'rain', waves: 'waves', fire: 'fire', wind: 'wind' }
+
 /**
- * A vertical fader in its layer's colour. Follows the finger at once, tells
- * the sound ~12 times a second, and holds the sheet still while it's touched.
+ * A layer's fader: its icon and name, then a horizontal track in its colour.
+ * A tap sets it; a sideways drag follows the finger, tells the sound ~12 times
+ * a second and holds the sheet still. An up-or-down drag is left to the sheet,
+ * so the Composer still scrolls with a thumb on the faders.
  */
 function Fader({ id, label, sub, value, onChange }: { id: LayerId; label: string; sub?: string; value: number; onChange: (v: number) => void }) {
   const { color } = useTokenColors()
   const lockScroll = useSheetScrollLock()
   const [local, setLocal] = useState(value)
   const dragging = useRef(false)
-  const heightRef = useRef(100)
+  const widthRef = useRef(100)
+  const startX = useRef(0)
   const lastEmit = useRef(0)
   const lastTick = useRef(Math.round(value * 10))
   const onChangeRef = useRef(onChange)
@@ -245,8 +251,8 @@ function Fader({ id, label, sub, value, onChange }: { id: LayerId; label: string
     if (!dragging.current) setLocal(value)
   }, [value])
 
-  const fromY = (y: number, force: boolean) => {
-    const v = Math.round(Math.min(1, Math.max(0, 1 - y / Math.max(1, heightRef.current))) * 50) / 50
+  const fromX = (x: number, force: boolean) => {
+    const v = Math.round(Math.min(1, Math.max(0, x / Math.max(1, widthRef.current))) * 50) / 50
     setLocal(v)
     const tick = Math.round(v * 10)
     if (tick !== lastTick.current) {
@@ -264,22 +270,31 @@ function Fader({ id, label, sub, value, onChange }: { id: LayerId; label: string
     lockRef.current(false)
   }
 
+  const sideways = (dx: number, dy: number) => Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy)
+
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponderCapture: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onShouldBlockNativeResponder: () => true,
+      // A sideways drag that began elsewhere on the row (the icon, the name) still moves it.
+      onMoveShouldSetPanResponder: (_, g) => sideways(g.dx, g.dy),
+      // Once it's a sideways drag it keeps the finger; before that, the sheet may scroll.
+      onPanResponderTerminationRequest: () => !dragging.current,
+      onShouldBlockNativeResponder: () => false,
       onPanResponderGrant: (e) => {
-        dragging.current = true
-        lockRef.current(true)
-        fromY(e.nativeEvent.locationY, true)
+        startX.current = e.nativeEvent.locationX
       },
-      onPanResponderMove: (e) => fromY(e.nativeEvent.locationY, false),
-      onPanResponderRelease: (e) => {
-        fromY(e.nativeEvent.locationY, true)
+      onPanResponderMove: (_, g) => {
+        if (!dragging.current) {
+          if (!sideways(g.dx, g.dy)) return
+          dragging.current = true
+          lockRef.current(true)
+        }
+        fromX(startX.current + g.dx, false)
+      },
+      onPanResponderRelease: (_, g) => {
+        if (dragging.current) fromX(startX.current + g.dx, true)
+        // A tap: straight to where it landed.
+        else if (Math.abs(g.dy) < 8) fromX(startX.current, true)
         end()
       },
       onPanResponderTerminate: end,
@@ -289,12 +304,27 @@ function Fader({ id, label, sub, value, onChange }: { id: LayerId; label: string
   const v = Math.min(1, Math.max(0, local))
   const on = v > 0.01
   const tint = LAYER_COLORS[id]
+  const iconColor = on ? tint : color.ink3
+  const icon = NATURE_ICON[id]
   return (
-    <View style={styles.faderCol}>
+    <View style={styles.faderRow}>
+      <View style={styles.faderIcon}>
+        {icon ? <SoundGlyph icon={icon} size={18} color={iconColor} /> : <WaveGlyph kind={id} color={iconColor} width={20} height={12} />}
+      </View>
+      <View style={styles.faderName}>
+        <Text style={[styles.faderLabel, { color: on ? color.ink : color.ink3 }]} numberOfLines={1}>
+          {label}
+        </Text>
+        {sub ? (
+          <Text style={[styles.faderSub, { color: color.ink3 }]} numberOfLines={1}>
+            {sub}
+          </Text>
+        ) : null}
+      </View>
       <View
         {...pan.panHandlers}
         onLayout={(e) => {
-          heightRef.current = e.nativeEvent.layout.height
+          widthRef.current = e.nativeEvent.layout.width
         }}
         accessible
         accessibilityRole="adjustable"
@@ -309,13 +339,9 @@ function Fader({ id, label, sub, value, onChange }: { id: LayerId; label: string
         }}
         style={styles.faderTrack}
       >
-        <View pointerEvents="none" style={[styles.faderFill, { height: `${Math.round(v * 100)}%`, backgroundColor: tint, opacity: on ? 0.5 : 0 }]} />
-        <View pointerEvents="none" style={[styles.faderCap, { bottom: `${Math.round(v * 100)}%`, backgroundColor: on ? tint : 'rgba(255,255,255,0.18)' }]} />
+        <View pointerEvents="none" style={[styles.faderFill, { width: `${Math.round(v * 100)}%`, backgroundColor: tint, opacity: on ? 0.5 : 0 }]} />
+        <View pointerEvents="none" style={[styles.faderCap, { left: `${Math.round(v * 100)}%`, backgroundColor: on ? tint : 'rgba(255,255,255,0.18)' }]} />
       </View>
-      <Text style={[styles.faderLabel, { color: on ? color.ink : color.ink3 }]} numberOfLines={1}>
-        {label}
-      </Text>
-      {sub ? <Text style={[styles.faderSub, { color: color.ink3 }]}>{sub}</Text> : null}
     </View>
   )
 }
@@ -430,14 +456,19 @@ export function MixSheet({
   })
   levels[ROW_CHORDS] = padGain
   levels[ROW_PULSE] = pulseOn ? (strength === 'deep' ? 1 : 0.5) : 0
-  const rowOf = new Array<number>(ROW_COUNT).fill(-1)
-  const rowLabels: { text: string; color: string }[] = []
-  levels.forEach((lv, k) => {
-    if (lv <= 0.02) return
-    rowOf[k] = rowLabels.length
-    if (k < ROW_CHORDS) rowLabels.push({ text: LAYERS[k]!.short, color: LAYER_COLORS[LAYER_ORDER[k]!] })
-    else if (k === ROW_CHORDS) rowLabels.push({ text: copy.rowChords, color: color.accent })
-    else if (activeBand) rowLabels.push({ text: `${GREEK[activeBand]} ${copy.bands[activeBand].name}`, color: color.accent })
+  // Every row, always in its place: in its colour while it's on, dim while it's off.
+  const rowLabels = levels.map((lv, k) => {
+    const on = lv > 0.02
+    const text =
+      k < ROW_CHORDS
+        ? LAYERS[k]!.short
+        : k === ROW_CHORDS
+          ? copy.rowChords
+          : on && activeBand
+            ? `${GREEK[activeBand]} ${copy.bands[activeBand].name}`
+            : copy.pulse
+    const hue = k < ROW_CHORDS ? LAYER_COLORS[LAYER_ORDER[k]!] : color.accent
+    return { text, color: on ? hue : color.ink3 }
   })
   const rowColors = [...LAYER_ORDER.map((id) => LAYER_COLORS[id]), color.accent, color.accent]
 
@@ -449,8 +480,9 @@ export function MixSheet({
     onSave({ name: name.trim(), hint: hint.trim(), icon }, asNew)
   }
 
-  const mixStep = (
-    <View style={styles.body}>
+  // Pinned above the controls, so the picture stays in sight while they scroll.
+  const mixHeader = (
+    <View style={styles.pinned}>
       {/* Title, then hear it and keep it, up top where they're expected. */}
       <View style={styles.head}>
         <Text style={[styles.title, styles.titleFlex, { color: color.ink }]} numberOfLines={1}>
@@ -507,63 +539,54 @@ export function MixSheet({
       </View>
       {target.kind === 'new' ? <Text style={[styles.lede, { color: color.ink3 }]}>{copy.startsFrom(target.from)}</Text> : null}
 
-      {/* The picture: one line per sound, in its fader's colour. */}
+      {/* The picture: a line for every sound, in its fader's colour, always in its place. */}
       <View style={styles.scopeCard}>
-        {rowLabels.length > 0 ? (
-          <View style={styles.scopeRows}>
-            <View style={styles.scopeLabels}>
-              {rowLabels.map((r, i) => (
-                <View key={i} style={{ height: ROW_H, justifyContent: 'center' }}>
-                  <Text style={[styles.scopeLabel, { color: r.color }]} numberOfLines={1}>
-                    {r.text}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            <View
-              style={styles.scopeLines}
-              onLayout={(e: LayoutChangeEvent) => {
-                const w = Math.floor(e.nativeEvent.layout.width)
-                if (w > 0 && w !== scopeW) setScopeW(w)
-              }}
-            >
-              {scopeW > 0 ? (
-                <StudioScope
-                  width={scopeW}
-                  rowOf={rowOf}
-                  levels={levels}
-                  colors={rowColors}
-                  pulseHz={pulseHz}
-                  playing={playing}
-                  animate={open && appActive && !reduced && guide === null}
-                />
-              ) : null}
-            </View>
+        <View style={styles.scopeRows}>
+          <View style={styles.scopeLabels}>
+            {rowLabels.map((r, i) => (
+              <View key={i} style={styles.scopeLabelRow}>
+                <Text style={[styles.scopeLabel, { color: r.color }]} numberOfLines={1}>
+                  {r.text}
+                </Text>
+              </View>
+            ))}
           </View>
-        ) : (
-          <Text style={[styles.silence, { color: color.ink3 }]}>{copy.silence}</Text>
-        )}
-        <View style={[styles.scopeFoot, { borderTopColor: color.line }]}>
-          <Text style={[styles.legend, { color: color.ink3 }]}>{copy.legend}</Text>
-          {pulseOn && activeBand ? (
-            <Text style={[styles.pulseLine, { color: color.accent }]} numberOfLines={1}>
-              {copy.pulseAims(copy.bands[activeBand].target, pulseHz.toFixed(1))}
-            </Text>
-          ) : null}
+          <View
+            style={styles.scopeLines}
+            onLayout={(e: LayoutChangeEvent) => {
+              const w = Math.floor(e.nativeEvent.layout.width)
+              if (w > 0 && w !== scopeW) setScopeW(w)
+            }}
+          >
+            {scopeW > 0 ? (
+              <StudioScope
+                width={scopeW}
+                levels={levels}
+                colors={rowColors}
+                pulseHz={pulseHz}
+                playing={playing}
+                animate={open && appActive && !reduced && guide === null}
+              />
+            ) : null}
+          </View>
         </View>
       </View>
+    </View>
+  )
 
+  const mixStep = (
+    <View style={styles.body}>
       {/* Sounds: nature and the three noises. */}
       <View style={styles.section}>
         <SectionHead title={copy.sounds} onInfo={() => setGuide('sounds')} />
         <View style={styles.faderGroups}>
-          <View style={[styles.faderGroup, { flex: 4 }]}>
+          <View style={styles.faderGroup}>
             {NATURE.map((id) => (
               <Fader key={id} id={id} label={LAYERS.find((l) => l.id === id)!.short} value={layerValue(id)} onChange={(v) => setLayer(id, v)} />
             ))}
           </View>
           <View style={[styles.groupRule, { backgroundColor: color.line }]} />
-          <View style={[styles.faderGroup, { flex: 3 }]}>
+          <View style={styles.faderGroup}>
             {NOISE.map((id) => (
               <Fader
                 key={id}
@@ -794,7 +817,7 @@ export function MixSheet({
 
   return (
     <>
-      <Sheet open={open} onClose={onClose} label="Composer" closeButton>
+      <Sheet open={open} onClose={onClose} label="Composer" header={step === 'mix' ? mixHeader : undefined}>
         {step === 'mix' ? mixStep : nameStep}
       </Sheet>
       <GuideSheet topic={open ? guide : null} onClose={() => setGuide(null)} />
@@ -805,6 +828,10 @@ export function MixSheet({
 const styles = StyleSheet.create({
   body: {
     gap: 18,
+  },
+  pinned: {
+    gap: 14,
+    paddingBottom: 14,
   },
   head: {
     flexDirection: 'row',
@@ -845,7 +872,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     overflow: 'hidden',
     backgroundColor: 'rgba(255, 255, 255, 0.035)',
-    paddingTop: 8,
+    paddingVertical: 10,
   },
   scopeRows: {
     flexDirection: 'row',
@@ -855,34 +882,18 @@ const styles = StyleSheet.create({
   scopeLabels: {
     width: 78,
   },
+  scopeLabelRow: {
+    height: ROW_H,
+    justifyContent: 'center',
+  },
   scopeLabel: {
-    fontSize: 12.5,
+    fontSize: 11,
+    lineHeight: 13,
     fontWeight: '600',
   },
   scopeLines: {
     flex: 1,
-  },
-  silence: {
-    fontSize: 13.5,
-    textAlign: 'center',
-    paddingVertical: 22,
-  },
-  scopeFoot: {
-    marginTop: 8,
-    paddingHorizontal: 14,
-    paddingTop: 8,
-    paddingBottom: 11,
-    gap: 3,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  legend: {
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  pulseLine: {
-    fontSize: 12,
-    fontWeight: '500',
-    fontVariant: ['tabular-nums'],
+    height: SCOPE_H,
   },
   section: {
     gap: 10,
@@ -898,48 +909,55 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   faderGroups: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: 10,
+    gap: 12,
   },
   faderGroup: {
-    flexDirection: 'row',
-    gap: 7,
+    gap: 8,
   },
   groupRule: {
-    width: StyleSheet.hairlineWidth,
-    marginBottom: 30,
+    height: StyleSheet.hairlineWidth,
   },
-  faderCol: {
-    flex: 1,
+  faderRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 10,
+  },
+  faderIcon: {
+    width: 24,
+    alignItems: 'center',
+  },
+  faderName: {
+    width: 58,
   },
   faderTrack: {
-    width: '100%',
-    height: 150,
-    borderRadius: 14,
+    flex: 1,
+    height: 36,
+    borderRadius: 12,
     borderCurve: 'continuous',
     overflow: 'hidden',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
   faderFill: {
-    width: '100%',
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
   },
   faderCap: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 2,
+    top: 0,
+    bottom: 0,
+    width: 2,
+    marginLeft: -1,
   },
   faderLabel: {
-    fontSize: 11.5,
+    fontSize: 14,
     fontWeight: '500',
   },
   faderSub: {
-    fontSize: 10,
-    marginTop: -5,
+    fontSize: 11,
+    marginTop: 1,
   },
   chipGrid: {
     flexDirection: 'row',

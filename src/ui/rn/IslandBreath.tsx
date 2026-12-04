@@ -3,8 +3,9 @@
  *
  * Pull a tab down past its top and you breathe in: a light gathers under the
  * island, growing brighter, whiter and shining as you pull, and the scene's
- * matter drifts toward it; light ticks mark the way to the mark. Hold at the
- * mark: a count of four, the light beating with each count. Let go and you
+ * matter drifts toward it. The pull itself is silent; reaching the mark is
+ * felt once. Hold at the mark: a count of five, the light beating with each
+ * count. Let go and you
  * breathe out: a wave of the scene's own light leaves the island and crosses
  * the screen, every scene answering it its own way (strings strum outward,
  * ink falls, the delta pulses, surf surges, grass bends, embers and stars
@@ -60,7 +61,7 @@ import { useSettings } from '@/ui/state/settings'
 /** How far past the top (pt of scroll) is a full in-breath: about 150 pt of finger, with iOS's rubber band. */
 export const BREATH_AT = 72
 /** The hold, counted down under the island. */
-export const HOLD_SECONDS = 4
+export const HOLD_SECONDS = 5
 /** How many times Play invites them, at most once a launch, until they've tried it. */
 const INVITES = 4
 /** How long Play sits still before it invites them. */
@@ -72,6 +73,8 @@ const IN = 1
 const HOLD = 2
 const READY = 3
 const OUT = 4
+/** `phase` once the breath is let out, for anything that follows the breath on the UI thread. */
+export const BREATH_OUT = OUT
 
 type Stage = 'in' | 'hold' | 'ready' | 'out' | 'invite' | null
 
@@ -102,9 +105,27 @@ export interface IslandBreathHandle {
   pageTop: number
   /** Play's invitation: a pulse rising into the island, and the words under it. */
   invite: () => void
+  /**
+   * A breath let out with no pull: the wave and the out-breath's chord, no
+   * words. Onboarding ends this way, so the app opens on an exhale. It
+   * doesn't count as having tried the breath; the invitation still teaches it.
+   */
+  release: (strength: number, seconds?: number) => void
+  /**
+   * The breath driven by something other than a scroll view (onboarding's
+   * moon), as UI-thread worklets: the finger goes down, how far it has pulled
+   * (in scroll points, `BREATH_AT` is a full in-breath), and it lifts.
+   */
+  drive: { start: () => void; to: (pulled: number) => void; end: () => void }
 }
 
-export function useIslandBreath(pageTop: number): IslandBreathHandle {
+export function useIslandBreath(
+  pageTop: number,
+  /** Plays the out-breath's chord; onboarding passes its own so its mute holds. */
+  playCue: (volume: number) => void = (volume) => {
+    if (useSettings.getState().sfx) sound.cue('exhale', volume)
+  },
+): IslandBreathHandle {
   const { insets, width, height } = useResponsiveLayout()
   const originY = breathOrigin(insets.top, Platform.OS === 'ios')
   const scrollY = useSharedValue(0)
@@ -113,7 +134,6 @@ export function useIslandBreath(pageTop: number): IslandBreathHandle {
   const phase = useSharedValue(IDLE)
   const hold = useSharedValue(0)
   /** Thirds of the way to the mark already felt on this pull. */
-  const steps = useSharedValue(0)
   const wordsFade = useSharedValue(0)
   const [stage, setStage] = useState<Stage>(null)
   const [count, setCount] = useState(HOLD_SECONDS)
@@ -148,15 +168,13 @@ export function useIslandBreath(pageTop: number): IslandBreathHandle {
   const began = () => {
     run.current += 1
     stopTicker()
+    // Silent: ticks on the way down came as a burst, and a different one at every speed.
     setStage('in')
-    feel('tick')
   }
-  /** A third, then two thirds of the way to the mark. */
-  const stepped = () => feel('tick')
   const held = () => {
     setStage('hold')
     setCount(HOLD_SECONDS)
-    feel('reward')
+    feel('settle')
     stopTicker()
     let n = HOLD_SECONDS
     ticker.current = setInterval(() => {
@@ -187,7 +205,7 @@ export function useIslandBreath(pageTop: number): IslandBreathHandle {
   const exhaled = (strength: number) => {
     stopTicker()
     setStage('out')
-    if (useSettings.getState().sfx) sound.cue('exhale', 0.55 + 0.45 * strength)
+    playCue(0.55 + 0.45 * strength)
     feel(strength > 0.8 ? 'complete' : 'settle')
     if (!useSettings.getState().breathTried) useSettings.getState().set({ breathTried: true })
     const mine = run.current
@@ -226,17 +244,16 @@ export function useIslandBreath(pageTop: number): IslandBreathHandle {
     () => ({ p: pull.get(), d: dragging.get() }),
     (cur) => {
       const ph = phase.get()
-      // A new breath can start whenever a finger pulls, even while the last wave is out.
-      if ((ph === IDLE || ph === OUT) && cur.d && cur.p > 6) {
+      // A new breath starts on an intentional downward pull (>18pt), ignoring tiny top-of-scroll bounces.
+      if ((ph === IDLE || ph === OUT) && cur.d && cur.p > 18) {
         phase.set(IN)
-        steps.set(0)
         breathFrames.set(true)
         scheduleOnRN(began)
       } else if (ph === IN && cur.d && cur.p >= BREATH_AT) {
         phase.set(HOLD)
         hold.set(0)
         hold.set(
-          // The hold is a count, not decoration: it takes its four seconds with Reduce Motion too.
+          // The hold is a count, not decoration: it takes its five seconds with Reduce Motion too.
           withTiming(1, { duration: HOLD_SECONDS * 1000, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (done) => {
             if (done && phase.get() === HOLD) {
               phase.set(READY)
@@ -245,12 +262,6 @@ export function useIslandBreath(pageTop: number): IslandBreathHandle {
           }),
         )
         scheduleOnRN(held)
-      } else if (ph === IN && cur.d) {
-        const third = Math.floor((3 * cur.p) / BREATH_AT)
-        if (third > steps.get() && third < 3) {
-          steps.set(third)
-          scheduleOnRN(stepped)
-        }
       } else if (ph === HOLD && cur.p < BREATH_AT * 0.55) {
         cancelAnimation(hold)
         hold.set(0)
@@ -273,7 +284,7 @@ export function useIslandBreath(pageTop: number): IslandBreathHandle {
     cancelAnimation(hold)
     phase.set(OUT)
     const sig = breathSignal.get()
-    breathSignal.set({ ...sig, charge: 0, beat: 0, outId: sig.outId + 1, strength })
+    breathSignal.set({ ...sig, charge: 0, beat: 0, outId: sig.outId + 1, strength, seconds: WAVE_SECONDS })
     breathWave.set({ strength, x: sig.x, y: sig.y, reach: waveReach(width, height, sig.x, sig.y), width })
     breathWaveU.set(0)
     breathWaveU.set(withTiming(1, { duration: WAVE_SECONDS * 1000, easing: Easing.linear }))
@@ -343,7 +354,42 @@ export function useIslandBreath(pageTop: number): IslandBreathHandle {
     }
   }, [dragging, pull])
 
-  return { onScroll, scrollY, pull, phase, wordsFade, stage, count, originY, pageTop, invite }
+  const release = (strength: number, seconds = WAVE_SECONDS) => {
+    if (phase.get() !== IDLE) return
+    run.current += 1
+    const mine = run.current
+    phase.set(OUT)
+    breathFrames.set(true)
+    const sig = breathSignal.get()
+    breathSignal.set({ ...sig, charge: 0, beat: 0, outId: sig.outId + 1, strength, seconds })
+    breathWave.set({ strength, x: sig.x, y: sig.y, reach: waveReach(width, height, sig.x, sig.y), width })
+    breathWaveU.set(0)
+    breathWaveU.set(withTiming(1, { duration: seconds * 1000, easing: Easing.linear }))
+    playCue(0.55 + 0.45 * strength)
+    later(seconds * 1000 + 250, () => {
+      if (run.current !== mine) return
+      breathWaveU.set(-1)
+      breathFrames.set(false)
+      if (phase.get() === OUT) phase.set(IDLE)
+    })
+  }
+
+  const drive = {
+    start: () => {
+      'worklet'
+      dragging.set(true)
+    },
+    to: (pulled: number) => {
+      'worklet'
+      pull.set(Math.max(0, pulled))
+    },
+    end: () => {
+      'worklet'
+      letGo()
+    },
+  }
+
+  return { onScroll, scrollY, pull, phase, wordsFade, stage, count, originY, pageTop, invite, release, drive }
 }
 
 /**
@@ -373,27 +419,31 @@ export function useBreathInvite(breath: IslandBreathHandle, focused: boolean) {
 /** The words under the island: what to do now, and the count while holding. */
 export function IslandBreath({ breath }: { breath: IslandBreathHandle }) {
   const { color } = useTokenColors()
+  const { insets } = useResponsiveLayout()
   const { pull, phase, wordsFade, stage, count, originY, pageTop } = breath
   const inviting = stage === 'invite'
   const wordsH = useSharedValue(0)
+  // Always keep clear breathing room below the Dynamic Island / notch.
+  const minTop = Math.max(insets.top + 8, originY + 18)
 
   const style = useAnimatedStyle(() => {
     const ph = phase.get()
     const p = pull.get()
-    // Centred in the gap the pull opens between the island and the page.
-    const gap = Math.max(0, pageTop + p - originY)
     const pulled = ph === IN || ph === HOLD || ph === READY
-    const inGap = originY + Math.max(0, (gap - wordsH.get()) / 2)
-    // Breathing out, the words ride up with the page as it springs back and are
-    // gone by the time it settles, so they never sit on the page's title.
-    const y = pulled || ph === OUT ? inGap : originY + 18
+    // Open vertical space strictly between the island clearance and the pulled page's top.
+    const available = Math.max(0, pageTop + p - minTop - 6)
+    const inGap = minTop + Math.max(0, (available - wordsH.get()) / 2)
+    const y = pulled || ph === OUT ? inGap : minTop + 4
+    // Only show once an intentional pull opens enough room (never flickering on casual scroll bounces
+    // and always gone before the page title springs back up).
+    const roomFade = Math.min(1, Math.max(0, (p - 30) / 26))
     const opacity =
       ph === IN
-        ? Math.min(1, Math.max(0, (p - 14) / 36))
+        ? roomFade
         : pulled
-          ? 1
+          ? Math.min(1, Math.max(0, (p - 22) / 20))
           : ph === OUT
-            ? wordsFade.get() * Math.min(1, p / 18)
+            ? wordsFade.get() * Math.min(1, Math.max(0, (p - 26) / 28))
             : wordsFade.get()
     return { opacity, transform: [{ translateY: y }] }
   })
@@ -459,17 +509,17 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: 'center',
   },
-  // Over the brightest light in the scene: full ink and a size up, so the
-  // light behind never washes them out.
+  // Quiet sentence-case label + compact count so it fits cleanly between the island and the page title.
   caption: {
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: 1.6,
-    textTransform: 'uppercase',
+    fontSize: 13.5,
+    fontWeight: '500',
+    letterSpacing: 0.2,
   },
   count: {
-    fontSize: 40,
+    fontSize: 24,
+    lineHeight: 28,
     fontWeight: '300',
     fontVariant: ['tabular-nums'],
+    marginTop: 2,
   },
 })

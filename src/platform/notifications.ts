@@ -4,7 +4,6 @@ import { upcomingWindDowns, type BedtimeOverride, type Schedule } from '@/core/n
 import { kv, NAMESPACE } from '@/core/storage'
 import { downloadBedtimeIcs } from './web/calendar'
 
-const OLD_DAILY_ID = 'inverna-bedtime-reminder'
 const ID_PREFIX = 'inverna-winddown-'
 const ERASE_PENDING = NAMESPACE + 'notification-erase-pending'
 /** Nights scheduled ahead; topped up every time the app opens. */
@@ -40,11 +39,12 @@ function reminderId(start: Date): string {
 const localDay = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000)
 
 /**
- * One reminder a night when wind down starts, each night a different message.
+ * One reminder a night an hour before bedtime, each night a different message.
  * iOS can't rotate a repeating notification's text, so the next week is
  * scheduled as one-off notifications and re-planned whenever the app opens or
- * the bedtime changes. Tapping one opens Play (`data.checkIn` only marks it as ours;
- * the name is kept so reminders scheduled by older versions still count).
+ * the bedtime changes. Uses the system default sound so the user's own iOS
+ * notification, silent-mode and Focus settings stay in charge. Tapping one
+ * opens Play.
  *
  * `ask`: request permission if not granted yet (only from a user action).
  */
@@ -76,7 +76,7 @@ export function planReminders(
         ids.add(identifier)
         await Notifications.scheduleNotificationAsync({
           identifier,
-          content: { title: msg.title, body: msg.body, sound: false, data: { checkIn: true } },
+          content: { title: msg.title, body: msg.body, sound: 'default', data: { reminder: true } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: start },
         })
       }
@@ -94,7 +94,7 @@ async function cancelOurs(): Promise<void> {
   const all = await Notifications.getAllScheduledNotificationsAsync()
   const results = await Promise.allSettled(
     all
-      .filter((n) => n.identifier === OLD_DAILY_ID || n.identifier.startsWith(ID_PREFIX))
+      .filter((n) => n.identifier.startsWith(ID_PREFIX))
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   )
   const failed = results.find((result) => result.status === 'rejected')
@@ -143,11 +143,11 @@ export function clearReminders({ delivered = false }: { delivered?: boolean } = 
 
 const handledTaps = new Set<string>()
 
-/** Calls `onOpen` when the user taps a wind-down reminder (also the one that launched the app). */
+/** Calls `onOpen` when the user taps a bedtime reminder (also the one that launched the app). */
 export function onReminderOpened(onOpen: () => void): () => void {
   if (Platform.OS === 'web') return () => {}
   const isOurs = (r: Notifications.NotificationResponse | null) =>
-    Boolean(r && (r.notification.request.content.data as { checkIn?: boolean } | undefined)?.checkIn)
+    Boolean(r && (r.notification.request.content.data as { reminder?: boolean } | undefined)?.reminder)
   // The tap that launched the app is reported again on every call; open it once.
   const once = (r: Notifications.NotificationResponse | null) => {
     if (!r || !isOurs(r)) return

@@ -13,8 +13,10 @@ import {
   breatheIn,
   breatheOut,
   chladniAt,
+  coverAt,
   createSim,
   particleLook,
+  presence,
   prewarm,
   simSnap,
   simStep,
@@ -153,6 +155,68 @@ describe('backdrop simulation', () => {
     expect(aliveCount(s)).toBe(SCENE_PARTICLES[SCENE.rain])
   })
 
+  // The flashes on onboarding's question pages: answering before the last
+  // change finished cut it short, and every point part way between two scenes
+  // jumped to one of them in a single frame.
+  const biggestJump = (steps: { target: number; wash: number; seconds: number }[]) => {
+    const s = createSim(W, H, SCENE.rain, 21)
+    const scenes = [SCENE.rain, SCENE.hearth, SCENE.starfield, SCENE.tide]
+    const shown = () => {
+      const out: number[] = []
+      for (let gy = 0; gy < 12; gy++)
+        for (let gx = 0; gx < 6; gx++) for (const sc of scenes) out.push(presence(s, sc, (gx + 0.5) * (W / 6), (gy + 0.5) * (H / 12)))
+      return out
+    }
+    let before = shown()
+    let worst = 0
+    for (const step of steps)
+      for (let k = 0; k < Math.ceil(step.seconds * 30); k++) {
+        simStep(s, 1 / 30, { ...ENV, wash: step.wash }, step.target, null)
+        const now = shown()
+        for (let i = 0; i < now.length; i++) worst = Math.max(worst, Math.abs(now[i]! - before[i]!))
+        before = now
+      }
+    return { worst, s }
+  }
+
+  it('lets a change finish before the next scene starts, so nothing on screen jumps', () => {
+    for (const wash of [0, 1]) {
+      const { worst, s } = biggestJump([
+        { target: SCENE.hearth, wash, seconds: TRANSITION_SECONDS * 0.3 },
+        { target: SCENE.starfield, wash, seconds: TRANSITION_SECONDS * 0.4 },
+        { target: SCENE.tide, wash, seconds: TRANSITION_SECONDS * 3 },
+      ])
+      expect(worst).toBeLessThan(0.35)
+      expect(s.sceneB).toBe(SCENE.tide)
+      expect(s.prog).toBe(1)
+    }
+  })
+
+  it('keeps the shape a change started with when the wash is switched part way', () => {
+    const { worst } = biggestJump([
+      { target: SCENE.hearth, wash: 0, seconds: TRANSITION_SECONDS * 0.5 },
+      { target: SCENE.hearth, wash: 1, seconds: TRANSITION_SECONDS },
+    ])
+    expect(worst).toBeLessThan(0.35)
+  })
+
+  it('washes a new scene in everywhere at once, not out from the dial, when asked to', () => {
+    const covered = (wash: number) => {
+      const s = createSim(W, H, SCENE.rain, 12)
+      for (let k = 0; k < Math.ceil((TRANSITION_SECONDS / 2) * 30); k++) simStep(s, 1 / 30, { ...ENV, wash }, SCENE.hearth, null)
+      const pts: boolean[] = []
+      for (let gy = 0; gy < 8; gy++) for (let gx = 0; gx < 4; gx++) pts.push(coverAt(s, (gx + 0.5) * (W / 4), (gy + 0.5) * (H / 8), 0) > 0.5)
+      // Covered points in the top and bottom quarters: a front from the dial reaches one end long before the other.
+      return { top: pts.slice(0, 8).filter(Boolean).length, bottom: pts.slice(24).filter(Boolean).length, all: pts }
+    }
+    const wash = covered(1)
+    expect(wash.top).toBeGreaterThan(0)
+    expect(wash.bottom).toBeGreaterThan(0)
+    expect(wash.all.some((c) => !c)).toBe(true)
+    const front = covered(0)
+    expect(front.top === 0 || front.bottom === 0).toBe(true)
+  })
+
   it('snaps without a morph for reduced motion', () => {
     const s = createSim(W, H, SCENE.tide, 8)
     simSnap(s, SCENE.cove)
@@ -245,6 +309,26 @@ describe('the breath from the island', () => {
     run(s, WAVE_SECONDS)
     expect(s.waveR).toBe(-1)
     expect(waveBand(s, OX, H / 2)).toBe(0)
+  })
+
+  it('lets a wave take longer when asked (the arrival from onboarding)', () => {
+    const quick = createSim(W, H, SCENE.delta, 5)
+    const slow = createSim(W, H, SCENE.delta, 5)
+    for (const s of [quick, slow]) breatheIn(s, OX, OY, 0)
+    breatheOut(quick, 1)
+    breatheOut(slow, 1, WAVE_SECONDS + 0.8)
+    run(quick, 1)
+    run(slow, 1)
+    // A second in, the slower front is further behind.
+    expect(slow.waveR).toBeGreaterThan(0)
+    expect(slow.waveR).toBeLessThan(quick.waveR)
+    run(quick, WAVE_SECONDS)
+    run(slow, WAVE_SECONDS - 1)
+    expect(quick.waveR).toBe(-1)
+    // Still crossing after the usual time, and gone once its own has passed.
+    expect(slow.waveR).toBeGreaterThan(0)
+    run(slow, 1)
+    expect(slow.waveR).toBe(-1)
   })
 
   it('strums every Nocturne string as the wave reaches it, nearest first', () => {

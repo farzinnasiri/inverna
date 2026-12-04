@@ -1,16 +1,14 @@
-import { eveningState } from '../evening'
-import { nightKey, type Schedule } from '../night'
-
 /**
  * The sheets a game can show over its board, and where closing one returns
  * to. GameShell runs on this; the games keep their own state.
  *
  * - `door`: before play starts (difficulty, Continue or New game).
- * - `help`, `audio`, `new`, `nudge`: over the board, the door or Pause.
+ * - `help`, `audio`, `new`: over the board, the door or Pause.
+ * - `sleep`: the moon's sheet, one breath before lights out.
  * - No sheet: playing, or paused (the Pause sheet, which is the game's own
  *   `paused` flag, not a state here).
  */
-export type ShellSheet = 'door' | 'help' | 'audio' | 'new' | 'nudge'
+export type ShellSheet = 'door' | 'help' | 'audio' | 'new' | 'sleep'
 
 /** Where closing the open sheet goes back to. */
 export type ShellReturn = 'door' | 'play' | 'pause'
@@ -35,8 +33,6 @@ export const SHELL_START: ShellState = { sheet: 'door', returnTo: 'play' }
 export function shellReducer(state: ShellState, event: ShellEvent): ShellState {
   switch (event.type) {
     case 'open': {
-      // Bedtime never interrupts the door or another sheet.
-      if (event.sheet === 'nudge' && state.sheet !== null) return state
       if (state.sheet === 'door') return { sheet: event.sheet, returnTo: 'door' }
       if (state.sheet !== null) return { sheet: event.sheet, returnTo: state.returnTo }
       return { sheet: event.sheet, returnTo: event.paused ? 'pause' : 'play' }
@@ -63,16 +59,4 @@ export function shellPause(prev: ShellState, next: ShellState): boolean | null {
   // a new game started from Pause included.
   if (next.returnTo === 'pause') return null
   return prev.sheet === null ? null : false
-}
-
-/** How long after bedtime the in-game prompt may still appear. */
-export const NUDGE_WINDOW_MIN = 45
-
-/** Whether to ask "It's your bedtime" now: at bedtime or just past it, once a night. */
-export function bedtimeNudgeDue(schedule: Schedule, now: Date, nudgedNight: string | null): boolean {
-  if (nudgedNight === nightKey(now)) return false
-  const ev = eveningState(schedule, now)
-  const justPast = ev.kind === 'past' && (ev.minutesSinceBedtime ?? 99) <= NUDGE_WINDOW_MIN
-  const atBedtime = ev.kind === 'winding' && (ev.minutesToBedtime ?? 99) <= 0
-  return justPast || atBedtime
 }

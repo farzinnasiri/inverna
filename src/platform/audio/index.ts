@@ -54,6 +54,10 @@ export interface CreateNeuroSoundEngineOptions {
   compensateBufferSampleRate?: boolean
 }
 
+/** Muffled (`setMuffle(1)`): everything above this is cut by this much, as heard under water. */
+const MUFFLED_HZ = 420
+const MUFFLED_DB = -26
+
 interface AudioGraph {
   ctx: AudioContextLike
   bank: NoiseBufferBank
@@ -108,7 +112,13 @@ export function createNeuroSoundEngine({
   let running = false
   let playbackGeneration = 0
   let cuesEnabled = true
+  // Until when game sounds stay ready to play at once (Date.now ms, 0 = off).
+  // Waking a sleeping engine takes the audio session a moment, which a tap's
+  // sound can't wait for. The sound store sets this (`keepCuesReady`).
+  let cuesReadyUntil = 0
   let masterVolume = 0.85
+  /** 0..1: the sound heard as if from under water (onboarding's way in). */
+  let muffle = 0
   // Ramps on these two params are tracked here: the native `param.value` does
   // not follow automation, so ramping "from param.value" would jump.
   let idleSuspendTimer: ReturnType<typeof setTimeout> | null = null
@@ -234,10 +244,11 @@ export function createNeuroSoundEngine({
       // Master Iso-descent warmth high-shelf across natural texture layers:
       // smoothly tilts highs down (-0.5 -> -5.5 dB) as bedtime deepens without
       // brick-wall lowpassing crisp rain drops or fire crackles into mud!
-      const initWarmthGain = -(0.5 + descent.progress * 5.0)
+      const initWarmth = warmthNow()
+      const initWarmthGain = initWarmth.gain
       const masterWarmthFilter = ctx.createBiquadFilter()
       masterWarmthFilter.type = 'highshelf'
-      setParam(masterWarmthFilter.frequency, descent.masterCutoffHz)
+      setParam(masterWarmthFilter.frequency, initWarmth.hz)
       setParam(masterWarmthFilter.gain, initWarmthGain)
 
       // Gentle asymmetric 0.1 Hz (~4s rise / ~6s release) breath swell across the texture bed
@@ -296,7 +307,7 @@ export function createNeuroSoundEngine({
       // never falls back to C++ defaultValue_ (1.0) on the first rampParam() call.
       const t0 = ctx.currentTime
       try {
-        masterWarmthFilter.frequency.setValueAtTime(descent.masterCutoffHz, t0)
+        masterWarmthFilter.frequency.setValueAtTime(initWarmth.hz, t0)
         masterWarmthFilter.gain.setValueAtTime(initWarmthGain, t0)
         textureBreathVca.gain.setValueAtTime(0.94, t0)
         textureBreathDepth.gain.setValueAtTime(0.06, t0)
@@ -413,13 +424,24 @@ export function createNeuroSoundEngine({
     }
   }
 
+  /**
+   * The texture bed's high shelf: a gentle tilt that deepens with the night,
+   * and, muffled, a deep cut from low down, the rain heard from under water.
+   */
+  const warmthNow = () => {
+    const hz = clamp(descent.masterCutoffHz, 520, 6500)
+    const gain = -(0.5 + clamp(descent.progress, 0, 1) * 5.0)
+    return { hz: hz + (MUFFLED_HZ - hz) * muffle, gain: gain + (MUFFLED_DB - gain) * muffle }
+  }
+
   const applyDescentNodes = (g: AudioGraph, rampSeconds: number) => {
     const now = g.ctx.currentTime
     const ramp = Math.max(0.08, rampSeconds)
     const breathOn = lastMix?.breathPacing !== false
 
-    rampParam(g.masterWarmthFilter.frequency, clamp(descent.masterCutoffHz, 520, 6500), ramp, now)
-    rampParam(g.masterWarmthFilter.gain, -(0.5 + clamp(descent.progress, 0, 1) * 5.0), ramp, now)
+    const warmth = warmthNow()
+    rampParam(g.masterWarmthFilter.frequency, warmth.hz, ramp, now)
+    rampParam(g.masterWarmthFilter.gain, warmth.gain, ramp, now)
     rampParam(g.textureBreathLfo.frequency, clamp(descent.breathHz, 0.06, 0.2), ramp, now)
 
     const texBreathAmp = breathOn ? clamp(descent.breathDepth * 0.24, 0, 0.09) : 0
@@ -582,7 +604,7 @@ export function createNeuroSoundEngine({
     if (safeFade <= 0.002) {
       rampParam(g.ambientGateGain.gain, 0, 0, g.ctx.currentTime)
       disposeAllAmbientNow()
-      suspendWhenIdle(g, 0)
+      suspendWhenIdle(g, cuesReadyMs())
       return
     }
 
@@ -596,7 +618,8 @@ export function createNeuroSoundEngine({
       disposeAllAmbientNow()
       // Stopped means silent: suspend the whole graph so nothing (motif tails,
       // cue echoes, a stray voice) can keep sounding, and the CPU can rest.
-      suspendWhenIdle(g, 0)
+      // Only game sounds kept ready (`keepCuesReady`) hold it awake a while.
+      suspendWhenIdle(g, cuesReadyMs())
     }, Math.ceil(safeFade * 1000) + 120)
   }
 
@@ -621,6 +644,9 @@ export function createNeuroSoundEngine({
       suspension = null
     }
   }
+
+  /** How much longer game sounds should stay ready (ms), if they're on. */
+  const cuesReadyMs = () => (cuesEnabled ? Math.max(0, cuesReadyUntil - Date.now()) : 0)
 
   const suspendWhenIdle = (g: AudioGraph, delayMs: number) => {
     clearIdleSuspendTimer()
@@ -676,16 +702,22 @@ export function createNeuroSoundEngine({
       return
     }
 
-    ensureRemoteControls()
+    // An edit (a fader moving while it plays) is only a change of levels: a drag
+    // sends a dozen a second, and each used to wake the audio session and send
+    // the lock screen its Now Playing card again.
+    const edit = !starting && prevMix !== null
+
+    if (!edit) ensureRemoteControls()
     const g = ensureGraph()
     if (!g) return
 
     clearStopTimer()
     running = true
     clearIdleSuspendTimer()
-    void startAudio(g, 'ambient')
+    // Still woken if something stopped the context under it.
+    if (!edit || g.ctx.state !== 'running') void startAudio(g, 'ambient')
 
-    rampParam(g.ambientGateGain.gain, 1, Math.min(safeFade, 0.35), g.ctx.currentTime)
+    if (!edit) rampParam(g.ambientGateGain.gain, 1, Math.min(safeFade, 0.35), g.ctx.currentTime)
     // Starting again after a sleep timer faded out: bring the gain back up.
     if (starting && paramNow(g.sleepFadeGain.gain, g.ctx.currentTime) < 0.99) {
       clearSleepFadeOnGraph(g, Math.min(safeFade, 0.35))
@@ -718,9 +750,7 @@ export function createNeuroSoundEngine({
       }
     }
 
-    // An edit (a fader moving) changes only what moved: every update queues
-    // events on the audio thread, and a drag sends a dozen a second.
-    const edit = !starting && prevMix !== null
+    // An edit changes only what moved: every update queues events on the audio thread.
     const keyOf = (m: Mix) => m.harmonicKey ?? activeKey
     const padSame =
       edit &&
@@ -762,7 +792,8 @@ export function createNeuroSoundEngine({
       g.bank.prewarm()
       applyDescentNodes(g, Math.min(safeFade, 0.8))
     }
-    hooks?.onNowPlayingUpdate?.(nowPlayingMeta, 'playing')
+    // An edit's title, if it changed, goes through setNowPlayingMeta, which only sends a change.
+    if (!edit) hooks?.onNowPlayingUpdate?.(nowPlayingMeta, 'playing')
   }
 
   return {
@@ -784,6 +815,16 @@ export function createNeuroSoundEngine({
 
     setHarmonicKey(keyId: HarmonicKeyId) {
       activeKey = keyId
+    },
+
+    setMuffle(amount: number, rampSeconds = 1.2) {
+      muffle = clamp(Number.isFinite(amount) ? amount : 0, 0, 1)
+      if (!graph) return
+      const warmth = warmthNow()
+      const now = graph.ctx.currentTime
+      const ramp = Math.max(0.08, rampSeconds)
+      rampParam(graph.masterWarmthFilter.frequency, warmth.hz, ramp, now)
+      rampParam(graph.masterWarmthFilter.gain, warmth.gain, ramp, now)
     },
 
     setMaster(volume: number, rampSeconds = 0.2) {
@@ -827,7 +868,7 @@ export function createNeuroSoundEngine({
       if (!g) return
 
       const step = cueStep
-      if (name === 'tap' || name === 'place' || name === 'clear') {
+      if (name === 'tap' || name === 'place' || name === 'clear' || name === 'drop') {
         cueStep = (cueStep + 1) % 24
       }
 
@@ -835,14 +876,16 @@ export function createNeuroSoundEngine({
         if (!cuesEnabled || g.ctx.state !== 'running') return
         try {
           // Over music the echo's repeats land on the music's next notes and
-          // muddy it, so game sounds play dry then; on their own they keep it.
-          const into = running ? g.masterGain : g.cueBloom.input
+          // muddy it, so game sounds play dry then; on their own (and for
+          // onboarding / exhale phrases) they keep the spacious stereo bloom.
+          const bloom = !running || name === 'drop' || name === 'resolve' || name === 'exhale'
+          const into = bloom ? g.cueBloom.input : g.masterGain
           playHarmonicCue(g.ctx, into, name, volume, activeKey, step, descent.cueDarkness, running)
         } catch {
           // Never throw from feedback cues.
         }
         // Cues with no ambient sound wake the graph briefly, then let it sleep again.
-        if (!running) suspendWhenIdle(g, CUE_IDLE_MS)
+        if (!running) suspendWhenIdle(g, Math.max(CUE_IDLE_MS, cuesReadyMs()))
       }
 
       if (g.ctx.state === 'running' && !suspension) {
@@ -851,13 +894,30 @@ export function createNeuroSoundEngine({
       }
 
       if (g.ctx.state !== 'closed') {
-        if (!running) suspendWhenIdle(g, CUE_IDLE_MS)
+        if (!running) suspendWhenIdle(g, Math.max(CUE_IDLE_MS, cuesReadyMs()))
         void startAudio(g, running ? 'ambient' : 'cues', emit)
       }
     },
 
     setCuesEnabled(enabled: boolean) {
       cuesEnabled = Boolean(enabled)
+      // Nothing to keep ready: a graph held awake only for game sounds sleeps now.
+      if (!cuesEnabled && graph && !running && idleSuspendTimer !== null) suspendWhenIdle(graph, 0)
+    },
+
+    keepCuesReady(seconds: number) {
+      cuesReadyUntil = Number.isFinite(seconds) && seconds > 0 ? Date.now() + seconds * 1000 : 0
+      // Ambient sound keeps it awake anyway; when that stops, the stop honours the window.
+      if (running || (!graph && cuesReadyUntil === 0)) return
+      if (cuesReadyUntil === 0 || !cuesEnabled) {
+        // Back to the usual short wait after the last game sound.
+        if (graph && idleSuspendTimer !== null) suspendWhenIdle(graph, CUE_IDLE_MS)
+        return
+      }
+      const g = ensureGraph()
+      if (!g || g.ctx.state === 'closed') return
+      suspendWhenIdle(g, cuesReadyMs())
+      if (g.ctx.state !== 'running' || suspension) void startAudio(g, 'cues')
     },
 
     setNowPlayingMeta(meta) {
@@ -876,6 +936,7 @@ export function createNeuroSoundEngine({
     },
 
     reset() {
+      cuesReadyUntil = 0
       stopAmbient(0, true)
       lastMix = null
       lastAudibleMix = null

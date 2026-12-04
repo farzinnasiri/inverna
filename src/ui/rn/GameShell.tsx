@@ -13,26 +13,25 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { Award, ChevronLeft, CircleHelp, Lock, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react-native'
-import { fallbackFreePreset } from '@/core/access'
-import { feel } from '@/ui/feel'
+import { AudioLines, Award, ChevronLeft, ChevronRight, CircleHelp, Ellipsis, Play, RotateCcw } from 'lucide-react-native'
 import { gameMeta, type GameId } from '@/core/games/catalog'
-import { bedtimeNudgeDue, SHELL_START, shellPause, shellReducer, type ShellEvent } from '@/core/games/shell'
-import { nightKey } from '@/core/night'
-import { formatScoreValue, HIGH_SCORE_SPECS } from '@/core/highscores'
-import { presetById } from '@/core/sound/catalog'
+import { SHELL_START, shellPause, shellReducer, type ShellEvent } from '@/core/games/shell'
+import { describeBest, HIGH_SCORE_SPECS } from '@/core/highscores'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useHighScores } from '@/ui/state/highscores'
+import { useSettings, type Difficulty } from '@/ui/state/settings'
+import { gameDoor as doorCopy, walkthroughCopy } from '@/ui/copy'
+import { goToSleep, takeANap } from '@/ui/windDown'
+import { eveningMinute } from '@/core/sleepRange'
 import { useSession } from '@/ui/state/session'
-import { currentSchedule, useSettings, type Difficulty } from '@/ui/state/settings'
-import { bedtimeNudge as nudgeCopy, gameDoor as doorCopy, walkthroughCopy } from '@/ui/copy'
-import { useSound } from '@/ui/state/sound'
-import { isAppUnlocked } from '@/ui/state/unlock'
+import { SleepMoon, useSleepPrompt } from './SleepMoon'
+import { SleepSheet } from './SleepSheet'
+import { useAmbientToggle } from '@/ui/state/sound'
 import { GameControlsSheet } from './GameControlsSheet'
 import { AmbientBackdrop } from './AmbientBackdrop'
-import { Button, FRAME_MAX_WIDTH, IconButton, Segmented, Sheet } from './controls'
+import { Button, FRAME_MAX_WIDTH, Segmented, Sheet } from './controls'
 import { GlassSurface } from './Glass'
-import { useBackgroundPause, useHighScore, useReducedMotion, useResponsiveLayout } from './hooks'
+import { useAppActive, useBackgroundPause, useDifficulty, useHighScore, useReducedMotion, useResponsiveLayout } from './hooks'
 import { EdgeSwipeBack } from './motion'
 import { maybeAskForReview } from './reviewPrompt'
 
@@ -51,7 +50,10 @@ export interface Stat {
  * no telemetry row. Other games leave this out and are unchanged.
  */
 export interface Immersive {
-  /** Drawn behind the top bar, edge to edge. `chrome` is where the top bar ends and the home indicator begins (px from the top and bottom). */
+  /**
+   * Drawn behind the top bar, edge to edge. `chrome` is where the top bar (and the stats row, if shown) ends and the
+   * home indicator begins, in px from the top and bottom: anything written on the backdrop starts below `chrome.top`.
+   */
   backdrop: (chrome: { top: number; bottom: number }) => ReactNode
   /** Top bar opacity, 0..1, driven by the game. */
   chromeOpacity?: SharedValue<number>
@@ -76,6 +78,8 @@ export function useStageBleed(): { side: number; bottom: number } {
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 /** Height of the floating top bar (styles.top). */
 const TOP_BAR_HEIGHT = 46
+/** The stats row under the top bar (its `minHeight`). */
+const TELEMETRY_HEIGHT = 24
 
 const DIFFICULTIES: readonly { value: Difficulty; label: string }[] = [
   { value: 'easy', label: doorCopy.easy },
@@ -117,6 +121,7 @@ export function GameShell({
   onExit,
   controls,
   immersive,
+  drowsiness,
   children,
 }: {
   gameId: GameId
@@ -146,6 +151,11 @@ export function GameShell({
   onExit: () => void
   controls?: ReactNode
   immersive?: Immersive
+  /**
+   * The game's own reading of how drowsy they are, 0..1 (1: surely drifting off), for games that
+   * read their player more closely than touch pace can (Kumiko). It feeds the sleep prompt.
+   */
+  drowsiness?: number
   children: ReactNode
 }) {
   const { color } = useTokenColors()
@@ -165,15 +175,17 @@ export function GameShell({
     shellRef.current = next
     setShell(next)
     const pause = shellPause(prev, next)
+    // Nothing plays on under Goodnight: the sleep sheet closes after lights out, and must not unpause the game.
+    if (pause === false && useSession.getState().ended) return
     if (pause !== null && readyRef.current) onPauseChange(pause)
   }
   const sheet = shell.sheet
   const doorOpen = sheet === 'door'
-  const nudgeOpen = sheet === 'nudge'
   const helpOpen = sheet === 'help'
   const audioOpen = sheet === 'audio'
   const newOpen = sheet === 'new'
-  const openSheet = (kind: 'help' | 'audio' | 'new') => go({ type: 'open', sheet: kind, paused: pausedRef.current || !ready })
+  const sleepSheetOpen = sheet === 'sleep'
+  const openSheet = (kind: 'help' | 'audio' | 'new' | 'sleep') => go({ type: 'open', sheet: kind, paused: pausedRef.current || !ready })
   const closeSheet = () => go({ type: 'close' })
 
   // Hold play while the door is up (games with their own start gate aren't running yet).
@@ -182,9 +194,9 @@ export function GameShell({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Difficulty chosen on the door or the New game sheet is only a choice
+  // Difficulty chosen under More options in New game is only a choice
   // until a new game starts; Continue keeps the saved game as it was.
-  const difficulty = useSettings((s) => s.difficulty[gameId] ?? s.defaultDifficulty)
+  const difficulty = useDifficulty(gameId)
   const [staged, setStaged] = useState<Difficulty | null>(null)
   const shownDifficulty = staged ?? difficulty
   // A new game is dealt on the render after the difficulty is saved, so the
@@ -209,6 +221,13 @@ export function GameShell({
   }
 
   const newGame = onNewGame ?? onRestart
+
+  // Difficulty and modes are there for someone who goes looking, never in the way.
+  const hasOptions = meta.difficulty === 'shared' || Boolean(readyExtra)
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  useEffect(() => {
+    if (!newOpen) setOptionsOpen(false)
+  }, [newOpen])
 
   // The walkthrough: asked once per game on its door, and on hand from How to play.
   // Its steps sit over the board while you play, one at a time.
@@ -243,64 +262,41 @@ export function GameShell({
     setDeal({ same })
   }
 
-  // Bedtime arrives mid-game: ask once a night, gently, and let them choose.
-  const userName = useSettings((s) => s.userName)
-  const nudgedNight = useSettings((s) => s.bedtimeNudgeNight)
-  useEffect(() => {
-    const check = () => {
-      const now = new Date()
-      if (!bedtimeNudgeDue(currentSchedule(now), now, useSettings.getState().bedtimeNudgeNight)) return
-      go({ type: 'open', sheet: 'nudge', paused: pausedRef.current })
-    }
-    check()
-    const id = setInterval(check, 30_000)
-    return () => clearInterval(id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nudgedNight])
   const pausedRef = useRef(paused)
   pausedRef.current = paused
   const readyRef = useRef(ready)
   readyRef.current = ready
 
-  const answerNudge = (choice: 'phone-down' | 'keep' | 'stop') => {
+  /**
+   * The moon by Back, asking or not, opens the sleep sheet: one breath, and as
+   * it's let out, lights out (goToSleep) in place, or in the daytime a nap
+   * (takeANap) that isn't tonight's lights out. Goodnight fades in over the
+   * game, which pauses and saves underneath (useBackgroundPause); a tap back
+   * in finds it where it was.
+   */
+  const [napping, setNapping] = useState(false)
+  const openSleep = () => {
     const now = new Date()
-    useSettings.getState().set({ bedtimeNudgeNight: nightKey(now) })
-    if (choice === 'keep') {
-      closeSheet()
-      return
-    }
-    setShell({ sheet: null, returnTo: 'play' })
-    if (choice === 'phone-down') {
-      feel('commit')
-      // Whatever is playing plays on, with its own timer; with nothing playing,
-      // tonight's sound starts on their sleep timer. The screen can sleep.
-      useSession.getState().dismiss()
-      const st = useSettings.getState()
-      st.set({ lastLightsOutNight: nightKey(now) })
-      st.recordSleep('lightsOut', now)
-      if (!useSound.getState().playing) {
-        useSound.getState().playPreset(fallbackFreePreset(st.sessionPreset ?? 'theta-rain', isAppUnlocked()), st.sleepTimer)
-      }
-    }
-    stepOut()
+    setNapping(eveningMinute(now.getHours(), now.getMinutes()) === null)
+    openSheet('sleep')
+  }
+  // The sheet stays up through the out-breath and closes itself as the dark settles.
+  const goingToSleep = () => {
+    if (napping) takeANap()
+    else goToSleep()
   }
 
-  const ambientPlaying = useSound((s) => s.playing)
-  const activePresetId = useSound((s) => s.presetId)
-  const session = useSession((s) => s.session)
+  const ambient = useAmbientToggle()
+  const ambientPlaying = ambient.playing
+  const activeSoundName = ambientPlaying ? ambient.name : null
 
-  const activeSoundName = ambientPlaying
-    ? (activePresetId ? presetById(activePresetId)?.name : 'Custom mix') ?? 'Playing'
-    : null
-
-  const { formattedBest, isNewBest } = useHighScore(
+  const { formattedBest } = useHighScore(
     gameId,
     hideBest ? null : score,
     !hideBest && commitScore,
     scoreVariant,
   )
   const clearGameBest = useHighScores((s) => s.clearGame)
-  const [pulseBest, setPulseBest] = useState(false)
 
   // Stepping in: the game comes toward you out of the night (scale 1.06 -> 1)
   // as the backdrop's colour carries over; stepping out reverses it.
@@ -335,25 +331,30 @@ export function GameShell({
     transform: [{ scale: entryScale.get() }],
   }))
 
-  // Once, when the old record falls; never while winding down, where a score
-  // shouldn't call for attention.
-  const windingDown = Boolean(session)
-  useEffect(() => {
-    if (!isNewBest || hideBest || windingDown) return
-    setPulseBest(true)
-    const t = setTimeout(() => setPulseBest(false), 3200)
-    return () => clearTimeout(t)
-  }, [isNewBest, hideBest, windingDown])
-
   useBackgroundPause(() => onPauseChange(true))
+  const goodnight = useSession((s) => s.ended)
+
+  // The sleep prompt: the engine watches while they're actually playing, and the moon asks.
+  const appActive = useAppActive()
+  const sleep = useSleepPrompt({
+    playing: appActive && ready && !paused && sheet === null && walkStep === null && !goodnight,
+    drowsiness,
+  })
+  const sleepOpen = useSharedValue(0)
+  const [barWidth, setBarWidth] = useState(0)
+  // From the moon's left edge to just before Sound & light: Back (44) and the gap, the two buttons on the right and theirs.
+  const sleepWidth = barWidth - sideMargin * 2 - 44 - 8 - 96 - 8
+  const titleStyle = useAnimatedStyle(() => ({ opacity: 1 - sleepOpen.get() }))
 
   const showBestPill = !hideBest && Boolean(formattedBest)
   const hasStats = Boolean(stats && stats.length > 0)
-  const showTelemetryRow = (!immersive || immersive.telemetry) && (hasStats || showBestPill || Boolean(activeSoundName))
+  const showTelemetryRow = (!immersive || immersive.telemetry) && hasStats
   const fullOpacity = useSharedValue(1)
   const chromeOpacity = immersive?.chromeOpacity ?? fullOpacity
-  const chromeStyle = useAnimatedStyle(() => ({ opacity: chromeOpacity.get() }))
+  // A game that fades its top bar while you play brings it back while the moon asks.
+  const chromeStyle = useAnimatedStyle(() => ({ opacity: Math.max(chromeOpacity.get(), sleepOpen.get()) }))
   const { top: padTop, bottom: padBottom } = shellPads(insets, isCompact)
+  const titleInset = sideMargin + 104
 
   return (
     <GameShellContext.Provider value={{ openNewGame: () => openSheet('new') }}>
@@ -371,57 +372,47 @@ export function GameShell({
       {/* Swipe in from the left edge to step out, the same as the back button (it saves first). */}
       <EdgeSwipeBack onBack={stepOut} style={styles.swipe}>
       {immersive ? (
-        <View style={[styles.immersive, { top: -padTop, bottom: -padBottom }]}>
-          {immersive.backdrop({ top: padTop + TOP_BAR_HEIGHT, bottom: padBottom })}
+        <View onTouchStart={sleep.onTouch} style={[styles.immersive, { top: -padTop, bottom: -padBottom }]}>
+          {immersive.backdrop({ top: padTop + TOP_BAR_HEIGHT + (showTelemetryRow ? TELEMETRY_HEIGHT : 0), bottom: padBottom })}
         </View>
       ) : null}
       <Animated.View pointerEvents={immersive ? 'box-none' : 'auto'} style={[styles.frame, frameAnimStyle]}>
-        {/* Slim Liquid Glass Top Bar */}
+        {/* Liquid Glass Top Bar: standalone round Back, mathematically centered title, Sound & Light + Menu */}
         <Animated.View
           pointerEvents={immersive ? 'box-none' : 'auto'}
+          onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
           style={[styles.top, { paddingHorizontal: sideMargin }, chromeStyle]}
         >
-          <GlassSurface variant="chrome" radius={21} style={styles.capsule}>
-            <IconButton label="Back" onPress={stepOut} style={styles.capBtn}>
-              <ChevronLeft size={20} strokeWidth={1.65} color={color.ink} />
-            </IconButton>
-            <View style={styles.capDiv} />
-            <IconButton label="How to play" onPress={() => openSheet('help')} style={styles.capBtn}>
-              <CircleHelp size={17} strokeWidth={1.65} color={color.ink2} />
-            </IconButton>
-            {newGame ? (
-              <>
-                <View style={styles.capDiv} />
-                <IconButton label={doorCopy.newGame} onPress={() => openSheet('new')} style={styles.capBtn}>
-                  <RotateCcw size={16} strokeWidth={1.65} color={color.ink2} />
-                </IconButton>
-              </>
-            ) : null}
-          </GlassSurface>
+          {/* The two ways out: back to the games, or to sleep. */}
+          <View style={styles.rightActions}>
+            <TopGlassButton label="Back" onPress={stepOut}>
+              <ChevronLeft size={21} strokeWidth={1.75} color={color.ink} style={styles.backChevron} />
+            </TopGlassButton>
+            <SleepMoon open={sleepOpen} showing={sleep.showing} width={sleepWidth} reduced={reducedMotion} onPress={openSleep} />
+          </View>
 
-          <View style={styles.titleStack}>
+          <Animated.View pointerEvents="none" style={[styles.titleWrap, { paddingHorizontal: titleInset }, titleStyle]}>
             <Text style={[styles.title, { color: color.ink }]} numberOfLines={1}>
               {meta.name}
             </Text>
-            {session ? (
-              <Text style={[styles.sessionMini, { color: color.accent }]} numberOfLines={1}>
-                Unplugging
-              </Text>
-            ) : null}
-          </View>
+          </Animated.View>
 
-          <GlassSurface variant="chrome" radius={21} style={styles.capsule}>
-            <IconButton label="Game controls" onPress={() => openSheet('audio')} style={styles.capBtn}>
-              <SlidersHorizontal size={17} strokeWidth={1.65} color={color.ink2} />
-            </IconButton>
-            <View style={styles.capDiv} />
-            <IconButton label="Pause" onPress={() => onPauseChange(true)} style={styles.capBtn}>
-              <Pause size={17} strokeWidth={1.65} color={color.ink2} />
-            </IconButton>
-          </GlassSurface>
+          <View style={styles.rightActions}>
+            <TopGlassButton
+              label={activeSoundName ? `Sound & light, playing ${activeSoundName}` : 'Sound & light'}
+              accent={ambientPlaying}
+              onPress={() => openSheet('audio')}
+            >
+              <AudioLines size={19} strokeWidth={1.75} color={ambientPlaying ? color.accent : color.ink2} />
+            </TopGlassButton>
+
+            <TopGlassButton label="Game menu" onPress={() => onPauseChange(true)}>
+              <Ellipsis size={20} strokeWidth={1.75} color={color.ink} />
+            </TopGlassButton>
+          </View>
         </Animated.View>
 
-        {/* Ultra-slim inline telemetry strip (never adds bulky card chrome; hides "No best") */}
+        {/* Ultra-slim inline telemetry strip (only when the game passes stats) */}
         {showTelemetryRow && (
           <View
             style={[
@@ -443,50 +434,14 @@ export function GameShell({
                 </Fragment>
               ))}
             </View>
-
-            <View style={styles.telemetryRight}>
-              {showBestPill ? (
-                <View
-                  style={[
-                    styles.bestPill,
-                    {
-                      backgroundColor: pulseBest ? color.accentWash : 'rgba(255,255,255,0.05)',
-                      borderColor: pulseBest ? color.accent : 'rgba(255,255,255,0.10)',
-                    },
-                  ]}
-                >
-                  <Award size={12} strokeWidth={1.7} color={color.accent} />
-                  <Text
-                    style={[
-                      styles.bestText,
-                      { color: pulseBest ? color.accent : color.ink2 },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {pulseBest ? `New best: ${formattedBest}` : `Best ${formattedBest}`}
-                  </Text>
-                </View>
-              ) : null}
-              {/* The sound pill always sits at the right edge, the same in every game. */}
-              {activeSoundName ? (
-                <Pressable
-                  onPress={() => openSheet('audio')}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Now playing ${activeSoundName}`}
-                  style={[styles.nowPlayingPill, { borderColor: 'rgba(194, 161, 95, 0.28)' }]}
-                >
-                  <View style={[styles.nowDot, { backgroundColor: color.accent }]} />
-                  <Text style={[styles.nowText, { color: color.ink2 }]} numberOfLines={1}>
-                    {activeSoundName}
-                  </Text>
-                </Pressable>
-              ) : null}
-
-            </View>
           </View>
         )}
 
-        <View pointerEvents={immersive ? 'box-none' : 'auto'} style={[styles.stage, { paddingHorizontal: sideMargin }]}>
+        <View
+          pointerEvents={immersive ? 'box-none' : 'auto'}
+          onTouchStart={sleep.onTouch}
+          style={[styles.stage, { paddingHorizontal: sideMargin }]}
+        >
           {children}
 
         </View>
@@ -524,6 +479,8 @@ export function GameShell({
 
       <GameControlsSheet open={audioOpen} onClose={closeSheet} />
 
+      <SleepSheet open={sleepSheetOpen} nap={napping} onClose={closeSheet} onSleep={goingToSleep} />
+
       {/* Rules: the same three lines for every game. */}
       <Sheet open={helpOpen} onClose={closeSheet} label={`How to play ${meta.name}`}>
         <Text style={[styles.kicker, { color: color.ink3 }]}>{meta.classic}</Text>
@@ -539,7 +496,7 @@ export function GameShell({
 
         {showBestPill ? (
           <Text style={[styles.bestLine, { color: color.ink3 }]}>
-            {spec.label} · <Text style={{ color: color.accent }}>{formattedBest}</Text>
+            {spec.kind === 'record' ? 'Best · ' : ''}<Text style={{ color: color.accent }}>{formattedBest}</Text>
           </Text>
         ) : null}
 
@@ -558,25 +515,20 @@ export function GameShell({
         </View>
       </Sheet>
 
-      {/* The door: how hard, then carry on or start fresh. The first time, only
-          the one question (walk me through it, or just play): difficulty and
-          modes keep their defaults and wait for New game. */}
+      {/* The door: carry on or start fresh, nothing to choose. Difficulty comes
+          from the profile and modes keep their defaults; both wait, folded
+          away, in New game. The first time, only the one question (walk me
+          through it, or just play). */}
       <Sheet open={doorOpen} onClose={() => enter(false)} label={meta.name}>
         <Text style={[styles.kicker, { color: color.ink3 }]}>{meta.classic}</Text>
         <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
         <Text style={[styles.doorGoal, { color: color.ink2 }]}>{offerWalkthrough ? walkthroughCopy.ask : (readyHint ?? meta.line)}</Text>
-        {meta.difficulty === 'shared' && !offerWalkthrough ? (
-          <View style={styles.doorPicker}>
-            <Segmented label={doorCopy.difficulty} options={DIFFICULTIES} value={shownDifficulty} onChange={setStaged} />
-          </View>
-        ) : null}
-        {readyExtra && !offerWalkthrough ? <View style={styles.doorPicker}>{readyExtra}</View> : null}
         <View style={styles.sheetActions}>
           {offerWalkthrough ? (
             <>
               <Button variant="primary" block onPress={startWalkthrough}>
-                <Play size={15} strokeWidth={2} color={color.accentInk} fill={color.accentInk} />
-                <Text style={[styles.readyBtnText, { color: color.accentInk }]}>{walkthroughCopy.yes}</Text>
+                <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
+                <Text style={[styles.readyBtnText, { color: color.ink }]}>{walkthroughCopy.yes}</Text>
               </Button>
               <Button variant="quiet" block onPress={() => enter(false)}>
                 {walkthroughCopy.no}
@@ -585,8 +537,8 @@ export function GameShell({
           ) : hadSave ? (
             <>
               <Button variant="primary" block onPress={() => enter(false)}>
-                <Play size={15} strokeWidth={2} color={color.accentInk} fill={color.accentInk} />
-                <Text style={[styles.readyBtnText, { color: color.accentInk }]}>{doorCopy.continue}</Text>
+                <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
+                <Text style={[styles.readyBtnText, { color: color.ink }]}>{doorCopy.continue}</Text>
               </Button>
               <Button variant="quiet" block onPress={() => enter(true)}>
                 {doorCopy.newGame}
@@ -594,8 +546,8 @@ export function GameShell({
             </>
           ) : (
             <Button variant="primary" block onPress={() => enter(false)}>
-              <Play size={15} strokeWidth={2} color={color.accentInk} fill={color.accentInk} />
-              <Text style={[styles.readyBtnText, { color: color.accentInk }]}>{doorCopy.newGame}</Text>
+              <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
+              <Text style={[styles.readyBtnText, { color: color.ink }]}>{doorCopy.newGame}</Text>
             </Button>
           )}
           {!offerWalkthrough ? (
@@ -606,20 +558,25 @@ export function GameShell({
         </View>
       </Sheet>
 
-      {/* New game, from the top bar or Pause: how hard, then a fresh one (or this one again). */}
+      {/* New game, from the top bar or Pause: a fresh one (or this one again).
+          Difficulty and modes sit folded under More options. */}
       <Sheet open={newOpen} onClose={closeSheet} label={`${doorCopy.newGame}, ${meta.name}`}>
         <Text style={[styles.kicker, { color: color.ink3 }]}>{doorCopy.newGame}</Text>
         <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
-        {meta.difficulty === 'shared' ? (
-          <View style={styles.doorPicker}>
-            <Segmented label={doorCopy.difficulty} options={DIFFICULTIES} value={shownDifficulty} onChange={setStaged} />
-          </View>
+        {hasOptions && optionsOpen ? (
+          <>
+            {meta.difficulty === 'shared' ? (
+              <View style={styles.doorPicker}>
+                <Segmented label={doorCopy.difficulty} options={DIFFICULTIES} value={shownDifficulty} onChange={setStaged} />
+              </View>
+            ) : null}
+            {readyExtra ? <View style={styles.doorPicker}>{readyExtra}</View> : null}
+          </>
         ) : null}
-        {readyExtra ? <View style={styles.doorPicker}>{readyExtra}</View> : null}
         <View style={styles.sheetActions}>
           <Button variant="primary" block onPress={() => startOver(false)}>
-            <Play size={15} strokeWidth={2} color={color.accentInk} fill={color.accentInk} />
-            <Text style={[styles.readyBtnText, { color: color.accentInk }]}>{doorCopy.start}</Text>
+            <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
+            <Text style={[styles.readyBtnText, { color: color.ink }]}>{doorCopy.start}</Text>
           </Button>
           {onNewGame && onRestart ? (
             <Button variant="quiet" block onPress={() => startOver(true)}>
@@ -629,71 +586,46 @@ export function GameShell({
           <Button variant="ghost" size="sm" block onPress={closeSheet}>
             {doorCopy.keepPlaying}
           </Button>
+          {hasOptions && !optionsOpen ? (
+            <Button variant="ghost" size="sm" block onPress={() => setOptionsOpen(true)}>
+              {readyExtra ? doorCopy.moreOptions : doorCopy.difficulty}
+            </Button>
+          ) : null}
         </View>
       </Sheet>
 
-      {/* Bedtime arrived mid-game. */}
-      <Sheet open={nudgeOpen} onClose={() => answerNudge('keep')} label={nudgeCopy.title(userName)}>
-        <Text style={[styles.sheetTitle, { color: color.ink }]}>{nudgeCopy.title(userName)}</Text>
-        <Text style={[styles.doorGoal, { color: color.ink2 }]}>{nudgeCopy.body}</Text>
-        <View style={styles.sheetActions}>
-          <Button variant="primary" block onPress={() => answerNudge('phone-down')}>
-            {nudgeCopy.putPhoneDown}
-          </Button>
-          <View style={styles.lockNote}>
-            <Lock size={12} color={color.ink3} />
-            <Text style={[styles.nudgeNote, { color: color.ink3 }]}>{nudgeCopy.putPhoneDownNote}</Text>
-          </View>
-          <View style={styles.nudgeRow}>
-            <View style={{ flex: 1 }}>
-              <Button variant="quiet" block onPress={() => answerNudge('keep')}>
-                {nudgeCopy.keepPlaying}
-              </Button>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Button variant="quiet" block onPress={() => answerNudge('stop')}>
-                {nudgeCopy.stop}
-              </Button>
-            </View>
-          </View>
-        </View>
-      </Sheet>
-
-      {/* Pause: resume first, three equal side doors, a quiet way out. */}
-      <Sheet open={paused && !sheet} onClose={() => onPauseChange(false)} label="Paused">
-        <Text style={[styles.kicker, { color: color.ink3 }]}>Paused</Text>
+      {/* Game menu: pauses play while open, with Resume, New game, How to play and Back to games. Sound & light has its own button in the top bar. */}
+      {/* Not over Goodnight (sheets sit above it on iOS): the menu opens once they're back. */}
+      <Sheet open={paused && !sheet && !goodnight} onClose={() => onPauseChange(false)} label={`${meta.name} menu`}>
+        <Text style={[styles.kicker, { color: color.ink3 }]}>{meta.classic}</Text>
         <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
         {showBestPill ? (
           <Text style={[styles.bestLine, { color: color.ink3, marginTop: 4 }]}>
-            {spec.label} · <Text style={{ color: color.accent }}>{formattedBest}</Text>
+            {spec.kind === 'record' ? 'Best · ' : ''}<Text style={{ color: color.accent }}>{formattedBest}</Text>
           </Text>
         ) : null}
 
         <View style={styles.sheetActions}>
           <Button variant="primary" block onPress={() => onPauseChange(false)}>
-            <Play size={15} strokeWidth={2} color={color.accentInk} fill={color.accentInk} />
-            <Text style={[styles.readyBtnText, { color: color.accentInk }]}>Resume</Text>
+            <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
+            <Text style={[styles.readyBtnText, { color: color.ink }]}>Resume</Text>
           </Button>
 
-          <View style={styles.doorRow}>
-            <PauseDoor
-              label="Game controls"
-              icon={<SlidersHorizontal size={18} strokeWidth={1.6} color={color.ink2} />}
-              onPress={() => openSheet('audio')}
-            />
-            <PauseDoor
-              label="Rules"
-              icon={<CircleHelp size={18} strokeWidth={1.6} color={color.ink2} />}
-              onPress={() => openSheet('help')}
-            />
+          <GlassSurface variant="card" radius={20} style={styles.menuCard}>
             {newGame ? (
-              <PauseDoor
+              <MenuRow
                 label={doorCopy.newGame}
-                icon={<RotateCcw size={18} strokeWidth={1.6} color={color.ink2} />}
+                icon={<RotateCcw size={17} strokeWidth={1.7} color={color.ink2} />}
                 onPress={() => openSheet('new')}
               />
             ) : null}
-          </View>
+            <MenuRow
+              label="How to play"
+              icon={<CircleHelp size={17} strokeWidth={1.7} color={color.ink2} />}
+              divider={Boolean(newGame)}
+              onPress={() => openSheet('help')}
+            />
+          </GlassSurface>
 
           <Button variant="ghost" size="sm" block onPress={stepOut}>
             Back to games
@@ -705,20 +637,68 @@ export function GameShell({
   )
 }
 
-function PauseDoor({ label, icon, onPress }: { label: string; icon: ReactNode; onPress: () => void }) {
-  const { color } = useTokenColors()
+function TopGlassButton({
+  label,
+  accent,
+  onPress,
+  children,
+}: {
+  label: string
+  accent?: boolean
+  onPress: () => void
+  children: ReactNode
+}) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
+      hitSlop={4}
+      style={({ pressed }) => ({
+        opacity: pressed ? 0.84 : 1,
+        transform: [{ scale: pressed ? 0.94 : 1 }],
+      })}
+    >
+      <GlassSurface variant="chrome" radius={22} accent={accent} interactive style={styles.topCircleBtn}>
+        {children}
+      </GlassSurface>
+    </Pressable>
+  )
+}
+
+function MenuRow({
+  label,
+  detail,
+  icon,
+  divider,
+  onPress,
+}: {
+  label: string
+  detail?: string
+  icon: ReactNode
+  divider?: boolean
+  onPress: () => void
+}) {
+  const { color } = useTokenColors()
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={detail ? `${label}, ${detail}` : label}
       style={({ pressed }) => [
-        styles.door,
-        { backgroundColor: color.surface2, borderColor: color.line, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
+        styles.menuRow,
+        divider ? [styles.menuRowDiv, { borderTopColor: color.line }] : null,
+        { opacity: pressed ? 0.72 : 1 },
       ]}
     >
       {icon}
-      <Text style={[styles.doorText, { color: color.ink2 }]}>{label}</Text>
+      <Text style={[styles.menuRowLabel, { color: color.ink }]}>{label}</Text>
+      {detail ? (
+        <Text style={[styles.menuRowDetail, { color: color.accent }]} numberOfLines={1}>
+          {detail}
+        </Text>
+      ) : null}
+      <ChevronRight size={16} strokeWidth={1.65} color={color.ink3} />
     </Pressable>
   )
 }
@@ -771,7 +751,7 @@ export function Completion({
   gameId,
   title = 'Solved',
   line,
-  isNewBest,
+  isNewBest: newBest,
   actionLabel = 'Next',
   onAction,
   scoreVariant,
@@ -787,13 +767,15 @@ export function Completion({
   onAction: () => void
 }) {
   const { color } = useTokenColors()
+  // A running total (puzzles solved) rises every round; only a real record is celebrated.
+  const isNewBest = Boolean(newBest) && gameId !== undefined && HIGH_SCORE_SPECS[gameId].kind === 'record'
   const best = useHighScores((s) => (gameId ? s.bestOf(gameId, scoreVariant) : null))
   // A solved round is a good moment to ask, now and then, for a rating.
   useEffect(() => {
     if (open) maybeAskForReview()
   }, [open])
   if (!open) return null
-  const bestText = gameId && best !== null ? formatScoreValue(gameId, best) : null
+  const bestText = gameId && best !== null ? describeBest(gameId, best, isNewBest) : null
 
   return (
     <View style={styles.completion}>
@@ -813,7 +795,7 @@ export function Completion({
           >
             <Award size={15} strokeWidth={1.7} color={color.accent} />
             <Text style={[styles.completionBestText, { color: isNewBest ? color.accent : color.ink2 }]}>
-              {isNewBest ? `New personal best: ${bestText}` : `Personal best: ${bestText}`}
+              {bestText}
             </Text>
           </View>
         )}
@@ -931,29 +913,32 @@ const styles = StyleSheet.create({
     maxWidth: FRAME_MAX_WIDTH,
   },
   top: {
+    position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: 46,
-    gap: 10,
+    height: TOP_BAR_HEIGHT,
   },
-  capsule: {
+  topCircleBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backChevron: {
+    marginLeft: -1.5,
+  },
+  rightActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 42,
+    gap: 8,
   },
-  capBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 0,
-  },
-  capDiv: {
-    width: 1,
-    height: 16,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-  },
-  titleStack: {
-    flex: 1,
+  titleWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -963,23 +948,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: -0.3,
   },
-  sessionMini: {
-    fontSize: 10.5,
-    fontWeight: '500',
-    letterSpacing: 0.2,
-    marginTop: 1,
-  },
   telemetry: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 26,
-    gap: 8,
+    justifyContent: 'center',
+    minHeight: TELEMETRY_HEIGHT,
   },
   statsGroup: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 9,
     overflow: 'hidden',
   },
@@ -1002,45 +980,6 @@ const styles = StyleSheet.create({
     height: 3,
     borderRadius: 1.5,
   },
-  telemetryRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  nowPlayingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    height: 22,
-    paddingHorizontal: 8,
-    borderRadius: 11,
-    borderWidth: 1,
-    backgroundColor: 'rgba(194, 161, 95, 0.08)',
-    maxWidth: 110,
-  },
-  nowDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  nowText: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  bestPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    height: 22,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  bestText: {
-    fontSize: 11,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
   stage: {
     flex: 1,
     alignItems: 'center',
@@ -1054,17 +993,6 @@ const styles = StyleSheet.create({
   },
   doorPicker: {
     marginTop: 18,
-  },
-  lockNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  nudgeNote: {
-    flexShrink: 1,
-    fontSize: 12.5,
-    textAlign: 'center',
-    marginTop: -2,
-  },
-  nudgeRow: {
-    flexDirection: 'row',
-    gap: 10,
   },
   readyBtnText: {
     fontSize: 16,
@@ -1177,23 +1105,29 @@ const styles = StyleSheet.create({
     marginTop: 6,
     fontVariant: ['tabular-nums'],
   },
-  doorRow: {
+  menuCard: {
+    overflow: 'hidden',
+    marginTop: 4,
+  },
+  menuRow: {
     flexDirection: 'row',
-    gap: 8,
-  },
-  door: {
-    flex: 1,
-    height: 66,
-    borderRadius: 16,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
+    gap: 12,
+    height: 52,
+    paddingHorizontal: 16,
   },
-  doorText: {
+  menuRowDiv: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  menuRowLabel: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  menuRowDetail: {
     fontSize: 13,
     fontWeight: '500',
+    maxWidth: 110,
   },
   sheetActions: {
     gap: 8,

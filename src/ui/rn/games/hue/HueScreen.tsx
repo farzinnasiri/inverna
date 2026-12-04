@@ -4,9 +4,7 @@ import {
   Easing,
   PanResponder,
   PixelRatio,
-  Pressable,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
 } from 'react-native'
@@ -29,48 +27,41 @@ import {
 import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
-import { GlassSurface } from '@/ui/rn/Glass'
-import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
+import { Board } from '@/ui/rn/games/Board'
+import { useCalm, useDifficulty, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
+import type { Difficulty } from '@/ui/state/settings'
 
 type LucideSvgIcon = ComponentType<{ size?: number; strokeWidth?: number; color?: string }>
 const RotateCcw = _RotateCcw as unknown as LucideSvgIcon
 const Shuffle = _Shuffle as unknown as LucideSvgIcon
 const Lightbulb = _Lightbulb as unknown as LucideSvgIcon
 
-type HueDifficulty = 'cozy' | 'medium' | 'classic'
-
-const DIFFICULTY_CALM: Record<HueDifficulty, number> = {
-  cozy: 0.85,    // 4×4 with top & bottom rows anchored (8 movable tiles)
-  medium: 0.55,  // 4×5 with top & bottom rows anchored (12 movable tiles)
-  classic: 0.1,  // 5×6 full mosaic
+/** The calm each difficulty starts from; it picks Hue's board family (see layoutForPuzzle). */
+const DIFFICULTY_CALM: Record<Difficulty, number> = {
+  easy: 0.85, // 4×4 with top & bottom rows anchored (8 movable tiles)
+  medium: 0.55, // 4×5 with top & bottom rows anchored (12 movable tiles)
+  hard: 0.1, // 5×6 full mosaic
 }
 
 /** Highest calm each difficulty may soften to while keeping its board family (see layoutForPuzzle). */
-const DIFFICULTY_CALM_MAX: Record<HueDifficulty, number> = {
-  cozy: 1,
+const DIFFICULTY_CALM_MAX: Record<Difficulty, number> = {
+  easy: 1,
   medium: 0.71,
-  classic: 0.44,
+  hard: 0.44,
 }
 
 /**
  * Your difficulty picks the board; wind-down calm only softens it within that
- * tier (Classic can ease from 5×6 to 5×5 but never turns into Cozy).
+ * tier (Hard can ease from 5×6 to 5×5 but never turns into Easy).
  */
-function tierCalm(difficulty: HueDifficulty, sessionCalm: number): number {
+function tierCalm(difficulty: Difficulty, sessionCalm: number): number {
   const lo = DIFFICULTY_CALM[difficulty]
   const hi = DIFFICULTY_CALM_MAX[difficulty]
   return lo + (hi - lo) * Math.min(1, Math.max(0, sessionCalm))
 }
 
-const DIFFICULTY_OPTIONS: readonly { value: HueDifficulty; label: string }[] = [
-  { value: 'cozy', label: 'Easy' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'classic', label: 'Hard' },
-]
-
 interface HueSave {
-  version: 2
-  difficulty: HueDifficulty
+  version: 3
   state: HueState
   completed: number
 }
@@ -100,8 +91,7 @@ function isValidSave(value: unknown): value is HueSave {
   if (!value || typeof value !== 'object') return false
   const v = value as Partial<HueSave>
   return (
-    v.version === 2 &&
-    (v.difficulty === 'cozy' || v.difficulty === 'medium' || v.difficulty === 'classic') &&
+    v.version === 3 &&
     isHueState(v.state)
   )
 }
@@ -110,16 +100,15 @@ export function HueScreen({ onExit }: GameScreenProps) {
   const { color } = useTokenColors()
   const reducedMotion = useReducedMotion()
   const { cue, haptic } = useFeedback()
+  const difficulty = useDifficulty('hue')
 
   const [fallback] = useState<HueSave>(() => ({
-    version: 2,
-    difficulty: 'cozy',
-    state: createHue({ seed: Date.now() >>> 0, calm: DIFFICULTY_CALM.cozy }),
+    version: 3,
+    state: createHue({ seed: Date.now() >>> 0, calm: DIFFICULTY_CALM[difficulty] }),
     completed: 0,
   }))
   const [save, setSave, , hadSave] = useGameSave('hue', fallback, isValidSave)
   const state = save.state
-  const difficulty = save.difficulty
 
   const [paused, setPaused] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
@@ -226,8 +215,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
       stateRef.current = next
 
       setSave((prev) => ({
-        version: 2,
-        difficulty: difficultyRef.current,
+        version: 3,
         state: next,
         completed: (isValidSave(prev) ? prev.completed : 0) + (next.solved ? 1 : 0),
       }))
@@ -328,8 +316,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
     const next = restartPuzzle(stateRef.current)
     stateRef.current = next
     setSave((prev) => ({
-      version: 2,
-      difficulty: difficultyRef.current,
+      version: 3,
       state: next,
       completed: isValidSave(prev) ? prev.completed : 0,
     }))
@@ -346,69 +333,16 @@ export function HueScreen({ onExit }: GameScreenProps) {
     selectTile(null)
     setFocusedIndex(null)
     setShowCompletion(false)
-    const pending = pendingDifficultyRef.current
-    if (pending) {
-      difficultyRef.current = pending
-      setPendingDifficulty(null)
-    }
     const next = nextPuzzle(stateRef.current, tierCalm(difficultyRef.current, sessionCalmRef.current))
     stateRef.current = next
     setSave((prev) => ({
-      version: 2,
-      difficulty: difficultyRef.current,
+      version: 3,
       state: next,
       completed: isValidSave(prev) ? prev.completed : 0,
     }))
     cue('tap', 0.6)
   }, [cancelDrag, clearHint, selectTile, setSave, cue])
 
-  // A difficulty tapped mid-puzzle waits for the next one; on an untouched
-  // board there's nothing to lose, so it deals straight away.
-  const [pendingDifficulty, setPendingDifficulty] = useState<HueDifficulty | null>(null)
-  const pendingDifficultyRef = useRef(pendingDifficulty)
-  pendingDifficultyRef.current = pendingDifficulty
-  const pickDifficulty = (nextDiff: HueDifficulty) => {
-    const cur = stateRef.current
-    if (cur.moves > 0 && !cur.solved) {
-      setPendingDifficulty(nextDiff === difficultyRef.current ? null : nextDiff)
-      haptic('tick')
-      return
-    }
-    setPendingDifficulty(null)
-    changeDifficulty(nextDiff)
-  }
-
-  const changeDifficulty = useCallback(
-    (nextDiff: HueDifficulty) => {
-      if (nextDiff === difficultyRef.current) return
-      if (completionTimerRef.current) {
-        clearTimeout(completionTimerRef.current)
-        completionTimerRef.current = null
-      }
-      clearHint()
-      cancelDrag()
-      selectTile(null)
-      setFocusedIndex(null)
-      setShowCompletion(false)
-      difficultyRef.current = nextDiff
-      const next = createHue({
-        seed: Date.now() >>> 0,
-        calm: tierCalm(nextDiff, sessionCalmRef.current),
-        puzzleNumber: stateRef.current.puzzleNumber,
-        paletteIndex: stateRef.current.paletteIndex,
-      })
-      stateRef.current = next
-      setSave((prev) => ({
-        version: 2,
-        difficulty: nextDiff,
-        state: next,
-        completed: isValidSave(prev) ? prev.completed : 0,
-      }))
-      cue('tap', 0.55)
-      haptic('tick')
-    },
-    [cancelDrag, clearHint, selectTile, setSave, cue, haptic],
-  )
 
   const slotFromLocal = (x: number, y: number): number | null => {
     const { gridW, gridH, pitch, cellSize } = metricsRef.current
@@ -577,10 +511,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
       hadSave={hadSave}
       score={state.moves}
       commitScore={state.solved}
-      stats={[
-        { label: 'In place', value: `${settledStats.settled}/${settledStats.movable}` },
-        { label: 'Moves', value: state.moves },
-      ]}
+      stats={[{ label: 'In place', value: `${settledStats.settled}/${settledStats.movable}` }]}
       paused={paused}
       onPauseChange={handlePauseChange}
       onRestart={handleRestart}
@@ -588,31 +519,6 @@ export function HueScreen({ onExit }: GameScreenProps) {
       onExit={onExit}
       controls={
         <View style={styles.bar}>
-          <View style={styles.diffRow}>
-            {DIFFICULTY_OPTIONS.map((opt) => {
-              const active = opt.value === (pendingDifficulty ?? difficulty)
-              return (
-                <Pressable
-                  key={opt.value}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
-                  accessibilityHint={pendingDifficulty === opt.value ? 'For your next puzzle' : undefined}
-                  onPress={() => pickDifficulty(opt.value)}
-                  style={[
-                    styles.diffChip,
-                    {
-                      backgroundColor: active ? color.accentWash : 'rgba(255,255,255,0.04)',
-                      borderColor: active ? color.accent : color.line,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.diffLabel, { color: active ? color.accent : color.ink3 }]}>
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              )
-            })}
-          </View>
           <GameControlBar>
             <GameActionButton
               label="Hint"
@@ -639,7 +545,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
       <View style={styles.stage} onLayout={handleStageLayout}>
         {metrics.cellSize > 0 && (
           <View>
-            <GlassSurface variant="card" radius={radius.lg} style={styles.board}>
+            <Board radius={radius.lg} style={styles.board}>
               <View
                 style={{
                   width: metrics.gridW,
@@ -723,7 +629,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
                   style={StyleSheet.absoluteFill}
                 />
               </View>
-            </GlassSurface>
+            </Board>
             {dragRender && liftedTile && (
               <Reanimated.View
                 pointerEvents="none"
@@ -799,24 +705,5 @@ const styles = StyleSheet.create({
   bar: {
     alignItems: 'center',
     gap: 8,
-  },
-  diffRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  diffChip: {
-    height: 28,
-    paddingHorizontal: 11,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  diffLabel: {
-    fontSize: 12,
-    fontWeight: '600',
   },
 })

@@ -6,6 +6,7 @@ import { installKeyValueStore } from '@/core/storage'
 import type { SoundEngine } from '@/core/sound/engine'
 import { deviceStorage } from './storage'
 import { deviceHaptics, type HapticsAdapter } from './haptics'
+import { deviceCoreHaptics, type CoreHapticsAdapter } from './coreHaptics'
 import { createPlatformSoundEngine } from './sound'
 import { clearReminders, downloadReminderCalendar, onReminderOpened, planReminders, reminderPermission } from './notifications'
 import { Platform } from 'react-native'
@@ -23,6 +24,7 @@ export function bootPlatform(): void {
 
 export const sound: SoundEngine = createPlatformSoundEngine()
 export const haptics: HapticsAdapter = deviceHaptics
+export const coreHaptics: CoreHapticsAdapter = deviceCoreHaptics
 export const notifications = {
   planReminders,
   reminderPermission,
@@ -36,4 +38,6 @@ const extra = (Constants.expoConfig?.extra ?? {}) as { variant?: string; unlockP
 export const skipPaywall = extra.variant === 'development' || Platform.OS === 'web'
 /** Dev and Web builds expose a local-only "Preview free tier" switch for testing locks & paywall without paying. Never enabled in Beta or Production. */
 export const canPreviewFreeTier = skipPaywall
+/** Inverna Beta's paywall says, in StoreKit's terms, why a price didn't load. */
+export const showStoreDetail = extra.variant === 'beta'
 export const store: Store = createStore(extra.unlockProductId ?? 'com.oooflabs.inverna.unlock')

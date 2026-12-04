@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_SCHEDULE } from './night'
+import {
+  ASK_AGAIN_MS,
+  ASK_AT,
+  MIN_MINUTES_PLAYING,
+  noteTouch,
+  PACE_START,
+  paceScore,
+  PROMPT_START,
+  sleepiness,
+  stepPrompt,
+  type Pace,
+  type SleepinessInput,
+  type SleepPrompt,
+} from './sleepiness'
+
+// Bedtime 23:00, give or take: the range runs to midnight.
+const schedule = { ...DEFAULT_SCHEDULE, enabled: true, bedtime: '23:00', rangeMinutes: 60, days: [0, 1, 2, 3, 4, 5, 6] }
+const at = (h: number, m = 0) => new Date(2026, 11, h < 12 ? 4 : 3, h, m)
+const quiet = (now: Date): SleepinessInput => ({
+  now,
+  schedule,
+  windDown: null,
+  feelsNow: null,
+  minutesPlaying: 5,
+  pace: 0,
+  soundMinutesLeft: null,
+})
+
+describe('how sleepy they seem', () => {
+  // The light bug's lesson: nothing about sleep belongs on screen in the daytime.
+  it('is nothing in the daytime, whatever else is true', () => {
+    const everything = { ...quiet(at(11, 30)), windDown: 1, feelsNow: 'sleepy' as const, minutesPlaying: 60, pace: 1, soundMinutesLeft: 2 }
+    expect(sleepiness(everything)).toBe(0)
+  })
+
+  // The old bedtime prompt asked once the sleep range was over; this has to keep doing that on its own.
+  it('asks past the end of their sleep range on the clock alone, and not before bedtime', () => {
+    expect(sleepiness(quiet(at(0, 10)))).toBeGreaterThanOrEqual(ASK_AT)
+    expect(sleepiness(quiet(at(22, 30)))).toBeLessThan(ASK_AT)
+    expect(sleepiness(quiet(at(23, 20)))).toBeLessThan(ASK_AT)
+  })
+
+  it('asks inside the range once the rest agrees: a wind down nearly over and a slowing pace', () => {
+    expect(sleepiness({ ...quiet(at(23, 20)), windDown: 0.8, pace: 0.4 })).toBeGreaterThanOrEqual(ASK_AT)
+  })
+
+  it('holds back for someone who said they feel wide awake', () => {
+    const base = { ...quiet(at(23, 30)), windDown: 0.6, pace: 0.4 }
+    expect(sleepiness({ ...base, feelsNow: 'wide_awake' })).toBeLessThan(sleepiness(base))
+  })
+})
+
+describe('their pace', () => {
+  const play = (gapsMs: number[], from: Pace = PACE_START, start = 0) => {
+    let t = start
+    let pace = noteTouch(from, t)
+    for (const g of gapsMs) pace = noteTouch(pace, (t += g))
+    return { pace, t }
+  }
+
+  it('counts slowing down against their own opening pace, not against anyone else’s', () => {
+    const brisk = play([...Array(8).fill(500), ...Array(8).fill(1_500)])
+    expect(paceScore(brisk.pace, brisk.t)).toBeGreaterThan(0.3)
+    // Someone who always plays slowly isn't sleepy for it.
+    const steady = play(Array(16).fill(1_500))
+    expect(paceScore(steady.pace, steady.t)).toBe(0)
+  })
+
+  it('counts a long stillness, and not a short think', () => {
+    const { pace, t } = play(Array(10).fill(600))
+    expect(paceScore(pace, t + 10_000)).toBe(0)
+    expect(paceScore(pace, t + 120_000)).toBe(1)
+  })
+})
+
+describe('the sleep prompt', () => {
+  const check = (s: SleepPrompt, atMs: number, sleepy = 0.8, minutesPlaying = 10) =>
+    stepPrompt(s, { type: 'check', at: atMs, sleepiness: sleepy, minutesPlaying })
+  const touches = (s: SleepPrompt, n: number, atMs: number) =>
+    Array.from({ length: n }).reduce<SleepPrompt>((p) => stepPrompt(p, { type: 'touch', at: atMs }), s)
+
+  it('never asks as a game opens', () => {
+    expect(check(PROMPT_START, 0, 0.9, MIN_MINUTES_PLAYING - 1).showing).toBe(false)
+    expect(check(PROMPT_START, 0, 0.9, MIN_MINUTES_PLAYING).showing).toBe(true)
+  })
+
+  it('folds back when they play on, and waits before asking again', () => {
+    const shown = check(PROMPT_START, 0)
+    expect(touches(shown, 3, 1_000).showing).toBe(true)
+    const folded = touches(shown, 6, 1_000)
+    expect(folded.showing).toBe(false)
+    expect(check(folded, 1_000 + ASK_AGAIN_MS - 1).showing).toBe(false)
+    expect(check(folded, 1_000 + ASK_AGAIN_MS).showing).toBe(true)
+  })
+
+  it('stops asking after three times in one visit', () => {
+    let s = PROMPT_START
+    let t = 0
+    for (let i = 0; i < 3; i++) {
+      s = touches(check(s, t), 6, t)
+      t += ASK_AGAIN_MS
+    }
+    expect(check(s, t).showing).toBe(false)
+  })
+})

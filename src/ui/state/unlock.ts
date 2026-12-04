@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { isBoolean } from '@/core/decode'
+import { loadSaved, writeJSON } from '@/core/storage'
 import { canPreviewFreeTier, skipPaywall, store } from '@/platform'
 import type { BuyResult } from '@/platform/store.types'
 
@@ -6,7 +8,7 @@ export type UnlockStatus = 'checking' | 'locked' | 'unlocked'
 
 interface UnlockState {
   /**
-   * Whether Full Unlock is bought. Never persisted to Inverna storage: asked
+   * Whether Inverna Premium is bought. Never persisted to Inverna storage: asked
    * of StoreKit at every launch and foreground resume, so editing local storage
    * can never unlock paid features.
    *
@@ -19,6 +21,8 @@ interface UnlockState {
   status: UnlockStatus
   /** StoreKit couldn't be reached the last time it was asked. */
   unreachable: boolean
+  /** Why the last price didn't load, in StoreKit's terms; Inverna Beta shows it under the paywall's note. */
+  storeDetail: string | null
   /** True while fetching localized product metadata (price, Family Sharing) from StoreKit. */
   loadingProduct: boolean
   price: string | null
@@ -27,20 +31,32 @@ interface UnlockState {
   /** Dev / Web only: temporarily simulates the locked free tier so locks and paywall can be tested without paying. */
   devPreviewFree: boolean
   /** Guards against double-tapping Buy or Restore while a StoreKit sheet is in flight. */
-  busy: 'buy' | 'restore' | null
+  busy: 'buy' | 'restore' | 'redeem' | null
   check: () => Promise<void>
   buy: () => Promise<BuyResult>
   restore: () => Promise<boolean | null>
+  /** Apple's offer-code sheet; true once Inverna Premium is owned. */
+  redeem: () => Promise<boolean | null>
   setDevPreviewFree: (preview: boolean) => void
 }
 
+/** Dev & Web only: the "Preview free tier" switch, kept across launches so Dev after Erase all data stays a free user. */
+const PREVIEW_FREE_KEY = 'devPreviewFree'
+
 function initialPreviewFree(): boolean {
-  if (!canPreviewFreeTier || typeof window === 'undefined') return false
+  if (!canPreviewFreeTier) return false
+  if (loadSaved(PREVIEW_FREE_KEY, false, isBoolean)) return true
+  if (typeof window === 'undefined') return false
   try {
     return new URLSearchParams(window.location.search).get('free') === '1'
   } catch {
     return false
   }
+}
+
+function previewFree(preview: boolean): Pick<UnlockState, 'devPreviewFree'> {
+  writeJSON(PREVIEW_FREE_KEY, preview)
+  return { devPreviewFree: preview }
 }
 
 // Only the latest ownership read may publish its snapshot. A completed purchase
@@ -55,19 +71,22 @@ export const useUnlock = create<UnlockState>()((set, get) => {
   async function loadProduct(ownershipUnknown: boolean) {
     const revision = ++productRevision
     set({ loadingProduct: true, price: null, familyShareable: false })
-    const product = await store.product()
+    const answer = await store.product()
     if (revision !== productRevision) return
+    const product = 'displayPrice' in answer ? answer : null
     set({
       loadingProduct: false,
       price: product?.displayPrice ?? null,
       familyShareable: product?.familyShareable ?? false,
       unreachable: ownershipUnknown || !product,
+      storeDetail: 'detail' in answer ? answer.detail : null,
     })
   }
 
   return {
     status: skipPaywall ? 'unlocked' : 'checking',
     unreachable: false,
+    storeDetail: null,
     loadingProduct: false,
     price: skipPaywall ? '$6.99' : null,
     familyShareable: false,
@@ -75,6 +94,8 @@ export const useUnlock = create<UnlockState>()((set, get) => {
     busy: null,
 
     check: async () => {
+      // Read again at launch: this store can be created before the key-value store is in place.
+      if (canPreviewFreeTier && !get().devPreviewFree && loadSaved(PREVIEW_FREE_KEY, false, isBoolean)) set({ devPreviewFree: true })
       if (skipPaywall) return
       const revision = ++ownershipRevision
       const owned = await store.owned()
@@ -94,7 +115,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
     buy: async () => {
       if (get().busy) return 'cancelled'
       if (canPreviewFreeTier && get().devPreviewFree) {
-        set({ devPreviewFree: false, status: 'unlocked', unreachable: false })
+        set({ ...previewFree(false), status: 'unlocked', unreachable: false })
         return 'bought'
       }
       set({ busy: 'buy' })
@@ -113,7 +134,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
     restore: async () => {
       if (get().busy) return null
       if (canPreviewFreeTier && get().devPreviewFree) {
-        set({ devPreviewFree: false, status: 'unlocked', unreachable: false })
+        set({ ...previewFree(false), status: 'unlocked', unreachable: false })
         return true
       }
       set({ busy: 'restore' })
@@ -134,14 +155,34 @@ export const useUnlock = create<UnlockState>()((set, get) => {
       }
     },
 
+    redeem: async () => {
+      if (get().busy) return null
+      // Dev and web can't reach the App Store: the preview stands in for a code that worked.
+      if (canPreviewFreeTier && get().devPreviewFree) {
+        set({ ...previewFree(false), status: 'unlocked', unreachable: false })
+        return true
+      }
+      set({ busy: 'redeem' })
+      try {
+        const owned = await store.redeemCode()
+        if (owned === true) {
+          ownershipRevision++
+          set({ status: 'unlocked', unreachable: false })
+        }
+        return owned
+      } finally {
+        set({ busy: null })
+      }
+    },
+
     setDevPreviewFree: (preview) => {
       if (!canPreviewFreeTier) return
-      set({ devPreviewFree: preview })
+      set(previewFree(preview))
     },
   }
 })
 
-/** True when Full Unlock is active (always respects Dev/Web free-tier preview when enabled). */
+/** True when Inverna Premium is active (always respects Dev/Web free-tier preview when enabled). */
 export function isAppUnlocked(s: Pick<UnlockState, 'status' | 'devPreviewFree'> = useUnlock.getState()): boolean {
   if (canPreviewFreeTier && s.devPreviewFree) return false
   return s.status === 'unlocked'

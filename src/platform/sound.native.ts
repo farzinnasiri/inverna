@@ -1,6 +1,6 @@
 import { Image } from 'react-native'
 import { AudioContext, AudioManager, PlaybackNotificationManager } from 'react-native-audio-api'
-import { artworkIcon, type ArtworkIconId, type SoundIconId } from '@/core/sound/catalog'
+import type { SoundIconId } from '@/core/sound/catalog'
 import type { NowPlayingMeta, SoundEngine } from '@/core/sound/engine'
 import { createNeuroSoundEngine, type NowPlayingState } from './audio'
 import type { AudioContextLike } from './audio/types'
@@ -8,10 +8,11 @@ import type { AudioContextLike } from './audio/types'
 const DEFAULT_ARTWORK_MODULE = require('../../assets/images/icon.png')
 
 /**
- * Exact 1-to-1 512x512 Watchmaker PNG artworks matching EVERY in-app soundscape icon
- * so Dynamic Island & Lock Screen always show the exact icon of the playing soundscape.
+ * The lock screen's and the Dynamic Island's artwork: every sound's own icon,
+ * drawn from the same shapes as SoundGlyph by scripts/tab-sound-icons.cjs
+ * (rerun it if SoundGlyph changes), brass on black.
  */
-const ICON_ARTWORK_MODULES: Record<ArtworkIconId, number> = {
+const ICON_ARTWORK_MODULES: Record<SoundIconId, number> = {
   rain: require('../../assets/artwork/icon-rain.png'),
   piano: require('../../assets/artwork/icon-piano.png'),
   fire: require('../../assets/artwork/icon-fire.png'),
@@ -24,6 +25,15 @@ const ICON_ARTWORK_MODULES: Record<ArtworkIconId, number> = {
   book: require('../../assets/artwork/icon-book.png'),
   trees: require('../../assets/artwork/icon-trees.png'),
   compass: require('../../assets/artwork/icon-compass.png'),
+  leaf: require('../../assets/artwork/icon-leaf.png'),
+  mountain: require('../../assets/artwork/icon-mountain.png'),
+  snow: require('../../assets/artwork/icon-snow.png'),
+  'cloud-moon': require('../../assets/artwork/icon-cloud-moon.png'),
+  star: require('../../assets/artwork/icon-star.png'),
+  heart: require('../../assets/artwork/icon-heart.png'),
+  shell: require('../../assets/artwork/icon-shell.png'),
+  bed: require('../../assets/artwork/icon-bed.png'),
+  mix: require('../../assets/artwork/icon-mix.png'),
 }
 
 const artworkUriCache = new Map<string, string | undefined>()
@@ -32,7 +42,7 @@ function resolveArtworkUri(icon?: SoundIconId): string | undefined {
   const key = icon ?? 'default'
   if (artworkUriCache.has(key)) return artworkUriCache.get(key)
   try {
-    const mod = icon ? ICON_ARTWORK_MODULES[artworkIcon(icon)] : DEFAULT_ARTWORK_MODULE
+    const mod = (icon && ICON_ARTWORK_MODULES[icon]) || DEFAULT_ARTWORK_MODULE
     const resolved = Image.resolveAssetSource(mod)
     const uri = resolved?.uri || undefined
     artworkUriCache.set(key, uri)

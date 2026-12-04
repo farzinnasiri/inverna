@@ -66,8 +66,7 @@ const NOW_ICON: Record<NowAnswer, LucideIcon> = {
 
 /**
  * Two plain questions near bedtime: how was your day, how do you feel now.
- * Inverna decides the rest (which games lead, which sound) and shows two sounds
- * to try. Only ever opened when asked ("Help me pick a sound" on Sounds):
+ * Inverna decides the rest and shows two sounds to try. Only ever opened when asked ("Help me pick a sound" on Sounds):
  * popping up by itself near bedtime was where most testers gave up. One complete question per step, nothing
  * around it; eight answers each, so the grid is even.
  */

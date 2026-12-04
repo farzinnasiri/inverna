@@ -23,6 +23,8 @@ uniform float t;
 uniform float sa;
 uniform float sb;
 uniform float edge;
+// 1: the change washes in everywhere (soft noise patches, no rim); 0: a front from the dial
+uniform float wash;
 uniform float settled;
 uniform float intensity;
 uniform float4 pal[8];
@@ -90,14 +92,14 @@ float4 sRain(float2 p, float asp, float3 c1, float3 c2, float3 c3) {
     float2 c = float2(fract(0.17 + fi * 0.37), (0.1 + fract(fi * 0.61) * 0.85) * asp);
     c += 0.035 * float2(sin(t * 0.05 + fi * 1.7), cos(t * 0.04 + fi * 2.3));
     float r = 0.07 + 0.06 * fract(fi * 0.73);
-    float d = length(p - c);
-    float disc = 1.0 - smoothstep(r - 0.03, r, d);
-    float rim = (1.0 - smoothstep(0.0, 0.02, abs(d - r + 0.014))) * 0.3;
-    float tex = 0.85 + 0.3 * noise((p - c) * 40.0 + fi * 7.0);
-    float br = (0.07 + 0.06 * fract(fi * 0.29)) * (0.85 + 0.15 * sin(t * 0.13 + fi));
+    float d = length(p - c) / r;
+    // Far out of focus: a soft glow with no edge, so it reads as light, not a disc.
+    float disc = exp(-d * d * 2.2);
+    float tex = 0.9 + 0.2 * noise((p - c) * 30.0 + fi * 7.0);
+    float br = (0.06 + 0.05 * fract(fi * 0.29)) * (0.85 + 0.15 * sin(t * 0.13 + fi));
     float3 col = mix(c1, c3 * 1.6, fract(fi * 0.45));
     if (i == 5) { col = float3(0.98, 0.78, 0.52); }
-    acc = over(lit(col, (disc * 0.7 * tex + rim) * br), acc);
+    acc = over(lit(col, disc * 0.8 * tex * br), acc);
   }
   float h = fbm(p * 2.2 + float2(0.0, t * 0.01));
   float haze = (0.03 + 0.06 * h) * (1.0 - smoothstep(0.0, asp, p.y));
@@ -145,13 +147,13 @@ float4 sHearth(float2 p, float asp, float3 c1, float3 c2, float3 c4) {
 float4 sTide(float2 p, float asp, float3 c1, float3 c2, float3 c3) {
   float yh = 0.43 * asp;
   float mx = 0.66;
-  if (p.y < yh) {
-    float2 q = (p - float2(mx, yh + 0.02)) * float2(1.0, 2.6);
-    float sky = exp(-length(q) * 3.2) * 0.16;
-    float dl = (p.y - yh) / 0.004;
-    float line = exp(-dl * dl) * 0.12 * exp(-abs(p.x - mx) * 2.5);
-    return lit(mix(c3, c2, 0.4), sky + line);
-  }
+  float2 q = (p - float2(mx, yh + 0.02)) * float2(1.0, 2.6);
+  float sky = exp(-length(q) * 3.2) * 0.16;
+  // The far edge of the water: a soft band of light, not a drawn line.
+  float dl = (p.y - yh) / 0.022;
+  float line = exp(-dl * dl) * 0.06 * exp(-abs(p.x - mx) * 2.5);
+  float4 skyLit = lit(mix(c3, c2, 0.4), sky + line);
+  if (p.y < yh) return skyLit;
   float z = (p.y - yh) / (asp - yh);
   float persp = 1.0 / (z + 0.06);
   float2 w = float2((p.x - mx) * persp * 0.6, persp);
@@ -163,7 +165,9 @@ float4 sTide(float2 p, float asp, float3 c1, float3 c2, float3 c3) {
   float rip = fbm(float2(w.x * 2.0, w.y * 0.8 - t * 0.15));
   float refl = exp(-z * 7.0) * 0.1 * exp(-abs(p.x - mx) * 2.5);
   float a = path * (0.06 + 0.12 * rip * (0.4 + 0.6 * swell)) + 0.025 * swell * (1.0 - z) + refl;
-  return lit(mix(c1, c2, path * 0.6), a);
+  // The water rises out of the haze at the horizon instead of starting on a line.
+  a *= smoothstep(0.0, 0.12, z);
+  return over(lit(mix(c1, c2, path * 0.6), a), skyLit);
 }
 
 // 4 Deep delta: velvet dark; one slow ring of light per breath.
@@ -421,7 +425,9 @@ half4 main(float2 fc) {
   // Mid-change: each pixel only works out the scene(s) it actually shows.
   // Inside the front it's all the new scene, outside all the old.
   float2 o = focus;
-  float d = length(p - o) + (fbm(p * 3.0 + 7.0) - 0.5) * 0.25;
+  float d = wash >= 0.5
+    ? clamp((noise(p * 1.8 + float2(3.1, 7.3)) - 0.2) / 0.6, 0.0, 1.0) + (fbm(p * 3.0 + 7.0) - 0.5) * 0.12
+    : length(p - o) + (fbm(p * 3.0 + 7.0) - 0.5) * 0.25;
   float m = 1.0 - smoothstep(edge - 0.22, edge + 0.22, d);
   float4 col;
   if (m >= 1.0) {
@@ -434,7 +440,7 @@ half4 main(float2 fc) {
     col = mix(a, b, m);
   }
   float rd = (d - edge) / 0.05;
-  col = over(lit(mix(pal[1].rgb, pal[5].rgb, 0.5), exp(-rd * rd) * 0.045), col);
+  col = over(lit(mix(pal[1].rgb, pal[5].rgb, 0.5), exp(-rd * rd) * 0.045 * (1.0 - wash)), col);
   return half4(breathLight(p, pal[4].rgb, pal[5].rgb, col * intensity));
 }
 `

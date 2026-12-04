@@ -581,6 +581,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
             labelY={painted.labelY}
             season={painted.season}
             height={size.h}
+            top={chrome.top}
             bottom={chrome.bottom}
             onAnother={startPond}
             onRest={handleExit}
@@ -626,11 +627,6 @@ export function PondScreen({ onExit }: GameScreenProps) {
       paused={paused}
       onPauseChange={handlePauseChange}
       onRestart={startPond}
-      onReady={() => {
-        // A mode picked on the door applies to a pond nobody has touched yet.
-        const s = stateRef.current
-        if (s && s.mode !== savedRef.current.mode && s.loopsMade === 0 && !s.stroke && s.completedAt === null) startPond()
-      }}
       onExit={handleExit}
       immersive={{ backdrop, chromeOpacity }}
     >
@@ -648,6 +644,7 @@ function EndOverlay({
   labelY,
   season,
   height,
+  top: chromeTop,
   bottom,
   onAnother,
   onRest,
@@ -658,6 +655,8 @@ function EndOverlay({
   labelY: number
   season: Microseason
   height: number
+  /** Where the top bar ends: the bar shows while the painting does, so the caption stays below it. */
+  top: number
   bottom: number
   onAnother: () => void
   onRest: () => void
@@ -673,8 +672,10 @@ function EndOverlay({
   const lineStyle = useAnimatedStyle(() => ({ opacity: seal.get(), transform: [{ translateY: 6 * (1 - seal.get()) }] }))
   const choicesStyle = useAnimatedStyle(() => ({ opacity: choices.get() }))
 
-  // Just under the picture, but never down into the choices.
-  const top = Math.min(labelY + 34, height - bottom - 170)
+  // Just under the picture, never down into the choices and never up under the top bar. With no
+  // buds measured yet (a finished pond reopened, a state in between) `labelY` is 0: the middle, then.
+  const under = labelY > 0 ? labelY + 34 : height * 0.5
+  const top = Math.max(chromeTop + 12, Math.min(under, height - bottom - 170))
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">

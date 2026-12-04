@@ -9,7 +9,6 @@ import {
   PADDLE_HALF_HEIGHT,
   PLAYER_Y,
   serveNow,
-  setDifficulty,
   setPlayerVelocity,
   setPlayerX,
   tickRally,
@@ -20,37 +19,25 @@ import {
 } from '@/core/games/rally/engine'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
-import { Segmented } from '@/ui/rn/controls'
 import { GlassSurface } from '@/ui/rn/Glass'
+import { Board } from '@/ui/rn/games/Board'
+import { LINE, stoneLook, stoneView } from '@/ui/rn/games/material'
 import { isNumber, isRecord } from '@/core/decode'
-import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
+import { useCalm, useDifficulty, useFeedback, useGameLoop, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
 
 interface RallySave {
   state: RallyState | null
-  difficulty: RallyDifficulty
   bestRally: number
 }
 
 /** The save around the court; the court itself is checked on load (isRallyState). */
 function isValidSave(v: unknown): v is RallySave {
-  return isRecord(v) && isNumber(v.bestRally) && isDifficulty(v.difficulty)
+  return isRecord(v) && isNumber(v.bestRally)
 }
 
 const DEFAULT_SAVE: RallySave = {
   state: null,
-  difficulty: 'medium',
   bestRally: 0,
-}
-
-const DIFFICULTY_OPTIONS: readonly { value: RallyDifficulty; label: string }[] = [
-  { value: 'easy', label: 'Easy' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'hard', label: 'Hard' },
-]
-
-
-function isDifficulty(v: unknown): v is RallyDifficulty {
-  return v === 'easy' || v === 'medium' || v === 'hard'
 }
 
 
@@ -64,6 +51,7 @@ const PADDLE_ACTIONS = [{ name: 'increment' }, { name: 'decrement' }, { name: 'a
 export function RallyScreen({ onExit }: GameScreenProps) {
   const { isCompact } = useResponsiveLayout()
   const calm = useCalm()
+  const difficulty: RallyDifficulty = useDifficulty('rally')
   const { cue, haptic } = useFeedback()
   const tokens = useTokenColors()
   const { color, pieces } = tokens
@@ -71,7 +59,6 @@ export function RallyScreen({ onExit }: GameScreenProps) {
 
   const initialStateRef = useRef<RallyState | null>(null)
   if (initialStateRef.current === null) {
-    const savedDifficulty = isDifficulty(saved.difficulty) ? saved.difficulty : 'medium'
     initialStateRef.current = isRallyState(saved.state)
       ? {
           ...saved.state,
@@ -79,11 +66,10 @@ export function RallyScreen({ onExit }: GameScreenProps) {
           playerTargetX: null,
           playerVel: 0,
         }
-      : createRally({ seed: Date.now() >>> 0, difficulty: savedDifficulty, calm })
+      : createRally({ seed: Date.now() >>> 0, difficulty, calm })
   }
 
   const stateRef = useRef<RallyState>(initialStateRef.current)
-  const [difficulty, setDifficultyState] = useState<RallyDifficulty>(() => initialStateRef.current!.difficulty)
   const [stats, setStats] = useState(() => ({
     playerScore: initialStateRef.current!.playerScore,
     aiScore: initialStateRef.current!.aiScore,
@@ -109,6 +95,8 @@ export function RallyScreen({ onExit }: GameScreenProps) {
   playingRef.current = playing
   const calmRef = useRef(calm)
   calmRef.current = calm
+  const difficultyRef = useRef(difficulty)
+  difficultyRef.current = difficulty
 
   const updateMotion = useCallback(() => {
     frame.value = motionFrame(stateRef.current)
@@ -118,7 +106,6 @@ export function RallyScreen({ onExit }: GameScreenProps) {
     (next: RallyState) => {
       setSaved((prev) => ({
         state: next,
-        difficulty: next.difficulty,
         bestRally: Math.max(prev.bestRally, next.bestRally),
       }))
     },
@@ -232,7 +219,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
     setStarted(false)
     const fresh = createRally({
       seed: Date.now() >>> 0,
-      difficulty: stateRef.current.difficulty,
+      difficulty: difficultyRef.current,
       calm: calmRef.current,
     })
     gestureRef.current = null
@@ -247,19 +234,6 @@ export function RallyScreen({ onExit }: GameScreenProps) {
     persist(stateRef.current)
     onExit()
   }, [persist, onExit])
-
-  const handleDifficultyChange = useCallback(
-    (nextDiff: RallyDifficulty) => {
-      if (nextDiff === stateRef.current.difficulty) return
-      const updated = setDifficulty(stateRef.current, nextDiff, calmRef.current)
-      stateRef.current = updated
-      setDifficultyState(nextDiff)
-      cue('tap', 0.45)
-      persist(updated)
-      updateMotion()
-    },
-    [cue, persist, updateMotion],
-  )
 
   const handleServeNow = useCallback(() => {
     if (!playingRef.current) return
@@ -393,9 +367,6 @@ export function RallyScreen({ onExit }: GameScreenProps) {
       gameId="rally"
       hadSave={hadSave}
       score={stats.rally}
-      stats={[
-        { label: 'Rally', value: stats.rally },
-      ]}
       commitScore={started}
       ready={started}
       readyHint="Drag the bar below to move your paddle."
@@ -404,19 +375,9 @@ export function RallyScreen({ onExit }: GameScreenProps) {
       onPauseChange={handlePauseChange}
       onRestart={handleRestart}
       onExit={handleExit}
-      readyExtra={
-        <View style={styles.controlsWrap}>
-          <Segmented
-            label="Difficulty"
-            options={DIFFICULTY_OPTIONS}
-            value={difficulty}
-            onChange={handleDifficultyChange}
-          />
-        </View>
-      }
     >
       <View style={[styles.playArea, { gap: isCompact ? 8 : 12 }]}>
-        <GlassSurface variant="card" radius={18} style={styles.courtFrame}>
+        <Board radius={18} style={styles.courtFrame}>
           <View style={styles.court}>
             {w > 0 && h > 0 && (
               <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} pointerEvents="none" style={styles.art}>
@@ -430,9 +391,8 @@ export function RallyScreen({ onExit }: GameScreenProps) {
                   x2={Math.max(14, midX - circleR - 6)}
                   y2={midY}
                   stroke={color.ink4}
-                  strokeOpacity={0.52}
+                  strokeOpacity={0.4}
                   strokeWidth={1}
-                  strokeDasharray="5 6"
                 />
                 <Line
                   x1={Math.min(w - 14, midX + circleR + 6)}
@@ -440,9 +400,8 @@ export function RallyScreen({ onExit }: GameScreenProps) {
                   x2={w - 14}
                   y2={midY}
                   stroke={color.ink4}
-                  strokeOpacity={0.52}
+                  strokeOpacity={0.4}
                   strokeWidth={1}
-                  strokeDasharray="5 6"
                 />
                 <Circle
                   cx={midX}
@@ -464,8 +423,8 @@ export function RallyScreen({ onExit }: GameScreenProps) {
                     fontSize: scoreSize, lineHeight: scoreSize,
                   }]}>{score}</Text>
                 ))}
-                <Animated.View style={[styles.moving, aiPaddleShape, { top: aiTop, backgroundColor: pieces.clay }, aiStyle]} />
-                <Animated.View style={[styles.moving, styles.playerPaddle, paddleShape, { top: playerTop, backgroundColor: color.ink2 }, playerStyle]}>
+                <Animated.View style={[styles.moving, aiPaddleShape, { top: aiTop, borderWidth: LINE.form }, stoneView(stoneLook(pieces.clay)), aiStyle]} />
+                <Animated.View style={[styles.moving, styles.playerPaddle, paddleShape, { top: playerTop, borderWidth: LINE.form }, stoneView(stoneLook(pieces.bone, 'active')), playerStyle]}>
                   <View style={{ width: notchW, height: notchH, borderRadius: notchH / 2, backgroundColor: color.accent }} />
                 </Animated.View>
                 <Animated.View style={[styles.moving, {
@@ -480,7 +439,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
               style={styles.hitSurface}
             />
           </View>
-        </GlassSurface>
+        </Board>
 
         <GlassSurface variant="chrome" radius={20} style={styles.rail}>
           <View
@@ -574,10 +533,5 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     opacity: 0.7,
-  },
-  controlsWrap: {
-    width: '100%',
-    maxWidth: 320,
-    alignSelf: 'center',
   },
 })

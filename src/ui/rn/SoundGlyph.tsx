@@ -14,6 +14,7 @@ import {
   Music2,
   Orbit,
   Shell,
+  SlidersHorizontal,
   Snowflake,
   Star,
   Trees,
@@ -81,5 +82,7 @@ export function SoundGlyph({
       return <Shell size={size} strokeWidth={sw} color={color} />
     case 'bed':
       return <BedDouble size={size} strokeWidth={sw} color={color} />
+    case 'mix':
+      return <SlidersHorizontal size={size} strokeWidth={sw} color={color} />
   }
 }

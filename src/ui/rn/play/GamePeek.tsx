@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native'
-import { ChevronLeft, ChevronRight, Lock, Pin, PinOff, Play } from 'lucide-react-native'
+import { GripHorizontal, Lock, Pin, PinOff, Play } from 'lucide-react-native'
 import { gameMeta, type GameId } from '@/core/games/catalog'
-import { latestBest, formatBestCompact } from '@/core/highscores'
+import { describeBest, latestBest } from '@/core/highscores'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { play as copy } from '@/ui/copy'
 import { Button } from '@/ui/rn/controls'
@@ -20,9 +20,8 @@ export function GamePeek({
   locked = false,
   pinned,
   pinsFull,
-  canMoveEarlier,
-  canMoveLater,
-  onMovePin,
+  canReorder,
+  onReorder,
   onPlay,
   onPin,
 }: {
@@ -30,9 +29,9 @@ export function GamePeek({
   locked?: boolean
   pinned: boolean
   pinsFull: boolean
-  canMoveEarlier: boolean
-  canMoveLater: boolean
-  onMovePin: (direction: -1 | 1) => void
+  /** Two or more pins: offer to drag them into order. */
+  canReorder: boolean
+  onReorder: () => void
   onPlay: () => void
   onPin: () => void
 }) {
@@ -40,10 +39,8 @@ export function GamePeek({
   const meta = gameMeta(id)
   const plays = useSettings((s) => s.plays[id] ?? 0)
   const table = useHighScores((s) => s.table)
-  const best = id !== 'pond' && id !== 'kumiko' ? formatBestCompact(id, latestBest(table, id)) : null
-  const facts = [best ? copy.peekBest(best) : null, plays > 0 ? copy.peekPlays(plays) : copy.peekNew].filter(
-    (f): f is string => Boolean(f),
-  )
+  const bestValue = id !== 'pond' && id !== 'kumiko' ? latestBest(table, id) : null
+  const facts = [bestValue !== null ? describeBest(id, bestValue) : null, plays > 0 ? copy.peekPlays(plays) : copy.peekNew].filter((f): f is string => Boolean(f))
   const canPin = !locked && (pinned || !pinsFull)
 
   return (
@@ -75,10 +72,10 @@ export function GamePeek({
           {locked ? (
             <Lock size={15} strokeWidth={2} color="#FFFFFF" />
           ) : (
-            <Play size={15} strokeWidth={2} color={color.accentInk} fill={color.accentInk} />
+            <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
           )}
-          <Text style={[styles.peekPlay, { color: locked ? '#FFFFFF' : color.accentInk }]}>
-            {locked ? 'Unlock Inverna' : copy.peekPlay}
+          <Text style={[styles.peekPlay, { color: locked ? '#FFFFFF' : color.ink }]}>
+            {locked ? 'Inverna Premium' : copy.peekPlay}
           </Text>
         </Button>
         {!locked ? (
@@ -93,21 +90,11 @@ export function GamePeek({
             </Text>
           </Button>
         ) : null}
-        {pinned && (canMoveEarlier || canMoveLater) ? (
-          <View style={styles.pinOrder}>
-            <View style={styles.pinOrderAction}>
-              <Button variant="ghost" size="sm" block disabled={!canMoveEarlier} onPress={() => onMovePin(-1)}>
-                <ChevronLeft size={15} color={canMoveEarlier ? color.ink2 : color.ink3} />
-                {copy.movePinEarlier}
-              </Button>
-            </View>
-            <View style={styles.pinOrderAction}>
-              <Button variant="ghost" size="sm" block disabled={!canMoveLater} onPress={() => onMovePin(1)}>
-                {copy.movePinLater}
-                <ChevronRight size={15} color={canMoveLater ? color.ink2 : color.ink3} />
-              </Button>
-            </View>
-          </View>
+        {pinned && canReorder ? (
+          <Button variant="ghost" size="sm" block onPress={onReorder}>
+            <GripHorizontal size={15} color={color.ink2} />
+            {copy.reorder}
+          </Button>
         ) : null}
       </View>
     </View>
@@ -179,8 +166,6 @@ const styles = StyleSheet.create({
   peekActions: {
     gap: 8,
   },
-  pinOrder: { flexDirection: 'row', gap: 8 },
-  pinOrderAction: { flex: 1 },
   peekPlay: {
     fontSize: 16,
     fontWeight: '600',

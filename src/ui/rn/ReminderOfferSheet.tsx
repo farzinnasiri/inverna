@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Linking, StyleSheet, Text, View } from 'react-native'
 import { BellRing } from 'lucide-react-native'
 import { feel } from '@/ui/feel'
@@ -18,6 +18,12 @@ export function ReminderOfferSheet() {
   const open = useNav((s) => s.reminderOffer)
   const setOpen = useNav((s) => s.setReminderOffer)
   const [state, setState] = useState<'ask' | 'denied' | 'failed' | 'done'>('ask')
+  // Back to the question as it opens, never while it's closing: swapping the short
+  // "done" line for the taller question mid-slide made the card grow on its way
+  // down, and it hung there with artifacts before it left.
+  useEffect(() => {
+    if (open) setState('ask')
+  }, [open])
 
   const close = (declined: boolean) => {
     if (declined && state === 'ask') {
@@ -25,7 +31,6 @@ export function ReminderOfferSheet() {
       st.set({ reminderOfferDeclines: st.reminderOfferDeclines + 1 })
     }
     setOpen(false)
-    setTimeout(() => setState('ask'), 300)
   }
 
   const accept = async () => {

@@ -5,7 +5,6 @@ import { activeMaskOf, generateNextBand, panelShape, turnsToCanonical } from './
 import {
   createPacing,
   DEFAULT_NIGHT_CONTEXT,
-  evaluatePacing,
   kumikoKinetics,
   recordHint,
   recordKnotClosed,
@@ -258,13 +257,9 @@ function applyTileTurn(
     elapsedMs,
     bands: [next, ...state.bands.slice(1)],
     knotsClosed,
-    pacing: closure?.pacing ?? tapPacing,
+    pacing: closure ?? tapPacing,
     discoveredCrests: firstDiscovery ? [...state.discoveredCrests, next.crestId!] : state.discoveredCrests,
-    events: [
-      ...state.events,
-      primaryEvent,
-      ...(closure?.shouldOfferHandoff ? [{ type: 'handoff' } as const] : []),
-    ],
+    events: [...state.events, primaryEvent],
   }
 }
 
@@ -322,30 +317,9 @@ export function hintTile(
   return applyTileTurn(state, band.id, bestIndex, ctx, activeMs, true)
 }
 
-/** Apply the player's response to the quiet sleep-handoff strip. */
-export function respondToHandoff(
-  state: KumikoState,
-  choice: 'rest' | 'slower',
-  ctx: KumikoNightContext = DEFAULT_NIGHT_CONTEXT,
-): KumikoState {
-  if (choice === 'rest') {
-    return {
-      ...state,
-      resting: true,
-      pacing: { ...state.pacing, handoffOffered: true },
-    }
-  }
-  const manualSlowOffset = Math.min(1, state.pacing.manualSlowOffset + 0.45)
-  const pacing = evaluatePacing(
-    { ...state.pacing, handoffOffered: true, manualSlowOffset },
-    ctx,
-    state.knotsClosed,
-  )
-  return {
-    ...state,
-    resting: false,
-    pacing,
-  }
+/** Rest: the weave fades to black while the sound plays on ("I'm going to sleep" on tonight's finished weave). */
+export function restKumiko(state: KumikoState): KumikoState {
+  return state.resting ? state : { ...state, resting: true }
 }
 
 /** Wake the weave gently if the player touches the screen while resting. */
@@ -444,10 +418,7 @@ const isPacingState = (v: unknown): v is KumikoState['pacing'] =>
   isNumber(v.lastKnotMs) &&
   isNumber(v.pace) &&
   isNumber(v.sleepySignal) &&
-  isNumber(v.sleepyKnots) &&
-  isNumber(v.challenge) &&
-  isBoolean(v.handoffOffered) &&
-  isNumber(v.manualSlowOffset)
+  isNumber(v.challenge)
 
 function hasBoardData(
   v: unknown,

@@ -62,6 +62,7 @@ function Word({
   outClock,
   inDir,
   outDir,
+  slow,
   textStyle,
 }: {
   word: string
@@ -70,13 +71,18 @@ function Word({
   outClock: SharedValue<number>
   inDir: 1 | -1
   outDir: 1 | -1
+  slow: boolean
   textStyle: StyleProp<TextStyle>
 }) {
+  const stagger = slow ? 48 : WORD_STAGGER_MS
+  const outMs = slow ? 420 : WORD_OUT_MS
+  const inDelay = slow ? 300 : WORD_IN_DELAY_MS
+  const inMs = slow ? 560 : WORD_IN_MS
   const style = useAnimatedStyle(() => {
     // New words rise into place; old ones lift away one after another, like dust blown off.
     // Both run from the word's own state, so an interrupted arrival leaves from where it was.
-    const pin = easeOut((inClock.get() - WORD_IN_DELAY_MS - index * WORD_STAGGER_MS) / WORD_IN_MS)
-    const pout = easeOut((outClock.get() - index * WORD_STAGGER_MS) / WORD_OUT_MS)
+    const pin = easeOut((inClock.get() - inDelay - index * stagger) / inMs)
+    const pout = easeOut((outClock.get() - index * stagger) / outMs)
     return {
       opacity: pin * (1 - pout),
       transform: [{ translateY: 10 * inDir * (1 - pin) - 10 * outDir * pout }],
@@ -89,15 +95,19 @@ function Word({
   )
 }
 
-function TitleLayerView({ layer, textStyle }: { layer: TitleLayer; textStyle: StyleProp<TextStyle> }) {
+function TitleLayerView({ layer, slow, textStyle }: { layer: TitleLayer; slow: boolean; textStyle: StyleProp<TextStyle> }) {
   const words = layer.text.split(' ')
   // Initial values are right on the very first frame: no flash before the animation starts.
   const inClock = useSharedValue(layer.arrive ? 0 : SETTLED_MS)
   const outClock = useSharedValue(0)
+  const stagger = slow ? 48 : WORD_STAGGER_MS
+  const outMs = slow ? 420 : WORD_OUT_MS
+  const inDelay = slow ? 300 : WORD_IN_DELAY_MS
+  const inMs = slow ? 560 : WORD_IN_MS
 
   useEffect(() => {
     if (!layer.arrive) return
-    const total = WORD_IN_DELAY_MS + words.length * WORD_STAGGER_MS + WORD_IN_MS
+    const total = inDelay + words.length * stagger + inMs
     inClock.set(withTiming(total, { duration: total, easing: Easing.linear, reduceMotion: ReduceMotion.System }))
     // Mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -105,7 +115,7 @@ function TitleLayerView({ layer, textStyle }: { layer: TitleLayer; textStyle: St
 
   useEffect(() => {
     if (!layer.leaving) return
-    const total = words.length * WORD_STAGGER_MS + WORD_OUT_MS
+    const total = words.length * stagger + outMs
     outClock.set(withTiming(total, { duration: total, easing: Easing.linear, reduceMotion: ReduceMotion.System }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layer.leaving])
@@ -128,6 +138,7 @@ function TitleLayerView({ layer, textStyle }: { layer: TitleLayer; textStyle: St
           outClock={outClock}
           inDir={layer.inDir}
           outDir={layer.outDir}
+          slow={slow}
           textStyle={textStyle}
         />
       ))}
@@ -146,12 +157,15 @@ function TitleLayerView({ layer, textStyle }: { layer: TitleLayer; textStyle: St
 export function HandoffTitle({
   text,
   dir = 1,
+  slow = false,
   reduced,
   style,
   textStyle,
 }: {
   text: string
   dir?: 1 | -1
+  /** Slower, ~1s evening pace for onboarding question turns. */
+  slow?: boolean
   reduced: boolean
   style?: StyleProp<ViewStyle>
   textStyle: StyleProp<TextStyle>
@@ -181,7 +195,7 @@ export function HandoffTitle({
   return (
     <View style={style}>
       {layers.map((layer) => (
-        <TitleLayerView key={layer.id} layer={layer} textStyle={textStyle} />
+        <TitleLayerView key={layer.id} layer={layer} slow={slow} textStyle={textStyle} />
       ))}
     </View>
   )
@@ -238,27 +252,37 @@ export const itemDelay = (index: number) => 180 + index * ITEM_STAGGER_MS
  */
 export function AnswerLayer({
   leaving,
+  duration = 160,
+  enterDelay = 0,
   onGone,
   style,
   children,
 }: {
   leaving: boolean
+  /** Fade duration in ms (onboarding uses ~450ms for calmer ~1s page turns). */
+  duration?: number
+  /** Delay before an arriving layer fades in, letting the outgoing one clear first. */
+  enterDelay?: number
   onGone: () => void
   style?: StyleProp<ViewStyle>
   children: ReactNode
 }) {
-  const p = useSharedValue(1)
+  const p = useSharedValue(enterDelay > 0 && !leaving ? 0 : 1)
   const gone = useRef(onGone)
   gone.current = onGone
   useEffect(() => {
     if (!leaving) {
-      p.set(withTiming(1, { duration: 160, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
+      p.set(
+        enterDelay > 0
+          ? withDelay(enterDelay, withTiming(1, { duration, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
+          : withTiming(1, { duration, easing: EASE_OUT, reduceMotion: ReduceMotion.System }),
+      )
       return
     }
-    p.set(withTiming(0, { duration: 160, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
-    const t = setTimeout(() => gone.current(), 200)
+    p.set(withTiming(0, { duration, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
+    const t = setTimeout(() => gone.current(), duration + 40)
     return () => clearTimeout(t)
-  }, [leaving, p])
+  }, [leaving, duration, enterDelay, p])
   const animated = useAnimatedStyle(() => ({ opacity: p.get() }))
   return (
     <Animated.View pointerEvents={leaving ? 'none' : 'box-none'} style={[style, animated]}>
@@ -337,4 +361,53 @@ export function EdgeSwipeBack({
       <Animated.View style={[{ flex: 1 }, style, follow]}>{children}</Animated.View>
     </GestureDetector>
   )
+}
+
+/**
+ * Changes what's shown without a jump: when `swapKey` changes, the old content
+ * fades out, then the new content fades in where it was. For a state change on
+ * a screen that stays put (Play when getting ready for bed starts or stops).
+ * Content that changes under the same key updates in place.
+ */
+export function FadeSwap({
+  swapKey,
+  reduced = false,
+  style,
+  children,
+}: {
+  swapKey: string
+  reduced?: boolean
+  style?: StyleProp<ViewStyle>
+  children: ReactNode
+}) {
+  const [shownKey, setShownKey] = useState(swapKey)
+  const current = shownKey === swapKey
+  // What was on screen under the old key, kept until it has faded out. Written
+  // after each render (no state, so no extra renders), read only mid-swap.
+  const lastShown = useRef<ReactNode>(children)
+  useEffect(() => {
+    if (current) lastShown.current = children
+  })
+  const opacity = useSharedValue(1)
+  useEffect(() => {
+    if (current) {
+      // Back to what's showing before the fade finished: just come back up.
+      opacity.set(withTiming(1, { duration: 320, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
+      return
+    }
+    if (reduced) {
+      setShownKey(swapKey)
+      return
+    }
+    opacity.set(
+      withTiming(0, { duration: 220, easing: EASE_OUT, reduceMotion: ReduceMotion.System }, (done) => {
+        if (done) scheduleOnRN(setShownKey, swapKey)
+      }),
+    )
+  }, [current, swapKey, reduced, opacity])
+  useEffect(() => {
+    opacity.set(withTiming(1, { duration: 520, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
+  }, [shownKey, opacity])
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }))
+  return <Animated.View style={[style, fadeStyle]}>{current ? children : lastShown.current}</Animated.View>
 }

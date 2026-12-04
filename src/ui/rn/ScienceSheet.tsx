@@ -345,7 +345,7 @@ export function ScienceSheet({ open, onClose }: { open: boolean; onClose: () => 
   const { color } = useTokenColors()
 
   return (
-    <Sheet open={open} onClose={onClose} label={copy.title} closeButton>
+    <Sheet open={open} onClose={onClose} label={copy.title}>
       <Text style={[styles.sheetTitle, { color: color.ink }]}>{copy.title}</Text>
       <Text style={[styles.sheetIntro, { color: color.ink2 }]}>{copy.intro}</Text>
 

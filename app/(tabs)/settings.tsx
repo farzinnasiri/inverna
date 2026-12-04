@@ -3,18 +3,19 @@ import { useState } from 'react'
 import { Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated'
 import { router } from 'expo-router'
-import { Check, ChevronDown, ChevronRight, ChevronUp, ExternalLink, LockOpen, Trash2 } from 'lucide-react-native'
+import { ChevronDown, ChevronRight, ChevronUp, Crown, ExternalLink, LockOpen, Trash2 } from 'lucide-react-native'
 import { canChangeGiveOrTake, canUseManualLight } from '@/core/access'
 import { formatRange } from '@/core/night'
 import { feel } from '@/ui/feel'
 import { clearAll } from '@/core/storage'
 import { canPreviewFreeTier, notifications } from '@/platform'
-import { about, settingsCopy } from '@/ui/copy'
+import { about, paywall as paywallCopy, settingsCopy } from '@/ui/copy'
 import { planRemindersNow, useReminderPermission } from '@/ui/rn/reminders'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Button, FRAME_MAX_WIDTH, HoldButton, Sheet, Toggle } from '@/ui/rn/controls'
 import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
 import { UPGRADE_INK } from '@/ui/rn/Paywall'
+import { PremiumSheet } from '@/ui/rn/PremiumSheet'
 import { scrollEndClearance, useResponsiveLayout } from '@/ui/rn/hooks'
 import { SleepAround } from '@/ui/rn/SleepAround'
 import { IslandBreath, useIslandBreath } from '@/ui/rn/IslandBreath'
@@ -25,10 +26,14 @@ import { PRIVACY_URL, SUPPORT_URL } from '@/ui/links'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { useHighScores } from '@/ui/state/highscores'
 import { useNav } from '@/ui/state/nav'
+import { useOnboardingOverlay } from '@/ui/rn/arrival'
 import { useSession } from '@/ui/state/session'
 import { useSettings } from '@/ui/state/settings'
 import { useSound } from '@/ui/state/sound'
 import { useIsUnlocked, useUnlock } from '@/ui/state/unlock'
+
+/** "1.2.0" reads as 1.2; a patch number stays. */
+const APP_VERSION = Constants.expoConfig?.version?.replace(/^(\d+\.\d+)\.0$/, '$1') ?? null
 
 export default function SettingsScreen() {
   const { color } = useTokenColors()
@@ -38,7 +43,6 @@ export default function SettingsScreen() {
 
   const schedule = useSettings((s) => s.schedule)
   const sfx = useSettings((s) => s.sfx)
-  const autoDescent = useSettings((s) => s.autoDescent)
   const hapticsOn = useSettings((s) => s.haptics)
   const set = useSettings((s) => s.set)
   const setSchedule = useSettings((s) => s.setSchedule)
@@ -50,6 +54,7 @@ export default function SettingsScreen() {
   const [confirmWipe, setConfirmWipe] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
   const [scienceOpen, setScienceOpen] = useState(false)
+  const [premiumOpen, setPremiumOpen] = useState(false)
 
   const unlocked = useIsUnlocked()
   const unlockPrice = useUnlock((s) => s.price)
@@ -73,6 +78,15 @@ export default function SettingsScreen() {
     if (res === 'failed') setReminderStatus(settingsCopy.reminderFailed)
   }
 
+  // Dev only: the whole onboarding again, keeping everything they have.
+  const replayOnboarding = () => {
+    useSound.getState().stop(0.6)
+    useNav.setState({ checkIn: false, mixOpen: false, paywall: null })
+    set({ onboarded: false })
+    useOnboardingOverlay.getState().beginOnboarding()
+    router.replace('/')
+  }
+
   // Erase everything and start again from the first onboarding page.
   const eraseAll = async () => {
     feel('commit')
@@ -85,10 +99,15 @@ export default function SettingsScreen() {
     clearAll()
     const cleanup = notifications.clearReminders({ delivered: true })
     useSettings.setState(useSettings.getInitialState())
+    // Dev & Web only (a no-op in Beta and the App Store): start again on the
+    // free tier, so the locks and the paywall can be tried. The switch below
+    // unlocks it again.
+    useUnlock.getState().setDevPreviewFree(true)
     setConfirmWipe(false)
     setEditingBedtime(false)
     await cleanup
-    router.replace('/onboarding')
+    useOnboardingOverlay.getState().beginOnboarding()
+    router.replace('/')
   }
 
   // Pull past the top to breathe in, hold, let go (IslandBreath).
@@ -120,7 +139,32 @@ export default function SettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.frame}>
-          <Text style={[styles.title, { color: color.ink }]}>Settings</Text>
+          <View style={styles.headerRow}>
+            <Text style={[styles.title, { color: color.ink }]}>Settings</Text>
+            {unlocked ? (
+              <Pressable
+                onPress={() => setPremiumOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={paywallCopy.badge}
+                hitSlop={6}
+                style={({ pressed }) => ({
+                  opacity: pressed ? 0.82 : 1,
+                  transform: [{ scale: pressed ? 0.96 : 1 }],
+                })}
+              >
+                <GlassSurface
+                  variant="pill"
+                  radius={999}
+                  tint={GLASS_TINT.upgrade}
+                  interactive
+                  style={styles.premiumPill}
+                >
+                  <Crown size={13.5} strokeWidth={1.95} color={UPGRADE_INK} />
+                  <Text style={[styles.premiumPillText, { color: UPGRADE_INK }]}>{settingsCopy.unlockedBadge}</Text>
+                </GlassSurface>
+              </Pressable>
+            ) : null}
+          </View>
 
           {/* No title: the placeholder says what it is, and a name filled in speaks for itself. */}
           <GlassSurface variant="card" radius={18} style={styles.nameCard}>
@@ -139,17 +183,9 @@ export default function SettingsScreen() {
               />
           </GlassSurface>
 
-          {/* Full Unlock status or upgrade entry point (Twilight Indigo, distinct from brass selections). */}
-          <GlassSurface variant="card" radius={22} tint={!unlocked ? GLASS_TINT.upgrade : undefined} style={styles.card}>
-            {unlocked ? (
-              <View style={[styles.row, styles.rowTall]}>
-                <View style={styles.rowText}>
-                  <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.unlockedTitle}</Text>
-                  <Text style={[styles.rowNote, { color: color.ink3 }]}>{settingsCopy.unlockedNote}</Text>
-                </View>
-                <Check size={17} strokeWidth={2} color={UPGRADE_INK} />
-              </View>
-            ) : (
+          {/* Upgrade entry point for free tier (Twilight Indigo, distinct from brass selections). */}
+          {!unlocked ? (
+            <GlassSurface variant="card" radius={22} tint={GLASS_TINT.upgrade} style={styles.card}>
               <Pressable
                 onPress={() => {
                   feel('tick')
@@ -173,8 +209,8 @@ export default function SettingsScreen() {
                   <ChevronRight size={17} strokeWidth={1.65} color={UPGRADE_INK} />
                 </View>
               </Pressable>
-            )}
-          </GlassSurface>
+            </GlassSurface>
+          ) : null}
 
           <LightAndColour open={lightOpen} onToggle={() => setLightOpen((o) => !o)} />
 
@@ -229,21 +265,6 @@ export default function SettingsScreen() {
               </View>
             ) : null}
 
-            <View style={[styles.row, styles.rowTall, styles.rowDiv, { borderTopColor: color.line }]}>
-              <View style={styles.rowText}>
-                <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.slowDownLabel}</Text>
-                <Text style={[styles.rowNote, { color: color.ink3 }]}>{settingsCopy.slowDownNote}</Text>
-              </View>
-              <Toggle
-                label={settingsCopy.slowDownLabel}
-                checked={autoDescent}
-                onChange={(v) => {
-                  set({ autoDescent: v })
-                  setTimeout(() => useSound.getState().syncDescent(new Date(), 0.8), 0)
-                }}
-              />
-            </View>
-
             <View style={[styles.row, styles.rowDiv, { borderTopColor: color.line }]}>
               <Text style={[styles.rowLabel, { color: color.ink }]}>Game sounds</Text>
               <Toggle label="Game sounds" checked={sfx} onChange={(v) => set({ sfx: v })} />
@@ -264,39 +285,21 @@ export default function SettingsScreen() {
               accessibilityLabel={settingsCopy.howItWorks}
               style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
             >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.howItWorks}</Text>
-                <Text style={[styles.rowNote, { color: color.ink3 }]}>{settingsCopy.howItWorksNote}</Text>
-              </View>
+              <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.howItWorks}</Text>
               <ChevronRight size={17} strokeWidth={1.65} color={color.ink3} />
             </Pressable>
           </GlassSurface>
 
           <GlassSurface variant="card" radius={22} style={styles.card}>
-            {(
-              [
-                [settingsCopy.privacy, settingsCopy.privacyNote, PRIVACY_URL],
-                [settingsCopy.support, settingsCopy.supportNote, SUPPORT_URL],
-              ] as const
-            ).map(([label, note, url], i) => (
-              <Pressable
-                key={url}
-                onPress={() => void Linking.openURL(url)}
-                accessibilityRole="link"
-                accessibilityLabel={label}
-                style={({ pressed }) => [
-                  styles.row,
-                  i > 0 && [styles.rowDiv, { borderTopColor: color.line }],
-                  { opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.rowLabel, { color: color.ink }]}>{label}</Text>
-                  <Text style={[styles.rowNote, { color: color.ink3 }]}>{note}</Text>
-                </View>
-                <ExternalLink size={16} strokeWidth={1.65} color={color.ink3} />
-              </Pressable>
-            ))}
+            <Pressable
+              onPress={() => void Linking.openURL(SUPPORT_URL)}
+              accessibilityRole="link"
+              accessibilityLabel={settingsCopy.support}
+              style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.support}</Text>
+              <ExternalLink size={16} strokeWidth={1.65} color={color.ink3} />
+            </Pressable>
           </GlassSurface>
 
           {confirmWipe ? (
@@ -327,6 +330,22 @@ export default function SettingsScreen() {
             </Pressable>
           )}
 
+          {/* The version sits beside the privacy link: one line instead of two. */}
+          <View style={styles.privacyLine}>
+            <Pressable
+              onPress={() => void Linking.openURL(PRIVACY_URL)}
+              accessibilityRole="link"
+              accessibilityLabel={settingsCopy.privacy}
+              hitSlop={8}
+              style={({ pressed }) => [styles.privacyLink, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text style={[styles.privacyLinkText, { color: color.ink3 }]}>{settingsCopy.privacy}</Text>
+            </Pressable>
+            {APP_VERSION ? (
+              <Text style={[styles.versionText, { color: color.ink3 }]}>Inverna v{APP_VERSION}</Text>
+            ) : null}
+          </View>
+
           {/* Dev & Web preview switch: never compiled/enabled in Beta or Production builds. */}
           {canPreviewFreeTier ? (
             <GlassSurface variant="card" radius={22} style={styles.card}>
@@ -341,6 +360,15 @@ export default function SettingsScreen() {
                   onChange={(v) => setDevPreviewFree(v)}
                 />
               </View>
+              <View style={[styles.row, styles.rowTall]}>
+                <View style={styles.rowText}>
+                  <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.devReplayOnboarding}</Text>
+                  <Text style={[styles.rowNote, { color: color.ink3 }]}>{settingsCopy.devReplayOnboardingNote}</Text>
+                </View>
+                <Button variant="ghost" size="sm" onPress={replayOnboarding}>
+                  {settingsCopy.devReplay}
+                </Button>
+              </View>
             </GlassSurface>
           ) : null}
 
@@ -352,9 +380,6 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             style={({ pressed }) => [styles.credit, { opacity: pressed ? 0.6 : 1 }]}
           >
-            {Constants.expoConfig?.version && (
-              <Text style={[styles.creditText, { color: color.ink3 }]}>Inverna v{Constants.expoConfig.version.replace(/^(\d+\.\d+)\.0$/, '$1')}</Text>
-            )}
             <Text style={[styles.creditText, { color: color.ink3 }]}>{about.credit}</Text>
           </Pressable>
         </View>
@@ -377,8 +402,9 @@ export default function SettingsScreen() {
       </Animated.View>
 
       <ScienceSheet open={scienceOpen} onClose={() => setScienceOpen(false)} />
+      <PremiumSheet open={premiumOpen} onClose={() => setPremiumOpen(false)} />
 
-      <Sheet open={aboutOpen} onClose={() => setAboutOpen(false)} label={about.title} closeButton>
+      <Sheet open={aboutOpen} onClose={() => setAboutOpen(false)} label={about.title}>
         {/* The note starts beside the portrait and carries on full width below it. */}
         <View style={styles.aboutHead}>
           <View style={styles.aboutHeadText}>
@@ -387,12 +413,11 @@ export default function SettingsScreen() {
           </View>
           <MakerPortrait style={styles.aboutPortrait} />
         </View>
-        {about.lines.slice(1).map((line) => (
-          <Text key={line} style={[styles.aboutLine, { color: color.ink2 }]}>
+        {about.lines.slice(1).map((line, i, rest) => (
+          <Text key={line} style={[styles.aboutLine, i === rest.length - 1 && styles.aboutLast, { color: color.ink2 }]}>
             {line}
           </Text>
         ))}
-        <Text style={[styles.aboutSign, { color: color.accent }]}>{about.signature}</Text>
       </Sheet>
     </View>
   )
@@ -441,11 +466,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     marginTop: 10,
   },
-  aboutSign: {
-    fontSize: 16,
-    fontWeight: '500',
-    fontStyle: 'italic',
-    marginTop: 18,
+  aboutLast: {
     marginBottom: 8,
   },
   nameCard: {
@@ -477,6 +498,24 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: FRAME_MAX_WIDTH,
     gap: 18,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  premiumPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 32,
+    paddingHorizontal: 12,
+  },
+  premiumPillText: {
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: -0.1,
   },
   title: {
     fontSize: 30,
@@ -556,6 +595,27 @@ const styles = StyleSheet.create({
   },
   wipeConfirm: {
     gap: 6,
+  },
+  privacyLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    columnGap: 4,
+    marginTop: -4,
+  },
+  privacyLink: {
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  versionText: {
+    fontSize: 13.5,
+    fontVariant: ['tabular-nums'],
+  },
+  privacyLinkText: {
+    fontSize: 13.5,
+    fontWeight: '500',
+    textDecorationLine: 'underline',
   },
 })
 

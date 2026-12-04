@@ -11,6 +11,7 @@ import {
   rangeAround,
   rangeCentre,
   shiftHHMM,
+  stepWheelHour,
   brightnessForDim,
   manualFilter,
   minutesUntilBedtime,
@@ -106,6 +107,25 @@ describe('around, give or take', () => {
     expect(giveOrTakeOf({ ...DEFAULT_SCHEDULE, rangeMinutes: 100 })).toBe(45)
     expect(giveOrTakeOf({ ...DEFAULT_SCHEDULE, rangeMinutes: 0 })).toBe(15)
   })
+
+  it('flips AM/PM when the 12-hour wheel crosses midnight or noon', () => {
+    // 11:30 PM -> 12:30 across midnight must become 12:30 AM, not 12:30 PM.
+    expect(stepWheelHour('23:30', 12, 1)).toBe('00:30')
+    // 12:30 AM -> 11:30 scrolling back must return to 11:30 PM.
+    expect(stepWheelHour('00:30', 11, -1)).toBe('23:30')
+    // 11:30 AM -> 12:30 across noon becomes 12:30 PM.
+    expect(stepWheelHour('11:30', 12, 1)).toBe('12:30')
+    // 12:30 PM -> 11:30 back across noon becomes 11:30 AM.
+    expect(stepWheelHour('12:30', 11, -1)).toBe('11:30')
+    // Staying within the same 12-hour half keeps PM.
+    expect(stepWheelHour('22:30', 11, 0)).toBe('23:30')
+    // Scrolling from 10:30 PM straight to 1:30 crosses midnight once -> 1:30 AM.
+    expect(stepWheelHour('22:30', 1, 1)).toBe('01:30')
+    // Full 24-hour spin (2 crossings) preserves PM.
+    expect(stepWheelHour('23:30', 11, 2)).toBe('23:30')
+    // Full 12-hour spin (1 crossing to same hour) flips PM -> AM.
+    expect(stepWheelHour('23:30', 11, 1)).toBe('11:30')
+  })
 })
 
 describe('tonight-only bedtime', () => {
@@ -140,6 +160,17 @@ describe('tonight-only bedtime', () => {
     expect(minutesUntilBedtime(tonight, evening)).toBe(150)
     const tomorrow = new Date(2026, 10, 25, 21, 0)
     expect(effectiveSchedule(usual, override, tomorrow)).toBe(usual)
+  })
+
+  // Unplug used to write its lights out over tonight's bedtime, so the one they set by hand was lost.
+  it("lets Unplug's lights out lead tonight without replacing tonight's bedtime", () => {
+    const evening = new Date(2026, 10, 24, 21, 0)
+    const override = { night: nightKey(evening), bedtime: '00:30' }
+    const unplug = { night: nightKey(evening), bedtime: '21:30' }
+    expect(effectiveSchedule(usual, override, evening, unplug).bedtime).toBe('21:30')
+    expect(effectiveSchedule(usual, override, evening, null).bedtime).toBe('00:30')
+    const tomorrow = new Date(2026, 10, 25, 21, 0)
+    expect(effectiveSchedule(usual, null, tomorrow, unplug)).toBe(usual)
   })
 
   it('applies even when the usual schedule is off', () => {
@@ -188,5 +219,27 @@ describe('upcoming wind downs', () => {
     const now = new Date(2026, 10, 24, 22, 30)
     const [first] = upcomingWindDowns({ enabled: true, bedtime: '23:00', leadMinutes: 60, days: [0, 1, 2, 3, 4, 5, 6] }, now, 1)
     expect(first?.getDate()).toBe(25)
+  })
+})
+
+// Testing a wind down at 11:30 in the morning set "tonight's bedtime" to noon, so the screen sat at the
+// night level (warm and dim) from 12 PM, and tonight's real bedtime was replaced.
+describe('a wind down in the daytime', () => {
+  const usual: Schedule = { enabled: true, bedtime: '23:00', days: [0, 1, 2, 3, 4, 5, 6], leadMinutes: 60 }
+  const morning = new Date(2026, 11, 3, 11, 30)
+  const unplug = { night: nightKey(morning), bedtime: '12:00' }
+
+  it('leaves the screen as it is at noon', () => {
+    const noon = new Date(2026, 11, 3, 12, 5)
+    expect(adaptiveFilter(effectiveSchedule(usual, null, noon, unplug), noon)).toEqual({ warmth: 0, dim: 0 })
+  })
+
+  it("keeps tonight's bedtime", () => {
+    expect(effectiveSchedule(usual, null, new Date(2026, 11, 3, 22, 0), unplug)).toBe(usual)
+  })
+
+  it('still moves bedtime when it ends in the evening', () => {
+    const evening = new Date(2026, 11, 3, 21, 0)
+    expect(effectiveSchedule(usual, null, evening, { night: nightKey(evening), bedtime: '21:30' }).bedtime).toBe('21:30')
   })
 })

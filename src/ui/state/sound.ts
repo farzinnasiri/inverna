@@ -1,9 +1,10 @@
+import { AppState } from 'react-native'
 import { create } from 'zustand'
 import { allowedTimer, canUseSavedSound, canPlayPreset, fallbackFreePreset } from '@/core/access'
 import { computeDescent, type DescentSnapshot } from '@/core/sound/arc'
 import { minutesUntilRangeEnd, UNTIL_LIGHTS_OUT } from '@/core/night'
 import { sessionEnd, sessionLevels } from '@/core/session'
-import { DEFAULT_PRESET_ID, isSilent, presetById, SILENT_MIX, type Mix, type SoundIconId } from '@/core/sound/catalog'
+import { DEFAULT_PRESET_ID, isSilent, presetById, type Mix, type SoundIconId } from '@/core/sound/catalog'
 import { DEFAULT_HARMONIC_KEY, type HarmonicKeyId } from '@/core/sound/harmonics'
 import { sound } from '@/platform'
 import { useSession } from './session'
@@ -41,14 +42,38 @@ interface SoundState {
   playMix: (mix: Mix, timerMinutes?: number, meta?: MixMeta | null) => void
   /** `meta` renames what's playing; left out, the name stays. */
   updateMix: (mix: Mix, meta?: MixMeta | null) => void
-  setVolume: (volume: number) => void
+  /** `rampSeconds`: how long the change takes (a slider follows the finger; a return to their volume is slow). */
+  setVolume: (volume: number, rampSeconds?: number) => void
+  /** Scales the live master gain temporarily (0..1 of their volume) without changing saved volume (onboarding rain swell). */
+  setLevel: (level: number, rampSeconds?: number) => void
+  /** 0..1: the sound heard as if from under water (onboarding's way in); 0 is as it was. */
+  setMuffle: (amount: number, rampSeconds?: number) => void
   setTimer: (minutes: number) => void
+  /**
+   * Lights out happened at `at` (a wind down reached it, or they said they're
+   * going to sleep): what's playing fades half an hour later, unless it's All
+   * night. The one rule after lights out; see `lightsOut` in ui/windDown.
+   */
+  lightsOut: (at: number) => void
   syncSessionPlayback: (now: number) => void
   syncDescent: (now?: Date, rampSeconds?: number) => DescentSnapshot
   stop: (fadeSeconds?: number, opts?: { hideNotification?: boolean }) => void
   /** Erase all data: stop, hide Now Playing, and forget what was loaded. */
   reset: () => void
+  /**
+   * Keep game sounds ready to play at once for `seconds` (0 = stop). A
+   * sleeping engine takes a moment to wake, so a tap's sound came late.
+   * The app does this itself after it opens; onboarding asks for its length.
+   */
+  keepCuesReady: (seconds: number) => void
 }
+
+/** After the app opens or comes back, game sounds stay ready this long. */
+export const CUES_READY_AFTER_OPEN_S = 90
+/** The most onboarding keeps them ready for; it lets go when it closes. */
+export const CUES_READY_ONBOARDING_S = 30 * 60
+/** Opening waits this long, so the first screens draw first and the game-sounds setting has arrived. */
+const CUES_READY_LAUNCH_DELAY_MS = 1500
 
 export interface MixMeta {
   /** A saved sound's id; none for "Your mix". */
@@ -74,8 +99,14 @@ export function resolveTimer(requested: number, now = new Date()): number {
   return until > 0 && until <= 12 * 60 ? until : LATE_FADE_MIN
 }
 
-/** After a wind-down's lights out, the sound plays on this long while they fall asleep, then fades. */
+/** After lights out, the sound plays on this long while they fall asleep, then fades. */
 export const PLAYS_PAST_LIGHTS_OUT_MIN = 30
+
+/** The rule after lights out: half an hour more, or all night if that's the choice. */
+function afterLightsOut(choice: number, lightsOutAt: number): number | null {
+  if (allowedTimer(choice, isAppUnlocked()) === 0) return null
+  return lightsOutAt + PLAYS_PAST_LIGHTS_OUT_MIN * 60_000
+}
 
 /** Lights out of the wind-down in progress, if one is. */
 function windDownEnd(now: number): number | null {
@@ -94,10 +125,7 @@ function windDownEnd(now: number): number | null {
  */
 function deadlineFor(choice: number, now = Date.now()): number | null {
   const end = windDownEnd(now)
-  if (end !== null) {
-    if (allowedTimer(choice, isAppUnlocked()) === 0) return null
-    return end + PLAYS_PAST_LIGHTS_OUT_MIN * 60_000
-  }
+  if (end !== null) return afterLightsOut(choice, end)
   const minutes = resolveTimer(choice, new Date(now))
   return minutes > 0 ? now + minutes * 60_000 : null
 }
@@ -106,23 +134,6 @@ function deadlineFor(choice: number, now = Date.now()): number | null {
 function armDeadline(stopAt: number | null, now = Date.now()) {
   if (stopAt !== null && stopAt > now) sound.scheduleSleepFade?.((stopAt - now) / 1000, SLEEP_FADE_SECONDS)
   else sound.cancelSleepFade?.()
-}
-
-function inferIconFromMix(mix: Mix | null): SoundIconId {
-  if (!mix) return 'rain'
-  if (mix.classicalMotif === 'reverie') return 'feather'
-  if (mix.classicalMotif === 'adagio') return 'disc'
-  if (mix.classicalMotif === 'nocturne') return 'piano'
-  const l = mix.layers
-  const ranked: [SoundIconId, number][] = [
-    ['rain', l.rain ?? 0],
-    ['waves', l.waves ?? 0],
-    ['fire', l.fire ?? 0],
-    ['wind', l.wind ?? 0],
-    ['moon', (l.brown ?? 0) + (l.pink ?? 0) * 0.6 + (mix.band === 'delta' ? 0.5 : 0)],
-  ]
-  ranked.sort((a, b) => b[1] - a[1])
-  return ranked[0]![1] > 0.05 ? ranked[0]![0] : 'rain'
 }
 
 /** The descent for what's loaded: `mix` is the sound's own (its pulse band). */
@@ -136,25 +147,20 @@ function buildDescentSnapshot(presetId: string | null, mix: Mix | null, now = ne
     session,
     preset,
     depth: settings.modulationDepth,
-    followBedtime: settings.autoDescent,
     band: (mix ?? preset?.mix)?.band ?? null,
   })
 }
 
 /** The lock screen's title and line for what's loaded. */
-function nowPlayingFor(presetId: string | null, mix: Mix | null, meta: MixMeta | null, choice: number) {
+function nowPlayingFor(presetId: string | null, meta: MixMeta | null, choice: number) {
   const preset = presetId ? presetById(presetId) : null
   if (preset) {
     return { title: preset.name, subtitle: nowPlayingSubtitle(preset.hint, choice), icon: preset.icon, scene: preset.scene }
   }
-  return mixNowPlaying(mix ?? SILENT_MIX, meta, choice)
-}
-
-function mixNowPlaying(mix: Mix, meta: MixMeta | null, choice: number) {
   return {
     title: meta?.title ?? 'Your mix',
     subtitle: nowPlayingSubtitle(meta?.hint || 'Your own sleep sound', choice),
-    icon: meta?.icon ?? inferIconFromMix(mix),
+    icon: meta?.icon ?? 'mix',
   }
 }
 
@@ -238,6 +244,22 @@ export const useSound = create<SoundState>()((set, get) => {
     if (playing && !preview && !mayPlayLoaded(false)) stop(3)
   })
 
+  // Game sounds ready to play at once: always for a bounded while, and never
+  // in the background, where a silent awake engine would only cost battery.
+  let cuesReadyUntil = 0
+  const keepCuesReadyFor = (seconds: number, extend: boolean) => {
+    const until = Date.now() + Math.max(0, seconds) * 1000
+    cuesReadyUntil = extend ? Math.max(cuesReadyUntil, until) : until
+    if (AppState.currentState === 'background') return
+    sound.keepCuesReady?.(Math.max(0, cuesReadyUntil - Date.now()) / 1000)
+  }
+  AppState.addEventListener('change', (next) => {
+    // Coming back keeps what onboarding asked for, and counts as opening the app.
+    if (next === 'active') keepCuesReadyFor(CUES_READY_AFTER_OPEN_S, true)
+    else if (next === 'background') sound.keepCuesReady?.(0)
+  })
+  setTimeout(() => keepCuesReadyFor(CUES_READY_AFTER_OPEN_S, true), CUES_READY_LAUNCH_DELAY_MS)
+
   // The engine starts at the saved volume, so a muted phone stays muted for
   // the first game sound after a relaunch too.
   sound.setMaster(useSettings.getState().volume, 0)
@@ -272,7 +294,7 @@ export const useSound = create<SoundState>()((set, get) => {
       const descent = buildDescentSnapshot(preset.id, preset.mix)
       sound.setHarmonicKey?.(preset.harmonicKey)
       sound.setDescent?.(descent, 0.6)
-      sound.setNowPlayingMeta?.(nowPlayingFor(preset.id, preset.mix, null, choice))
+      sound.setNowPlayingMeta?.(nowPlayingFor(preset.id, null, choice))
       sound.setMaster(get().volume * (opts?.level ?? 1), 0.5)
       sound.setMix(preset.mix, opts?.fadeIn ?? 1.4)
       // Playing only if the engine really started (no audio context: stays stopped).
@@ -308,7 +330,7 @@ export const useSound = create<SoundState>()((set, get) => {
       const descent = buildDescentSnapshot(null, mix)
       sound.setHarmonicKey?.(key)
       sound.setDescent?.(descent, 0.6)
-      sound.setNowPlayingMeta?.(nowPlayingFor(null, keyed, meta, choice))
+      sound.setNowPlayingMeta?.(nowPlayingFor(null, meta, choice))
       sound.setMaster(get().volume, 0.5)
       sound.setMix(keyed, 1.2)
       if (!sound.isRunning) return
@@ -324,7 +346,7 @@ export const useSound = create<SoundState>()((set, get) => {
       const nextMix = { ...mix, harmonicKey: key }
       sound.setHarmonicKey?.(key)
       if (get().playing) {
-        sound.setNowPlayingMeta?.(nowPlayingFor(null, nextMix, mixMeta, get().timer))
+        sound.setNowPlayingMeta?.(nowPlayingFor(null, mixMeta, get().timer))
         sound.setMix(nextMix, 0.25)
       }
       // A new pulse band moves the rate (and what the Sounds chip says).
@@ -343,11 +365,20 @@ export const useSound = create<SoundState>()((set, get) => {
       set({ mix: nextMix, mixMeta, presetId: null, harmonicKey: key })
     },
 
-    setVolume: (raw) => {
+    setVolume: (raw, rampSeconds = 0.12) => {
       const volume = Math.min(1, Math.max(0, raw))
-      sound.setMaster(volume, 0.12)
+      sound.setMaster(volume, rampSeconds)
       set({ volume })
       useSettings.getState().set({ volume })
+    },
+
+    setLevel: (raw, rampSeconds = 2.0) => {
+      const level = Math.min(1, Math.max(0, raw))
+      sound.setMaster(get().volume * level, rampSeconds)
+    },
+
+    setMuffle: (amount, rampSeconds = 1.2) => {
+      sound.setMuffle?.(amount, rampSeconds)
     },
 
     setTimer: (choice) => {
@@ -355,9 +386,18 @@ export const useSound = create<SoundState>()((set, get) => {
       if (!st.playing) return
       const now = Date.now()
       const stopAt = deadlineFor(choice, now)
-      sound.setNowPlayingMeta?.(nowPlayingFor(st.presetId, st.mix, st.mixMeta, choice))
+      sound.setNowPlayingMeta?.(nowPlayingFor(st.presetId, st.mixMeta, choice))
       armDeadline(stopAt, now)
       set({ stopAt, timer: choice })
+    },
+
+    lightsOut: (at) => {
+      const st = get()
+      if (!st.playing) return
+      const now = Date.now()
+      const stopAt = afterLightsOut(st.timer, at)
+      armDeadline(stopAt, now)
+      set({ stopAt })
     },
 
     syncSessionPlayback: (now) => {
@@ -403,6 +443,8 @@ export const useSound = create<SoundState>()((set, get) => {
       sound.setMaster(volume, 0)
       set({ playing: false, presetId: null, mix: null, mixMeta: null, stopAt: null, interrupted: false, preview: false, volume })
     },
+
+    keepCuesReady: (seconds) => keepCuesReadyFor(seconds, false),
   }
 })
 
@@ -422,7 +464,7 @@ export function useAmbientToggle(): { playing: boolean; name: string; icon: Soun
   const safeId = fallbackFreePreset(presetId ?? sessionPreset ?? DEFAULT_PRESET_ID, unlocked)
   const preset = presetById(safeId)
   const name = lastIsMix ? (mixMeta?.title ?? 'Your mix') : (preset?.name ?? 'Sound')
-  const icon: SoundIconId = lastIsMix ? (mixMeta?.icon ?? inferIconFromMix(mix)) : (preset?.icon ?? 'rain')
+  const icon: SoundIconId = lastIsMix ? (mixMeta?.icon ?? 'mix') : (preset?.icon ?? 'rain')
   const toggle = () => {
     const st = useSound.getState()
     const timer = useSettings.getState().sleepTimer

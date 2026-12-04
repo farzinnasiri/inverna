@@ -1,12 +1,25 @@
 import { create } from 'zustand'
 
-/** What the person tapped to open the Full Unlock sheet. */
-export type PaywallReason = 'game' | 'sound' | 'custom-sound' | 'manual-light' | 'timer' | 'give-or-take' | 'settings' | 'general'
+/** What the person tapped to open the Inverna Premium sheet. */
+export type PaywallReason =
+  | 'game'
+  | 'sound'
+  | 'custom-sound'
+  | 'manual-light'
+  | 'timer'
+  | 'give-or-take'
+  | 'settings'
+  | 'launch'
+  | 'general'
 
 export interface PaywallContext {
   reason: PaywallReason
   /** Specific item name when tapped (e.g. "Weave" or "Hearth & drift"). */
   label?: string
+  /** Opens as a half-height teaser sheet that drags/taps up into the full Inverna Premium sheet. */
+  peek?: boolean
+  /** Offered right after they enjoyed something: `label` names that game or sound. */
+  after?: 'game' | 'sound'
 }
 
 interface NavState {
@@ -17,13 +30,13 @@ interface NavState {
   reminderOffer: boolean
   /** The "what should I call you?" offer is up. */
   nameOffer: boolean
-  /** Contextual Full Unlock sheet (null when closed). */
+  /** Contextual Inverna Premium sheet (null when closed). */
   paywall: PaywallContext | null
   setMixOpen: (open: boolean) => void
   setCheckIn: (open: boolean) => void
   setReminderOffer: (open: boolean) => void
   setNameOffer: (open: boolean) => void
-  openPaywall: (reason: PaywallReason, label?: string) => void
+  openPaywall: (reason: PaywallReason, label?: string, opts?: { peek?: boolean; after?: 'game' | 'sound' }) => void
   closePaywall: () => void
 }
 
@@ -37,6 +50,14 @@ export const useNav = create<NavState>()((set) => ({
   setCheckIn: (checkIn) => set({ checkIn }),
   setReminderOffer: (reminderOffer) => set({ reminderOffer }),
   setNameOffer: (nameOffer) => set({ nameOffer }),
-  openPaywall: (reason, label) => set({ paywall: label ? { reason, label } : { reason } }),
+  openPaywall: (reason, label, opts) =>
+    set({
+      paywall: {
+        reason,
+        ...(label ? { label } : null),
+        ...(opts?.peek ? { peek: true } : null),
+        ...(opts?.after ? { after: opts.after } : null),
+      },
+    }),
   closePaywall: () => set({ paywall: null }),
 }))

@@ -13,9 +13,9 @@ export interface NineSnapshot {
   hintsUsed: number
 }
 
-export type NineDifficulty = 'easy' | 'medium' | 'hard' | 'expert'
+export type NineDifficulty = 'easy' | 'medium' | 'hard'
 
-const DIFFICULTY_GIVENS: Record<NineDifficulty, number> = { easy: 46, medium: 39, hard: 33, expert: 29 }
+const DIFFICULTY_GIVENS: Record<NineDifficulty, number> = { easy: 46, medium: 39, hard: 33 }
 
 export interface NineState {
   difficulty?: NineDifficulty
@@ -690,7 +690,7 @@ const isSnapshot = (v: unknown): v is NineSnapshot =>
 export function isNineState(v: unknown): v is NineState {
   return (
     isRecord(v) &&
-    (v.difficulty === undefined || isOneOf(['easy', 'medium', 'hard', 'expert'] as const)(v.difficulty)) &&
+    (v.difficulty === undefined || isOneOf(['easy', 'medium', 'hard'] as const)(v.difficulty)) &&
     hasNumbers(v, ['puzzleNumber', 'seed', 'rngState', 'calm', 'moves', 'hintsUsed']) &&
     isArrayOf(isIntIn(1, 9))(v.solution) &&
     v.solution.length === CELL_COUNT &&

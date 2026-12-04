@@ -1,13 +1,22 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
-import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
+import { StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native'
+import Animated, {
+  cancelAnimation,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { Lock, Pin } from 'lucide-react-native'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { play as copy } from '@/ui/copy'
-import { ContinuePreview } from '@/ui/rn/ContinuePreview'
 import { GameGlyph } from '@/ui/rn/GameGlyph'
 import { GlassSurface } from '@/ui/rn/Glass'
 import { WaveLift } from '@/ui/rn/IslandBreath'
@@ -26,6 +35,19 @@ const TILE_SPRING = {
 const HOLD_MS = 350
 const ARRIVE_TILE = { distance: 16, scaleFrom: 0.95, duration: 400 } as const
 
+/** A pin's spot while reordering: its centre, in the pages' coordinates. */
+export type PinSlot = { x: number; y: number }
+
+/**
+ * One game on the pages. It springs to a new place when the order changes,
+ * so one motion explains every change.
+ *
+ * Normally: tap opens it, hold peeks. While reordering (`mode`): a pinned
+ * game wiggles and follows the finger straight away, with no hold, and the
+ * other pins slide out of its way; every other game is dimmed and a tap on it
+ * ends reordering. Reordering is a mode of its own so a touch only ever means
+ * one thing (holding to drag inside a sideways pager fought the pager).
+ */
 export function GameTile({
   rect,
   page,
@@ -35,6 +57,12 @@ export function GameTile({
   arriveDelay,
   onPress,
   onPeek,
+  mode = 'normal',
+  pinSlots = [],
+  pinIndex = -1,
+  onLift,
+  onMoveTo,
+  onDrop,
   accessibilityLabel,
   children,
 }: {
@@ -47,6 +75,13 @@ export function GameTile({
   arriveDelay: number
   onPress: () => void
   onPeek: () => void
+  /** `drag`: a pin while reordering. `dim`: any other game while reordering. */
+  mode?: 'normal' | 'drag' | 'dim'
+  pinSlots?: readonly PinSlot[]
+  pinIndex?: number
+  onLift?: () => void
+  onMoveTo?: (index: number) => void
+  onDrop?: () => void
   accessibilityLabel: string
   children: ReactNode
 }) {
@@ -54,18 +89,60 @@ export function GameTile({
   const y = useSharedValue(rect.y)
   const w = useSharedValue(rect.w)
   const h = useSharedValue(rect.h)
+  /** Where it belongs now, for landing after a drag. */
+  const homeX = useSharedValue(rect.x)
+  const homeY = useSharedValue(rect.y)
+  const homeW = useSharedValue(rect.w)
+  const homeH = useSharedValue(rect.h)
+  const dx = useSharedValue(0)
+  const dy = useSharedValue(0)
+  const held = useSharedValue(0)
   const pressed = useSharedValue(0)
+  const wiggle = useSharedValue(0)
+  const dim = useSharedValue(0)
+  const slot = useSharedValue(pinIndex)
   const lastPage = useRef(page)
 
   useEffect(() => {
+    homeX.set(rect.x)
+    homeY.set(rect.y)
+    homeW.set(rect.w)
+    homeH.set(rect.h)
     const snap = reduced || lastPage.current !== page
     const to = (v: number) => (snap ? v : withSpring(v, TILE_SPRING))
-    w.set(to(rect.w))
-    h.set(to(rect.h))
-    x.set(to(rect.x))
-    y.set(to(rect.y))
+    // A tile being dragged stays under the finger at its size; it takes its new place and size when let go.
+    if (held.get() === 0) {
+      w.set(to(rect.w))
+      h.set(to(rect.h))
+      x.set(to(rect.x))
+      y.set(to(rect.y))
+    }
     lastPage.current = page
-  }, [rect.x, rect.y, rect.w, rect.h, page, reduced, x, y, w, h])
+  }, [rect.x, rect.y, rect.w, rect.h, page, reduced, x, y, w, h, homeX, homeY, homeW, homeH, held])
+
+  useEffect(() => {
+    slot.set(pinIndex)
+  }, [pinIndex, slot])
+
+  // The wiggle says "these can move" (each pin a little out of step); the dim says "these can't".
+  useEffect(() => {
+    dim.set(withTiming(mode === 'dim' ? 1 : 0, { duration: 220, reduceMotion: ReduceMotion.System }))
+    cancelAnimation(wiggle)
+    if (mode !== 'drag' || reduced) {
+      wiggle.set(withTiming(0, { duration: 120 }))
+      return
+    }
+    const beat = 120
+    wiggle.set(
+      withDelay(
+        (pinIndex % 3) * 70,
+        withRepeat(
+          withSequence(withTiming(1, { duration: beat }), withTiming(-1, { duration: beat * 2 }), withTiming(0, { duration: beat })),
+          -1,
+        ),
+      ),
+    )
+  }, [mode, reduced, pinIndex, wiggle, dim])
 
   const tap = Gesture.Tap()
     .maxDuration(HOLD_MS + 250)
@@ -79,29 +156,99 @@ export function GameTile({
       if (ok) scheduleOnRN(onPress)
     })
 
+  const slots = pinSlots.map((c) => ({ x: c.x, y: c.y }))
+  const drag = Gesture.Pan()
+    .minDistance(2)
+    .onStart(() => {
+      held.set(withSpring(1, TILE_SPRING))
+      dx.set(0)
+      dy.set(0)
+      if (onLift) scheduleOnRN(onLift)
+    })
+    .onUpdate((e) => {
+      dx.set(e.translationX)
+      dy.set(e.translationY)
+      // The pin spot nearest the tile's centre.
+      const cx = x.get() + w.get() / 2 + e.translationX
+      const cy = y.get() + h.get() / 2 + e.translationY
+      let best = slot.get()
+      let bestD = Infinity
+      for (let i = 0; i < slots.length; i++) {
+        const d = (slots[i]!.x - cx) ** 2 + (slots[i]!.y - cy) ** 2
+        if (d < bestD) {
+          bestD = d
+          best = i
+        }
+      }
+      if (best !== slot.get()) {
+        slot.set(best)
+        if (onMoveTo) scheduleOnRN(onMoveTo, best)
+      }
+    })
+    .onFinalize(() => {
+      if (held.get() === 0) return
+      // Land: from under the finger to its place.
+      x.set(x.get() + dx.get())
+      y.set(y.get() + dy.get())
+      dx.set(0)
+      dy.set(0)
+      held.set(withSpring(0, TILE_SPRING))
+      x.set(withSpring(homeX.get(), TILE_SPRING))
+      y.set(withSpring(homeY.get(), TILE_SPRING))
+      w.set(withSpring(homeW.get(), TILE_SPRING))
+      h.set(withSpring(homeH.get(), TILE_SPRING))
+      if (onDrop) scheduleOnRN(onDrop)
+    })
+
   const hold = Gesture.LongPress()
     .minDuration(HOLD_MS)
     .onStart(() => {
       scheduleOnRN(onPeek)
     })
-  const gesture = Gesture.Exclusive(hold, tap)
+  const gesture = mode === 'drag' ? drag : mode === 'dim' ? tap : Gesture.Exclusive(hold, tap)
 
-  const style = useAnimatedStyle(() => ({
-    width: w.get(),
-    height: h.get(),
-    transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: 1 - 0.03 * pressed.get() }],
-  }))
+  const style = useAnimatedStyle(() => {
+    const lift = held.get()
+    return {
+      width: w.get(),
+      height: h.get(),
+      zIndex: lift > 0.01 ? 10 : 1,
+      opacity: 1 - 0.6 * dim.get() - 0.06 * lift,
+      transform: [
+        { translateX: x.get() + dx.get() },
+        { translateY: y.get() + dy.get() },
+        { rotate: `${wiggle.get() * 1.1 * (1 - lift)}deg` },
+        { scale: (1 - 0.03 * pressed.get()) * (1 + 0.05 * lift) },
+      ],
+    }
+  })
+
+  const step = (by: -1 | 1) => {
+    const to = pinIndex + by
+    if (to >= 0 && to < pinSlots.length) onMoveTo?.(to)
+  }
 
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View
         style={[styles.tileWrap, style]}
         accessible
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityHint={copy.peekHint}
-        accessibilityActions={[{ name: 'activate' }, { name: 'longpress' }]}
-        onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'longpress' ? onPeek() : onPress())}
+        {...(mode === 'drag'
+          ? {
+              // VoiceOver: swipe up or down to move a pin.
+              accessibilityRole: 'adjustable' as const,
+              accessibilityLabel,
+              accessibilityValue: { text: copy.pinPosition(pinIndex + 1, pinSlots.length) },
+              accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
+              onAccessibilityAction: (e: AccessibilityActionEvent) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1),
+            }
+          : {
+              accessibilityRole: 'button' as const,
+              accessibilityLabel,
+              accessibilityHint: mode === 'dim' ? copy.reorderDoneHint : copy.peekHint,
+              accessibilityActions: mode === 'dim' ? [{ name: 'activate' }] : [{ name: 'activate' }, { name: 'longpress' }],
+              onAccessibilityAction: (e: AccessibilityActionEvent) => (e.nativeEvent.actionName === 'longpress' ? onPeek() : onPress()),
+            })}
       >
         <WaveLift baseX={screenX} baseY={screenY} style={styles.fill}>
           <Rise {...ARRIVE_TILE} delay={arriveDelay} reduced={reduced} style={styles.fill}>
@@ -115,43 +262,42 @@ export function GameTile({
 
 export function TileFace({
   id,
-  wide,
   rowH,
   locked,
   pinned,
-  lead,
   lastPlayed,
 }: {
   id: GameId
-  wide: boolean
   rowH: number
   locked: boolean
   pinned: boolean
-  lead: boolean
   lastPlayed: boolean
 }) {
   const { color } = useTokenColors()
   const game = gameMeta(id)
-  const showKind = wide || rowH >= 82
-  const hasPreview = !locked && lead && ['kindle', 'hue', 'cascade', 'thread'].includes(id)
-  const artSize = wide ? Math.min(rowH - 20, 66) : Math.min(44, rowH - (showKind ? 50 : 37))
+  const showKind = rowH >= 82
+  const artSize = Math.min(44, rowH - (showKind ? 50 : 37))
   return (
-    <GlassSurface variant="card" radius={22} style={[styles.tile, wide && styles.featured]}>
+    <GlassSurface variant="card" radius={22} style={styles.tile}>
       <View style={locked ? { opacity: 0.68 } : undefined}>
-        {hasPreview ? <ContinuePreview id={id} size={artSize} /> : <GameGlyph id={id} size={artSize} />}
+        <GameGlyph id={id} size={artSize} />
       </View>
-      <View style={wide ? styles.featuredText : undefined}>
-        <Text style={[styles.tileName, { color: color.ink }]} numberOfLines={1}>{game.name}</Text>
+      <View>
+        <Text style={[styles.tileName, { color: color.ink }]} numberOfLines={1}>
+          {game.name}
+        </Text>
         {showKind ? (
           <Text style={[styles.tileKind, { color: color.ink3 }]} numberOfLines={1}>
-            {wide ? `${game.classic} · ${game.effect}` : lastPlayed ? 'Continue' : game.classic}
+            {lastPlayed ? 'Continue' : game.classic}
           </Text>
         ) : null}
       </View>
       {locked || pinned ? (
         <View style={styles.corner} pointerEvents="none">
           {locked ? (
-            <View style={styles.lockTag}><Lock size={11} strokeWidth={1.9} color={UPGRADE_INK} /></View>
+            <View style={styles.lockTag}>
+              <Lock size={11} strokeWidth={1.9} color={UPGRADE_INK} />
+            </View>
           ) : (
             <Pin size={14} strokeWidth={1.8} color={color.ink2} fill={color.ink2} style={styles.pin} />
           )}
@@ -177,13 +323,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
   },
-  featured: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    gap: 14,
-  },
-  featuredText: { flex: 1 },
   corner: { position: 'absolute', top: 9, right: 9 },
   pin: { transform: [{ rotate: '35deg' }] },
   lockTag: {

@@ -10,7 +10,7 @@ import {
   hintTile,
   nightProgress,
   isKumikoState,
-  respondToHandoff,
+  restKumiko,
   restoreKumiko,
   takeEvents,
   tapTile,
@@ -356,16 +356,11 @@ describe('Kumiko engine', () => {
     expect(restoreKumiko(noNight)).toBeNull()
   })
 
-  it('enters rest mode on handoff acceptance and wakes cleanly on touch', () => {
-    const ctx = { ...DEFAULT_NIGHT_CONTEXT, calm: 0.8 }
+  it('rests and wakes cleanly on touch', () => {
     let state = createKumiko({ seed: 77, calm: 0.8 })
-    state = respondToHandoff(state, 'rest', ctx)
+    state = restKumiko(state)
     expect(state.resting).toBe(true)
     state = wakeKumiko(state)
     expect(state.resting).toBe(false)
-
-    const slower = respondToHandoff(state, 'slower', ctx)
-    expect(slower.resting).toBe(false)
-    expect(slower.pacing.manualSlowOffset).toBeGreaterThan(0)
   })
 })

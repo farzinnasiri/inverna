@@ -1,7 +1,9 @@
 /**
- * The upper half of each scene: crisp, faint structures of light that cross
- * the space where the sound orb sits, so its glass has something real to bend
- * (straight lines and points read as refraction; soft haze doesn't). Nocturne
+ * The upper half of each scene: faint structures of light that cross the
+ * space where the sound orb sits, so its glass has something real to bend
+ * (lines and points read as refraction; soft haze doesn't). Light that would
+ * look drawn if it were crisp (moon haze, cloud veils, rain) is blurred a
+ * little (`softPaint`), so it sits in the scene instead of on it. Nocturne
  * already has this in its strings. Each other scene gets its own, from its own
  * world:
  *
@@ -22,10 +24,11 @@
  * piece with the transition front). Brightest at the orb's height, fading
  * toward the top and bottom, and kept faint: it is part of the scene first.
  */
-import type { SkCanvas } from '@shopify/react-native-skia'
+import type { SkCanvas, SkPaint } from '@shopify/react-native-skia'
 import { SCENE, SCENE_RGB } from '@/core/backdrop/scenes'
 import { ORIGIN_X, presence, vnoise, type Sim } from '@/core/backdrop/sim'
 import type { Gfx } from './draw'
+import { softPaint } from './soft'
 
 const TAU = Math.PI * 2
 
@@ -35,14 +38,15 @@ function h1(n: number): number {
   return v - Math.floor(v)
 }
 
-function setColor(g: Gfx, fill: boolean, scene: number, slot: number, a: number, mixWhite = 0): void {
+function setColor(g: Gfx, fill: boolean | SkPaint, scene: number, slot: number, a: number, mixWhite = 0): void {
   'worklet'
   const o = scene * 12 + slot * 3
   g.color[0] = SCENE_RGB[o]! + (1 - SCENE_RGB[o]!) * mixWhite
   g.color[1] = SCENE_RGB[o + 1]! + (1 - SCENE_RGB[o + 1]!) * mixWhite
   g.color[2] = SCENE_RGB[o + 2]! + (1 - SCENE_RGB[o + 2]!) * mixWhite
   g.color[3] = Math.min(1, Math.max(0, a))
-  ;(fill ? g.fill : g.stroke).setColor(g.color)
+  const paint = fill === true ? g.fill : fill === false ? g.stroke : fill
+  paint.setColor(g.color)
 }
 
 /** SCENE_RGB slots: 0 caustic, 1 detail, 2 mid, 3 horizon. */
@@ -63,7 +67,8 @@ function rainStreaks(canvas: SkCanvas, s: Sim, g: Gfx): void {
   const S = SCENE.rain
   const W = s.W
   const H = s.H
-  g.stroke.setStrokeWidth(0.8)
+  // Just out of focus, like the drops: rain past the window, not lines drawn on it.
+  const paint = softPaint(g, false, g.blurFine, 1)
   for (let i = 0; i < 30; i++) {
     const speed = H * (0.3 + 0.22 * h1(i + 3))
     const len = 36 + 60 * h1(i + 11)
@@ -72,9 +77,9 @@ function rainStreaks(canvas: SkCanvas, s: Sim, g: Gfx): void {
     const x = -0.04 * W + h1(i) * W * 1.08 + y * 0.09
     const pr = presence(s, S, x, y)
     if (pr < 0.02) continue
-    const a = (0.05 + 0.09 * h1(i + 17)) * focus(s, y) * pr * s.intensity
-    setColor(g, false, S, DETAIL, a)
-    canvas.drawLine(x, y, x - len * 0.09, y - len, g.stroke)
+    const a = (0.06 + 0.1 * h1(i + 17)) * focus(s, y) * pr * s.intensity
+    setColor(g, paint, S, DETAIL, a)
+    canvas.drawLine(x, y, x - len * 0.09, y - len, paint)
   }
 }
 
@@ -122,55 +127,74 @@ function moon(canvas: SkCanvas, s: Sim, g: Gfx, S: number, cx: number, cy: numbe
   const pr = presence(s, S, cx, cy)
   if (pr < 0.02) return
   const k = pr * s.intensity
-  setColor(g, true, S, DETAIL, 0.035 * bright * k, 0.2)
-  canvas.drawCircle(cx, cy, r * 4.2, g.fill)
-  setColor(g, true, S, DETAIL, 0.06 * bright * k, 0.35)
-  canvas.drawCircle(cx, cy, r * 2.1, g.fill)
+  // Haze around the moon, as light: blurred, so it never reads as rings of
+  // circles stacked on each other.
+  let paint = softPaint(g, true, g.blurWide)
+  setColor(g, paint, S, DETAIL, 0.07 * bright * k, 0.2)
+  canvas.drawCircle(cx, cy, r * 2.8, paint)
+  paint = softPaint(g, true, g.blurMid)
+  setColor(g, paint, S, DETAIL, 0.09 * bright * k, 0.35)
+  canvas.drawCircle(cx, cy, r * 1.5, paint)
   // Faint, like a moon through haze: a bright disc read as a button and sat on
   // top of whatever text crossed it (Play's greeting, the Sounds chips).
-  setColor(g, true, S, DETAIL, 0.26 * bright * k, 0.55)
-  canvas.drawCircle(cx, cy, r, g.fill)
+  paint = softPaint(g, true, g.blurFine)
+  setColor(g, paint, S, DETAIL, 0.24 * bright * k, 0.55)
+  canvas.drawCircle(cx, cy, r, paint)
 }
 
 function cloudVeils(canvas: SkCanvas, s: Sim, g: Gfx, S: number, y0: number, count: number, a: number): void {
   'worklet'
   const W = s.W
-  g.stroke.setStrokeWidth(1)
+  // Thin cloud as soft bands that swell in the middle and thin to nothing at
+  // both ends, never a hard line across the sky.
+  const PARTS = 5
   for (let i = 0; i < count; i++) {
     const y = y0 + (i - (count - 1) / 2) * s.H * 0.028 + Math.sin(s.t * 0.05 + i) * 4
     const len = W * (0.35 + 0.3 * h1(i + 40))
     const x = ((s.t * W * (0.008 + 0.006 * h1(i + 2)) + h1(i + 30) * W * 1.6) % (W * 1.6)) - 0.3 * W
     const pr = presence(s, S, x + len / 2, y)
     if (pr < 0.02) continue
-    const path = g.pb
-    for (let j = 0; j <= 10; j++) {
-      const f = j / 10
-      const px = x + f * len
-      const py = y + Math.sin(f * 3.0 + i) * 3
-      if (j === 0) path.moveTo(px, py)
-      else path.lineTo(px, py)
+    const base = a * pr * s.intensity * (0.6 + 0.4 * h1(i + 8))
+    for (let part = 0; part < PARTS; part++) {
+      const mid = Math.sin((Math.PI * (part + 0.5)) / PARTS)
+      const paint = softPaint(g, false, g.blurMid, 2 + 4 * mid)
+      const path = g.pb
+      for (let j = 0; j <= 4; j++) {
+        const f = (part * 4 + j) / (PARTS * 4)
+        const px = x + f * len
+        const py = y + Math.sin(f * 3.0 + i) * 3
+        if (j === 0) path.moveTo(px, py)
+        else path.lineTo(px, py)
+      }
+      setColor(g, paint, S, DETAIL, base * 1.6 * mid * mid)
+      canvas.drawPath(path.detach(), paint)
     }
-    setColor(g, false, S, DETAIL, a * pr * s.intensity * (0.6 + 0.4 * h1(i + 8)))
-    canvas.drawPath(path.detach(), g.stroke)
   }
 }
 
 /** Where the moons sit, as a fraction of the screen's height. */
 const MOON_Y = 0.115
+/**
+ * How far in from the side (fraction of the width): outside the widest
+ * centred title, Play's countdown ("10h 59m" is about half the width), halo
+ * included.
+ */
+const MOON_X = 0.15
 
 function tideMoon(canvas: SkCanvas, s: Sim, g: Gfx): void {
   'worklet'
   const S = SCENE.tide
   // High in the sky, between the top controls and the titles: at 0.2 it sat
-  // behind onboarding's question and the Sounds pulse chip (NAT-07).
-  moon(canvas, s, g, S, s.W * 0.68, s.H * MOON_Y, s.W * 0.035, 1)
+  // behind onboarding's question and the Sounds pulse chip (NAT-07). Out to
+  // the side (MOON_X): nearer the middle it sat on Play's countdown.
+  moon(canvas, s, g, S, s.W * (1 - MOON_X), s.H * MOON_Y, s.W * 0.035, 1)
   cloudVeils(canvas, s, g, S, s.H * (MOON_Y + 0.01), 4, 0.09)
 }
 
 function mistMoon(canvas: SkCanvas, s: Sim, g: Gfx): void {
   'worklet'
   const S = SCENE.mist
-  moon(canvas, s, g, S, s.W * 0.34, s.H * MOON_Y, s.W * 0.04, 0.7)
+  moon(canvas, s, g, S, s.W * MOON_X, s.H * MOON_Y, s.W * 0.04, 0.7)
   cloudVeils(canvas, s, g, S, s.H * (MOON_Y + 0.03), 6, 0.07)
   cloudVeils(canvas, s, g, S, s.H * 0.36, 4, 0.05)
 }

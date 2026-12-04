@@ -1,57 +1,152 @@
-import { useEffect } from 'react'
-import { Platform } from 'react-native'
-import { useIsFocused } from 'expo-router'
+import { useEffect, useRef, useState } from 'react'
+import { AppState, Platform } from 'react-native'
+import { useIsFocused, usePathname } from 'expo-router'
 import { useShallow } from 'zustand/react/shallow'
-import { nameOfferDue } from '@/core/nameOffer'
-import { reminderOfferDue } from '@/core/reminderOffer'
+import { GAMES } from '@/core/games/catalog'
+import { nightKey } from '@/core/night'
+import { nextPlayOffer, type PlayOffer } from '@/core/playOffers'
+import { presetById } from '@/core/sound/catalog'
 import { openWhenQuiet } from '@/ui/rn/promptGate'
 import { useNav } from '@/ui/state/nav'
 import { useSettings } from '@/ui/state/settings'
+import { useSound } from '@/ui/state/sound'
+import { isAppUnlocked, useUnlock } from '@/ui/state/unlock'
+
+/** On the night they onboard, sitting on Play this long with nothing open brings the Inverna Premium sheet. */
+const WAIT_ON_PLAY_MS = 25_000
+/** How long Play settles before an offer comes up: longer for Inverna Premium at launch, so Play is seen first. */
+const OPEN_DELAY_MS: Record<PlayOffer, number> = { premium: 2300, reminder: 1500, name: 1500 }
 
 /**
- * Play's two quiet offers, never while anything else is open: now and then,
- * while reminders are off, a reminder (core/reminderOffer); on a later visit,
- * their first name (core/nameOffer), never on the night the reminder was
- * offered, and less and less often after "Not now".
+ * Play's offers, one at a time (core/playOffers decides which): Inverna
+ * Premium, the bedtime reminder, their first name. Each waits until Play is in
+ * front, nothing else is open and nothing is being touched (`openWhenQuiet`),
+ * and only one comes per visit to Play. Everything here reacts to what the
+ * person did (came back from a game, from Sounds, sat still), not to a clock,
+ * so it holds however they wander through the app.
  */
 export function usePlayOffers(now: Date, sheetOpen: boolean): void {
   const playFocused = useIsFocused()
+  const pathname = usePathname()
   const anySheetOpen = useNav((s) => s.checkIn || s.mixOpen || s.reminderOffer || s.nameOffer || s.paywall !== null) || sheetOpen
-  const reminderOfferState = useSettings(
+  const paywallOpen = useNav((s) => s.paywall !== null)
+  // Free only once StoreKit has answered: never offer it to a buyer while it's still being asked.
+  const free = useUnlock((s) => s.status !== 'checking' && !isAppUnlocked(s))
+
+  const settings = useSettings(
     useShallow((s) => ({
       reminders: s.reminders,
       onboarded: s.onboarded,
       onboardedNight: s.onboardedNight,
-      lastOfferAt: s.reminderOfferAt,
-      declines: s.reminderOfferDeclines,
-      playedOnce: Object.values(s.plays).some((n) => (n ?? 0) > 0),
-    })),
-  )
-  const offerDue = Platform.OS !== 'web' && reminderOfferDue(reminderOfferState, now)
-  useEffect(() => {
-    if (!playFocused || anySheetOpen || !offerDue) return
-    return openWhenQuiet(() => {
-      useSettings.getState().set({ reminderOfferAt: Date.now() })
-      useNav.getState().setReminderOffer(true)
-    }, 1500)
-  }, [playFocused, anySheetOpen, offerDue])
-
-  const nameOfferState = useSettings(
-    useShallow((s) => ({
-      userName: s.userName,
-      onboarded: s.onboarded,
-      onboardedNight: s.onboardedNight,
-      lastOfferAt: s.nameOfferAt,
-      declines: s.nameOfferDeclines,
       reminderOfferAt: s.reminderOfferAt,
+      reminderOfferDeclines: s.reminderOfferDeclines,
+      userName: s.userName,
+      nameOfferAt: s.nameOfferAt,
+      nameOfferDeclines: s.nameOfferDeclines,
+      launchPaywallAt: s.launchPaywallAt,
+      launchPaywallDeclines: s.launchPaywallDeclines,
+      playedEver: Object.values(s.plays).some((n) => (n ?? 0) > 0),
     })),
   )
-  const nameDue = !offerDue && nameOfferDue(nameOfferState, now)
+
+  // Where they went from Play, and whether they've come back from anywhere this launch.
+  const awayFrom = useRef<string | null>(null)
+  const wasFocused = useRef(playFocused)
+  const [cameBack, setCameBack] = useState(false)
+  const [askedThisVisit, setAskedThisVisit] = useState(false)
   useEffect(() => {
-    if (!playFocused || anySheetOpen || !nameDue) return
+    if (!playFocused) awayFrom.current = pathname
+  }, [playFocused, pathname])
+  useEffect(() => {
+    if (playFocused && !wasFocused.current) setCameBack(true)
+    // Leaving Play ends the visit: the next ask may come when they're back.
+    if (!playFocused) setAskedThisVisit(false)
+    wasFocused.current = playFocused
+  }, [playFocused])
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background') {
+        setAskedThisVisit(false)
+        awayFrom.current = null
+      }
+    })
+    return () => sub.remove()
+  }, [])
+
+  // Any Inverna Premium sheet counts as tonight's, however it opened (a locked
+  // tile, Sounds, Settings), so the queue never shows it again the same night.
+  useEffect(() => {
+    if (!paywallOpen) return
+    setAskedThisVisit(true)
+    const at = useSettings.getState().launchPaywallAt
+    if (at === null || nightKey(new Date(at)) !== nightKey(new Date())) useSettings.getState().set({ launchPaywallAt: Date.now() })
+  }, [paywallOpen])
+
+  // A while on Play with nothing open and nothing done.
+  const [waitedOnPlay, setWaitedOnPlay] = useState(false)
+  useEffect(() => {
+    if (waitedOnPlay || !playFocused || anySheetOpen) return
+    const t = setTimeout(() => setWaitedOnPlay(true), WAIT_ON_PLAY_MS)
+    return () => clearTimeout(t)
+  }, [waitedOnPlay, playFocused, anySheetOpen])
+
+  const offer = nextPlayOffer(
+    {
+      free,
+      premium: { lastShownAt: settings.launchPaywallAt, declines: settings.launchPaywallDeclines },
+      reminder: {
+        reminders: settings.reminders || Platform.OS === 'web',
+        onboarded: settings.onboarded,
+        onboardedNight: settings.onboardedNight,
+        lastOfferAt: settings.reminderOfferAt,
+        declines: settings.reminderOfferDeclines,
+      },
+      name: {
+        userName: settings.userName,
+        onboarded: settings.onboarded,
+        onboardedNight: settings.onboardedNight,
+        lastOfferAt: settings.nameOfferAt,
+        declines: settings.nameOfferDeclines,
+        reminderOfferAt: settings.reminderOfferAt,
+      },
+      triedSomething: settings.playedEver || cameBack,
+      waitedOnPlay,
+      askedThisVisit,
+    },
+    now,
+  )
+
+  useEffect(() => {
+    if (!playFocused || anySheetOpen || !offer) return
     return openWhenQuiet(() => {
-      useSettings.getState().set({ nameOfferAt: Date.now() })
-      useNav.getState().setNameOffer(true)
-    }, 1500)
-  }, [playFocused, anySheetOpen, nameDue])
+      setAskedThisVisit(true)
+      const set = useSettings.getState().set
+      if (offer === 'premium') {
+        set({ launchPaywallAt: Date.now() })
+        const lead = whatTheyJustEnjoyed(awayFrom.current)
+        useNav.getState().openPaywall('launch', lead?.name, { peek: true, ...(lead ? { after: lead.kind } : null) })
+      } else if (offer === 'reminder') {
+        set({ reminderOfferAt: Date.now() })
+        useNav.getState().setReminderOffer(true)
+      } else {
+        set({ nameOfferAt: Date.now() })
+        useNav.getState().setNameOffer(true)
+      }
+    }, OPEN_DELAY_MS[offer])
+  }, [playFocused, anySheetOpen, offer])
+}
+
+/** The game they just came back from, or the sound they were choosing, for the sheet to name. */
+function whatTheyJustEnjoyed(from: string | null): { kind: 'game' | 'sound'; name: string } | null {
+  if (!from) return null
+  const game = /^\/game\/([^/?]+)/.exec(from)?.[1]
+  if (game) {
+    const meta = GAMES.find((g) => g.id === game)
+    return meta ? { kind: 'game', name: meta.name } : null
+  }
+  if (from.startsWith('/sounds')) {
+    const name = presetById(useSound.getState().presetId ?? useSettings.getState().sessionPreset)?.name
+    return name ? { kind: 'sound', name } : null
+  }
+  return null
 }

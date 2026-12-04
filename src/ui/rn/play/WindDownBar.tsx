@@ -1,98 +1,120 @@
 import { useEffect } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { Moon } from 'lucide-react-native'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { play as copy } from '@/ui/copy'
-import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
-import { EASE_OUT } from '@/ui/rn/motion'
+import { GlassSurface } from '@/ui/rn/Glass'
+import { FadeSwap } from '@/ui/rn/motion'
 
 export const WIND_H = 56
+/** The length pill at rest; while getting ready it closes into a round moon button. */
+const LENGTH_W = 80
+
+/** The side pill changing shape: a soft spring with a little give, never a bounce. */
+const MORPH = { duration: 700, dampingRatio: 0.82, reduceMotion: ReduceMotion.System } as const
 
 /**
- * Wind down, the width of the screen above the tab bar. One tap starts it now,
- * for the length beside it; tapping the length steps it (15, 30, 45, 60) and
- * it's remembered. While it runs, the bar fills toward lights out, and a tap
- * ends it.
+ * The bedtime bar, the width of the screen above the tab bar: a wide pill and
+ * a small one, which keep their places and change what they hold.
+ *
+ * - Before: "Get ready for bed" (the moon on it), and beside it how long
+ *   (tap to step 15, 30, 45, 60; remembered).
+ * - Getting ready: the wide pill says when lights out is (tap it to stop;
+ *   the countdown above shows how far along); the small one closes into a circle and the moon moves
+ *   into it: "I'm going to sleep".
+ *
+ * The moon is always the way to sleep, and it's never under the thumb that
+ * just started getting ready, so a double tap can't send anyone to sleep.
+ * Plain glass in both: brass means selected or done, and this is neither.
  */
 export function WindDownBar({
   running,
   minutes,
   lightsOut,
-  progress,
   reduced,
   onStart,
+  onSleep,
   onEnd,
   onLength,
 }: {
   running: boolean
   minutes: number
+  /** Lights out, as a clock ("11:00 PM"), while getting ready. */
   lightsOut: string
-  progress: number
   reduced: boolean
   onStart: () => void
+  onSleep: () => void
   onEnd: () => void
   onLength: () => void
 }) {
   const { color } = useTokenColors()
-  const fill = useSharedValue(progress)
-  useEffect(() => {
-    fill.set(reduced ? progress : withTiming(progress, { duration: 900, easing: EASE_OUT }))
-  }, [progress, reduced, fill])
-  const fillStyle = useAnimatedStyle(() => ({
-    width: `${Math.round(fill.get() * 1000) / 10}%`,
-  }))
 
-  if (running) {
-    return (
-      <Pressable
-        onPress={onEnd}
-        accessibilityRole="button"
-        accessibilityLabel={copy.lightsOutAt(lightsOut)}
-        accessibilityHint={copy.endWindDown}
-        style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.98 : 1 }] }]}
-      >
-        <GlassSurface variant="pill" radius={WIND_H / 2} accent style={styles.windBar}>
-          <Animated.View pointerEvents="none" style={[styles.windFill, { backgroundColor: color.accentWash }, fillStyle]} />
-          <Moon size={17} strokeWidth={1.7} color={color.accent} />
-          <Text style={[styles.windLabel, { color: color.accent }]} numberOfLines={1}>
-            {copy.lightsOutAt(lightsOut)}
-          </Text>
-          <Text style={[styles.windEnd, { color: color.ink2 }]}>{copy.end}</Text>
-        </GlassSurface>
-      </Pressable>
-    )
-  }
+  const sideW = useSharedValue(running ? WIND_H : LENGTH_W)
+  useEffect(() => {
+    const to = running ? WIND_H : LENGTH_W
+    sideW.set(reduced ? to : withSpring(to, MORPH))
+  }, [running, reduced, sideW])
+  const sideStyle = useAnimatedStyle(() => ({ width: sideW.get() }))
+
   return (
     <View style={styles.windRow}>
-      <Pressable
-        onPress={onStart}
-        accessibilityRole="button"
-        accessibilityLabel={copy.windDownFor(minutes)}
-        accessibilityHint={copy.windDownHint}
-        style={({ pressed }) => [styles.windMain, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
-      >
-        <GlassSurface variant="pill" radius={WIND_H / 2} tint={GLASS_TINT.primary} style={styles.windBar}>
-          <Moon size={17} strokeWidth={1.7} color={color.accent} />
-          <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={1}>
-            {copy.windDown}
-          </Text>
-        </GlassSurface>
-      </Pressable>
-      <Pressable
-        onPress={onLength}
-        accessibilityRole="adjustable"
-        accessibilityLabel={copy.windDownLength}
-        accessibilityValue={{ text: `${minutes} minutes` }}
-        accessibilityActions={[{ name: 'increment' }]}
-        onAccessibilityAction={onLength}
-        style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.95 : 1 }] }]}
-      >
-        <GlassSurface variant="pill" radius={WIND_H / 2} interactive style={styles.windLength}>
-          <Text style={[styles.windLengthNum, { color: color.ink }]}>{minutes === 60 ? '1' : minutes}</Text>
-          <Text style={[styles.windLengthUnit, { color: color.ink3 }]}>{minutes === 60 ? 'hour' : 'min'}</Text>
-        </GlassSurface>
-      </Pressable>
+      <View style={styles.windMain}>
+        {/* No scale on press: scaling iOS glass makes it resample and flicker. */}
+        <Pressable
+          onPress={running ? onEnd : onStart}
+          accessibilityRole="button"
+          accessibilityLabel={running ? copy.lightsOutAt(lightsOut) : copy.windDownFor(minutes)}
+          accessibilityHint={running ? copy.endWindDownHint : copy.windDownHint}
+          style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1 })}
+        >
+          <GlassSurface variant="pill" radius={WIND_H / 2} interactive style={styles.windBar}>
+            <FadeSwap swapKey={running ? 'running' : 'ready'} reduced={reduced} style={styles.windContent}>
+              {running ? (
+                <>
+                  <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={1}>
+                    {copy.lightsOutAt(lightsOut)}
+                  </Text>
+                  <Text style={[styles.windStop, { color: color.ink3 }]}>· {copy.stopWindDown}</Text>
+                </>
+              ) : (
+                <>
+                  <Moon size={17} strokeWidth={1.7} color={color.ink2} />
+                  <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={1}>
+                    {copy.windDown}
+                  </Text>
+                </>
+              )}
+            </FadeSwap>
+          </GlassSurface>
+        </Pressable>
+      </View>
+
+      <Animated.View style={sideStyle}>
+        <Pressable
+          onPress={running ? onSleep : onLength}
+          accessibilityRole={running ? 'button' : 'adjustable'}
+          accessibilityLabel={running ? copy.goingToSleep : copy.windDownLength}
+          accessibilityHint={running ? copy.goingToSleepHint : undefined}
+          accessibilityValue={running ? undefined : { text: `${minutes} minutes` }}
+          accessibilityActions={running ? undefined : [{ name: 'increment' }]}
+          onAccessibilityAction={running ? undefined : onLength}
+          style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1 })}
+        >
+          <GlassSurface variant="pill" radius={WIND_H / 2} interactive style={styles.windSide}>
+            <FadeSwap swapKey={running ? 'sleep' : 'length'} reduced={reduced}>
+              {running ? (
+                <Moon size={19} strokeWidth={1.75} color={color.ink} />
+              ) : (
+                <View style={styles.lengthText}>
+                  <Text style={[styles.windLengthNum, { color: color.ink }]}>{minutes === 60 ? '1' : minutes}</Text>
+                  <Text style={[styles.windLengthUnit, { color: color.ink3 }]}>{minutes === 60 ? 'hour' : 'min'}</Text>
+                </View>
+              )}
+            </FadeSwap>
+          </GlassSurface>
+        </Pressable>
+      </Animated.View>
     </View>
   )
 }
@@ -107,35 +129,35 @@ const styles = StyleSheet.create({
   },
   windBar: {
     height: WIND_H,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+    justifyContent: 'center',
     paddingHorizontal: 20,
     overflow: 'hidden',
   },
-  windFill: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
+  windContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
   },
   windLabel: {
-    flex: 1,
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: '600',
     letterSpacing: -0.1,
   },
-  windEnd: {
+  windStop: {
     fontSize: 14,
     fontWeight: '500',
   },
-  windLength: {
+  windSide: {
     height: WIND_H,
-    minWidth: 76,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  lengthText: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 3,
   },
   windLengthNum: {

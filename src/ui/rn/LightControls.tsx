@@ -78,7 +78,7 @@ export function LightControls({ inGame = false }: { inGame?: boolean } = {}) {
           {!manualAllowed ? (
             <View style={styles.lockLine}>
               <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
-              <Text style={[styles.rowNote, { color: UPGRADE_INK, marginTop: 0 }]}>Manual controls · Full Unlock</Text>
+              <Text style={[styles.rowNote, { color: UPGRADE_INK, marginTop: 0 }]}>Manual controls · Inverna Premium</Text>
             </View>
           ) : null}
           <View pointerEvents={manualAllowed ? 'auto' : 'none'} style={styles.sliders}>

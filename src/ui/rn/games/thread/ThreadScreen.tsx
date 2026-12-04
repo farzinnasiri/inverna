@@ -39,7 +39,8 @@ import {
 import { legacyPieceMap, radius, type ResolvedTokens } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
-import { GlassSurface } from '@/ui/rn/Glass'
+import { Board } from '@/ui/rn/games/Board'
+import { inUnits, LINE, stoneLook } from '@/ui/rn/games/material'
 import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
 
 interface ThreadSave {
@@ -96,97 +97,48 @@ function EndpointShape({
   cy,
   connected,
   tokens,
+  edge,
 }: {
   piece: PieceColor
   cx: number
   cy: number
   connected: boolean
   tokens: ResolvedTokens
+  /** The edge width in viewBox units. */
+  edge: number
 }) {
-  const fill = tokens.pieces[legacyPieceMap[piece]]
+  // A stone of the pair's colour; it lights up once the pair is joined.
+  const look = stoneLook(tokens.pieces[legacyPieceMap[piece]], connected ? 'lit' : 'rest', tokens.color.ink)
+  const solid = {
+    fill: look.fill,
+    fillOpacity: look.fillOpacity,
+    stroke: look.stroke,
+    strokeOpacity: look.strokeOpacity,
+    strokeWidth: edge,
+    strokeLinejoin: 'round' as const,
+  }
+  // Ring and hollow square stay open so every pair keeps its own shape.
+  const open = { ...solid, fillOpacity: look.fillOpacity * 0.5, strokeWidth: edge * 2.4 }
 
   switch (piece) {
-    // Pair 0 (ember / Deep Navy Slate): filled circle
     case 'ember':
-      return (
-        <>
-          <Circle cx={cx} cy={cy} r={29} fill={fill} />
-          {connected && <Circle cx={cx} cy={cy} r={6.5} fill={tokens.color.ink} />}
-        </>
-      )
-
-    // Pair 1 (saffron / Antique Brass): thick ring (hollow circle)
+      return <Circle cx={cx} cy={cy} r={28} {...solid} />
     case 'saffron':
-      return (
-        <>
-          <Circle cx={cx} cy={cy} r={24} fill={tokens.color.surface1} />
-          <Circle cx={cx} cy={cy} r={24} fill="none" stroke={fill} strokeWidth={10} />
-          {connected && <Circle cx={cx} cy={cy} r={7.5} fill={fill} />}
-        </>
-      )
-
-    // Pair 2 (honey / Pine Verdigris): rounded square
+      return <Circle cx={cx} cy={cy} r={24} {...open} />
     case 'honey':
-      return (
-        <>
-          <Rect x={cx - 26} y={cy - 26} width={52} height={52} rx={9} fill={fill} />
-          {connected && <Circle cx={cx} cy={cy} r={6.5} fill={tokens.color.ink} />}
-        </>
-      )
-
-    // Pair 3 (moss / Oxblood): diamond
+      return <Rect x={cx - 25} y={cy - 25} width={50} height={50} rx={9} {...solid} />
     case 'moss':
-      return (
-        <>
-          <Polygon
-            points={`${cx},${cy - 31} ${cx + 31},${cy} ${cx},${cy + 31} ${cx - 31},${cy}`}
-            fill={fill}
-            strokeLinejoin="round"
-          />
-          {connected && <Circle cx={cx} cy={cy} r={6.5} fill={tokens.color.ink} />}
-        </>
-      )
-
-    // Pair 4 (clay / Smoky Indigo): triangle
+      return <Polygon points={`${cx},${cy - 31} ${cx + 31},${cy} ${cx},${cy + 31} ${cx - 31},${cy}`} {...solid} />
     case 'clay':
-      return (
-        <>
-          <Polygon
-            points={`${cx},${cy - 29} ${cx + 29},${cy + 22} ${cx - 29},${cy + 22}`}
-            fill={fill}
-            strokeLinejoin="round"
-          />
-          {connected && <Circle cx={cx} cy={cy + 5} r={6} fill={tokens.color.ink} />}
-        </>
-      )
-
-    // Pair 5 (rose / Titanium Pewter): hollow square
+      return <Polygon points={`${cx},${cy - 29} ${cx + 29},${cy + 22} ${cx - 29},${cy + 22}`} {...solid} />
     case 'rose':
-      return (
-        <>
-          <Rect x={cx - 22} y={cy - 22} width={44} height={44} rx={5} fill={tokens.color.surface1} />
-          <Rect
-            x={cx - 22}
-            y={cy - 22}
-            width={44}
-            height={44}
-            rx={5}
-            fill="none"
-            stroke={fill}
-            strokeWidth={10}
-          />
-          {connected && <Circle cx={cx} cy={cy} r={7.5} fill={fill} />}
-        </>
-      )
-
-    // Pair 6 (sand / Moon Ivory): plus / cross
+      return <Rect x={cx - 22} y={cy - 22} width={44} height={44} rx={5} {...open} />
     case 'sand':
       return (
-        <>
-          <Rect x={cx - 29} y={cy - 10} width={58} height={20} rx={5} fill={fill} />
-          <Rect x={cx - 10} y={cy - 29} width={20} height={58} rx={5} fill={fill} />
-          {connected && <Circle cx={cx} cy={cy} r={5.5} fill={tokens.color.accentInk} />}
-        </>
+        <Path
+          d={`M${cx - 9} ${cy - 28} h18 v19 h19 v18 h-19 v19 h-18 v-19 h-19 v-18 h19 z`}
+          {...solid}
+        />
       )
   }
 }
@@ -545,6 +497,8 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
   }, [state.activeColor, state.paths])
 
   const viewBoxSize = state.size * 100
+  /** Points per viewBox unit, so lines match every other game. */
+  const boardScale = gridSize / viewBoxSize
   const hasDrawnPaths = filledCells > 0 || state.activeColor !== null
   const innerRadius = radius.lg - BEZEL_INSET
 
@@ -562,11 +516,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
       gameId="thread"
       hadSave={hadSave}
       score={initialSave.completed}
-      stats={[
-        { label: 'Pairs', value: `${connectedCount}/${state.pairs.length}` },
-        { label: 'Board', value: `${fillPercent}%` },
-        { label: 'Puzzle', value: state.puzzleNumber },
-      ]}
+      stats={[{ label: 'Board', value: `${fillPercent}%` }]}
       paused={paused}
       onPauseChange={handlePauseChange}
       onRestart={handleReplay}
@@ -592,7 +542,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
       <View style={styles.stage}>
         <View style={styles.boardSpace} onLayout={handleStageLayout}>
           {gridSize > 0 && (
-            <GlassSurface variant="card" radius={radius.lg} style={styles.board}>
+            <Board radius={radius.lg} lit={state.solved} style={styles.board}>
               <View
                 style={[
                   styles.grid,
@@ -600,7 +550,6 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
                     width: gridSize,
                     height: gridSize,
                     borderRadius: innerRadius,
-                    backgroundColor: color.surface1,
                   },
                 ]}
               >
@@ -650,7 +599,8 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
                       const d = buildSvgPathD(path)
                       const connected = connectedColors.has(pair.color)
                       const active = state.activeColor === pair.color
-                      const strokeOpacity = connected ? 0.72 : active ? 0.68 : 0.55
+                      // A thread is a tint of its colour, a little stronger in your hand or once joined.
+                      const strokeOpacity = connected ? 0.58 : active ? 0.5 : 0.42
                       const stroke = tokens.pieces[legacyPieceMap[pair.color]]
                       return (
                         <Path
@@ -658,7 +608,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
                           d={d}
                           fill="none"
                           stroke={stroke}
-                          strokeWidth={40}
+                          strokeWidth={26}
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           strokeOpacity={strokeOpacity}
@@ -704,6 +654,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
                               cy={cy}
                               connected={connected}
                               tokens={tokens}
+                              edge={inUnits(LINE.form, boardScale)}
                             />
                           </G>
                         )
@@ -718,7 +669,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
                   style={StyleSheet.absoluteFill}
                 />
               </View>
-            </GlassSurface>
+            </Board>
           )}
         </View>
 

@@ -5,22 +5,25 @@ import {
   getAvailablePurchases,
   initConnection,
   isUserCancelledError,
+  openRedeemOfferCode,
   purchaseErrorListener,
   purchaseUpdatedListener,
   requestPurchase,
   restorePurchases,
   type Purchase,
 } from 'expo-iap'
-import type { BuyResult, Store, StoreProduct } from './store.types'
+import type { BuyResult, Store, StoreMiss, StoreProduct } from './store.types'
 
 /**
- * The one-time Full Unlock purchase, through StoreKit 2 (expo-iap).
+ * The one-time Inverna Premium purchase, through StoreKit 2 (expo-iap).
  * Ownership is always asked of StoreKit on the device, never read from
  * Inverna's own saved data, so editing storage can't unlock anything.
  * StoreKit keeps signed transactions on the phone, so a bought copy opens
  * offline too, and revocations (refunds / Family Sharing removal) are respected.
  */
 const ANSWER_MS = 8000
+/** Longest a Buy waits for Apple's answer before saying it didn't go through. */
+const PURCHASE_WAIT_MS = 120_000
 function withinTime<T>(job: Promise<T>, fallback: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout>
   const timeout = new Promise<T>((resolve) => {
@@ -32,6 +35,14 @@ function withinTime<T>(job: Promise<T>, fallback: T): Promise<T> {
 function isRevoked(p: Purchase): boolean {
   const ios = p as { revocationDateIOS?: number | null; revocationReasonIOS?: string | null }
   return ios.revocationDateIOS != null || ios.revocationReasonIOS != null
+}
+
+function describeError(error: unknown): string {
+  if (error && typeof error === 'object') {
+    const { code, message } = error as { code?: unknown; message?: unknown }
+    return [code, message].filter((part) => typeof part === 'string' && part).join(': ') || 'StoreKit error'
+  }
+  return String(error)
 }
 
 export function createStore(productId: string): Store {
@@ -75,19 +86,22 @@ export function createStore(productId: string): Store {
       }
     },
 
-    async product(): Promise<StoreProduct | null> {
-      if (!(await connect())) return null
+    async product(): Promise<StoreProduct | StoreMiss> {
+      if (!(await connect())) return { why: 'unreachable', detail: 'StoreKit didn’t connect (initConnection failed or took over 8s).' }
       try {
         const products = await withinTime(fetchProducts({ skus: [productId], type: 'in-app' }), null)
-        const item = products?.find((p) => p.id === productId)
-        if (!item?.displayPrice) return null
+        if (products === null) return { why: 'unreachable', detail: 'StoreKit didn’t answer within 8s.' }
+        const item = products.find((p) => p.id === productId)
+        // StoreKit leaves out ids it doesn't know rather than failing: the App Store has no product for this id here.
+        if (!item) return { why: 'missing', detail: `The App Store returned no product for ${productId}.` }
+        if (!item.displayPrice) return { why: 'missing', detail: `${productId} came back without a price.` }
         const ios = item as { isFamilyShareableIOS?: boolean }
         return {
           displayPrice: item.displayPrice,
           familyShareable: Boolean(ios.isFamilyShareableIOS),
         }
-      } catch {
-        return null
+      } catch (error) {
+        return { why: 'unreachable', detail: describeError(error) }
       }
     },
 
@@ -132,9 +146,19 @@ export function createStore(productId: string): Store {
             settle('pending')
             return
           }
-          // Leave the StoreKit sheet untimed. After dispatch, allow its event and
-          // entitlement to arrive before treating a missing result as a failure.
-          fallback = setTimeout(() => void verify().then(settle), ANSWER_MS)
+          // The dispatch can return while Apple's sheet is still up (Face ID, a
+          // password, Ask to Buy), and the sheet always ends with a purchase or
+          // error event. So a quiet moment is never a failure: check ownership
+          // after a while, keep waiting if it isn't there yet, and only give up
+          // after a long wait. A purchase that lands even later still unlocks
+          // through `subscribe`.
+          fallback = setTimeout(() => {
+            void verify().then((early) => {
+              if (early === 'bought') return settle(early)
+              if (closed) return
+              fallback = setTimeout(() => void verify().then(settle), PURCHASE_WAIT_MS - ANSWER_MS)
+            })
+          }, ANSWER_MS)
           if (purchases.some((p) => p.productId === productId && p.purchaseState === 'purchased' && !isRevoked(p))) {
             const verified = await verify()
             if (verified === 'bought') settle(verified)
@@ -162,6 +186,22 @@ export function createStore(productId: string): Store {
         return null
       }
       return this.owned()
+    },
+
+    async redeemCode() {
+      if (!(await connect())) return null
+      let redeemed: Purchase | null
+      try {
+        // StoreKit 2's presentOfferCodeRedeemSheet. Before iOS 27 the redemption arrives only as a
+        // transaction update (`subscribe` unlocks and finishes it); from iOS 27 it's also returned here.
+        redeemed = await openRedeemOfferCode()
+      } catch (error) {
+        return isUserCancelledError(error) ? false : null
+      }
+      const owned = await this.owned()
+      // Finished only once ownership is confirmed, like every other transaction.
+      if (owned === true && redeemed && redeemed.productId === productId && !isRevoked(redeemed)) finishOnce(redeemed)
+      return owned
     },
 
     subscribe(onChange) {

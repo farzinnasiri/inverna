@@ -22,7 +22,13 @@ describe('settings: loading what was saved', () => {
   it('fills in anything the save is missing with the defaults', async () => {
     const st = await hydrate({ onboarded: true }, 10)
     expect(st.customSounds).toEqual([])
-    expect(st.autoDescent).toBe(true)
+    expect(st.adaptiveLight).toBe(true)
+  })
+
+  it('ignores removed legacy fields like autoDescent when loading old saves', async () => {
+    const st = await hydrate({ onboarded: true, userName: 'Sam', autoDescent: false }, 10)
+    expect(st).toMatchObject({ onboarded: true, userName: 'Sam' })
+    expect('autoDescent' in st).toBe(false)
   })
 
   it('forgets check-in answers from before the questions changed (v3 → v4)', async () => {

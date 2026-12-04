@@ -15,6 +15,11 @@ export function promptsHeld(): boolean {
   return asking > 0 || Date.now() < quietUntil
 }
 
+/** True while something that may show the iOS permission dialog is running. */
+export function askingNow(): boolean {
+  return asking > 0
+}
+
 /** Run something that may show the iOS permission dialog. */
 export async function whileAsking<T>(job: () => Promise<T>): Promise<T> {
   asking++

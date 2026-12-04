@@ -15,7 +15,7 @@ See also: [`VISION.md`](VISION.md) (2027 Editors' Choice roadmap) · [`GLOSSARY.
 | **1. Competitive alternatives** *(what happens at 11:30 PM without Inverna)* | 1. **Doomscrolling** TikTok / Instagram / X / YouTube until 1 AM *(#1 real competitor)*.<br>2. **Normal mobile games** (Sudoku, Block Blast, NYT Games) — bright, ad-filled, timers/streaks that pull you into *"just one more round."*<br>3. **Passive meditation / sleep stories** (Calm, Headspace, BetterSleep) — `$60–$80/yr` subscriptions that leave a racing mind alone in the dark.<br>4. **Direct sleep-game rivals** (*Loóna* `$40–$70/yr` cartoon fantasy; *Lunare* `$34.99/yr` subscription; *Sleepy Arcade* red retro UI + nightly streaks). |
 | **2. Unique attributes** *(shipped today)* | • **13 classic games engineered for low arousal** (zero ads, zero timers, zero streaks; pace slows as bedtime nears).<br>• **Real-time synthesized sound + 7-layer Composer harmonically locked to the games** (12 offline presets; every tap plays in the soundscape's musical key; sound & optional α→θ→δ pulse slow toward bedtime).<br>• **True `#000000` OLED + Adaptive Warm Night Light** (reduces harsh 460–480 nm blue light toward candlelight).<br>• **100% offline, zero accounts, `Data Not Collected`, free taste → `$6.99` one-time unlock.** |
 | **3. User-valued outcome** | Occupies restless hands and a wired mind with **something quiet enough to end** — turning your phone from a glowing slot machine into a dimming nightstand instrument, without a yearly subscription. |
-| **4. Best-fit segment** | **"Tired-but-wired" evening phone scrollers** (including busy / ADHD-style racing minds) who hate sitting in silence, already suspect quiet puzzles help them unwind, fear the bright "one more round" loop, and are burned out on `$70/yr` subscriptions. |
+| **4. Best-fit segment** | **"Tired-but-wired" evening phone scrollers** (including busy / ADHD-style racing minds) who hate sitting in silence, already suspect slow puzzles help them unwind, fear the bright "one more round" loop, and are burned out on `$70/yr` subscriptions. |
 | **5. Market category** | **Bedtime Wind-Down App** — App Store Primary: **`Health & Fitness`** (same shelf as *Loóna*, *Dark Noise*, *Endel*, *Lunare*, *Sleepy Arcade*); Secondary: **`Games → Puzzle`**. |
 
 **Internal positioning statement:**
@@ -82,11 +82,11 @@ Every field required for App Store submission (character limits verified; zero r
 | Field | Value | Notes / Limit |
 | :--- | :--- | :--- |
 | **App Name** | `Inverna: Sleep Games & Sounds` | **29 / 30 chars.** Leads with `Sleep Games` (open niche wedge where direct rivals have 1 and 56 ratings; *Loóna* doesn't use it in Title). |
-| **Subtitle** | `Quiet Puzzles & Brown Noise` | **27 / 30 chars.** Zero token overlap with Title. Unlocks cross-field combos (`quiet games`, `sleep puzzles`, `brown noise sleep`, `puzzles & sounds`). |
+| **Subtitle** | `Classic Puzzles & Brown Noise` | **29 / 30 chars.** Zero token overlap with Title and Keywords. Unlocks cross-field combos (`classic games`, `sleep puzzles`, `brown noise sleep`, `puzzles & sounds`). |
 | **Primary Category** | `Health & Fitness` | Same shelf as *Loóna*, *Dark Noise*, *Endel*, *Lunare*, *Sleepy Arcade*. *(Note: Apple Review may occasionally ask hybrid game apps to move to `Games`.)* |
 | **Secondary Category** | `Games` → `Puzzle` | Captures calm-puzzle browsers without fighting ad-heavy *Offline Games* (388k ratings) head-on. |
 | **Keywords (100 chars)** | `bedtime,wind,down,calm,relax,cozy,night,light,dim,rain,pink,white,ambient,sudoku,2048,offline,unwind` | **100 / 100 chars.** Zero spaces after commas, zero duplicates, zero competitor trademarks, zero medical triggers. Replaced `scroll` with higher-intent `unwind`. Validate real demand in Apple Ads after launch. |
-| **Promotional Text** | `Doomscrolling in bed again? Swap the feed for 14 quiet games, seamless sleep sounds, and warm OLED night light. Start free — pay once, no subscription, no data collected.` | **170 / 170 chars.** Updatable anytime without a build; not indexed. |
+| **Promotional Text** | `Doomscrolling in bed again? Swap the feed for 14 games, seamless sleep sounds, and warm OLED night light. Start free — pay once, no subscription, no data collected.` | **164 / 170 chars.** Updatable anytime without a build; not indexed. |
 | **IAP Display Name** | `Inverna Full Unlock` | **19 / 30 chars.** Shown in App Store IAP list & purchase sheet (`com.oooflabs.inverna.unlock`). |
 | **IAP Description** | `All 14 games, 12 sounds, mixes & manual light` | **45 / 45 chars.** Exact Apple limit. |
 | **Age Rating** | `4+` | Answer all content-description questions `None`. |
@@ -103,19 +103,19 @@ Every field required for App Store submission (character limits verified; zero r
 ```text
 Doomscrolling in bed again? Staring at the ceiling doesn't work either.
 
-Nothing in here refreshes. Inverna pairs 14 quiet classic games, seamless sleep sounds, and a warm OLED night light — built for the last hour of your day.
+Nothing in here refreshes. Inverna pairs 14 classic games, seamless sleep sounds, and a warm OLED night light — built for the last hour of your day.
 
 Start free with 3 games, 4 sleep sounds, 1 custom mix, and adaptive night light. Unlock everything once — no subscription, no ads, no account.
 
 WHY I BUILT INVERNA
-I made Inverna for my own always-on ADHD brain that couldn't switch off at midnight. Lying in silence made my thoughts louder, and scrolling feeds kept me up past 1 AM. Quiet puzzles paired with soft rain were the only thing that actually helped me unwind — so I built a calm home for both.
+I made Inverna for my own always-on ADHD brain that couldn't switch off at midnight. Lying in silence made my thoughts louder, and scrolling feeds kept me up past 1 AM. Slow puzzles paired with soft rain were the only thing that actually helped me unwind — so I built a calm home for both.
 
 BUILT FOR THE LAST HOUR OF YOUR DAY
-• Quiet games made to end: No timers, no streaks, no ads, and no "just one more round." Just something gentle for your hands until you're ready to put your phone down.
+• Games made to end: No timers, no streaks, no ads, and no "just one more round." Just something gentle for your hands until you're ready to put your phone down.
 • Seamless all-night sound: 12 offline soundscapes plus a 7-layer Composer (rain, waves, fire, wind, brown, pink & white noise, soft chords). Synthesized live on your phone — no ads, no loops, no track changes, no sudden pauses. Every game tap plays softly in the same key as your sound.
 • Wind down & warm OLED light: True #000000 black surfaces stay off while adaptive warmth dims harsh blue light toward candlelight as bedtime gets closer.
 
-14 QUIET CLASSICS, REBUILT FOR NIGHT
+14 CLASSICS, REBUILT FOR NIGHT
 Endless loops (Kumiko) · Koi pond (Pond) · Falling blocks (Settle) · Colour gradient (Hue) · Sudoku (Nine) · Nonogram (Weave) · 2048 (Ember) · Connect paths (Thread) · Lights out (Dim) · Sliding tiles (Drift) · Light paths (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
 
 TRY FREE. OWN IT ONCE.
@@ -133,7 +133,7 @@ Inverna is a relaxation and evening wind-down app, not a medical device, and is 
 ### App Review Notes (Freemium + StoreKit 2 Sandbox)
 
 ```text
-Inverna is an offline evening wind-down app: 14 quiet games, real-time on-device sound synthesis, and a warm low-blue night light. No account, login, or network is needed.
+Inverna is an offline evening wind-down app: 14 games, real-time on-device sound synthesis, and a warm low-blue night light. No account, login, or network is needed.
 
 MONETIZATION & TESTING (com.oooflabs.inverna.unlock)
 Inverna is free to download and use with 3 free games (Kumiko, Pond, Settle), 4 free sleep sounds (Theta rain, Nocturne, Lunar tide, Deep delta), 1 saved custom sound in the Composer, the adaptive night light (it follows the hour on its own), Wind-down, and Sleep timer.
@@ -141,7 +141,7 @@ Inverna is free to download and use with 3 free games (Kumiko, Pond, Settle), 4 
 A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 14 games, all 12 sound presets, unlimited custom sounds, manual brightness and warmth for the night light, set sleep-timer lengths, and the give or take around bedtime.
 
 To test the purchase and restore flow:
-1. Complete onboarding (final step shows Free vs. Full Unlock) or tap Skip setup (top right) to go straight to Play. Kumiko offers a short walkthrough the first time it opens.
+1. Complete onboarding or tap Skip setup (top right) to go straight to Play. On the first night, coming back to Play from a first game or from Sounds offers the bedtime reminder; the next time you come back (or after about 25 seconds on Play), the Inverna Premium sheet rises at half height (pull up or tap to see all of it; "Not now" closes it, and a small "Free" capsule at Play's top left opens it again). Kumiko offers a short walkthrough the first time it opens.
 2. Tap any locked game tile (marked with a lock icon, e.g., Weave or Ember), any locked sound preset on Sounds, or Settings → "Unlock all of Inverna".
 3. The unlock sheet displays the localized StoreKit 2 price, Family Sharing notice (when enabled), Restore Purchases button, and Privacy Policy link.
 4. Complete the purchase with a Sandbox Apple Account to unlock all content immediately; on a second device, open Settings → Unlock all of Inverna → Restore Purchases (or Restore Purchases on onboarding's final step) to verify restore. If ownership has already synced via StoreKit 2, Settings shows the unlocked status directly.
@@ -207,7 +207,7 @@ Avoid: leaning on "slow / slower / slows down" and "put the phone down" in every
 - **Circadian-friendly `#000000` OLED** — true black pixels stay physically off while adaptive warmth softens blue light.
 
 ### Founder Story Post Hook *(`r/ADHD`, `r/nosurf`, `r/iosgaming`, X)*
-> *"My always-on ADHD brain hated lying in silence at midnight, so I'd doomscroll until 2 AM — or play Sudoku/2048 and get trapped in 'just one more round' on a bright screen. So I built Inverna: 14 quiet classic games that actually slow down toward bedtime, harmonically locked to real-time synthesized sleep sounds, on a true black OLED screen that warms to candlelight. Free to try, `$6.99` once if you want everything — no streaks, no ads, no subscription, 100% offline, zero data collected."*
+> *"My always-on ADHD brain hated lying in silence at midnight, so I'd doomscroll until 2 AM — or play Sudoku/2048 and get trapped in 'just one more round' on a bright screen. So I built Inverna: 14 classic games that actually slow down toward bedtime, harmonically locked to real-time synthesized sleep sounds, on a true black OLED screen that warms to candlelight. Free to try, `$6.99` once if you want everything — no streaks, no ads, no subscription, 100% offline, zero data collected."*
 
 ---
 
@@ -225,10 +225,10 @@ Avoid: leaning on "slow / slower / slows down" and "put the phone down" in every
 | :---: | :--- | :--- | :--- | :--- |
 | **1** *(Search · Panorama L)* | **Before** *(Pain hook)* | **Doomscrolling in bed again?** | Racing thoughts · Harsh screen · One more scroll | Minimal Endel-style `BEFORE` contrast card with Inverna's tangled **`MindTangle`** waves flowing right off the right edge into Slide 2 + calm top peek of Play. |
 | **2** *(Search · Panorama R)* | **With Inverna** *(Hero moment)* | **Quiet hands. Ready for sleep.** | Wind-down slows everything toward bed. | The tangled waves from Slide 1 cross the seam and **untangle smoothly** behind Inverna's **Play + active Wind-down** screen (countdown, Horizon, sound ribbon, calm tiles). |
-| **3** *(Search)* | **Pillar 1: Quiet Games** | **14 calm classics. Built to end.** | No timers. No streaks. No ads. | **Kumiko** (glowing meditative loops) or **Pond** (koi painting lotus buds) in Watchmaker Ink & Brass. |
+| **3** *(Search)* | **Pillar 1: Games** | **14 classics. Built to end.** | No timers. No streaks. No ads. | **Kumiko** (glowing meditative loops) or **Pond** (koi painting lotus buds) in Watchmaker Ink & Brass. |
 | **4** | **Pillar 2: Seamless Sound** | **Seamless all-night sleep sound.** | No ads. No loops. No sudden pauses. | **Sounds** glowing watchmaker orb (`Theta rain`) + clean sound preset cards. |
 | **5** | **Sound Composer** | **Mix your own night sound.** | Rain, fire, waves, brown & pink noise. | **Composer (`MixSheet`)** with live layer faders + crisp monochrome SoundGlyphs on `#000000`. |
-| **6** | **Warm OLED & Bedtime Nudge** | **Dims to candlelight by bedtime.** | True black OLED. Gently reminds you to stop. | Active warm amber **Night Light** + **"Put my phone down"** bedtime nudge sheet. |
+| **6** | **Warm OLED & Sleep Prompt** | **Dims to candlelight by bedtime.** | True black OLED. Gently reminds you to stop. | Active warm amber **Night Light** over a game, its moon opened into **"Sleepy? Let's sleep."** |
 | **7** | **Catalog Depth** | **From endless loops to Sudoku.** | Kumiko, Pond, Hue, Nine, Weave & more. | Crisp 4-board real UI showcase (**Kumiko**, **Pond**, **Hue**, **Nine**). |
 | **8** | **Trust Closer** | **Start free. Own it once.** | Play offline. No subscription. Data not collected. | Clean trust pills (`Play Offline · Pay Once · Zero Ads · No Data Collected`) + real Settings / Free-taste view (**no dollar price** per §2.3.7). |
 
@@ -258,8 +258,8 @@ How Apple handles your icon across App Store & iPhone Home Screen:
 
 ## 8. Onboarding Notes
 
-**Flow (since 2026-11-29, after watching a first-time user at night):** welcome → how it works → bedtime → busy mind → phone habits → (free users) Free vs. Full Unlock. Rules that came out of it:
-- **Read nothing, get it in seconds.** "How it works" is one looping picture (`SignalsLoop`): a tangled line of thought untangles (Attention), slows (Sound), warms (Light), each pillar lighting as it plays. Three short lines, no paragraphs. The full science stays behind "Read the science".
+**Flow (since 2026-11-29, after watching a first-time user at night):** welcome → bedtime → busy mind → phone habits → tonight (a game and a sound picked for them, then "Time to Unplug") → Play. One ask per visit to Play (`src/core/playOffers.ts`): back from a first game or Sounds, the reminder offer; the next return (or a while sitting on Play), the Inverna Premium sheet for free users, naming what they just enjoyed. Rules that came out of it:
+- **Read nothing, get it in seconds.** No "how it works" page (cut 2026-12-03: after the moon's breath, a second calming gesture and 14 seconds of timed lines was too slow). The last page shows what Inverna is; the science stays in Settings, "How Inverna works".
 - **Every question is pre-answered.** Bedtime defaults to 11:30 (11 to 12), the mind slider sits in the middle, no habits picked. Continue always works, so there's no per-page Skip; "Skip setup" (top right) leaves for the app.
 - **No sound choice.** Rain plays from the first screen and carries into the app with the usual fade. People change it in the app.
 - **Cut:** "what makes it harder to sleep" (mostly repeated the mind slider), the sound pick, the name (typing at night), the reminder switch, and give or take (fixed at 30 minutes; Full Unlock in Settings).
@@ -268,7 +268,7 @@ How Apple handles your icon across App Store & iPhone Home Screen:
 ### Pages 1–2 (next design pass)
 
 - **Page 1 (`src/ui/copy.ts`, `onboarding.intro`):** the welcome copy in §5 ("Welcome Screen"). The question is the headline, `INVERNA` a small label above it.
-  - Footnote (free users): **`Start free. One-time unlock, no subscription.`**
+  - No price line under the name (cut 2026-12-03): the reveal is the step into Inverna, not a pitch. Price and "pay once" live on the Inverna Premium sheet.
 - **Next visual pass to explore with Farzin:**
   - Shift Page 1's ambient backdrop from bright orange fire (`hearth`) toward deep twilight indigo / starfield-plum so first impression screams *night / calm* instead of campfire.
   - Explore gentle organic brushstroke / Japanese ink-draw animation on `InvernaMark` + splash-to-onboarding handoff.

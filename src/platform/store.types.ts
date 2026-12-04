@@ -7,12 +7,29 @@ export interface StoreProduct {
   familyShareable: boolean
 }
 
-/** The one-time Full Unlock purchase. `null` means StoreKit couldn't be asked. */
+/**
+ * Why there's no price: StoreKit couldn't be asked (offline, slow, an error),
+ * or it answered without this product (App Store Connect: the product id, the
+ * Paid Applications Agreement, its territories). `detail` is for Inverna Beta's
+ * paywall, so a tester can see which it was; it never leaves the phone.
+ */
+export interface StoreMiss {
+  why: 'unreachable' | 'missing'
+  detail: string
+}
+
+/** The one-time Inverna Premium purchase. `null` means StoreKit couldn't be asked. */
 export interface Store {
   owned(): Promise<boolean | null>
-  product(): Promise<StoreProduct | null>
+  product(): Promise<StoreProduct | StoreMiss>
   buy(): Promise<BuyResult>
   restore(): Promise<boolean | null>
+  /**
+   * Apple's own sheet for an offer code (a free or cheaper Inverna Premium), then whether it's owned:
+   * true, false (closed without one; a redemption that lands later still unlocks through `subscribe`),
+   * or null when the sheet couldn't open.
+   */
+  redeemCode(): Promise<boolean | null>
   /** Listen for out-of-band StoreKit transaction updates (Ask to Buy approvals, interrupted purchases). Return true once verified access is delivered. */
   subscribe(onChange: () => Promise<boolean>): () => void
 }

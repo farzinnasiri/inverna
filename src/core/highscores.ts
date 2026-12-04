@@ -4,11 +4,14 @@ export type ScoreDirection = 'higher' | 'lower'
 
 export interface HighScoreSpec {
   readonly mode: ScoreDirection
-  /** Short metric name shown in telemetry & Home tiles. */
-  readonly label: string
-  /** Singular/plural unit formatter. */
+  /**
+   * `record`: the best one round has done ("Best · 12 lines").
+   * `total`: a running count across rounds ("12 puzzles solved"), never called a best.
+   */
+  readonly kind: 'record' | 'total'
+  /** The game's own unit, plural and singular. */
   readonly unit: string
-  readonly unitSingular?: string
+  readonly unitSingular: string
 }
 
 export interface HighScoreEntry {
@@ -33,20 +36,20 @@ export const EMPTY_HIGH_SCORES: HighScoreTable = {}
  * higher score in 2048/Breakout/Cascade, longest rally in Pong).
  */
 export const HIGH_SCORE_SPECS: Record<GameId, HighScoreSpec> = {
-  kumiko: { mode: 'higher', label: 'Knots', unit: 'knots', unitSingular: 'knot' },
-  settle: { mode: 'higher', label: 'Best lines', unit: 'lines', unitSingular: 'line' },
-  cascade: { mode: 'higher', label: 'Best score', unit: 'pts', unitSingular: 'pt' },
-  hue: { mode: 'lower', label: 'Fewest moves', unit: 'moves', unitSingular: 'move' },
-  thread: { mode: 'higher', label: 'Puzzles solved', unit: 'solved' },
-  kindle: { mode: 'higher', label: 'Best score', unit: 'pts', unitSingular: 'pt' },
-  pond: { mode: 'higher', label: 'Lanterns', unit: 'lanterns', unitSingular: 'lantern' },
-  drift: { mode: 'lower', label: 'Fewest moves', unit: 'moves', unitSingular: 'move' },
-  nine: { mode: 'higher', label: 'Puzzles solved', unit: 'solved' },
-  weave: { mode: 'higher', label: 'Puzzles solved', unit: 'solved' },
-  dim: { mode: 'higher', label: 'Boards cleared', unit: 'cleared' },
-  lanterns: { mode: 'higher', label: 'Floors climbed', unit: 'floors', unitSingular: 'floor' },
-  rally: { mode: 'higher', label: 'Best rally', unit: 'hits', unitSingular: 'hit' },
-  chime: { mode: 'higher', label: 'Best score', unit: 'pts', unitSingular: 'pt' },
+  kumiko: { mode: 'higher', kind: 'record', unit: 'knots', unitSingular: 'knot' },
+  settle: { mode: 'higher', kind: 'record', unit: 'lines', unitSingular: 'line' },
+  cascade: { mode: 'higher', kind: 'record', unit: 'points', unitSingular: 'point' },
+  hue: { mode: 'lower', kind: 'record', unit: 'moves', unitSingular: 'move' },
+  thread: { mode: 'higher', kind: 'total', unit: 'puzzles solved', unitSingular: 'puzzle solved' },
+  kindle: { mode: 'higher', kind: 'record', unit: 'points', unitSingular: 'point' },
+  pond: { mode: 'higher', kind: 'record', unit: 'lanterns', unitSingular: 'lantern' },
+  drift: { mode: 'lower', kind: 'record', unit: 'moves', unitSingular: 'move' },
+  nine: { mode: 'higher', kind: 'total', unit: 'puzzles solved', unitSingular: 'puzzle solved' },
+  weave: { mode: 'higher', kind: 'total', unit: 'pictures woven', unitSingular: 'picture woven' },
+  dim: { mode: 'higher', kind: 'total', unit: 'boards cleared', unitSingular: 'board cleared' },
+  lanterns: { mode: 'higher', kind: 'record', unit: 'floors', unitSingular: 'floor' },
+  rally: { mode: 'higher', kind: 'record', unit: 'hits', unitSingular: 'hit' },
+  chime: { mode: 'higher', kind: 'record', unit: 'points', unitSingular: 'point' },
 }
 
 export function isBetterScore(gameId: GameId, candidate: number, currentBest: number | null): boolean {
@@ -100,21 +103,20 @@ function formatNumber(n: number): string {
   return Math.floor(n).toLocaleString('en-US')
 }
 
+/** A value in the game's own unit: "1 line", "12 lines", "2,048 points". */
 export function formatScoreValue(gameId: GameId, value: number): string {
   const spec = HIGH_SCORE_SPECS[gameId]
   const n = Math.floor(value)
-  const unit = n === 1 && spec.unitSingular ? spec.unitSingular : spec.unit
-  if (spec.unit === 'pts') return formatNumber(n)
-  return `${formatNumber(n)} ${unit}`
+  return `${formatNumber(n)} ${n === 1 ? spec.unitSingular : spec.unit}`
 }
 
-export function formatBestCompact(gameId: GameId, value: number | null): string | null {
-  if (value === null || value <= 0) return null
-  const spec = HIGH_SCORE_SPECS[gameId]
-  const n = Math.floor(value)
-  if (spec.unit === 'pts') return formatNumber(n)
-  if (spec.unit === 'moves') return `${formatNumber(n)}m`
-  if (spec.unit === 'lines') return `${formatNumber(n)}L`
-  if (spec.unit === 'hits') return `${formatNumber(n)}x`
-  return formatNumber(n)
+/**
+ * The one way a game's best is said, everywhere: "Best · 12 lines" for a
+ * record ("New best · 12 lines" when it was just set), and the plain count for
+ * a running total ("12 puzzles solved"), which is never "new".
+ */
+export function describeBest(gameId: GameId, value: number, isNew = false): string {
+  const text = formatScoreValue(gameId, value)
+  if (HIGH_SCORE_SPECS[gameId].kind === 'total') return text
+  return `${isNew ? 'New best' : 'Best'} · ${text}`
 }

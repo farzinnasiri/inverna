@@ -16,10 +16,6 @@ const MAX_HINT_SAMPLES = 8
 const HINT_WINDOW_MS = 90_000
 /** Minimum taps before trusting the player's personal opening cadence baseline. */
 const BASELINE_MIN_TAPS = 6
-/** Minimum knots resolved before a sleep handoff may be offered. */
-const HANDOFF_MIN_KNOTS = 3
-/** Minimum session time (ms) before offering a sleep handoff. */
-const HANDOFF_MIN_ELAPSED_MS = 45_000
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v)
 const clamp01 = (v: number) => clamp(v, 0, 1)
@@ -38,7 +34,6 @@ export const DEFAULT_NIGHT_CONTEXT: KumikoNightContext = {
   profileFactors: [],
   hasActiveTimer: false,
   timerMinutesLeft: null,
-  bedtimeNudgeAlreadyShown: false,
 }
 
 /**
@@ -95,10 +90,7 @@ export function createPacing(ctx: KumikoNightContext = DEFAULT_NIGHT_CONTEXT): P
     lastKnotMs: 0,
     pace: clamp01(1 - prior),
     sleepySignal: clamp01(prior * 0.8),
-    sleepyKnots: 0,
     challenge,
-    handoffOffered: false,
-    manualSlowOffset: 0,
   }
 }
 
@@ -156,13 +148,12 @@ export function evaluatePacing(
   const activeHints = (pacing.recentHintsMs ?? []).filter((ms) => latestRefMs - ms <= HINT_WINDOW_MS)
   const hintScore = clamp01(Math.max(0, activeHints.length - 1) / 5)
 
-  // Blend behavioral drowsiness (0..1) with night-context prior + hint reliance + manual slow offset.
+  // Blend behavioral drowsiness (0..1) with night-context prior + hint reliance.
   const behavioral = cadenceScore * 0.48 + overshootScore * 0.32 + pauseScore * 0.2
   const hasBehavior = intervals.length >= 4
   const sleepySignal = clamp01(
     (hasBehavior ? behavioral * 0.68 + prior * 0.52 : prior * 0.85) +
-      hintScore * 0.24 +
-      pacing.manualSlowOffset * 0.35,
+      hintScore * 0.24,
   )
 
   // Alertness / pace (1 = brisk, 0 = drifting off).
@@ -171,7 +162,7 @@ export function evaluatePacing(
   // Challenge adapts gently upward when alert & solving cleanly, and softens smoothly as drowsiness rises.
   const baseChallenge = initialChallenge(ctx)
   const warmUp = Math.min(0.24, knotsClosed * 0.028) * (1 - sleepySignal)
-  const sleepyEase = sleepySignal * 0.62 + pacing.manualSlowOffset * 0.28
+  const sleepyEase = sleepySignal * 0.62
   const challenge = clamp01(baseChallenge + warmUp - sleepyEase)
 
   return {
@@ -214,27 +205,10 @@ export function recordKnotClosed(
   atMs: number,
   ctx: KumikoNightContext,
   knotsClosed: number,
-): { pacing: PacingState; shouldOfferHandoff: boolean } {
+): PacingState {
   const gap = pacing.lastKnotMs > 0 ? Math.max(0, atMs - pacing.lastKnotMs) : 0
   const knotGapsMs = gap > 0 ? [...pacing.knotGapsMs, gap].slice(-MAX_KNOT_GAPS) : pacing.knotGapsMs
-  const evaluated = evaluatePacing({ ...pacing, knotGapsMs, lastKnotMs: atMs }, ctx, knotsClosed)
-
-  const isDrowsyNow = evaluated.sleepySignal >= 0.66
-  const sleepyKnots = isDrowsyNow ? evaluated.sleepyKnots + 1 : Math.max(0, evaluated.sleepyKnots - 1)
-  const next: PacingState = { ...evaluated, sleepyKnots }
-
-  const canOffer =
-    !next.handoffOffered &&
-    !ctx.bedtimeNudgeAlreadyShown &&
-    knotsClosed >= HANDOFF_MIN_KNOTS &&
-    atMs >= HANDOFF_MIN_ELAPSED_MS &&
-    next.sleepySignal >= 0.68 &&
-    next.sleepyKnots >= 2
-
-  return {
-    pacing: canOffer ? { ...next, handoffOffered: true } : next,
-    shouldOfferHandoff: canOffer,
-  }
+  return evaluatePacing({ ...pacing, knotGapsMs, lastKnotMs: atMs }, ctx, knotsClosed)
 }
 
 /**
@@ -256,4 +230,14 @@ export function kumikoKinetics(pacing: PacingState, calm: number) {
      */
     gentleCrests: pacing.sleepySignal >= 0.55 || calm >= 0.78,
   }
+}
+
+/**
+ * Kumiko's reading for the shared sleep prompt (core/sleepiness), 0..1. Its
+ * `sleepySignal` already leans on the clock and the check-in, which the prompt
+ * counts for itself, so only the part above Kumiko's own "this looks drowsy"
+ * line (0.4) counts here; 0.8 and up is sure.
+ */
+export function sleepReading(pacing: PacingState): number {
+  return clamp01((pacing.sleepySignal - 0.4) / 0.4)
 }

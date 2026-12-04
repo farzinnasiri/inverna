@@ -42,7 +42,7 @@ every primary screen fits in one viewport with zero scroll.
 `#000000`, so nothing turns muddy. Dimming is a plain `#000000` layer. Both
 follow Adaptive light & colour (`adaptiveFilter` in `core/night.ts`) unless
 the person sets the sliders by hand. On iPhone, a higher system brightness
-eases the scheduled veil while retaining the same warmth. Unplug still applies
+eases the scheduled veil while retaining the same warmth. A wind down still applies
 its own dimming.
 
 **Dusk stones (`--p-*`):** Matte, low-chroma (`<= 0.07` OKLCH), zero blue:
@@ -56,8 +56,53 @@ tint inside the glass (`GLASS_TINT` in `Glass.tsx`; `accent` on a surface does
 it), with the same thin edge as every other surface. Never draw an outline or
 glow around glass to mark a state: it stops reading as glass. Shades can differ
 (selected, primary, suggested); the treatment doesn't. Primary and quiet
-`Button`s are glass too. A control that switches something on (Wind down, the sound
+`Button`s are glass too. A control that switches something on (the sound
 pill on Play) is warm only while it's on, never to look important at rest.
+The bedtime bar on Play is never warm: getting ready is a state of the
+evening, not a selection.
+
+Sleep has its own light: **moonlight**, a dim cool blue (`MOON_FILL`,
+`MOON_INK` in `SleepMoon.tsx`), never brass and never the paywall's indigo.
+The moon by Back opens into it when it asks "Sleepy? Let's sleep.", and the
+sleep sheet's moon fills with it through the breath. It's quiet company at
+1 AM, not an alert: nothing bright, and nothing else uses it.
+
+The sleep prompt is the one surface that isn't brass: when a game's moon opens
+into "Sleepy? Let's sleep." it fills with a dim, cool moonlight (`SleepMoon`).
+It isn't a selection or a reward, just quiet company at 1 AM, so it stays
+dark and soft, and nothing else uses that tint.
+
+Every sheet (`Sheet` in `controls.tsx`) has the same top strip: the handle to
+drag it away and a round close button on the right, with its own height so the
+sheet's content starts below it. Sheets don't draw their own close button.
+
+When a screen that stays put changes state (Play when getting ready starts or
+stops), nothing below the change moves: slots keep one height, and what's in
+them fades out and the new content fades in (`FadeSwap` in `motion.tsx`).
+
+## Games: light on ink
+
+Every game is drawn in one material (`src/ui/rn/games/material.ts`, its board
+in `games/Board.tsx`):
+
+- **Board.** Black with a hairline edge (`Board`), never a glass bezel. A
+  solved board's edge turns brass. Grid lines, court markings, empty slots and
+  ghosts are structure: thin (`LINE.structure`) and faint.
+- **Pieces.** A piece is a stone you can see into: a see-through tint of its
+  colour with a thin edge of the same colour (`stoneLook`, or `stoneView` for
+  plain views). No gradients, sheen, bevels, pips or marks in the middle;
+  depth comes from brightness alone. Colours are the warmed piece tokens, so
+  every game warms with the night light.
+- **Light is what happens.** A piece in your hand is `active` (a little
+  brighter); a clear, a merge or a hit is `lit` for a moment (the warm ink for
+  its edge, `LINE.energy`) and goes out. A light that's on, as in Dim, is
+  rings of brass, not a solid dot.
+- **Widths are points.** A game drawing in its own viewBox converts with
+  `inUnits`, so a line is as thick in one game as in the next.
+
+Hue keeps solid tiles: matching exact colours is the game. Controls under a
+board are flat too: a row of round hairline keys on black (Settle), the one
+decisive key with a brass edge.
 
 ## Typography
 
@@ -98,8 +143,9 @@ solved, once per round. `commit` (a medium tap) is starting or ending a wind
 down, putting the phone down, finishing onboarding or erasing everything. In
 games each haptic goes with its sound cue (`tap` → `tick`, `place` →
 `settle`, `clear` → `reward`, `chime` → `complete`; `undo` is never felt).
-The breath (pull any tab past its top): `tick` as it starts, at a third and two
-thirds of the way, and on each count; `reward` at the mark; `commit` when it's
+The breath (pull any tab past its top): nothing while pulling (ticks on the
+way down came as a burst that changed with the speed of the pull); `settle`
+at the mark; `tick` on each count of the five; `commit` when it's
 time to let go, the one moment the pull builds to; and `complete` for a full
 breath let out (`settle` for one let out early). Play's invitation to try it is
 never felt: nothing they didn't do.
@@ -110,3 +156,12 @@ same event that come too fast and doubles from one action, but always lets a
 heavier event through, so a solve on the last move is still felt. Haptics are
 always optional: Settings → Haptics turns them off, and nothing may depend on
 them alone.
+
+**The one exception: the welcome.** Onboarding's welcome and the way into
+the app have haptics of their own (`feelMoment` and `feelSlowingHeartbeat` in
+`src/ui/onboardingFeel.ts`), using Apple's Core Haptics
+(`modules/inverna-core-haptics`) on iPhone with the five-event phrases as
+fallback: a soft heartbeat as the welcome opens, a warm swell as the screen
+warms, and a long breath let out on the pull and as Play opens, and one deep thud, then quiet, as they sink under the water on the way to the first question. Settings → Haptics still turns all of it off. Every question page
+after them follows the rules above, and nothing outside onboarding may use
+these instruments.

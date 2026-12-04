@@ -1,6 +1,6 @@
 # Inverna
 
-Quiet classic games, procedural sleep sounds, and a low-blue night light — built with **Expo + React Native** for **iOS, Android, and Web PWA** to replace late-night doomscrolling.
+Classic games, procedural sleep sounds, and a low-blue night light — built with **Expo + React Native** for **iOS, Android, and Web PWA** to replace late-night doomscrolling.
 
 No backend, no accounts, no ads, no streaks, no leaderboards. Everything lives on your device.
 
@@ -29,7 +29,7 @@ make doctor       # run expo-doctor dependency health check
 
 ## What's inside
 
-### 14 quiet classic games
+### 14 classic games
 Each game opens on a door that offers a short walkthrough the first time, and eases off as bedtime gets closer.
 
 1. **Kumiko** (endless loops): turn hairline pieces to close loops, room by room, until tonight's cloth is finished.

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
-import { Redirect } from 'expo-router'
+import { StyleSheet, View, type ImageSourcePropType } from 'react-native'
 import { NativeTabs } from 'expo-router/native-tabs'
+import type { SoundIconId } from '@/core/sound/catalog'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { AmbientBackdrop } from '@/ui/rn/AmbientBackdrop'
+import { useOnboardingOverlay } from '@/ui/rn/arrival'
+import { useAmbientToggle } from '@/ui/state/sound'
 import { useUnlock } from '@/ui/state/unlock'
-import { useSettings } from '@/ui/state/settings'
 
 /**
  * See-through tabs: one backdrop lives behind all three tabs, so switching tabs
@@ -15,6 +16,36 @@ import { useSettings } from '@/ui/state/settings'
  */
 const SEE_THROUGH = { backgroundColor: 'rgba(0,0,0,0.004)' } as const
 const CLEAR_CONTENT = { backgroundColor: 'transparent' } as const
+/**
+ * The Sounds tab shows the sound that's on (or would play), with the same icon
+ * it has everywhere else (SoundGlyph), instead of a generic waveform. The native
+ * tab bar only takes SF Symbols or images, so these are SoundGlyph's icons drawn
+ * as template images by scripts/tab-sound-icons.cjs (rerun it if SoundGlyph changes).
+ */
+const SOUND_TAB_ICON: Record<SoundIconId, ImageSourcePropType> = {
+  rain: require('../../assets/tab-sounds/rain.png'),
+  piano: require('../../assets/tab-sounds/piano.png'),
+  fire: require('../../assets/tab-sounds/fire.png'),
+  waves: require('../../assets/tab-sounds/waves.png'),
+  moon: require('../../assets/tab-sounds/moon.png'),
+  wind: require('../../assets/tab-sounds/wind.png'),
+  feather: require('../../assets/tab-sounds/feather.png'),
+  disc: require('../../assets/tab-sounds/disc.png'),
+  orbit: require('../../assets/tab-sounds/orbit.png'),
+  book: require('../../assets/tab-sounds/book.png'),
+  trees: require('../../assets/tab-sounds/trees.png'),
+  compass: require('../../assets/tab-sounds/compass.png'),
+  leaf: require('../../assets/tab-sounds/leaf.png'),
+  mountain: require('../../assets/tab-sounds/mountain.png'),
+  snow: require('../../assets/tab-sounds/snow.png'),
+  'cloud-moon': require('../../assets/tab-sounds/cloud-moon.png'),
+  star: require('../../assets/tab-sounds/star.png'),
+  heart: require('../../assets/tab-sounds/heart.png'),
+  shell: require('../../assets/tab-sounds/shell.png'),
+  bed: require('../../assets/tab-sounds/bed.png'),
+  mix: require('../../assets/tab-sounds/mix.png'),
+}
+
 /** How long launch waits for StoreKit before opening as free. */
 const CHECK_GRACE_MS = 1200
 
@@ -29,7 +60,8 @@ const CHECK_GRACE_MS = 1200
 export default function TabsLayout() {
   const { color } = useTokenColors()
   const checking = useUnlock((s) => s.status === 'checking')
-  const onboarded = useSettings((s) => s.onboarded)
+  const overlayPhase = useOnboardingOverlay((s) => s.phase)
+  const ambient = useAmbientToggle()
   // StoreKit usually answers in a moment; give it that (black, under the launch
   // veil), so a buyer doesn't see locks flash. If it's slow, open as free and
   // unlock in place when it answers: there's nothing to hold back.
@@ -39,13 +71,13 @@ export default function TabsLayout() {
     const t = setTimeout(() => setWaited(true), CHECK_GRACE_MS)
     return () => clearTimeout(t)
   }, [checking])
-  // First run (or after "Clear data"): meet Inverna first, then enter Play directly (freemium).
-  if (!onboarded) return <Redirect href="/onboarding" />
-  if (checking && !waited) return <View style={styles.root} />
+  if (checking && !waited && overlayPhase === 'idle') return <View style={styles.root} />
 
   return (
     <View style={styles.root}>
-      <AmbientBackdrop />
+      {/* While onboarding is active on top, it owns the single living backdrop;
+          the moment handoff begins, Play's backdrop picks up the shared simulation seamlessly. */}
+      {overlayPhase !== 'active' ? <AmbientBackdrop /> : null}
       <NativeTabs
         unstable_nativeProps={{ nativeContainerStyle: SEE_THROUGH }}
         iconColor={{ default: color.ink3, selected: color.accent }}
@@ -63,7 +95,7 @@ export default function TabsLayout() {
 
         <NativeTabs.Trigger name="sounds" contentStyle={CLEAR_CONTENT} disableAutomaticContentInsets>
           <NativeTabs.Trigger.Label>Sounds</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="waveform" />
+          <NativeTabs.Trigger.Icon src={SOUND_TAB_ICON[ambient.icon]} renderingMode="template" />
         </NativeTabs.Trigger>
 
         <NativeTabs.Trigger name="settings" contentStyle={CLEAR_CONTENT} disableAutomaticContentInsets>

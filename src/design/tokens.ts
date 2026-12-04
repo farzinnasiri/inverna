@@ -11,8 +11,8 @@ export const color = {
   surface1: '#0C0D10',
   surface2: '#14161A',
   surface3: '#1E2127',
-  line: 'rgb(220 226 235 / 0.08)',
-  lineStrong: 'rgb(220 226 235 / 0.15)',
+  line: 'rgba(220, 226, 235, 0.08)',
+  lineStrong: 'rgba(220, 226, 235, 0.15)',
 
   ink: '#E2E6EC',
   ink2: '#A8B0BC',
@@ -22,7 +22,7 @@ export const color = {
   accent: '#C2A15F',
   accentInk: '#12100B',
   accentDim: '#7A673D',
-  accentWash: 'rgb(194 161 95 / 0.14)',
+  accentWash: 'rgba(194, 161, 95, 0.14)',
 } as const
 
 /**

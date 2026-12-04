@@ -4,6 +4,7 @@ import { canUseManualLight } from '@/core/access'
 import { adaptiveFilter, combineFilters, easeAdaptiveDimming, manualFilter, type NightFilter } from '@/core/night'
 import { sessionLevels } from '@/core/session'
 import { applyTokens } from '@/design/tokens'
+import { useLightPreview } from '@/ui/state/lightPreview'
 import { useSession } from '@/ui/state/session'
 import { useCurrentSchedule, useSettings } from '@/ui/state/settings'
 import { useIsUnlocked } from '@/ui/state/unlock'
@@ -65,7 +66,10 @@ export function NightFilterProvider({ children }: { children: ReactNode }) {
     : manualFilter(warmth, brightness)
   const sessLevels = session ? sessionLevels(session, now) : null
   const sessFilter = sessLevels ? { warmth: sessLevels.warmth, dim: sessLevels.dim } : { warmth: 0, dim: 0 }
-  const combined = combineFilters(baseFilter, sessFilter)
+  // Onboarding's evening light arc joins in while active, then eases back to their real night light.
+  const previewWarmth = useLightPreview((s) => s.warmth)
+  const previewDim = useLightPreview((s) => s.dim)
+  const combined = combineFilters(baseFilter, sessFilter, { warmth: previewWarmth, dim: previewDim })
 
   // Re-colouring every text token re-renders most of the app, so it waits for
   // the warmth to settle (a slider being dragged); the warm layer below

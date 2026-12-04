@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type ComponentType } from 'react'
 import { PanResponder, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
-import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
+import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg'
 import { RefreshCw as _RefreshCw, Undo2 as _Undo2 } from 'lucide-react-native'
 import {
   WOBBLE_DURATION_MS,
@@ -18,9 +18,10 @@ import {
   type CellCoord,
   isCascadeState,
 } from '@/core/games/cascade/engine'
+import { LINE, STRUCTURE_OPACITY, stoneLook } from '@/ui/rn/games/material'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
-import { GlassSurface } from '@/ui/rn/Glass'
+import { Board } from '@/ui/rn/games/Board'
 import { isNumber, isRecord } from '@/core/decode'
 import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useReducedMotion, useResponsiveLayout } from '@/ui/rn/hooks'
 
@@ -72,22 +73,6 @@ const BEZEL_RADIUS = 18
 const TILE_GAP = 3
 const TILE_RADIUS = 7
 
-interface JewelStop {
-  top: string
-  bottom: string
-  rim: string
-  sheen: string
-}
-
-const JEWEL_STONES: Record<string, JewelStop> = {
-  clay: { top: '#5B8EC0', bottom: '#2B4C70', rim: '#8BB8E6', sheen: 'rgba(205, 232, 255, 0.34)' },     // Sapphire
-  ochre: { top: '#E0BA6E', bottom: '#96712E', rim: '#F2D69A', sheen: 'rgba(255, 245, 212, 0.38)' },    // Burnished Gold
-  straw: { top: '#5CA586', bottom: '#2B5F4B', rim: '#8CD1B4', sheen: 'rgba(210, 250, 232, 0.32)' },    // Emerald
-  sage: { top: '#C45E6A', bottom: '#782F39', rim: '#E38D97', sheen: 'rgba(255, 215, 220, 0.30)' },     // Garnet
-  rosewood: { top: '#8B7EC2', bottom: '#4D4278', rim: '#B4A9E6', sheen: 'rgba(228, 222, 255, 0.32)' }, // Amethyst
-  stone: { top: '#6D93A3', bottom: '#3B5866', rim: '#9BBCCB', sheen: 'rgba(215, 240, 250, 0.30)' },    // Moon Teal
-  bone: { top: '#CFD7E3', bottom: '#8792A3', rim: '#EDF2FA', sheen: 'rgba(255, 255, 255, 0.42)' },     // Pearl Silver
-}
 
 
 function extractMeta(state: CascadeState): UiMeta {
@@ -103,7 +88,7 @@ function extractMeta(state: CascadeState): UiMeta {
 function computeBoardLayout(stageW: number, stageH: number, rows: number, cols: number, bezelPad: number): BoardLayout {
   const innerW = stageW - bezelPad * 2
   const innerH = stageH - bezelPad * 2
-  // Crisp square jewel stones so tiles never look stretched or low-quality.
+  // Square stones so tiles never look stretched.
   const cell = Math.max(0, Math.floor(Math.min(innerW / cols, innerH / rows)))
   const boardW = cell * cols
   const boardH = cell * rows
@@ -508,10 +493,6 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
       gameId="cascade"
       hadSave={hadSave}
       score={uiMeta.score}
-      stats={[
-        { label: 'Score', value: uiMeta.score },
-        { label: 'Tiles', value: uiMeta.tiles },
-      ]}
       paused={paused}
       onPauseChange={handlePauseChange}
       onRestart={handleRestart}
@@ -538,9 +519,9 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
         {cellW > 0 && (
           <>
             <View pointerEvents="none" style={[styles.bezel, { left: bezelX, top: bezelY, width: bezelW, height: bezelH }]}>
-              <GlassSurface variant="card" radius={BEZEL_RADIUS} style={styles.bezelSurface}>
+              <Board radius={BEZEL_RADIUS} style={styles.bezelSurface}>
                 <View style={[styles.boardGround, { backgroundColor: color.bg }]} />
-              </GlassSurface>
+              </Board>
             </View>
 
             <View pointerEvents="none" style={styles.svg}>
@@ -555,20 +536,9 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
                       rx={Math.max(6, BEZEL_RADIUS - bezelPad)}
                     />
                   </ClipPath>
-                  {Object.entries(JEWEL_STONES).map(([k, j]) => (
-                    <LinearGradient key={k} id={`jewel-${k}`} x1="0.15" y1="0" x2="0.85" y2="1">
-                      <Stop offset="0%" stopColor={j.top} />
-                      <Stop offset="100%" stopColor={j.bottom} />
-                    </LinearGradient>
-                  ))}
-                  <LinearGradient id="jewel-sheen" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.30" />
-                    <Stop offset="48%" stopColor="#FFFFFF" stopOpacity="0.06" />
-                    <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-                  </LinearGradient>
                 </Defs>
 
-                  {/* Layer 2: Subtle carved grid dots + luminous faceted jewel stones */}
+                  {/* Layer 2: empty spots, then the stones (ui/rn/games/material) */}
                   <G clipPath="url(#cascade-board-clip)">
                     {cur.board.map((row, r) =>
                       row.map((cell, c) => {
@@ -580,7 +550,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
                             cy={boardY + (r + 0.5) * cellH}
                             r={1}
                             fill={color.ink4}
-                            fillOpacity={0.18}
+                            fillOpacity={STRUCTURE_OPACITY}
                           />
                         )
                       }),
@@ -599,52 +569,23 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
                         const ty = boardY + tile.y * cellH + inset
                         const key = r * cur.cols + c
                         const inPreview = previewKeys.has(key)
-                        const jewel = JEWEL_STONES[tile.color] ?? JEWEL_STONES.clay
-
+                        // A pressed group is in your hand: a little brighter.
+                        const look = stoneLook(tokens.pieces[tile.color], inPreview ? 'active' : 'rest')
+                        const edge = LINE.form
                         return (
-                          <G key={tile.id}>
-                            {/* Jewel body gradient */}
-                            <Rect
-                              x={tx}
-                              y={ty}
-                              width={tileW}
-                              height={tileH}
-                              rx={TILE_RADIUS}
-                              fill={`url(#jewel-${tile.color})`}
-                            />
-                            {/* Soft glass top specular sheen */}
-                            <Rect
-                              x={tx + 1.5}
-                              y={ty + 1.2}
-                              width={Math.max(2, tileW - 3)}
-                              height={Math.max(2, tileH * 0.44)}
-                              rx={Math.max(2, TILE_RADIUS - 1.5)}
-                              fill="url(#jewel-sheen)"
-                            />
-                            {/* Crisp subtle inner rim */}
-                            <Rect
-                              x={tx + 0.6}
-                              y={ty + 0.6}
-                              width={Math.max(1, tileW - 1.2)}
-                              height={Math.max(1, tileH - 1.2)}
-                              rx={Math.max(2, TILE_RADIUS - 0.6)}
-                              fill="none"
-                              stroke={jewel.rim}
-                              strokeOpacity={inPreview ? 0.85 : 0.34}
-                              strokeWidth={inPreview ? 1.3 : 0.85}
-                            />
-                            {inPreview ? (
-                              <Rect
-                                x={tx}
-                                y={ty}
-                                width={tileW}
-                                height={tileH}
-                                rx={TILE_RADIUS}
-                                fill="#FFFFFF"
-                                fillOpacity={0.14}
-                              />
-                            ) : null}
-                          </G>
+                          <Rect
+                            key={tile.id}
+                            x={tx + edge / 2}
+                            y={ty + edge / 2}
+                            width={tileW - edge}
+                            height={tileH - edge}
+                            rx={TILE_RADIUS}
+                            fill={look.fill}
+                            fillOpacity={look.fillOpacity}
+                            stroke={look.stroke}
+                            strokeOpacity={look.strokeOpacity}
+                            strokeWidth={edge}
+                          />
                         )
                       }),
                     )}
@@ -656,13 +597,13 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
                         fill="none"
                         stroke={color.accent}
                         strokeOpacity={0.9}
-                        strokeWidth={1.8}
+                        strokeWidth={LINE.energy}
                         strokeLinecap="round"
                       />
                     ) : null}
                   </G>
 
-                  {/* Layer 3: Tumbling 2D rigid-body detached jewel tiles */}
+                  {/* Layer 3: cleared stones tumbling away */}
                   {cur.falling.map((f) => {
                     if (f.alpha <= 0.005) return null
                     const cx = boardX + (f.x + 0.5) * cellW
@@ -674,7 +615,8 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
                       ? Math.max(0, f.alpha - Math.max(0, (f.y - cur.rows * 0.2) * 0.06))
                       : f.alpha
                     if (drawAlpha <= 0.005) return null
-                    const jewel = JEWEL_STONES[f.color] ?? JEWEL_STONES.clay
+                    // A cleared stone lights up as it falls away, then fades.
+                    const look = stoneLook(tokens.pieces[f.color], 'lit', color.ink)
 
                     return (
                       <G
@@ -683,31 +625,16 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
                         opacity={drawAlpha}
                       >
                         <Rect
-                          x={-halfW}
-                          y={-halfH}
-                          width={tileW}
-                          height={tileH}
+                          x={-halfW + LINE.form / 2}
+                          y={-halfH + LINE.form / 2}
+                          width={tileW - LINE.form}
+                          height={tileH - LINE.form}
                           rx={TILE_RADIUS}
-                          fill={`url(#jewel-${f.color})`}
-                        />
-                        <Rect
-                          x={-halfW + 1.5}
-                          y={-halfH + 1.2}
-                          width={Math.max(2, tileW - 3)}
-                          height={Math.max(2, tileH * 0.44)}
-                          rx={Math.max(2, TILE_RADIUS - 1.5)}
-                          fill="url(#jewel-sheen)"
-                        />
-                        <Rect
-                          x={-halfW + 0.6}
-                          y={-halfH + 0.6}
-                          width={Math.max(1, tileW - 1.2)}
-                          height={Math.max(1, tileH - 1.2)}
-                          rx={Math.max(2, TILE_RADIUS - 0.6)}
-                          fill="none"
-                          stroke={jewel.rim}
-                          strokeOpacity={0.45}
-                          strokeWidth={0.9}
+                          fill={look.fill}
+                          fillOpacity={look.fillOpacity}
+                          stroke={look.stroke}
+                          strokeOpacity={look.strokeOpacity}
+                          strokeWidth={LINE.form}
                         />
                       </G>
                     )

@@ -11,7 +11,7 @@ Canonical positioning, Title, Subtitle, Keywords, full Description, Screenshots,
 2. **App Privacy:** Select **"Data Not Collected"**. Inverna sends nothing off-device: no analytics, no crash reporting.
 3. **Metadata (copy verbatim from `DISTRIBUTION.md` §4):**
    - **Name:** `Inverna: Sleep Games & Sounds` (29/30)
-   - **Subtitle:** `Quiet Puzzles & Brown Noise` (27/30)
+   - **Subtitle:** `Classic Puzzles & Brown Noise` (29/30)
    - **Primary Category:** `Health & Fitness` · **Secondary:** `Games → Puzzle`
    - **Keywords (100/100):** `bedtime,wind,down,calm,relax,cozy,night,light,dim,rain,pink,white,ambient,sudoku,2048,offline,unwind`
    - **Promotional Text, Description, and Review Notes:** Copy from `DISTRIBUTION.md` §4.

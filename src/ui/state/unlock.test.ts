@@ -15,6 +15,7 @@ vi.mock('@/platform', () => ({
     product: async () => ({ displayPrice: '$6.99', familyShareable: fake.familyShareable }),
     buy: async () => fake.buyResult,
     restore: async () => fake.owned,
+    redeemCode: async () => fake.owned,
     subscribe: () => () => {},
   },
 }))
@@ -149,4 +150,15 @@ it('still shows the price when Restore finishes while the price is loading', asy
   } finally {
     delayed.mockRestore()
   }
+})
+
+// A redeemed offer code must open Premium right away, not at the next launch or foreground.
+it('unlocks as soon as a redeemed code is owned, and stays locked when the sheet closes without one', async () => {
+  fake.owned = false
+  await useUnlock.getState().check()
+  expect(await useUnlock.getState().redeem()).toBe(false)
+  expect(useUnlock.getState()).toMatchObject({ status: 'locked', busy: null })
+  fake.owned = true
+  expect(await useUnlock.getState().redeem()).toBe(true)
+  expect(useUnlock.getState()).toMatchObject({ status: 'unlocked', busy: null })
 })

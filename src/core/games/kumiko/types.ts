@@ -95,14 +95,8 @@ export interface PacingState {
   pace: number
   /** 0..1 continuous drowsiness estimate combining behavior + night context. */
   sleepySignal: number
-  /** Consecutive knots resolved while `sleepySignal >= 0.66`. */
-  sleepyKnots: number
   /** 0..1 procedural panel complexity target. */
   challenge: number
-  /** Whether the quiet sleep-handoff strip has already been offered or dismissed tonight. */
-  handoffOffered: boolean
-  /** Extra softness applied if the player tapped "Slower pace" / "Keep playing". */
-  manualSlowOffset: number
 }
 
 /**
@@ -128,12 +122,10 @@ export interface KumikoNightContext {
   hasActiveTimer: boolean
   /** Remaining minutes on active Sleep timer / Wind-down, if any. */
   timerMinutesLeft: number | null
-  /** True when GameShell's bedtime nudge already fired tonight (avoid double-prompting). */
-  bedtimeNudgeAlreadyShown: boolean
 }
 
 export interface KumikoEvent {
-  type: 'turn' | 'align' | 'knot' | 'crest' | 'handoff'
+  type: 'turn' | 'align' | 'knot' | 'crest'
   /** True when initiated by the Hint button (drops plain tick haptic, softens cue). */
   hinted?: boolean
   /** Panel id where the interaction landed. */

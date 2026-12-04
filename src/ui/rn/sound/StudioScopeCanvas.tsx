@@ -1,6 +1,8 @@
 /**
- * The Mix studio's picture of the sound: one row per sound in the mix, all
- * drawn the same way, like tracks in a mixer.
+ * The Composer's picture of the sound: a row for every sound it can hold,
+ * always in the same place, drawn the same way, like tracks in a mixer. A
+ * sound that's off is a flat, faint line; raising it wakes its line where it
+ * is. The picture is always the same size, so nothing below it ever moves.
  *
  * - Each row is one sound, in its fader's colour.
  * - How tall the line swings is how loud it is.
@@ -12,8 +14,7 @@
  *   to the others (slowed down to watch). Every other row swells with it a
  *   little: the pulse is woven into the whole sound.
  *
- * Steps on the shared ambient clock (30 fps) while open. Rows appear and
- * disappear with the mix; loudness changes glide.
+ * Steps on the shared ambient clock (30 fps) while open. Loudness changes glide.
  *
  * Default export so the web build can load it after CanvasKit is ready.
  */
@@ -26,12 +27,12 @@ import { useAmbientTime } from '../ambientClock'
 export const ROW_CHORDS = 7
 export const ROW_PULSE = 8
 export const ROW_COUNT = 9
-export const ROW_H = 30
+export const ROW_H = 16
+/** The picture's height: every row, always. */
+export const SCOPE_H = ROW_COUNT * ROW_H
 
 export interface StudioScopeProps {
   width: number
-  /** Which row each kind sits in (index into the visible rows), or -1 if not shown. */
-  rowOf: readonly number[]
   /** Loudness per kind, 0..1 (pulse: its strength). */
   levels: readonly number[]
   /** Colour per kind (hex). */
@@ -85,7 +86,6 @@ function shape(k: number, u: number, t: number, pulseHz: number): number {
 function buildRow(
   b: SkPathBuilder,
   k: number,
-  row: number,
   level: number,
   width: number,
   t: number,
@@ -93,10 +93,9 @@ function buildRow(
   sway: number,
 ): void {
   'worklet'
-  if (row < 0) return
-  const mid = (row + 0.5) * ROW_H
-  // Loudness is height: a quiet sound is a small ripple, a loud one fills its row.
-  const amp = (ROW_H / 2 - 2) * (k === ROW_PULSE ? (level > 0 ? 0.45 + 0.4 * level : 0) : Math.pow(level, 0.75) * sway)
+  const mid = (k + 0.5) * ROW_H
+  // Loudness is height: a quiet sound is a small ripple, a loud one swings a little past its row.
+  const amp = (ROW_H / 2 + 2) * (k === ROW_PULSE ? (level > 0 ? 0.45 + 0.4 * level : 0) : Math.pow(level, 0.75) * sway)
   for (let x = 0; x <= width + 2; x += 2) {
     const u = x / width
     // Calm at the ends, so rows read as lines, not boxes.
@@ -107,7 +106,7 @@ function buildRow(
   }
 }
 
-export default function StudioScopeCanvas({ width, rowOf, levels, colors, pulseHz, playing, animate }: StudioScopeProps) {
+export default function StudioScopeCanvas({ width, levels, colors, pulseHz, playing, animate }: StudioScopeProps) {
   const time = useAmbientTime(animate && playing)
   const target = useSharedValue<number[]>([...levels])
   const cur = useSharedValue<number[]>([...levels])
@@ -151,61 +150,57 @@ export default function StudioScopeCanvas({ width, rowOf, levels, colors, pulseH
 
   const r0 = usePathValue((b) => {
     'worklet'
-    buildRow(b, 0, rowOf[0] ?? -1, cur.get()[0] ?? 0, width, time.get(), pulse.get(), swayOf())
+    buildRow(b, 0, cur.get()[0] ?? 0, width, time.get(), pulse.get(), swayOf())
   })
   const r1 = usePathValue((b) => {
     'worklet'
-    buildRow(b, 1, rowOf[1] ?? -1, cur.get()[1] ?? 0, width, time.get(), pulse.get(), swayOf())
+    buildRow(b, 1, cur.get()[1] ?? 0, width, time.get(), pulse.get(), swayOf())
   })
   const r2 = usePathValue((b) => {
     'worklet'
-    buildRow(b, 2, rowOf[2] ?? -1, cur.get()[2] ?? 0, width, time.get(), pulse.get(), swayOf())
+    buildRow(b, 2, cur.get()[2] ?? 0, width, time.get(), pulse.get(), swayOf())
   })
   const r3 = usePathValue((b) => {
     'worklet'
-    buildRow(b, 3, rowOf[3] ?? -1, cur.get()[3] ?? 0, width, time.get(), pulse.get(), swayOf())
+    buildRow(b, 3, cur.get()[3] ?? 0, width, time.get(), pulse.get(), swayOf())
   })
   const r4 = usePathValue((b) => {
     'worklet'
-    buildRow(b, 4, rowOf[4] ?? -1, cur.get()[4] ?? 0, width, time.get(), pulse.get(), swayOf())
+    buildRow(b, 4, cur.get()[4] ?? 0, width, time.get(), pulse.get(), swayOf())
   })
   const r5 = usePathValue((b) => {
     'worklet'
-    buildRow(b, 5, rowOf[5] ?? -1, cur.get()[5] ?? 0, width, time.get(), pulse.get(), swayOf())
+    buildRow(b, 5, cur.get()[5] ?? 0, width, time.get(), pulse.get(), swayOf())
   })
   const r6 = usePathValue((b) => {
     'worklet'
-    buildRow(b, 6, rowOf[6] ?? -1, cur.get()[6] ?? 0, width, time.get(), pulse.get(), swayOf())
+    buildRow(b, 6, cur.get()[6] ?? 0, width, time.get(), pulse.get(), swayOf())
   })
   const r7 = usePathValue((b) => {
     'worklet'
-    buildRow(b, ROW_CHORDS, rowOf[ROW_CHORDS] ?? -1, cur.get()[ROW_CHORDS] ?? 0, width, time.get(), pulse.get(), swayOf())
+    buildRow(b, ROW_CHORDS, cur.get()[ROW_CHORDS] ?? 0, width, time.get(), pulse.get(), swayOf())
   })
   const r8 = usePathValue((b) => {
     'worklet'
-    buildRow(b, ROW_PULSE, rowOf[ROW_PULSE] ?? -1, cur.get()[ROW_PULSE] ?? 0, width, time.get(), pulse.get(), 1)
+    buildRow(b, ROW_PULSE, cur.get()[ROW_PULSE] ?? 0, width, time.get(), pulse.get(), 1)
   })
 
   const rows = [r0, r1, r2, r3, r4, r5, r6, r7, r8]
-  const visible = rowOf.filter((r) => r >= 0).length
-  const height = Math.max(1, visible) * ROW_H
   const alpha = playing ? 0.95 : 0.55
 
   return (
-    <Canvas style={{ width, height }} pointerEvents="none">
-      {rows.map((p, k) =>
-        (rowOf[k] ?? -1) < 0 ? null : (
-          <Path
-            key={k}
-            path={p}
-            style="stroke"
-            strokeWidth={k >= ROW_CHORDS ? 1.8 : 1.5}
-            strokeJoin="round"
-            strokeCap="round"
-            color={rgba(colors[k] ?? '#ffffff', alpha)}
-          />
-        ),
-      )}
+    <Canvas style={{ width, height: SCOPE_H }} pointerEvents="none">
+      {rows.map((p, k) => (
+        <Path
+          key={k}
+          path={p}
+          style="stroke"
+          strokeWidth={k >= ROW_CHORDS ? 1.8 : 1.5}
+          strokeJoin="round"
+          strokeCap="round"
+          color={rgba(colors[k] ?? '#ffffff', (levels[k] ?? 0) > 0.02 ? alpha : 0.16)}
+        />
+      ))}
     </Canvas>
   )
 }

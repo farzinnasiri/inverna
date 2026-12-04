@@ -16,7 +16,7 @@
 import { useCallback } from 'react'
 import type { LayoutChangeEvent } from 'react-native'
 import { makeMutable, useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
-import { WAVE_WIDTH, waveFade, waveFront } from '@/core/backdrop/sim'
+import { WAVE_SECONDS, WAVE_WIDTH, waveFade, waveFront } from '@/core/backdrop/sim'
 
 export interface BreathSignal {
   /** Where it gathers, in window points: just under the island. */
@@ -28,13 +28,24 @@ export interface BreathSignal {
   outId: number
   /** The out-breath's strength, 0..1: a full held breath is 1. */
   strength: number
+  /** How long its wave takes to cross the screen. */
+  seconds: number
   /** The hold's heartbeat, 0..1, once per count. */
   beat: number
   /** Bumped once per invitation (a pulse rising into the island). */
   beckonId: number
 }
 
-export const breathSignal = makeMutable<BreathSignal>({ x: 0, y: 0, charge: 0, outId: 0, strength: 0, beat: 0, beckonId: 0 })
+export const breathSignal = makeMutable<BreathSignal>({
+  x: 0,
+  y: 0,
+  charge: 0,
+  outId: 0,
+  strength: 0,
+  seconds: WAVE_SECONDS,
+  beat: 0,
+  beckonId: 0,
+})
 
 /**
  * Where a new sound's scene grows from (and Deep delta's rings), in window

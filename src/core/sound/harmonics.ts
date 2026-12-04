@@ -116,6 +116,8 @@ export interface QuantizedNote {
 }
 
 const MOTIF = [0, 2, 1, 3, 2, 4, 3, 5, 4, 2, 3, 1] as const
+/** Opening tune during onboarding: rises gently in the rain's key before resolving home. */
+const OPENING_TUNE = [0, 2, 3, 4] as const
 const clamp01 = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0))
 
 /**
@@ -136,7 +138,7 @@ export function resolveGameNotes(
   overMusic = false,
 ): QuantizedNote[] {
   const notes = gameNotes(cue, keyId, overMusic && cue === 'tap' ? TAP_OVER_MUSIC[Math.abs(Math.floor(stepIndex)) % 2]! : null, stepIndex, darkness)
-  if (!overMusic || cue === 'exhale') return notes
+  if (!overMusic || cue === 'exhale' || cue === 'drop' || cue === 'resolve') return notes
   return notes.map((n) => ({
     ...n,
     freq: n.freq * 2,
@@ -308,6 +310,80 @@ function gameNotes(
         pan: 0.05,
       })
       return notes
+    }
+
+    case 'drop': {
+      // One note of the opening tune in the rain's key, paired with a soft high raindrop glint.
+      const tuneDeg = OPENING_TUNE[Math.abs(Math.floor(stepIndex)) % OPENING_TUNE.length]!
+      const f = scale[tuneDeg]!
+      return [
+        {
+          freq: f,
+          delay: 0,
+          attack: 0.014,
+          decay: 1.35,
+          gain: 0.088 * velScale,
+          cutoff: 1320 * cutoffScale,
+          overtoneGain: overtoneScale * 0.9,
+          pan: (tuneDeg - 2) * 0.1,
+        },
+        {
+          freq: f * 2,
+          delay: 0.055,
+          attack: 0.004,
+          decay: 0.28,
+          gain: 0.026 * velScale,
+          cutoff: 2100 * cutoffScale,
+          overtoneGain: overtoneScale * 0.4,
+          pan: -(tuneDeg - 2) * 0.12,
+        },
+      ]
+    }
+
+    case 'resolve': {
+      // Resolves the opening tune warmly home when the Inverna mark finishes drawing.
+      return [
+        {
+          freq: scale[0]! / 2,
+          delay: 0,
+          attack: 0.08,
+          decay: 2.6,
+          gain: 0.068 * velScale,
+          cutoff: 780 * cutoffScale,
+          overtoneGain: overtoneScale * 0.35,
+          pan: 0,
+        },
+        {
+          freq: scale[5]!,
+          delay: 0.04,
+          attack: 0.014,
+          decay: 1.5,
+          gain: 0.064 * velScale,
+          cutoff: 1480 * cutoffScale,
+          overtoneGain: overtoneScale * 0.8,
+          pan: -0.16,
+        },
+        {
+          freq: scale[3]!,
+          delay: 0.18,
+          attack: 0.016,
+          decay: 1.8,
+          gain: 0.072 * velScale,
+          cutoff: 1380 * cutoffScale,
+          overtoneGain: overtoneScale * 0.7,
+          pan: 0.14,
+        },
+        {
+          freq: scale[0]!,
+          delay: 0.34,
+          attack: 0.018,
+          decay: 2.4,
+          gain: 0.086 * velScale,
+          cutoff: 1240 * cutoffScale,
+          overtoneGain: overtoneScale * 0.6,
+          pan: 0,
+        },
+      ]
     }
 
     case 'undo': {

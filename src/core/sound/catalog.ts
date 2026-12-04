@@ -12,8 +12,8 @@ export type BandId = 'delta' | 'theta' | 'alpha' | 'gamma'
 export type SleepBandId = 'delta' | 'theta' | 'alpha'
 export type SoundSceneId = 'rain' | 'classical' | 'fire' | 'waves' | 'delta' | 'wind' | 'reverie'
 export type ClassicalMotifStyle = 'nocturne' | 'adagio' | 'reverie'
-/** Icons with their own lock-screen artwork (assets/artwork). */
-export type ArtworkIconId =
+/** The presets' icons. */
+export type PresetIconId =
   | 'rain'
   | 'piano'
   | 'fire'
@@ -27,25 +27,17 @@ export type ArtworkIconId =
   | 'trees'
   | 'compass'
 
-/** Extra icons for sounds people make. The lock screen shows the nearest artwork. */
+/** Extra icons for sounds people make. */
 export type ExtraIconId = 'leaf' | 'mountain' | 'snow' | 'cloud-moon' | 'star' | 'heart' | 'shell' | 'bed'
 
-export type SoundIconId = ArtworkIconId | ExtraIconId
-
-const NEAREST_ARTWORK: Record<ExtraIconId, ArtworkIconId> = {
-  leaf: 'trees',
-  mountain: 'wind',
-  snow: 'wind',
-  'cloud-moon': 'moon',
-  star: 'moon',
-  heart: 'moon',
-  shell: 'waves',
-  bed: 'moon',
-}
-
-export function artworkIcon(icon: SoundIconId): ArtworkIconId {
-  return (NEAREST_ARTWORK as Partial<Record<SoundIconId, ArtworkIconId>>)[icon] ?? (icon as ArtworkIconId)
-}
+/**
+ * Every sound's icon, the same in the app, on the Sounds tab, on the lock
+ * screen and in the Dynamic Island (each has its own artwork, drawn from the
+ * same shapes by scripts/tab-sound-icons.cjs). `mix` is Your mix, a sound
+ * made in the Composer and not saved: always the Composer's own icon, never a
+ * guess from what's in it.
+ */
+export type SoundIconId = PresetIconId | ExtraIconId | 'mix'
 
 /** The icons offered when saving a sound of your own. */
 export const CUSTOM_ICONS: readonly SoundIconId[] = [

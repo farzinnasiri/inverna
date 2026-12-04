@@ -11,23 +11,28 @@ here, and a new idea gets a row here first.
 |---|---|---|---|
 | **Night** | One evening-to-morning, from noon to 06:00 the next day. Everything "tonight" belongs to one night. | `nightKey()` (`src/core/night.ts`) | day, date (for this) |
 | **Bedtime** | The time they usually go to bed: the early edge of their sleep range. | `schedule.bedtime` | lights out, sleep time |
-| **Sleep range** | Bedtime plus "give or take": when they're usually asleep. 30 minutes either side unless changed (Full Unlock, in Settings); learned from their nights. | `schedule.rangeMinutes`, `src/core/sleepRange.ts` | window (that's the evening's warm-up window) |
+| **Sleep range** | Bedtime plus "give or take": when they're usually asleep. 30 minutes either side unless changed (Inverna Premium, in Settings); learned from their nights. | `schedule.rangeMinutes`, `src/core/sleepRange.ts` | window (that's the evening's warm-up window) |
 | **Tonight's bedtime** | A bedtime changed for one night only, by tapping the time on Play. | `tonightBedtime` | override (in copy) |
 | **Evening** | The hour before bedtime, when the night light starts warming and Play counts down to bed. | `evening` (`src/core/night.ts`) | pre-bed |
-| **Unplug** | A timed session they start with one tap on Play's Unplug bar (15, 30, 45 or 60 minutes; the last length is remembered, and it's 15 by default once it's bedtime or later): the screen warms and dims, games ease, and it ends at lights out. The sound plays on half an hour past lights out, then fades. "Unplug" is the button and the verb; "Unplugging" while it runs. | `Session`, `src/core/session.ts`, `src/ui/windDown.ts` (code still says wind-down) | wind down (old name), session (in copy), routine |
-| **Goodnight** | The curtain at the end of an unplug. | `SessionCurtain` | end screen |
-| **Check-in** | Two questions ("How was your day?", "How do you feel right now?") that suggest tonight's games and sound. Only when asked ("Help me pick a sound"); it never opens by itself. | `NightCheckIn`, `src/core/tonight.ts` | survey, quiz |
-| **Game of the Night** | One playable game suggested close to bedtime, based on the check-in or usual preference. Tap its button on Play. | `gameOfTheNight` | recommendation engine |
+| **Wind down** | A timed stretch before lights out, started with one tap on Play's bedtime bar (15, 30, 45 or 60 minutes; the last length is remembered, and it's 15 by default once it's bedtime or later): the screen warms and dims, games ease, and it ends at lights out. On screen it's said as a person would say it: "Get ready for bed"; while it runs, the bar says when lights out is. | `Session`, `src/core/session.ts`, `startWindDown` in `src/ui/windDown.ts` | Unplug (marketing only, never on screen), session (in copy), routine |
+| **Going to sleep** | "I'm going to sleep": lights out now. From a game it goes through the sleep sheet (the moon by Back, asking or not); from the bedtime bar while getting ready, or Kumiko's finished weave, it's at once. In a game it happens in place: Goodnight fades in over it and the game pauses and saves underneath. Always brings sound (tonight's, if nothing plays). | `goToSleep` in `src/ui/windDown.ts` | put my phone down, rest, finished |
+| **Sleep sheet** | What the moon in a game opens: "Ready for sleep?" (in the daytime, "Ready for a nap?") and one breath. Hold the moon to breathe in for three seconds, hold, let go: the out-breath is going to sleep. Letting go too soon just empties it. | `SleepSheet` | confirm dialog |
+| **Nap** | Going to sleep from a game in the daytime (6 AM to 6 PM): Goodnight and the sound's half hour, but not tonight's lights out, so nothing is recorded. | `takeANap` in `src/ui/windDown.ts` | siesta, rest |
+| **Lights out** | The moment the night starts, however it came: a wind down reaching its end, or going to sleep. Every time, the same three things: it's recorded for the check-in, the sound plays half an hour more and fades (All night stays all night), and Goodnight shows. | `lightsOut` in `src/ui/windDown.ts`, `PLAYS_PAST_LIGHTS_OUT_MIN` | bedtime (that's the plan, not the moment) |
+| **Goodnight** | The black screen after lights out, saying how long the sound plays on. A tap comes back. | `SessionCurtain` | end screen |
+| **Check-in** | Two questions ("How was your day?", "How do you feel right now?") that suggest tonight's sound. Only when asked ("Help me pick a sound"); it never opens by itself. | `NightCheckIn`, `src/core/tonight.ts` | survey, quiz |
 | **Reminder** | The notification an hour before bedtime. | `src/ui/rn/reminders.ts` | alert, push |
 | **Reminder offer** | The sheet that now and then offers the reminder while it's off. | `ReminderOfferSheet`, `src/core/reminderOffer.ts` | nag, upsell |
-| **Bedtime nudge** | The in-game prompt at bedtime ("It's your bedtime"). | `bedtimeNudge` | reminder (that's the notification) |
+| **Sleepiness** | How ready for sleep someone playing seems: their bedtime and sleep range, a wind down, tonight's check-in, how long they've played, their pace against their own opening pace (or a game's own reading, like Kumiko's), the sound timer. One engine for every game; always 0 in the daytime. | `src/core/sleepiness.ts` | drowsiness score (in copy) |
+| **Sleep prompt** | The moon by Back opening slowly over the game's name into one line in moonlight, "Sleepy? Let's sleep.", when sleepiness is high enough. A tap opens the sleep sheet; playing on folds it back, and it waits 15 minutes before asking again (three times at most a visit). Never felt, since they didn't cause it. | `SleepMoon`, `useSleepPrompt`, `stepPrompt` | bedtime nudge (the old sheet), handoff, popup |
 
 ## Games
 
 | Term | What it is | In code | Don't say |
 |---|---|---|---|
 | **Game** | One of the 14 games. | `GameId`, `src/core/games/catalog.ts` | level, activity |
-| **Kumiko** | The endless Japanese hairline loop-weaving game that adapts to your pace and offers a quiet sleep timer when you slow down. | `'kumiko'`, `src/core/games/kumiko/` | Comico, loops |
+| **Best** | A game's best run, said in that game's own unit: "Best · 12 lines", "New best · 2,048 points". Games that count what you've finished show a plain total ("5 puzzles solved"), never a best. | `describeBest`, `HIGH_SCORE_SPECS`, `src/core/highscores.ts` | high score, personal best, record |
+| **Kumiko** | The endless Japanese hairline loop-weaving game that adapts to your pace; its reading of how you've slowed feeds sleepiness. | `'kumiko'`, `src/core/games/kumiko/` | Comico, loops |
 | **Panel** | One woven section in Kumiko; panels stack into one weave. | `KumikoBand`, `src/core/games/kumiko/` | band (that's Pulse), card, post |
 | **Room** | A run of Kumiko panels ending on a crest. Its length shows as marks below the weave; finishing it pulls back to show the room. | `roomLength`, `roomStep`, `src/core/games/kumiko/` | level, chapter |
 | **Tonight’s weave** | Kumiko's night: a few rooms (fewer on a short sleep timer). When the last crest closes, the weave is finished and the game offers rest. | `nightRooms`, `finishesNight`, `src/core/games/kumiko/` | session, run |
@@ -35,11 +40,11 @@ here, and a new idea gets a row here first.
 | **Floor** | One section of the Lanterns tower; its light leaves through the top into the next floor. | `LanternFloor`, `src/core/games/lanterns/` | level, stage |
 | **Landing** | Every five floors of the Lanterns tower; at each one the light and the lamp change colour. | `landingOf`, `LANDING_FLOORS`, `src/core/games/lanterns/` | checkpoint, world |
 | **Crest** | A traditional Japanese geometric motif woven into Kumiko. Closing its panel stamps its kanji seal on the weave and opens a room named for it, with the crest's lattice behind the weave; closing it in its canonical weave counts as discovering it. | `CrestPattern`, `src/core/games/kumiko/patterns.ts` | secret level, bonus |
-| **Door** | The screen before a game starts: continue, new game, difficulty, mode. | `gameDoor`, `GameShell` | lobby, menu |
+| **Door** | The sheet before a game starts: continue or new game, nothing to choose. Difficulty comes from the sleep profile; it and any mode wait under More options in New game. | `gameDoor`, `GameShell` | lobby, menu |
 | **Round** | One play of a game, from start to its end. | engine state | match, run |
 | **Mode** | A game's way of playing (Classic, Endless, Pictures). | per engine | variant |
 | **Difficulty** | Easy, Medium, Hard. | `Difficulty` | level |
-| **Calm** | 0..1: how forgiving and slow a game is, from difficulty and Unplug. | `useCalm()`, engine `calm` | ease |
+| **Calm** | 0..1: how forgiving and slow a game is, from difficulty and the wind down. | `useCalm()`, engine `calm` | ease |
 
 ## Sound
 
@@ -48,15 +53,14 @@ here, and a new idea gets a row here first.
 | **Sound** | Anything that plays on Sounds: a preset, their own sound, or Your mix. | — | track, soundscape (in copy) |
 | **Preset** | One of the 12 sounds Inverna ships with. | `Preset`, `PRESETS` | template, built-in |
 | **Your sound** | A sound they made and saved with a name and icon. | `CustomSound`, `customSounds` | custom preset, my mix |
-| **Your mix** | Changes made in the Composer that aren't saved yet. | `settings.mix`, id `'custom'` | draft (in copy) |
+| **Your mix** | Changes made in the Composer that aren't saved yet. Always the Composer's icon (sliders), in the app, on the Sounds tab and on the lock screen. | `settings.mix`, id `'custom'`, icon `'mix'` | draft (in copy) |
 | **Composer** | The sheet where a sound is made and changed. | `MixSheet`, `StudioTarget` | studio, mixer (in copy) |
 | **Layer** | One sound in a mix with its own fader: rain, waves, fire, wind, brown, pink, white noise. | `LayerId`, `mix.layers` | channel, track |
 | **Soft chords** | The four held notes under a sound. **Chord colour** is their mood (Wistful, Nocturne, ...). | `padGain`, `harmonicKey` | pad, key (in copy) |
 | **Pulse** | The slow rhythm woven into a sound: Off, Relax (α), Drift off (θ), Deep sleep (δ). **Strength** is Gentle or Strong. | `band`, `bandGain`, `modulationDepth` | binaural beats, brainwaves (in copy) |
-| **Slow down before bed** | The pulse and sound slowing across the hour before bedtime. | `autoDescent`, `descent` (`src/core/sound/arc.ts`) | descent (in copy) |
-| **Sound timer** | When the sound fades out, and nothing more. Unplug overrides it (half an hour past lights out), except All night. | `sleepTimer`, `PLAYS_PAST_LIGHTS_OUT_MIN` | sleep timer (old name), timer alone |
-| **Pin** | A game kept on Play's first page, in the order they chose (press and hold, Pin; move a pin earlier or later from its preview). Up to five. | `pinnedGames`, `playOrder` | favourite (that's learned from plays) |
-| **Page** | Play shows the games a page at a time, sideways like Sounds: seven on each of two pages. The first game on a page is wide. | `placeGames`, `src/core/games/arrange.ts` | grid, bento |
+| **Sound timer** | When the sound fades out, and nothing more. Lights out overrides it (half an hour past it), except All night. | `sleepTimer`, `PLAYS_PAST_LIGHTS_OUT_MIN` | sleep timer (old name), timer alone |
+| **Pin** | A game kept on Play's first page, in the order they chose (press and hold, Pin; to change the order, hold a pin, Reorder pins, and drag them, then Done). Up to five. | `pinnedGames`, `playOrder` | favourite (that's learned from plays) |
+| **Page** | Play shows the games a page at a time, sideways like Sounds: nine equal tiles to a page, three by three, so fourteen games make one full page and one of five. | `placeGames`, `src/core/games/arrange.ts` | grid, bento |
 | **Orb** | The glass sphere on Sounds that plays and shows the sound. | `SoundField` | dial |
 | **Ribbon** | The strands of light on Play that move with the sound. | `SoundRibbon` | waveform |
 | **Breath** | Pull any tab down past its top to breathe in, hold for a count of four, let go: a wave of light leaves the island and crosses the scene (and Play's tiles), with a rolled chord in the key that's playing. Until they've tried it, Play now and then **invites** them: a pulse of light rises into the island. | `IslandBreath`, `useBreathInvite`, `breatheIn` / `breatheOut` / `beckon` (`src/core/backdrop/sim.ts`), cue `exhale` | pull to refresh, easter egg |
@@ -71,15 +75,18 @@ here, and a new idea gets a row here first.
 | **Guide** | The second sheet that explains a Composer section. | `GuideSheet` | info, help |
 | **Tinted glass** | How something selected, suggested or primary looks. | `GLASS_TINT` | highlight, outline |
 | **Ambient clock** | The one 30 fps timer every moving picture steps on. | `useAmbientTime` | frame loop |
-| **Cover** | A sheet or curtain over the screen; moving pictures behind it rest. | `useCovered` | overlay |
+| **Cover** | A sheet or curtain over the screen; moving pictures behind it rest, and the scene keeps what it showed until the cover lifts, then washes into what changed (a mix made in the Composer). | `useCovered` | overlay |
 
 ## Buying and records
 
 | Term | What it is | In code | Don't say |
 |---|---|---|---|
-| **Free tier** | What everyone has without paying: three games, four sounds, one saved sound, adaptive night light, unplug, sound timer, check-in. | `src/core/access.ts` | trial, lite |
-| **Full Unlock** | The one-time purchase that opens everything else: all games and sounds, unlimited saved sounds, manual light. Once seen in a run of the app it stays until the next launch. | `useUnlock`, `isAppUnlocked`, `src/platform/store.*.ts` | subscription, premium, pro |
-| **Paywall** | The sheet that offers Full Unlock, opened from whatever locked thing was tapped, and the last page of onboarding. | `PaywallSheet`, `useNav().openPaywall` | upgrade screen |
+| **Free tier** | What everyone has without paying: three games, four sounds, one saved sound, adaptive night light, wind down, sound timer, check-in. | `src/core/access.ts` | trial, lite |
+| **Inverna Premium** | The one-time purchase that opens everything else: all games and sounds, unlimited saved sounds, manual light, custom timers, and sleep range. Once seen in a run of the app it stays until the next launch. | `useUnlock`, `isAppUnlocked`, `src/platform/store.*.ts` | subscription, pro, Full Unlock |
+| **Paywall** | The sheet that offers Inverna Premium, opened from whatever locked thing was tapped, from the Free capsule, and by Play's offers (half height, once a night; on the first night after they're back from a game or Sounds, naming it). | `PaywallSheet`, `useNav().openPaywall` | upgrade screen |
+| **Play's offers** | The one queue for what Play asks by itself: Inverna Premium, the reminder offer, their first name. One per visit to Play, only when nothing else is open. | `nextPlayOffer` (`src/core/playOffers.ts`), `usePlayOffers` | popups, prompts |
+| **Offer code** | A code from us that makes Inverna Premium free or cheaper, made in App Store Connect and redeemed in Apple's own sheet ("Redeem code" on the paywall), the App Store app, or a redemption link. Apple prices it and checks it; Inverna only asks StoreKit afterwards whether Premium is owned. | `redeemCode` (`src/platform/store.native.ts`), `useUnlock().redeem` | coupon, promo code (Apple's old, retired kind) |
+| **Free capsule** | The small "Free" capsule in Play's top corner after the first "Not now": the way back to the paywall. | `FreeDoor` | badge, banner |
 | **Rating prompt** | Apple's own rating sheet, asked rarely. | `src/ui/rn/reviewPrompt.ts`, `src/core/reviewPrompt.ts` | review popup |
 
 ## The apps

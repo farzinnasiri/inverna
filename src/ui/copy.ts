@@ -27,13 +27,22 @@ export const breath = {
 }
 
 export const play = {
-  windDown: 'Unplug',
-  endWindDown: 'Stop unplugging',
+  /**
+   * Said the way a person would say it. "Wind down" is the name inside the
+   * product (GLOSSARY.md); "Unplug" is for marketing only.
+   */
+  windDown: 'Get ready for bed',
+  /** The bar while getting ready: one tap is lights out now. */
+  goingToSleep: 'I’m going to sleep',
+  goingToSleepHint: 'Lights out now. Your sound plays on for half an hour.',
+  /** On the bar while getting ready: tapping it stops. */
+  stopWindDown: 'Stop',
+  endWindDownHint: 'Stops getting ready for bed',
   /** Read out on the Wind down bar: one tap starts it for this long. */
-  windDownFor: (minutes: number) => `Unplug for ${minutes === 60 ? 'an hour' : `${minutes} minutes`}`,
+  windDownFor: (minutes: number) => `Get ready for bed in ${minutes === 60 ? 'an hour' : `${minutes} minutes`}`,
   windDownHint: 'Starts now. The screen warms and dims, and your sound plays on a while after lights out.',
   /** The length beside the bar; tapping it steps through 15, 30, 45 and 60 minutes. */
-  windDownLength: 'Unplug length',
+  windDownLength: 'How long to get ready',
   /** The bar while a wind-down runs. */
   lightsOutAt: (clock: string) => `Lights out ${clock}`,
   end: 'End',
@@ -41,13 +50,24 @@ export const play = {
   fadesAt: (clock: string) => `Fades out at ${clock}`,
   playsAllNight: 'Plays all night',
   playsAllNightShort: 'All night',
+  /** Beside the sound on Play's pill: when it fades. */
+  untilShort: (clock: string) => `until ${clock}`,
+  /** Tapping the sound pill (not its play button) opens Sounds. */
+  soundOpenHint: 'Opens Sounds, to choose another sound',
+  /** Top corner of Play on the free tier, once they've said "Not now": the way back to Inverna Premium. */
+  freeBadge: 'Free',
+  freeBadgeLabel: 'Free version. Opens Inverna Premium.',
   timerLabel: 'Sound timer',
   timerHint: 'When the sound fades out',
   /** In a game's peek: put it on Play's first page, or take it off. */
   pin: 'Pin to the first page',
   unpin: 'Unpin',
-  movePinEarlier: 'Move pin earlier',
-  movePinLater: 'Move pin later',
+  /** In a pinned game's peek: move the pins around by dragging. */
+  reorder: 'Reorder pins',
+  reorderDone: 'Done',
+  reorderDoneHint: 'Ends reordering',
+  /** Read out on a pin while reordering. */
+  pinPosition: (n: number, of: number) => `${n} of ${of}`,
   pinsFull: 'First page is full',
   pinnedLabel: 'pinned',
   /** Afternoon: one idea, when bed is. */
@@ -59,18 +79,14 @@ export const play = {
   untilBed: 'until bed',
   /** Past bedtime: no telling off, just an open door. */
   pastBig: (name: string) => (name.trim() ? `Still up, ${name.trim()}?` : 'Still up?'),
-  pastSub: 'Unplug whenever you’re ready',
+  pastSub: 'Get ready for bed whenever you like',
   /** Between the early and late edge of their usual range. */
   rangeBig: (name: string) => named('Good night', name),
   rangeSub: (lateEdge: string) => `Your usual sleep time, until ${lateEdge}`,
-  pastWindDown: 'Unplug now',
-  pastChange: 'Change bedtime',
   peekHint: 'Press and hold to see what it is, or to pin it',
   peekPlay: 'Play',
-  peekBest: (best: string) => `Your best ${best}`,
   peekPlays: (n: number) => (n === 1 ? 'Played once' : `Played ${n} times`),
   peekNew: 'Not played yet',
-  gameOfTheNight: 'Game of the Night',
   restBig: (name: string) => named('Rest well', name),
   restSub: 'I’m here if you need a sound',
   morningSub: 'Hope you slept well',
@@ -119,12 +135,12 @@ export const soundsHelp = {
 
 /** The Mix studio: make a sound, hear it, save it. Plain words; the details are in its guides. */
 export const studioCopy = {
+  /** The chip on Sounds that opens the Composer: never changes with what's picked. */
+  openChip: 'Fine-tune',
   titleEdit: 'Composer',
   titleNew: 'New sound',
   startsFrom: (name: string) => `Starts from ${name}. Change anything, then save it as your own.`,
-  legend: 'Each line is one sound. Taller is louder; slower waves are lower sounds.',
   silence: 'Silence. Raise a slider to begin.',
-  pulseAims: (target: string, hz: string) => `Pulse aims for ${target.toLowerCase()} · ${hz} Hz`,
   rowChords: 'Chords',
   sounds: 'Sounds',
   noiseWords: { brown: 'Low', pink: 'Even', white: 'Bright' } as Record<string, string>,
@@ -190,7 +206,8 @@ export interface StudioGuide {
 export const studioGuides: Record<'sounds' | 'chords' | 'pulse', StudioGuide> = {
   sounds: {
     title: 'Which sounds?',
-    intro: 'Each slider is one sound. Mix a nature sound with a noise, or use either on its own.',
+    intro:
+      'Each slider is one sound, and so is each line in the picture at the top: taller is louder, slower waves are lower sounds. Mix a nature sound with a noise, or use either on its own.',
     sections: [
       {
         title: 'Nature',
@@ -259,7 +276,7 @@ export const studioGuides: Record<'sounds' | 'chords' | 'pulse', StudioGuide> = 
         ],
       },
     ],
-    tip: 'With Slow down before bed on (in Settings), the pulse slows by itself in the hour before bed.',
+    tip: 'While you get ready for bed, the pulse slows by itself as lights out gets closer.',
   },
 }
 
@@ -267,62 +284,38 @@ export type SciencePillarKey = 'attention' | 'sound' | 'light'
 
 export const onboarding = {
   /** Leaves onboarding for the app; anything unanswered keeps its default. */
-  skip: 'Skip setup',
+  skip: 'Skip',
+  skipLabel: 'Skip setup',
   back: 'Back',
   mute: 'Mute onboarding sounds',
   unmute: 'Play onboarding sounds',
-  continue: 'Continue',
+  /** The welcome builds a line at a time; any tap brings the next. */
+  tapToContinue: 'Tap to continue',
   intro: {
     name: 'Inverna',
-    /** The intro has no question; the lens and the name lead. */
-    title: '',
-    tagline: 'Doomscrolling in bed again?',
-    /** Two beats, one per line. */
-    subline: 'Staring at the ceiling doesn’t work either.\nDon’t worry, nothing in here refreshes.',
-    /** Smaller, under the subline: what Inverna is for. */
-    madeFor: 'Inverna’s games and sounds are made\nfor the last hour of your day.',
-    /** Said up front: generous free start, optional one-time unlock. */
-    oneTime: 'Start free. One-time unlock, no subscription.',
-    button: 'Get started',
-  },
-  science: {
-    title: 'Three quiet signals, working together.',
-    curveStart: 'Alert',
-    curveEnd: 'Ready for rest',
-    pillars: [
-      {
-        key: 'attention' as SciencePillarKey,
-        title: 'Attention',
-        short: 'Something easy to hold',
-        body: 'Gentle play gives your mind something easy to hold, so racing thoughts have less room.',
-      },
-      {
-        key: 'sound' as SciencePillarKey,
-        title: 'Sound',
-        short: 'A pulse that slows',
-        body: 'The sound’s pulse slows as bedtime gets closer, from a lively pace to a slow, sleepy one.',
-      },
-      {
-        key: 'light' as SciencePillarKey,
-        title: 'Light',
-        short: 'Light that warms',
-        body: 'Warm, low-blue colours fade with the hour to signal night.',
-      },
-    ],
-    more: 'Read the science',
-    button: 'Continue',
+    /** The first page, on black. Rows don't wrap: "\n" breaks a line, a blank line is a pause before the rest. */
+    tagline: 'Are you doomscrolling\nin bed again?',
+    /** The second page, still silent, the first drops already on the dark. */
+    tired: 'You’re tired.\nBut your head\nwon’t switch off.\n\nLet’s slow this down.',
+    /** As the first drops fall; the water appears as the second line is written. */
+    rain: 'Hear that?\nIt’s starting to rain.',
+    /** The pull-down, as a moon to pull down its track. */
+    pullMoon: 'Pull the moon down to breathe',
+    /** The buttons answer in their own words. */
+    button: 'Let’s get started',
   },
   bedtime: {
-    title: 'Most nights, when do you fall asleep?',
-    private: 'This stays on your phone.',
+    title: 'Most nights,\nwhen do you fall asleep?',
+    button: 'Around then',
   },
   mind: {
-    title: 'How busy is your mind at bedtime?',
+    title: 'How busy is your mind\nat bedtime?',
     label: 'Your mind at bedtime',
     stages: ['Quiet', 'A little busy', 'Busy', 'Very busy'],
+    button: 'That’s me',
   },
   habits: {
-    title: 'What do you usually do on your phone in bed?',
+    title: 'What do you usually do\non your phone in bed?',
     habits: {
       short_video: 'Scroll Instagram, TikTok or YouTube',
       x_news: 'Read X or the news',
@@ -331,14 +324,19 @@ export const onboarding = {
       games: 'Play games',
       other: 'Something else',
     },
-    note: 'Pick any. Inverna suggests games that can take their place.',
+    note: 'Choose all that apply.',
+    button: 'That’s what I do',
+    none: 'None of these',
   },
-  ready: {
-    title: 'Your quiet nights are ready.',
-    freeHeading: 'Ready free right now',
-    freeSummary: '3 quiet games · 4 sleep sounds · Adaptive night light',
-    unlockHeading: 'Or unlock everything forever',
-    startFree: 'Start free',
+  night: {
+    /** The last page: "Welcome to Inverna", then "Inverna is sounds", "is light", "is games", then the way in. */
+    welcome: 'Welcome to',
+    is: 'is',
+    sound: 'sounds',
+    light: 'light',
+    games: 'games',
+    unplug: 'Let’s Unplug',
+    seeYouTonight: 'See you tonight',
   },
 }
 
@@ -349,7 +347,7 @@ export const soundTimer = {
   sub: 'When the sound fades out, gently.',
   fadingAt: (clock: string) => `Fading out at ${clock}`,
   /** While winding down: the wind-down decides, half an hour past lights out. */
-  windDown: (clock: string) => `While you unplug, it plays on until ${clock}, half an hour after lights out.`,
+  windDown: (clock: string) => `While you get ready for bed, it plays on until ${clock}, half an hour after lights out.`,
   endOfSleep: 'End of my sleep time',
   untilEnd: (clock: string) => `At the end of my sleep time, ${clock}`,
   after: (min: number) => (min === 60 ? 'After 1 hour' : `After ${min} minutes`),
@@ -382,27 +380,27 @@ export const settingsCopy = {
   brightnessStage: (b: number) => (b < 0.25 ? 'Dimmest' : b < 0.5 ? 'Low' : b < 0.85 ? 'Soft' : 'Full'),
   warmthStage: (w: number) => (w < 0.15 ? 'Neutral' : w < 0.45 ? 'Soft warm' : w < 0.75 ? 'Candlelight' : 'Ember'),
   rangeLearned: (nights: number) => `Learned from your last ${nights} nights`,
-  slowDownLabel: 'Slow down before bed',
-  slowDownNote: 'In the hour before bed, sounds grow softer and darker and their pulse slows.',
-  reminderLabel: 'Bedtime reminder',
-  reminderNote: 'Sends a quiet reminder an hour before bed.',
+  reminderLabel: 'Bedtime reminder notification',
+  reminderNote: 'Sends a reminder an hour before bed.',
   reminderDenied: 'Notifications are off for Inverna. Tap to allow them in iPhone Settings.',
   reminderFailed: 'Couldn’t set the reminder just now. Try again in a moment.',
   privacy: 'Privacy policy',
-  privacyNote: 'What stays on your phone, and what doesn’t',
   support: 'Help and support',
-  supportNote: 'Questions, problems, ideas',
   howItWorks: 'How Inverna works',
-  howItWorksNote: 'The three-pillar system and science behind it',
   erase: 'Erase all data',
   eraseHold: 'Hold to erase everything',
-  unlockTitle: 'Unlock all of Inverna',
+  unlockTitle: 'Inverna Premium',
   unlockNote: 'All 14 games, 12 sounds, unlimited mixes & manual light',
-  unlockedTitle: 'Full Inverna unlocked',
+  unlockedBadge: 'Premium',
+  unlockedTitle: 'All yours, for good',
+  unlockedDone: 'Done',
   unlockedNote: 'Thank you for supporting quiet, offline software',
-  manualLightLocked: 'Adaptive light is free. Manual brightness & warmth are part of Full Unlock.',
+  manualLightLocked: 'Adaptive light is free. Manual brightness & warmth are part of Inverna Premium.',
   devPreviewFree: 'Preview free tier',
   devPreviewFreeNote: 'Dev only — test locked games, sounds, custom mix limit & paywall without paying.',
+  devReplayOnboarding: 'Replay onboarding',
+  devReplayOnboardingNote: 'Dev only. The whole onboarding again; nothing is erased.',
+  devReplay: 'Replay',
 }
 
 export type WaveBandKey = 'beta' | 'alpha' | 'theta' | 'delta'
@@ -541,34 +539,59 @@ export const scienceSheet = {
   close: 'Got it',
 }
 
-/** One a night at wind-down time, in rotation. With a name, the `named` title is used. */
-export const reminders: readonly { title: string; named: string; body: string }[] = [
-  { title: 'Time to slow down', named: 'Time to slow down, {name}', body: 'Bedtime is an hour away. A quiet game or a soft sound is ready when you are.' },
-  { title: 'Almost time for bed', named: 'Almost time for bed, {name}', body: 'One quiet game or a soft sound, whenever you’re ready to unplug.' },
-  { title: 'Ready to relax?', named: 'Ready to relax, {name}?', body: 'Put on a sound and let the evening slow down.' },
-  { title: 'Something quieter is waiting', named: 'Good evening, {name}', body: 'Bedtime is coming up. Your games and sounds are here.' },
-  { title: 'An hour until bed', named: 'An hour until bed, {name}', body: 'Unplug whenever you like. No rush.' },
-  { title: 'Almost time to unplug', named: 'Almost time to unplug, {name}', body: 'No rush. Your games and sleep sound are here when you want them.' },
+/**
+ * One a night an hour before bedtime, rotating across 15 calendar days.
+ * Entries with `named` use the user's first name (spaced every 3rd night so it
+ * stays personal without feeling automated).
+ */
+export const reminders: readonly { title: string; named?: string; body: string }[] = [
+  { title: 'Still scrolling?', named: 'Still scrolling, {name}?', body: 'You’re probably not even enjoying what’s on screen right now.' },
+  { title: 'An hour until bed', body: 'You don’t have to sleep yet. Just an easier place to spend the last hour.' },
+  { title: 'Mind still running?', body: 'Staring at the ceiling only makes it louder. A few minutes of puzzles usually helps.' },
+  { title: 'Leave the feed behind', named: 'Good evening, {name}', body: 'Whatever’s trending tonight will still be there in the morning.' },
+  { title: 'Time to wind down', body: 'Bedtime’s in an hour, and the rest of the internet isn’t going anywhere.' },
+  { title: 'Tomorrow can wait', body: 'None of the messages or tabs need an answer tonight.' },
+  { title: 'Stuck in the feed?', named: 'Stuck in the feed, {name}?', body: 'Nothing in here refreshes, and nothing’s trying to keep you awake.' },
+  { title: 'Last hour of the day', body: 'Ten minutes of rain usually does more than another hour of videos.' },
+  { title: 'Give your eyes a break', body: 'The screen’s already dim and warm in here. No bright feeds, no glare.' },
+  { title: 'Ready for bed?', named: 'Ready for bed, {name}?', body: 'Morning you is going to be glad you stopped here.' },
+  { title: 'Nothing to catch up on', body: 'No replies, no next video, no algorithm fighting for your attention.' },
+  { title: 'Not sleepy yet?', body: 'That’s fine. Your brain usually needs an hour to catch up anyway.' },
+  { title: 'You’ve done enough today', named: 'You’ve done enough today, {name}', body: 'Whatever’s left on your list can wait until morning.' },
+  { title: 'Heading to bed soon?', body: 'Your alarm is going to show up faster than it feels right now.' },
+  { title: 'Almost bedtime', body: 'Five more minutes of scrolling usually turns into forty.' },
 ]
 
-/** Contextual Full Unlock sheet & onboarding tier explainer. */
+/** Contextual Inverna Premium sheet & half-sheet teaser. */
 export const paywall = {
-  title: 'All of Inverna, yours to keep.',
-  titleForGame: (name?: string) => (name ? `Unlock ${name} & every game.` : 'Unlock all 14 quiet games.'),
-  titleForSound: (name?: string) => (name ? `Unlock ${name} & every sound.` : 'Unlock all 12 sleep sounds.'),
-  titleForCustomSound: 'Save unlimited custom mixes.',
-  titleForManualLight: 'Tune brightness & warmth by hand.',
-  body: 'One purchase unlocks all of Inverna, forever.',
-  bodyForCustomSound: 'Your first saved sound is free. Unlock once to save as many mixes as you like.',
-  bodyForManualLight: 'Adaptive night light is always free. Unlock once to fine-tune light by hand.',
-  titleForTimer: 'Choose when the sound fades.',
-  bodyForTimer: 'Fading at the end of your sleep time is free. Unlock once to pick 15 minutes, an hour, or anything between.',
-  titleForGiveOrTake: 'Set your own give or take.',
-  bodyForGiveOrTake: 'Your bedtime is always free to change. Unlock once to widen or narrow the window around it.',
+  badge: 'Inverna Premium',
+  title: 'Unlock everything',
+  peekTitle: 'Make every night yours',
+  peekSub: 'Every game, every sleep sound, and a night light you set yourself. Pay once and keep it.',
+  peekExpand: 'See everything you get',
+  /** The first-session sheet, right after they enjoyed something: it names it. */
+  peekAfterGame: (name: string) => `Enjoyed ${name}?`,
+  peekAfterGameSub: 'Premium opens every game and every sleep sound, and a night light you set yourself. Pay once and keep it.',
+  peekAfterSound: (name: string) => `Like ${name}?`,
+  peekAfterSoundSub: 'Premium opens every sleep sound and every game, and a night light you set yourself. Pay once and keep it.',
+  // Titles fit one line on a 6.3-inch iPhone at 27pt: 22 characters or fewer, names included where they can be.
+  titleForGame: (name?: string) => (name ? `Unlock ${name}` : 'Unlock every game'),
+  titleForSound: (name?: string) => (name ? `Unlock ${name}` : 'Unlock every sound'),
+  titleForCustomSound: 'Save more sounds',
+  titleForManualLight: 'Set the light yourself',
+  body: 'Every game and sound is yours. You pay once, not every month.',
+  bodyForNamed: 'You also get every other game and sound. You pay once, not every month.',
+  bodyForCustomSound: 'Your first saved sound is free. With Premium, save as many as you like.',
+  bodyForManualLight: 'The adaptive night light is free. With Premium, you choose how warm and how bright.',
+  titleForTimer: 'Choose when it fades',
+  bodyForTimer: 'Fading at your bedtime is free. With Premium, pick any time: 15 minutes, an hour, or anything between.',
+  titleForGiveOrTake: 'Set your give or take',
+  bodyForGiveOrTake: 'Changing your bedtime is always free. With Premium, you choose how much give or take it has.',
   features: {
-    games: { title: 'All 14 quiet games', detail: 'Every bedtime puzzle, endless & classic' },
-    sounds: { title: '12 sleep sounds & unlimited mixes', detail: 'Every soundscape + save as many mixes as you like' },
-    light: { title: 'Manual night light', detail: 'Fine-tune brightness & warmth anytime' },
+    games: { title: 'All 14 games', detail: 'Lanterns, Hue, Nine and the rest' },
+    sounds: { title: 'All 12 sounds', detail: 'And save as many of your own as you like' },
+    light: { title: 'Your own night light', detail: 'Choose how warm and how bright it is' },
+    timers: { title: 'Any sound timer', detail: 'And your own give or take around bedtime' },
   },
   pills: {
     offline: 'Plays offline',
@@ -583,12 +606,14 @@ export const paywall = {
   retry: 'Try again',
   notNow: 'Not now',
   startFree: 'Start free',
-  restore: 'Restore purchases',
-  privacy: 'Privacy policy',
+  restore: 'Restore',
+  redeem: 'Redeem code',
+  privacy: 'Privacy',
   pending: 'Your purchase is waiting for approval. Inverna unlocks as soon as it’s through.',
-  failed: 'The purchase couldn’t be confirmed. If you already paid, tap Restore Purchases.',
+  failed: 'The purchase couldn’t be confirmed. If you already paid, tap Restore.',
   nothingToRestore: 'No earlier purchase found on this Apple Account.',
-  unreachable: 'Unable to load pricing from the App Store right now.',
+  unreachable: 'Couldn’t get the price from the App Store.',
+  restoreUnreachable: 'Couldn’t reach the App Store. Try again in a moment.',
 }
 
 /** Now and then, while reminders are off: would they like one? */
@@ -613,16 +638,30 @@ export const nameOffer = {
   done: (name: string) => `Nice to meet you, ${name}.`,
 }
 
-export const bedtimeNudge = {
-  title: (name: string) => named('It’s your bedtime', name),
-  body: 'Your game is saved right where you are. Ready to get some sleep?',
-  putPhoneDown: 'Put my phone down',
-  putPhoneDownNote: 'Lock your phone when you’re ready. Your sleep sound keeps playing on its timer.',
-  keepPlaying: 'Keep playing',
-  stop: 'Stop for tonight',
+/** Goodnight: the black screen after lights out. */
+export const goodnight = {
+  title: 'Goodnight',
+  /** When the sound stops. Not its name: they chose it, they know. */
+  playsUntil: (clock: string) => `Sound plays until ${clock}`,
+  playsAllNight: 'Sound plays all night',
+  back: 'Tap anywhere to come back',
+  /** A game's moon button: opens the sleep sheet. */
+  goingToSleep: 'I’m going to sleep',
+  goingToSleepHint: 'One breath, then lights out. Your sound plays on for half an hour.',
+  /** The moon, opened over a game's name when they seem ready for sleep. One line, no more. */
+  sleepPrompt: 'Sleepy? Let’s sleep.',
+  /** The sleep sheet: in the evening and night, or a nap in the daytime. */
+  readyForSleep: 'Ready for sleep?',
+  readyForNap: 'Ready for a nap?',
+  /** Before they press: the moon is held through one breath. */
+  holdToBreathe: 'Hold the moon and breathe in',
+  /** VoiceOver can't hold: activating goes straight to sleep. */
+  holdLabel: 'Hold to breathe, then sleep',
 }
 
 export const gameDoor = {
+  /** The sheet in a game with volume and the night light. */
+  soundAndLight: 'Sound and light',
   difficulty: 'Difficulty',
   easy: 'Easy',
   medium: 'Medium',
@@ -632,9 +671,7 @@ export const gameDoor = {
   start: 'Start a new game',
   replay: 'Restart this one',
   keepPlaying: 'Keep playing',
-  endless: 'Endless',
-  endlessNote: 'No game over. Keep playing as long as you like.',
-  classic: 'Classic',
+  moreOptions: 'More options',
 }
 
 /** Pond's end of round and its few words on the water. */
@@ -676,7 +713,6 @@ export function sidesOf(mask: number): string {
 export const lanternsCopy = {
   doorHint: 'Turn the pipes until light reaches every lantern.',
   hint: 'Hint',
-  floors: 'Floors',
   landing: (n: number) => `Landing ${n}`,
   boardLabel: (lit: number, total: number) => `Lanterns tower, ${lit} of ${total} lanterns lit on this floor`,
   pieceLabel: (row: number, col: number) => `Row ${row}, column ${col}`,
@@ -686,7 +722,7 @@ export const lanternsCopy = {
   pieceHint: 'Double tap to turn it a quarter turn.',
 }
 
-/** Kumiko's door hint, crest discovery and quiet sleep-timer handoff. */
+/** Kumiko's door hint, crest discovery and tonight's finished weave. */
 export const kumikoCopy = {
   doorHint: 'Tap a piece to turn it. Join the ends to close the loop.',
   tileLabel: (row: number, col: number) => `Row ${row}, column ${col}`,
@@ -698,13 +734,7 @@ export const kumikoCopy = {
         ? 'Two curves: north to east, and south to west'
         : 'Two curves: east to south, and west to north',
   tileHint: 'Double tap to turn it a quarter turn.',
-  handoffTitle: 'Slowing down. Start a sleep timer?',
-  handoffWithTimer: (mins: number) => `Your sound fades out in ${mins} min. Lock your phone when you’re ready.`,
-  sleepTimerPill: (mins: number) => `Sleep timer · ${mins}m`,
-  shortMin: (mins: number) => `${mins}m`,
-  putPhoneDown: 'Put phone down',
-  slowerPace: 'Slower pace',
-  keepPlaying: 'Keep playing',
+  goingToSleep: 'I’m going to sleep',
   hint: 'Hint',
   restNote: 'Lock your phone when you’re ready',
   nightDone: 'You’ve finished tonight’s weave.',
@@ -719,8 +749,8 @@ export const about = {
   credit: 'Made with ❤️ by Farzin',
   title: 'Hi, I’m Farzin',
   lines: [
-    'I’m the developer of this app. I made Inverna because my always-on ADHD brain wouldn’t shut down at night. I barely had good sleep, and I woke up tired every morning.',
-    'I noticed that playing casual games instead of doomscrolling on social media, and listening to calming music, helped me. So I decided to bring the two together.',
+    'I built Inverna because my always-on ADHD brain wouldn’t switch off at night. Lying in silence didn’t work, scrolling kept me up way too late, and I’d wake up exhausted every morning.',
+    'Sound apps and classical music helped, but I was always fiddling with timers and switching between apps. Then one night I was playing Tetris in a dark room, wishing it had calmer music, and before I knew it I was drifting off. I actually had a really good night’s sleep.',
+    'I woke up the next morning obsessed with the idea and started putting all the pieces together. So I built the app I wished existed, hoping it helps you get some rest too.',
   ],
-  signature: 'Farzin',
 }

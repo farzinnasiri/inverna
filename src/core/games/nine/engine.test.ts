@@ -268,7 +268,6 @@ describe('Nine difficulty', () => {
     ['easy', 46],
     ['medium', 39],
     ['hard', 33],
-    ['expert', 29],
   ] as const)('creates a unique %s puzzle with %i clues', (difficulty, clues) => {
     for (const seed of [1, 17, 92, 31415]) {
       const state = createNine({ seed, difficulty })

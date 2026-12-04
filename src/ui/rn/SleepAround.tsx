@@ -44,12 +44,12 @@ export function SleepAround({
 
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.label, { color: color.ink3 }]}>{copy.around}</Text>
+      <Text style={[styles.label, { color: color.ink2 }]}>{copy.around}</Text>
       <TimeWheel compact={compact} value={centre} onChange={(hhmm) => onChange(rangeAround(hhmm, giveOrTake))} />
 
       {mode === 'edit' ? (
         <View style={styles.giveOrTake}>
-          <Text style={[styles.label, { color: color.ink3 }]}>{copy.giveOrTake}</Text>
+          <Text style={[styles.label, { color: color.ink2 }]}>{copy.giveOrTake}</Text>
           <Segmented
             label={copy.giveOrTake}
             options={GIVE_OR_TAKE_OPTIONS}
@@ -90,8 +90,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+    marginLeft: 2,
   },
   giveOrTake: {
     gap: 8,

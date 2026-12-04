@@ -1,7 +1,7 @@
 import { memo, useEffect, useCallback, useMemo, useRef, useState } from 'react'
 import { PanResponder, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
-import Svg, { G, Path, Rect } from 'react-native-svg'
+import Svg, { G, Rect } from 'react-native-svg'
 import {
   createChime,
   launchBall,
@@ -14,34 +14,25 @@ import {
   type ChimeState,
   isChimeState,
 } from '@/core/games/chime/engine'
+import type { ResolvedTokens } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { Completion, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
+import { LINE, stoneLook } from '@/ui/rn/games/material'
+import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GlassSurface } from '@/ui/rn/Glass'
-import { Segmented } from '@/ui/rn/controls'
-import { gameDoor } from '@/ui/copy'
-import { isNumber, isOneOf, isRecord } from '@/core/decode'
+import { Board } from '@/ui/rn/games/Board'
+import { isNumber, isRecord } from '@/core/decode'
 import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
-
-type ChimeMode = 'endless' | 'classic'
-const MODE_OPTIONS: readonly { value: ChimeMode; label: string }[] = [
-  { value: 'endless', label: gameDoor.endless },
-  { value: 'classic', label: gameDoor.classic },
-]
 
 interface ChimeSave {
   version: 1
-  /** Endless flows straight into the next wall; Classic stops to show each cleared wall. */
-  mode: ChimeMode
   state: ChimeState | null
   bestScore: number
   boardsCleared: number
   plays: number
 }
 
+/** What the screen shows outside the court; kept small so a brick breaking doesn't re-render it. */
 interface UiMeta {
-  levelNumber: number
-  patternName: string
-  blocksRemaining: number
   score: number
   solved: boolean
 }
@@ -53,8 +44,7 @@ function isValidSave(v: unknown): v is ChimeSave {
     v.version === 1 &&
     isNumber(v.bestScore) &&
     isNumber(v.boardsCleared) &&
-    isNumber(v.plays) &&
-    isOneOf(['endless', 'classic'])(v.mode)
+    isNumber(v.plays)
   )
 }
 
@@ -64,7 +54,6 @@ const DEFAULT_SAVE: ChimeSave = {
   bestScore: 0,
   boardsCleared: 0,
   plays: 1,
-  mode: 'endless',
 }
 
 
@@ -73,33 +62,24 @@ const TAP_DRAG_THRESHOLD_PX = 6
 
 
 function extractMeta(state: ChimeState): UiMeta {
-  return {
-    levelNumber: state.levelNumber,
-    patternName: state.patternName,
-    blocksRemaining: state.bricks.length,
-    score: state.score,
-    solved: state.solved,
-  }
+  return { score: state.score, solved: state.solved }
 }
 
-const BRICK_COLORS = {
-  ochre: '#8b7148',
-  clay: '#815849',
-  stone: '#53616f',
-  sage: '#50695e',
-  rosewood: '#685468',
-  bone: '#797770',
-  straw: '#77745f',
-}
 
-const BrickWall = memo(function BrickWall({ bricks, w, h, accent }: {
+/**
+ * The wall, in the shared game material (ui/rn/games/material): each brick a
+ * stone of its colour. A strong brick has a second line inside; a cracked one
+ * shows its edge broken.
+ */
+const BrickWall = memo(function BrickWall({ bricks, w, h, pieces }: {
   bricks: ChimeState['bricks']
   version: number
   w: number
   h: number
-  accent: string
+  pieces: ResolvedTokens['pieces']
 }) {
   const brickRadius = Math.max(2, Math.min(4, Math.min(w, h) * 0.008))
+  const edge = LINE.form
   return (
     <Svg width={w} height={h} style={styles.art}>
       {bricks.map((brick) => {
@@ -107,66 +87,33 @@ const BrickWall = memo(function BrickWall({ bricks, w, h, accent }: {
         const by = brick.y * h
         const bw = brick.w * w
         const bh = brick.h * h
-        const accentTone = brick.color === 'ochre' ? '#b39b73' : accent
-        const notchW = Math.max(8, bw * 0.38)
-        const notchH = Math.max(2, Math.min(3, bh * 0.16))
-
+        const look = stoneLook(pieces[brick.color])
         return (
           <G key={`b-${brick.id}`}>
             <Rect
-              x={bx}
-              y={by}
-              width={bw}
-              height={bh}
+              x={bx + edge / 2}
+              y={by + edge / 2}
+              width={Math.max(1, bw - edge)}
+              height={Math.max(1, bh - edge)}
               rx={brickRadius}
-              fill={BRICK_COLORS[brick.color]}
+              fill={look.fill}
+              fillOpacity={look.fillOpacity}
+              stroke={look.stroke}
+              // A cracked brick's edge fades: one more hit takes it.
+              strokeOpacity={brick.cracked ? look.strokeOpacity * 0.4 : look.strokeOpacity}
+              strokeWidth={edge}
             />
-            <Rect
-              x={bx + 0.5}
-              y={by + 0.5}
-              width={Math.max(1, bw - 1)}
-              height={Math.max(1, bh - 1)}
-              rx={Math.max(1, brickRadius - 0.5)}
-              fill="none"
-              stroke="#c9b596"
-              strokeOpacity={0.11}
-              strokeWidth={1}
-            />
-
-            {/* Reinforced hp:2 brass double-border + center bar */}
             {brick.hp === 2 ? (
-              <>
-                <Rect
-                  x={bx + 2.25}
-                  y={by + 2.25}
-                  width={Math.max(1, bw - 4.5)}
-                  height={Math.max(1, bh - 4.5)}
-                  rx={Math.max(1, brickRadius - 1.5)}
-                  fill="none"
-                  stroke={accentTone}
-                  strokeOpacity={0.62}
-                  strokeWidth={1}
-                />
-                <Rect
-                  x={bx + (bw - notchW) * 0.5}
-                  y={by + (bh - notchH) * 0.5}
-                  width={notchW}
-                  height={notchH}
-                  rx={notchH * 0.5}
-                  fill={accentTone}
-                  fillOpacity={0.82}
-                />
-              </>
-            ) : brick.cracked ? (
-              /* Crisp hairline fracture line after first hit */
-              <Path
-                d={`M${(bx + bw * 0.34).toFixed(1)} ${(by + 1.5).toFixed(1)}L${(bx + bw * 0.49).toFixed(1)} ${(by + bh * 0.52).toFixed(1)}L${(bx + bw * 0.42).toFixed(1)} ${(by + bh * 0.58).toFixed(1)}L${(bx + bw * 0.62).toFixed(1)} ${(by + bh - 1.5).toFixed(1)}`}
+              <Rect
+                x={bx + 3}
+                y={by + 3}
+                width={Math.max(1, bw - 6)}
+                height={Math.max(1, bh - 6)}
+                rx={Math.max(1, brickRadius - 1.5)}
                 fill="none"
-                stroke="#000000"
-                strokeOpacity={0.72}
-                strokeWidth={1.3}
-                strokeLinecap="round"
-                strokeLinejoin="round"
+                stroke={look.stroke}
+                strokeOpacity={0.6}
+                strokeWidth={LINE.structure}
               />
             ) : null}
           </G>
@@ -175,7 +122,7 @@ const BrickWall = memo(function BrickWall({ bricks, w, h, accent }: {
     </Svg>
   )
 }, (prev, next) => (
-  prev.version === next.version && prev.w === next.w && prev.h === next.h && prev.accent === next.accent
+  prev.version === next.version && prev.w === next.w && prev.h === next.h && prev.pieces === next.pieces
 ))
 
 function motionFrame(state: ChimeState) {
@@ -216,7 +163,6 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
   // save timer until the next wall starts.
   // A save of a cleared wall loads settled, or the loop would wait for debris that's gone.
   const [settled, setSettled] = useState(() => initialStateRef.current!.solved)
-  const mode: ChimeMode = saved.mode
   // The ball resting on the paddle with nothing else moving: the frame loop
   // sleeps (the paddle is redrawn by its own touch handlers) until launch.
   const [resting, setResting] = useState(false)
@@ -250,9 +196,6 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
   const syncUiMeta = useCallback((next: ChimeState) => {
     const m = extractMeta(next)
     setUiMeta((prev) =>
-      prev.levelNumber === m.levelNumber &&
-      prev.patternName === m.patternName &&
-      prev.blocksRemaining === m.blocksRemaining &&
       prev.score === m.score &&
       prev.solved === m.solved
         ? prev
@@ -360,12 +303,12 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
     persist(next, true)
   }, [cue, persist, updateMotion, syncUiMeta])
 
-  // Endless: a cleared wall gives way to the next one after a breath.
+  // A cleared wall gives way to the next one after a breath; Chime never stops.
   useEffect(() => {
-    if (mode !== 'endless' || !started || paused || !settled || !uiMeta.solved) return
+    if (!started || paused || !settled || !uiMeta.solved) return
     const t = setTimeout(handleNextLevel, 900)
     return () => clearTimeout(t)
-  }, [mode, started, paused, settled, uiMeta.solved, handleNextLevel])
+  }, [started, paused, settled, uiMeta.solved, handleNextLevel])
 
   const handleRestart = useCallback(() => {
     playingRef.current = false
@@ -557,16 +500,8 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
       gameId="chime"
       hadSave={hadSave}
       score={uiMeta.score}
-      stats={[
-        { label: 'Stage', value: uiMeta.levelNumber },
-        { label: 'Blocks', value: uiMeta.blocksRemaining },
-        { label: 'Score', value: uiMeta.score },
-      ]}
       commitScore={started}
       ready={started}
-      readyExtra={
-        <Segmented label="Mode" options={MODE_OPTIONS} value={mode} onChange={(m) => setSaved((prev) => ({ ...prev, mode: m }))} />
-      }
       onReady={() => setStarted(true)}
       paused={paused}
       onPauseChange={handlePauseChange}
@@ -575,7 +510,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
       onExit={handleExit}
     >
       <View style={[styles.playArea, { gap: isCompact ? 8 : 12 }]}>
-        <GlassSurface variant="card" radius={18} style={styles.courtFrame}>
+        <Board radius={18} style={styles.courtFrame}>
           <View style={styles.court}>
             {w > 0 && h > 0 && (
               <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} pointerEvents="none" style={styles.art}>
@@ -596,10 +531,10 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
             )}
             {w > 0 && h > 0 && (
               <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                <BrickWall version={wallVersion} bricks={s.bricks} w={w} h={h} accent={color.accent} />
+                <BrickWall version={wallVersion} bricks={s.bricks} w={w} h={h} pieces={pieces} />
                 <Animated.View style={[styles.moving, {
                   width: aimLen, height: 1, transformOrigin: 'left center',
-                  borderTopWidth: 1, borderStyle: 'dashed', borderColor: color.ink3,
+                  borderTopWidth: 1, borderColor: color.ink4,
                 }, aimStyle]} />
                 <Animated.View style={[styles.moving, {
                   width: pw, height: ph, borderRadius: ph / 2, top: py,
@@ -619,7 +554,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
               style={styles.hitSurface}
             />
           </View>
-        </GlassSurface>
+        </Board>
 
         <GlassSurface variant="chrome" radius={20} style={styles.rail}>
           <View
@@ -658,14 +593,6 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
         </GlassSurface>
       </View>
 
-      <Completion
-        open={started && uiMeta.solved && mode === 'classic'}
-        gameId="chime"
-        title={`Wall cleared`}
-        line={`Score ${uiMeta.score}`}
-        actionLabel="Next wall"
-        onAction={handleNextLevel}
-      />
     </GameShell>
   )
 }

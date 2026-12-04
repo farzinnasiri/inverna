@@ -2,8 +2,8 @@
  * Tonight's plan from the evening check-in.
  *
  * The user answers two plain questions (how the day went, how they feel right
- * now) and Inverna decides the rest: which kind of games go first and which two
- * sounds to suggest. The user never picks "how the night should end"; that's
+ * now) and Inverna decides the rest: how Kumiko paces itself tonight and which
+ * two sounds to suggest. The user never picks "how the night should end"; that's
  * the app's job. Mapping from design/copy/copy.json (checkIn.mapping).
  *
  * Pure: no React, no time, no randomness.
@@ -24,7 +24,7 @@ export const DAY_ANSWERS: readonly DayAnswer[] = ['happy', 'good', 'productive',
 export const NOW_ANSWERS: readonly NowAnswer[] = ['good', 'cosy', 'relaxed', 'sleepy', 'worn_out', 'overthinking', 'wide_awake', 'restless']
 
 export interface TonightPlan {
-  /** Which games lead on Play: melt (unwind: slow, wordless), focus (absorbing), light (playful). */
+  /** What tonight's games are for: melt (unwind: slow, wordless), focus (absorbing), light (playful). Kumiko paces to it. */
   intent: NightIntent
   /** Two sound presets to suggest, best first. */
   sounds: readonly [string, string]

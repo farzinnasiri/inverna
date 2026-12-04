@@ -35,8 +35,6 @@ export interface SettingsState {
   sessionPreset: string | null
   /** Intensity of neural amplitude modulation & binaural reinforcement. */
   modulationDepth: ModulationDepth
-  /** Automatically step frequency & warmth down across the final 60m before bedtime. */
-  autoDescent: boolean
   sfx: boolean
   haptics: boolean
   /** Last custom mix from the Sounds screen. */
@@ -68,6 +66,10 @@ export interface SettingsState {
   reminderOfferAt: number | null
   /** Times they said "Not now" to it. */
   reminderOfferDeclines: number
+  /** When the paywall last opened by itself at launch (ms); see core/launchPaywall. */
+  launchPaywallAt: number | null
+  /** Times they closed that launch paywall without buying. */
+  launchPaywallDeclines: number
   /** When the "what should I call you?" offer was last shown (ms). */
   nameOfferAt: number | null
   /** Times they said "Not now" to it (core/nameOffer). */
@@ -92,8 +94,6 @@ export interface SettingsState {
   playNudged: boolean
   /** Sound volume, 0..1, kept between launches. */
   volume: number
-  /** nightKey() of the night the in-game bedtime prompt was answered, so it asks once. */
-  bedtimeNudgeNight: string | null
   /** Quiet non-streak reflection: formatted time of last completed wind-down. */
   lastLightsOut: string | null
   /** nightKey() of the night that lastLightsOut belongs to. */
@@ -109,6 +109,8 @@ export interface SettingsState {
   breathInvites: number
   /** Bedtime changed for one night only (tapping the time on Play). Expires at 06:00. */
   tonightBedtime: BedtimeOverride | null
+  /** Lights out of tonight's Unplug, kept apart from tonightBedtime so it never overwrites theirs. Expires at 06:00. */
+  unplugLightsOut: BedtimeOverride | null
   /** One moment close to falling asleep per recent night (see core/sleepRange). */
   sleepSignals: SleepSignal[]
   /** Nights the usual range was learned from; null while it's still what they said. */
@@ -150,7 +152,6 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   sessionMinutes: isNumber,
   sessionPreset: isNullable(isString),
   modulationDepth: isOneOf(['off', 'subtle', 'deep'] as const),
-  autoDescent: isBoolean,
   sfx: isBoolean,
   haptics: isBoolean,
   mix: isMix,
@@ -168,6 +169,8 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   onboardedNight: isNullable(isString),
   reminderOfferAt: isNullable(isNumber),
   reminderOfferDeclines: isNumber,
+  launchPaywallAt: isNullable(isNumber),
+  launchPaywallDeclines: isNumber,
   nameOfferAt: isNullable(isNumber),
   nameOfferDeclines: isNumber,
   nightsUsed: isArrayOf(isString),
@@ -180,13 +183,13 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   pinnedGames: isArrayOf(isGameId),
   playNudged: isBoolean,
   volume: isUnit,
-  bedtimeNudgeNight: isNullable(isString),
   lastLightsOut: isNullable(isString),
   lastLightsOutNight: isNullable(isString),
   breathTried: isBoolean,
   bedtimeDefault: isBoolean,
   breathInvites: isNumber,
   tonightBedtime: isNullable(isBedtimeOverride),
+  unplugLightsOut: isNullable(isBedtimeOverride),
   sleepSignals: isArrayOf(isSleepSignal),
   rangeLearnedNights: isNullable(isNumber),
 }
@@ -201,7 +204,6 @@ export const useSettings = create<SettingsState>()(
       sessionMinutes: 15,
       sessionPreset: DEFAULT_PRESET_ID,
       modulationDepth: 'subtle',
-      autoDescent: true,
       sfx: true,
       haptics: true,
       mix: SILENT_MIX,
@@ -219,6 +221,8 @@ export const useSettings = create<SettingsState>()(
       onboardedNight: null,
       reminderOfferAt: null,
       reminderOfferDeclines: 0,
+      launchPaywallAt: null,
+      launchPaywallDeclines: 0,
       nameOfferAt: null,
       nameOfferDeclines: 0,
       nightsUsed: [],
@@ -231,13 +235,13 @@ export const useSettings = create<SettingsState>()(
       pinnedGames: [],
       playNudged: false,
       volume: 0.85,
-      bedtimeNudgeNight: null,
       lastLightsOut: null,
       lastLightsOutNight: null,
       breathTried: false,
       bedtimeDefault: false,
       breathInvites: 0,
       tonightBedtime: null,
+      unplugLightsOut: null,
       sleepSignals: [],
       rangeLearnedNights: null,
       set: (patch) => set(patch),
@@ -279,17 +283,18 @@ export const useSettings = create<SettingsState>()(
   ),
 )
 
-/** The schedule in force now: the usual one, or tonight's bedtime if it was changed for tonight. */
+/** The schedule in force now: Unplug's lights out, tonight's bedtime, or the usual one (effectiveSchedule). */
 export function currentSchedule(now = new Date()): Schedule {
   const st = useSettings.getState()
-  return effectiveSchedule(st.schedule, st.tonightBedtime, now)
+  return effectiveSchedule(st.schedule, st.tonightBedtime, now, st.unplugLightsOut)
 }
 
 /** React view of `currentSchedule`; re-renders when the schedule or tonight's change does. */
 export function useCurrentSchedule(now: Date): Schedule {
   const schedule = useSettings((s) => s.schedule)
   const tonight = useSettings((s) => s.tonightBedtime)
-  return effectiveSchedule(schedule, tonight, now)
+  const unplug = useSettings((s) => s.unplugLightsOut)
+  return effectiveSchedule(schedule, tonight, now, unplug)
 }
 
 /** Read the current library at commit time, including a save from the previous tap. */

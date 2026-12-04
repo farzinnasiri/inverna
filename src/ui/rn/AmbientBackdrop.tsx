@@ -8,15 +8,33 @@ import Animated, {
   useDerivedValue,
   useSharedValue,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated'
-import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Rect, Stop } from 'react-native-svg'
+import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { SCENE_PALETTES, paletteFamily, resolveBackdrop, resolveBlend } from '@/core/backdrop/scenes'
-import { DEFAULT_PRESET_ID, presetById, type SoundSceneId } from '@/core/sound/catalog'
+import { TRANSITION_SECONDS } from '@/core/backdrop/sim'
+import { DEFAULT_PRESET_ID, presetById, type Mix, type SoundSceneId } from '@/core/sound/catalog'
 import { useSettings } from '@/ui/state/settings'
 import { useSound } from '@/ui/state/sound'
 import { useAmbientTime, useCovered } from './ambientClock'
 import { SkiaBackdrop } from './backdrop/SkiaBackdrop'
 import { useAppActive, useReducedMotion } from './hooks'
+
+/**
+ * How much of each layer shows, 0..1, for a backdrop that arrives a layer at a
+ * time (onboarding's welcome: rain first, then the water, then the light).
+ */
+export interface BackdropReveal {
+  /** The scene's moving matter: drops, embers, strings. */
+  particles: Readonly<SharedValue<number>>
+  /** The soft field under it; the breath's light and the island's pulse are drawn here. */
+  field: Readonly<SharedValue<number>>
+  /** The palette's canopy, mid and horizon glows. */
+  glow: Readonly<SharedValue<number>>
+  /** The slow caustic rings. */
+  rings: Readonly<SharedValue<number>>
+}
+export type BackdropLayer = keyof BackdropReveal
 
 /**
  * Colour layer of one palette family: volumetric canopy / mid / horizon glows and
@@ -115,7 +133,7 @@ const SceneAtmosphere = memo(function SceneAtmosphere({
         </Svg>
       </Animated.View>
 
-      {/* 4. Pared-back Watchmaker optical caustic strings (~25% calmer & cleaner) */}
+      {/* 4. Caustic arcs: light bent through water, slowly turning */}
       <Animated.View
         style={[
           styles.layer,
@@ -124,35 +142,9 @@ const SceneAtmosphere = memo(function SceneAtmosphere({
         ]}
       >
         <Svg width={width * 1.3} height={width * 1.3} viewBox="0 0 480 480">
-          <Ellipse
-            cx={240}
-            cy={240}
-            rx={202}
-            ry={146}
-            transform="rotate(-18 240 240)"
-            fill="none"
-            stroke={pal.caustic}
-            strokeOpacity={0.25}
-            strokeWidth={0.95}
-          />
-          <Path
-            d="M72 264 C138 152, 324 126, 412 222"
-            fill="none"
-            stroke={pal.detail}
-            strokeOpacity={0.28}
-            strokeWidth={1.05}
-            strokeLinecap="round"
-          />
-          <Circle
-            cx={240}
-            cy={240}
-            r={132}
-            fill="none"
-            stroke={pal.caustic}
-            strokeOpacity={0.14}
-            strokeWidth={0.75}
-            strokeDasharray="2 12"
-          />
+          <ArcFade id={`${idPrefix}ArcUp`} color={pal.caustic} />
+          <SoftArc d="M40 262 C92 104, 352 66, 446 178" fade={`${idPrefix}ArcUp`} opacity={0.26} />
+          <SoftArc d="M72 300 C150 176, 318 150, 412 236" fade={`${idPrefix}ArcUp`} opacity={0.2} />
         </Svg>
       </Animated.View>
 
@@ -165,20 +157,80 @@ const SceneAtmosphere = memo(function SceneAtmosphere({
         ]}
       >
         <Svg width={width * 1.24} height={width * 1.24} viewBox="0 0 480 480">
-          <Path
-            d="M62 222 C160 322, 330 332, 420 244"
-            fill="none"
-            stroke={pal.detail}
-            strokeOpacity={0.24}
-            strokeWidth={1.0}
-            strokeLinecap="round"
-          />
+          <ArcFade id={`${idPrefix}ArcLow`} color={pal.detail} />
+          <SoftArc d="M62 222 C160 322, 330 332, 420 244" fade={`${idPrefix}ArcLow`} opacity={0.24} />
         </Svg>
       </Animated.View>
-
     </View>
   )
 })
+
+/** An arc's colour, fading to nothing at both ends so it never starts or stops on a hard tip. */
+function ArcFade({ id, color }: { id: string; color: string }) {
+  return (
+    <Defs>
+      <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+        <Stop offset="0" stopColor={color} stopOpacity="0" />
+        <Stop offset="0.35" stopColor={color} stopOpacity="1" />
+        <Stop offset="0.65" stopColor={color} stopOpacity="1" />
+        <Stop offset="1" stopColor={color} stopOpacity="0" />
+      </LinearGradient>
+    </Defs>
+  )
+}
+
+/**
+ * A caustic as light, not a drawn line: a wide faint glow, a softer band and
+ * a fine core, stacked. (SVG blur isn't dependable on iOS, so the glow is built.)
+ */
+function SoftArc({ d, fade, opacity }: { d: string; fade: string; opacity: number }) {
+  const stroke = `url(#${fade})`
+  return (
+    <>
+      <Path d={d} fill="none" stroke={stroke} strokeOpacity={opacity * 0.12} strokeWidth={9} strokeLinecap="round" />
+      <Path d={d} fill="none" stroke={stroke} strokeOpacity={opacity * 0.28} strokeWidth={3.5} strokeLinecap="round" />
+      <Path d={d} fill="none" stroke={stroke} strokeOpacity={opacity * 0.6} strokeWidth={1} strokeLinecap="round" />
+    </>
+  )
+}
+
+interface Held {
+  playing: boolean
+  mix: Mix | null
+  presetId: string | null
+  savedPreset: string | null
+}
+
+/** After a sheet closes, how long a change keeps washing in (one whole transition, and a little). */
+const SETTLE_MS = TRANSITION_SECONDS * 1000 + 400
+
+/**
+ * What the scene showed when a sheet opened over it, held until the sheet
+ * closes. Then, for one transition, `washing`: whatever changed under the
+ * sheet (a mix made in the Composer) washes in everywhere at once, gently,
+ * instead of arriving live behind the glass or growing from the dial.
+ */
+function useHeldBehindSheets(covered: boolean): { held: Held | null; washing: boolean } {
+  const [held, setHeld] = useState<Held | null>(null)
+  const [washing, setWashing] = useState(false)
+  const wasCovered = useRef(false)
+  useEffect(() => {
+    if (covered) {
+      wasCovered.current = true
+      const s = useSound.getState()
+      setHeld({ playing: s.playing, mix: s.mix, presetId: s.presetId, savedPreset: useSettings.getState().sessionPreset })
+      return undefined
+    }
+    setHeld(null)
+    if (!wasCovered.current) return undefined
+    wasCovered.current = false
+    // In the same render as the live sound, so the change starts as a wash.
+    setWashing(true)
+    const t = setTimeout(() => setWashing(false), SETTLE_MS)
+    return () => clearTimeout(t)
+  }, [covered])
+  return { held, washing }
+}
 
 /**
  * Full-screen night backdrop, shown behind the Play, Sounds and Settings tabs.
@@ -197,6 +249,8 @@ export function AmbientBackdrop({
   presetId,
   still = false,
   dim = 1,
+  reveal,
+  wash = false,
 }: {
   /** Show this sound's scene instead of the one playing or saved (onboarding pages). */
   presetId?: string
@@ -204,16 +258,25 @@ export function AmbientBackdrop({
   still?: boolean
   /** 0..1 overall strength. */
   dim?: number
+  /** Show each layer only this much (onboarding). Without it every layer is whole. */
+  reveal?: BackdropReveal
+  /** A new scene washes in everywhere at once instead of growing from the dial (onboarding's page turns). */
+  wash?: boolean
 } = {}) {
   const isFocused = useIsFocused()
   const appActive = useAppActive()
   const { width, height } = useWindowDimensions()
-  const playing = useSound((s) => s.playing)
-  const soundMix = useSound((s) => s.mix)
-  const soundPreset = useSound((s) => s.presetId)
+  const covered = useCovered()
+  const { held, washing } = useHeldBehindSheets(covered)
+  // Behind a sheet the scene shows what it showed when the sheet opened, and
+  // these don't even re-render it: the Composer's faders change the sound a
+  // dozen times a second.
+  const playing = useSound((s) => (held ? held.playing : s.playing))
+  const soundMix = useSound((s) => (held ? held.mix : s.mix))
+  const soundPreset = useSound((s) => (held ? held.presetId : s.presetId))
   const breathHz = useSound((s) => s.descent.breathHz)
   const descent = useSound((s) => s.descent.progress)
-  const savedPreset = useSettings((s) => s.sessionPreset)
+  const savedPreset = useSettings((s) => (held ? held.savedPreset : s.sessionPreset))
   const reduced = useReducedMotion()
 
   const activePresetId = presetId ?? soundPreset ?? savedPreset ?? DEFAULT_PRESET_ID
@@ -226,36 +289,40 @@ export function AmbientBackdrop({
   )
   const family = paletteFamily(backdrop)
 
-  // Slow crossfade between the outgoing and incoming colour family.
-  const [familyPair, setFamilyPair] = useState<{ prev: SoundSceneId | null; curr: SoundSceneId }>({
-    prev: null,
-    curr: family,
+  // Slow crossfade between colour families, on two atmosphere layers that stay
+  // mounted and trade places. The new family is drawn into the hidden layer
+  // first and only then faded in, and a change waits for the running fade to
+  // finish. Restarting a fade part way (or mounting the outgoing layer as the
+  // fade began) showed for a frame as a flash of the other family.
+  const [layers, setLayers] = useState<{ scenes: [SoundSceneId, SoundSceneId]; front: 0 | 1; fading: boolean }>({
+    scenes: [family, family],
+    front: 0,
+    fading: false,
   })
-  const lastFamilyRef = useRef<SoundSceneId>(family)
-  const fadeProgress = useSharedValue(1)
+  const opacity0 = useSharedValue(1)
+  const opacity1 = useSharedValue(0)
 
   useEffect(() => {
-    if (family === lastFamilyRef.current) return
-    const outgoing = lastFamilyRef.current
-    lastFamilyRef.current = family
-    setFamilyPair({ prev: outgoing, curr: family })
+    if (layers.fading || family === layers.scenes[layers.front]) return
     if (reduced) {
-      fadeProgress.set(1)
+      setLayers((l) => ({ ...l, scenes: l.front === 0 ? [family, l.scenes[1]] : [l.scenes[0], family] }))
       return
     }
-    fadeProgress.set(0)
-    fadeProgress.set(
-      withTiming(1, {
-        duration: 1600,
-        easing: Easing.inOut(Easing.cubic),
-        reduceMotion: ReduceMotion.System,
-      }),
-    )
-    const t = setTimeout(() => {
-      setFamilyPair((p) => (p.curr === family ? { prev: null, curr: family } : p))
-    }, 1700)
+    setLayers((l) => {
+      const back = l.front === 0 ? 1 : 0
+      return { scenes: back === 0 ? [family, l.scenes[1]] : [l.scenes[0], family], front: back, fading: true }
+    })
+  }, [family, layers, reduced])
+
+  useEffect(() => {
+    if (!layers.fading) return
+    const timing = { duration: 1600, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.System }
+    const [incoming, outgoing] = layers.front === 0 ? [opacity0, opacity1] : [opacity1, opacity0]
+    incoming.set(withTiming(1, timing))
+    outgoing.set(withTiming(0, timing))
+    const t = setTimeout(() => setLayers((l) => ({ ...l, fading: false })), 1700)
     return () => clearTimeout(t)
-  }, [family, reduced, fadeProgress])
+  }, [layers.fading, layers.front, opacity0, opacity1])
 
   const intensitySV = useSharedValue(playing ? 1 : 0.72)
 
@@ -272,7 +339,6 @@ export function AmbientBackdrop({
   // The atmosphere drifts on the shared ambient clock (30 steps a second), not
   // on repeating animations, which would step it, and every glass surface over
   // it, at the display's full 120 Hz. Sleeping a sheet over it stops it too.
-  const covered = useCovered()
   const time = useAmbientTime(!reduced && !still && isFocused && appActive && !covered)
   // Eased back-and-forth like the old repeating timings: 0..1..0 over `period` seconds.
   const swing = (t: number, period: number) => {
@@ -288,7 +354,7 @@ export function AmbientBackdrop({
   const orbH = Math.max(height * 0.62, 480)
 
   const canopyStyle = useAnimatedStyle(() => ({
-    opacity: (0.72 + breath.get() * 0.24) * intensitySV.get(),
+    opacity: (0.72 + breath.get() * 0.24) * intensitySV.get() * (reveal ? reveal.glow.get() : 1),
     transform: [
       { translateX: (driftA.get() - 0.5) * 48 },
       { translateY: (driftB.get() - 0.5) * 32 },
@@ -297,7 +363,7 @@ export function AmbientBackdrop({
   }))
 
   const midStyle = useAnimatedStyle(() => ({
-    opacity: (0.56 + (1 - breath.get()) * 0.24) * intensitySV.get(),
+    opacity: (0.56 + (1 - breath.get()) * 0.24) * intensitySV.get() * (reveal ? reveal.glow.get() : 1),
     transform: [
       { translateX: (0.5 - driftB.get()) * 62 },
       { translateY: (driftA.get() - 0.5) * 44 },
@@ -306,7 +372,7 @@ export function AmbientBackdrop({
   }))
 
   const horizonStyle = useAnimatedStyle(() => ({
-    opacity: (0.60 + breath.get() * 0.24) * intensitySV.get(),
+    opacity: (0.60 + breath.get() * 0.24) * intensitySV.get() * (reveal ? reveal.glow.get() : 1),
     transform: [
       { translateX: (driftA.get() - 0.5) * 38 },
       { scaleX: 1.02 + breath.get() * 0.09 },
@@ -314,7 +380,7 @@ export function AmbientBackdrop({
   }))
 
   const causticUpperStyle = useAnimatedStyle(() => ({
-    opacity: (0.34 + breath.get() * 0.16) * intensitySV.get(),
+    opacity: (0.34 + breath.get() * 0.16) * intensitySV.get() * (reveal ? reveal.rings.get() : 1),
     transform: [
       { rotate: `${causticSpin.get() * 360}deg` },
       { scale: 0.97 + breath.get() * 0.06 },
@@ -322,29 +388,24 @@ export function AmbientBackdrop({
   }))
 
   const causticLowerStyle = useAnimatedStyle(() => ({
-    opacity: (0.26 + (1 - breath.get()) * 0.14) * intensitySV.get(),
+    opacity: (0.26 + (1 - breath.get()) * 0.14) * intensitySV.get() * (reveal ? reveal.rings.get() : 1),
     transform: [
       { rotate: `${-causticSpin.get() * 360}deg` },
       { scale: 1.02 - breath.get() * 0.05 },
     ],
   }))
 
-  const prevCrossfadeStyle = useAnimatedStyle(() => ({
-    opacity: 1 - fadeProgress.get(),
-  }))
-
-  const currCrossfadeStyle = useAnimatedStyle(() => ({
-    opacity: fadeProgress.get(),
-  }))
+  const layer0Style = useAnimatedStyle(() => ({ opacity: opacity0.get() }))
+  const layer1Style = useAnimatedStyle(() => ({ opacity: opacity1.get() }))
 
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wrap]}>
       <View style={[StyleSheet.absoluteFill, dim < 1 ? { opacity: dim } : null]}>
-      {familyPair.prev && (
-        <Animated.View style={[StyleSheet.absoluteFill, prevCrossfadeStyle]}>
+      {([0, 1] as const).map((i) => (
+        <Animated.View key={i} style={[StyleSheet.absoluteFill, i === 0 ? layer0Style : layer1Style]}>
           <SceneAtmosphere
-            scene={familyPair.prev}
-            idPrefix="invernaPrev"
+            scene={layers.scenes[i]}
+            idPrefix={i === 0 ? 'invernaA' : 'invernaB'}
             width={width}
             height={height}
             orbW={orbW}
@@ -356,22 +417,7 @@ export function AmbientBackdrop({
             causticLowerStyle={causticLowerStyle}
           />
         </Animated.View>
-      )}
-      <Animated.View style={[StyleSheet.absoluteFill, currCrossfadeStyle]}>
-        <SceneAtmosphere
-          scene={familyPair.curr}
-          idPrefix="invernaCurr"
-          width={width}
-          height={height}
-          orbW={orbW}
-          orbH={orbH}
-          canopyStyle={canopyStyle}
-          midStyle={midStyle}
-          horizonStyle={horizonStyle}
-          causticUpperStyle={causticUpperStyle}
-          causticLowerStyle={causticLowerStyle}
-        />
-      </Animated.View>
+      ))}
       {still ? null : (
         <SkiaBackdrop
           backdrop={backdrop}
@@ -381,6 +427,9 @@ export function AmbientBackdrop({
           descent={descent}
           reduced={reduced}
           active={isFocused && appActive && !covered}
+          fieldOpacity={reveal?.field}
+          particleOpacity={reveal?.particles}
+          wash={wash || washing}
         />
       )}
       </View>

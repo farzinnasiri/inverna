@@ -99,7 +99,7 @@ it('rejects a damaged save whose loose ends cannot meet even in the authored ori
   expect(restoreKumiko({ ...state, bands: [{ ...band, tiles: band.tiles.slice(1) }] })).toBeNull()
 })
 
-it('offers wind-down when a new knot closes and never requires advancing first', () => {
+it('closes a knot without advancing first, and turning the solved panel again never closes it twice', () => {
   const context = { ...DEFAULT_NIGHT_CONTEXT, calm: 0.85, eveningKind: 'past' } as const
   const state = createKumiko({ seed: 9, context })
   state.knotsClosed = 2
@@ -107,7 +107,6 @@ it('offers wind-down when a new knot closes and never requires advancing first',
   Object.assign(state.pacing, {
     baselineTapMs: 320,
     lastKnotMs: 87_000,
-    sleepyKnots: 1,
     knotGapsMs: [20_000, 20_000],
     taps: Array.from({ length: 12 }, (_, i) => ({ atMs: 90_000 + i * 1_400, overshoot: true })),
   })
@@ -117,14 +116,13 @@ it('offers wind-down when a new knot closes and never requires advancing first',
   const { state: closed, events } = takeEvents(tapTile(state, band.id, gap.r, gap.c, context, 108_000))
   expect(closed.bands[0]?.solved).toBe(true)
   expect(closed.patternsAdvanced).toBe(0)
-  expect(events.map((event) => event.type)).toEqual(['knot', 'handoff'])
+  expect(events.map((event) => event.type)).toEqual(['knot'])
 
   let reopened = closed
   for (let i = 1; i <= 4; i++) reopened = tapTile(reopened, band.id, gap.r, gap.c, context, 108_000 + i * 400)
   expect(reopened.bands[0]?.solved).toBe(true)
   expect(reopened.knotsClosed).toBe(closed.knotsClosed)
   expect(reopened.pacing.lastKnotMs).toBe(closed.pacing.lastKnotMs)
-  expect(reopened.events.some((event) => event.type === 'handoff')).toBe(false)
 })
 
 it('keeps the old motif in the visible weave across advances and a save round trip', () => {

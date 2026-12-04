@@ -10,8 +10,9 @@
  * Allocation: transforms, colours and paints are made once (makeGfx) and reused;
  * a frame only allocates its paths and the small arrays handed to drawAtlas.
  */
-import type { SkCanvas, SkImage, SkPaint, SkPathBuilder, SkRect, SkRSXform, Uniforms } from '@shopify/react-native-skia'
+import type { SkCanvas, SkImage, SkMaskFilter, SkPaint, SkPathBuilder, SkRect, SkRSXform, Uniforms } from '@shopify/react-native-skia'
 import { SCENE, SCENE_RGB } from '@/core/backdrop/scenes'
+import { softPaint } from './soft'
 import { drawUpper } from './upper'
 import {
   GRASS_BLADES,
@@ -51,6 +52,7 @@ export interface GfxEnums {
   roundJoin: number
   rgba8888: number
   premul: number
+  blurNormal: number
 }
 
 export interface Gfx {
@@ -63,6 +65,17 @@ export interface Gfx {
   atlasPaint: SkPaint
   stroke: SkPaint
   fill: SkPaint
+  /**
+   * For light that should read as light, not as a drawn shape: moon haloes,
+   * cloud veils, rain trails. Its style and blur are set per use (`softPaint`).
+   */
+  soft: SkPaint
+  /** Blurs for `soft`, in points: a wide halo, a glow, and just off crisp. */
+  blurWide: SkMaskFilter
+  blurMid: SkMaskFilter
+  blurFine: SkMaskFilter
+  styleFill: number
+  styleStroke: number
   /** Reusable path builders; detach() hands over the path and resets them. */
   pb: SkPathBuilder
   pb2: SkPathBuilder
@@ -149,6 +162,10 @@ export function makeGfx(Skia: SkiaApi, e: GfxEnums): Gfx | null {
   const fill = Skia.Paint()
   fill.setStyle(e.fill)
   fill.setAntiAlias(true)
+  const soft = Skia.Paint()
+  soft.setAntiAlias(true)
+  soft.setStrokeCap(e.roundCap)
+  soft.setStrokeJoin(e.roundJoin)
   return {
     Skia,
     atlas,
@@ -164,6 +181,12 @@ export function makeGfx(Skia: SkiaApi, e: GfxEnums): Gfx | null {
     atlasPaint,
     stroke,
     fill,
+    soft,
+    blurWide: Skia.MaskFilter.MakeBlur(e.blurNormal, 20, true),
+    blurMid: Skia.MaskFilter.MakeBlur(e.blurNormal, 6, true),
+    blurFine: Skia.MaskFilter.MakeBlur(e.blurNormal, 1.1, true),
+    styleFill: e.fill,
+    styleStroke: e.stroke,
     pb: Skia.PathBuilder.Make(),
     pb2: Skia.PathBuilder.Make(),
     color: new Float32Array(4),
@@ -198,24 +221,29 @@ function mid(scene: number, ch: number): number {
 function drawRainTrails(canvas: SkCanvas, s: Sim, g: Gfx): void {
   'worklet'
   const S = SCENE.rain
+  // A wet trail on glass: widest and brightest just behind the drop, thinning
+  // and fading toward where it started, a little out of focus like the drop.
+  const PARTS = 4
   for (let i = 0; i < SCENE_PARTICLES[S]!; i += 20) {
     if (!isRunner(i) || !s.alive[i] || s.owner[i] !== S || s.age[i]! < 0) continue
     const y = s.y[i]!
-    const top = Math.max(s.a1[i]!, y - 260)
+    const top = Math.max(s.a1[i]!, y - 220)
     if (y - top < 6) continue
     const pr = presence(s, S, s.x[i]!, y)
     if (pr < 0.02) continue
-    const midY = (top + y) / 2
-    g.stroke.setStrokeWidth(s.size[i]! * 0.45)
-    for (let half = 0; half < 2; half++) {
-      const y0 = half === 0 ? top : midY
-      const y1 = half === 0 ? midY : y
+    const step = (y - top) / PARTS
+    for (let part = 0; part < PARTS; part++) {
+      const f = (part + 1) / PARTS
+      const y0 = top + part * step
+      const y1 = part === PARTS - 1 ? y - s.size[i]! * 0.6 : y0 + step
+      if (y1 - y0 < 2) continue
+      const paint = softPaint(g, false, g.blurFine, s.size[i]! * (0.16 + 0.3 * f))
       const path = g.pb
       path.moveTo(runnerX(s, i, y0), y0)
       for (let yy = y0 + 6; yy < y1; yy += 6) path.lineTo(runnerX(s, i, yy), yy)
       path.lineTo(runnerX(s, i, y1), y1)
-      paintColor(g, g.stroke, detail(S, 0), detail(S, 1), detail(S, 2), (half === 0 ? 0.05 : 0.12) * pr * s.intensity)
-      canvas.drawPath(path.detach(), g.stroke)
+      paintColor(g, paint, detail(S, 0), detail(S, 1), detail(S, 2), 0.16 * f * f * pr * s.intensity)
+      canvas.drawPath(path.detach(), paint)
     }
   }
 }
@@ -432,6 +460,7 @@ export function fieldUniforms(s: Sim, fieldW: number, fieldH: number, edge: numb
     sa: s.sceneA,
     sb: s.sceneB,
     edge,
+    wash: s.wash,
     settled: s.prog >= 1 ? 1 : 0,
     intensity: s.intensity,
     pal,

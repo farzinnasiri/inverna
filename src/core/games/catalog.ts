@@ -35,9 +35,10 @@ export interface GameMeta {
   mood: GameMood
   status: GameStatus
   /**
-   * `shared`: the Easy / Medium / Hard on the door, kept in settings (read
-   * through `useCalm(id)`). `own`: the game picks or learns its own (Nine, Hue,
-   * Rally, Kumiko, Lanterns).
+   * `shared`: Easy / Medium / Hard, set from the sleep profile and changed
+   * under More options in New game; kept in settings and read through
+   * `useDifficulty(id)` or `useCalm(id)`. `own`: the game learns its own pace
+   * and offers no choice (Kumiko, Lanterns).
    */
   difficulty: 'shared' | 'own'
   /** How to play, in one or two short paragraphs of plain speech. */
@@ -94,7 +95,7 @@ export const GAMES: readonly GameMeta[] = [
     effect: 'Visual order',
     mood: 'calm',
     status: 'ready',
-    difficulty: 'own',
+    difficulty: 'shared',
     howTo: [
       'The board is a colour gradient that’s been shuffled. Swap tiles until every row and every column blends smoothly from one corner’s colour to the next.',
       'Tap two tiles to swap them, or drag one onto another. Tiles with a small diamond are fixed in place, so start from them and work inward. Hint shows one swap that helps.',
@@ -151,7 +152,7 @@ export const GAMES: readonly GameMeta[] = [
     effect: 'Quiet focus',
     mood: 'focus',
     status: 'ready',
-    difficulty: 'own',
+    difficulty: 'shared',
     howTo: [
       'Fill the grid so every row, every column and every 3×3 box has the numbers 1 to 9, each once. Tap an empty square, then tap a number below to place it.',
       'Turn on Notes to pencil in the numbers a square could still be. Notes clear themselves when you place that number in the same row, column or box, and numbers that clash are marked.',
@@ -230,7 +231,7 @@ export const GAMES: readonly GameMeta[] = [
     difficulty: 'shared',
     howTo: [
       'Blocks fall one at a time. Fit them together to fill whole rows across the board, and full rows clear away.',
-      'Tap the board to rotate a block, drag sideways to move it, swipe down to drop it, and swipe up to hold it for later. The buttons do the same. In Endless, if the stack reaches the top, the bottom four rows clear so you can keep going.',
+      'Tap the board to rotate a block, drag sideways to move it, swipe down to drop it, and swipe up to hold it for later. The buttons do the same. If the stack reaches the top, the bottom four rows clear so you can keep going.',
     ],
     walkthrough: [
       'Drag sideways to move the falling block. Tap to rotate it.',
@@ -303,7 +304,7 @@ export const GAMES: readonly GameMeta[] = [
     effect: 'Steady rhythm',
     mood: 'light',
     status: 'ready',
-    difficulty: 'own',
+    difficulty: 'shared',
     howTo: [
       'Keep the ball going back and forth across the court for as long as you can. Drag the bar below the court to move your paddle. Hitting the ball near the paddle’s edge sends it at a sharper angle.',
       'As bedtime gets closer, the ball slows down and your paddle gets a little wider.',
@@ -323,9 +324,12 @@ export function gameMeta(id: GameId): GameMeta {
 /** What someone wants from tonight's games. Shown as Unwind, Focus and Playful. */
 export type NightIntent = 'melt' | 'focus' | 'light'
 
-/** Game of the Night candidates for each intent, best match first. */
+/** Every game, best fit first, for each intent: Play's first guess before play counts take over. */
 export const GAMES_BY_INTENT: Record<NightIntent, readonly GameId[]> = {
   melt: ['kumiko', 'pond', 'hue', 'lanterns', 'drift', 'dim', 'thread', 'weave', 'nine', 'kindle', 'cascade', 'settle', 'chime', 'rally'],
   focus: ['nine', 'kumiko', 'weave', 'thread', 'drift', 'kindle', 'dim', 'hue', 'pond', 'lanterns', 'settle', 'cascade', 'chime', 'rally'],
   light: ['settle', 'kumiko', 'kindle', 'cascade', 'chime', 'rally', 'thread', 'dim', 'drift', 'hue', 'pond', 'nine', 'weave', 'lanterns'],
 }
+
+/** The two games every first guess leads with. */
+export const FLAGSHIPS: readonly GameId[] = ['kumiko', 'lanterns']

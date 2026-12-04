@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { canPlayGame, FREE_GAMES } from '../access'
-import { gameOfTheNight, placeGames, playOrder } from './arrange'
+import { FREE_GAMES } from '../access'
+import { PAGE_COLUMNS, PAGE_ROWS, placeGames, playOrder } from './arrange'
+import { GAMES_BY_INTENT, type NightIntent } from './catalog'
 import { GAMES } from './catalog'
 
 describe('Play order', () => {
@@ -12,34 +13,37 @@ describe('Play order', () => {
     expect(new Set(next.order)).toEqual(new Set(GAMES.map(({ id }) => id)))
   })
 
+  // Onboarding's answers used to change nothing on Play; before any plays, the order is their first guess.
+  it('starts from the flagships and their answers, and lets play counts take over', () => {
+    expect(playOrder({}, [], true, 'focus').order.slice(0, 3)).toEqual(['kumiko', 'lanterns', 'nine'])
+    expect(playOrder({}, [], true, 'light').order.slice(0, 3)).toEqual(['kumiko', 'lanterns', 'settle'])
+    expect(playOrder({ rally: 2 }, [], true, 'focus').order[0]).toBe('rally')
+    // Free tier: what they can play comes first, still in the order their answers suggest.
+    expect(playOrder({}, [], false, 'light').order.slice(0, 3)).toEqual(['kumiko', 'settle', 'pond'])
+  })
+
+  it('keeps every game, once, whatever the answers', () => {
+    const all = GAMES.map(({ id }) => id).sort()
+    for (const intent of [...(Object.keys(GAMES_BY_INTENT) as NightIntent[]), null]) {
+      expect([...playOrder({}, [], true, intent).order].sort()).toEqual(all)
+    }
+  })
+
   it('shows playable games ahead of locked games and ignores locked or repeated pins', () => {
     const { order, pins } = playOrder({ nine: 30, settle: 1 }, ['nine', 'kumiko', 'kumiko'], false)
     expect(pins).toEqual(['kumiko'])
     expect(new Set(order.slice(0, FREE_GAMES.length))).toEqual(new Set(FREE_GAMES))
   })
 
-  it('keeps all games reachable in reading order on two pages without overlap', () => {
+  it('keeps all games reachable in reading order, one tile per spot on every page', () => {
     const { order } = playOrder({}, [], true)
     const placed = placeGames(order)
     expect(placed.map(({ id }) => id)).toEqual(order)
-    for (const page of [0, 1]) {
-      const tiles = placed.filter((tile) => tile.page === page)
-      expect(tiles.map(({ row, col }) => [row, col])).toEqual([[0, 0], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]])
-      expect(tiles.filter((tile) => tile.wide)).toEqual([tiles[0]])
-    }
-  })
-})
-
-describe('Game of the Night', () => {
-  it('uses the check-in first and only recommends games the person can play', () => {
-    expect(gameOfTheNight('focus', 'melt', {}, true)).toBe('nine')
-    const freePick = gameOfTheNight('focus', 'melt', {}, false)
-    expect(freePick && canPlayGame(freePick, false)).toBe(true)
-  })
-
-  it('can suggest a familiar game that fits, and has a default when nothing is known', () => {
-    expect(gameOfTheNight(null, 'melt', { hue: 10 }, true)).toBe('hue')
-    expect(gameOfTheNight(null, 'melt', { rally: 10 }, true)).toBe('kumiko')
-    expect(gameOfTheNight(null, null, {}, false)).toBe('kumiko')
+    const spots = placed.map(({ page, row, col }) => `${page}:${row}:${col}`)
+    expect(new Set(spots).size).toBe(spots.length)
+    // Reading order: left to right, then down, then the next page.
+    const rank = placed.map(({ page, row, col }) => (page * PAGE_ROWS + row) * PAGE_COLUMNS + col)
+    expect(rank).toEqual([...rank].sort((a, b) => a - b))
+    expect(placed.every(({ row, col }) => row < PAGE_ROWS && col < PAGE_COLUMNS)).toBe(true)
   })
 })

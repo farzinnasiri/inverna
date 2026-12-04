@@ -15,6 +15,8 @@ import { NameOfferSheet } from '@/ui/rn/NameOfferSheet'
 import { ReminderOfferSheet } from '@/ui/rn/ReminderOfferSheet'
 import { NightFilterOverlay, NightFilterProvider } from '@/ui/rn/NightFilterOverlay'
 import { LaunchVeil } from '@/ui/rn/LaunchVeil'
+import { Onboarding } from '@/ui/rn/Onboarding'
+import { useOnboardingOverlay } from '@/ui/rn/arrival'
 import { useReminderPlanner } from '@/ui/rn/reminders'
 import { SessionCurtain } from '@/ui/rn/SessionCurtain'
 import { noteNightUsedNow } from '@/ui/rn/reviewPrompt'
@@ -91,10 +93,19 @@ export default function RootLayout() {
 
   const schedule = useSettings((s) => s.schedule)
   const tonightBedtime = useSettings((s) => s.tonightBedtime)
+  const unplugLightsOut = useSettings((s) => s.unplugLightsOut)
   const modulationDepth = useSettings((s) => s.modulationDepth)
-  const autoDescent = useSettings((s) => s.autoDescent)
   const savedPreset = useSettings((s) => s.sessionPreset)
   const sfx = useSettings((s) => s.sfx)
+  const onboarded = useSettings((s) => s.onboarded)
+  const overlayPhase = useOnboardingOverlay((s) => s.phase)
+
+  // Ensure the onboarding overlay stays active whenever `onboarded` is false (first run or Erase all data).
+  useEffect(() => {
+    if (!onboarded && overlayPhase === 'idle') {
+      useOnboardingOverlay.getState().beginOnboarding()
+    }
+  }, [onboarded, overlayPhase])
 
   // Keep game cues toggle mirrored to the audio engine.
   useEffect(() => {
@@ -108,7 +119,7 @@ export default function RootLayout() {
       syncDescent(new Date(), 4.0)
     }, 15_000)
     return () => clearInterval(id)
-  }, [schedule, tonightBedtime, modulationDepth, autoDescent, session, soundPresetId, savedPreset, syncDescent])
+  }, [schedule, tonightBedtime, unplugLightsOut, modulationDepth, session, soundPresetId, savedPreset, syncDescent])
 
   // Keep the screen awake during a wind down only. A playing sound must not:
   // "put my phone down" means the screen sleeps while the sound plays on.
@@ -156,6 +167,8 @@ export default function RootLayout() {
                   }}
                 />
               </Stack>
+
+              {!onboarded || overlayPhase !== 'idle' ? <Onboarding /> : null}
 
               <NightCheckIn />
               <ReminderOfferSheet />

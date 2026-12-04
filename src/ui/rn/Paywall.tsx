@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
-import { Gamepad2, Infinity as InfinityIcon, Lock, LockOpen, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
-import { canPreviewFreeTier } from '@/platform'
+import { ChevronUp, Crown, Gamepad2, Infinity as InfinityIcon, Lock, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
+import { canPreviewFreeTier, showStoreDetail } from '@/platform'
 import { feel } from '@/ui/feel'
 import { paywall as copy } from '@/ui/copy'
 import { PRIVACY_URL } from '@/ui/links'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav, type PaywallContext } from '@/ui/state/nav'
+import { useSettings } from '@/ui/state/settings'
 import { useIsUnlocked, useUnlock } from '@/ui/state/unlock'
 import { Button, Sheet } from './controls'
 import { GLASS_TINT, GlassSurface } from './Glass'
@@ -69,13 +70,17 @@ const TRUST_PILLS = [
   },
 ] as const
 
-/** Visual feature stack shared by the Paywall sheet and Onboarding's final tier explainer. */
-export function UnlockFeatureStack({ compact = false }: { compact?: boolean }) {
+/**
+ * Visual feature stack shared by the Paywall sheet and Onboarding's final tier explainer.
+ * `plain`: in the app's own ink and hairlines, no colours of its own (onboarding's last page).
+ */
+export function UnlockFeatureStack({ compact = false, plain = false }: { compact?: boolean; plain?: boolean }) {
   const { color } = useTokenColors()
   return (
     <GlassSurface variant="card" radius={20} style={[styles.card, compact ? styles.cardCompact : null]}>
-      {FEATURE_ITEMS.map(({ key, Icon, ink, bg, border }, idx) => {
+      {FEATURE_ITEMS.map(({ key, Icon, ...tint }, idx) => {
         const item = copy.features[key]
+        const { ink, bg, border } = plain ? { ink: color.ink2, bg: 'transparent', border: color.lineStrong } : tint
         return (
           <View
             key={key}
@@ -103,28 +108,37 @@ export function UnlockFeatureStack({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** Four compact colorful ownership & privacy chips (zero wall of text). */
-export function TrustPillGrid() {
+/** Four compact ownership & privacy chips (zero wall of text). `plain`: ink and hairlines only. */
+export function TrustPillGrid({ plain = false }: { plain?: boolean }) {
+  const { color } = useTokenColors()
   return (
     <View style={styles.pillGrid}>
-      {TRUST_PILLS.map(({ key, Icon, ink, bg, border }) => (
+      {TRUST_PILLS.map(({ key, Icon, ...tint }) => {
+        const { ink, bg, border } = plain ? { ink: color.ink2, bg: 'transparent', border: color.lineStrong } : tint
+        return (
         <View key={key} style={[styles.trustPill, { backgroundColor: bg, borderColor: border }]}>
           <Icon size={13} strokeWidth={2} color={ink} />
           <Text style={[styles.trustPillText, { color: ink }]} numberOfLines={1}>
             {copy.pills[key]}
           </Text>
         </View>
-      ))}
+        )
+      })}
     </View>
   )
 }
 
-function headingFor(ctx: PaywallContext | null): { title: string; body: string } {
+function headingFor(ctx: PaywallContext | null, peek: boolean): { title: string; body: string } {
+  if (peek) {
+    if (ctx?.after === 'game' && ctx.label) return { title: copy.peekAfterGame(ctx.label), body: copy.peekAfterGameSub }
+    if (ctx?.after === 'sound' && ctx.label) return { title: copy.peekAfterSound(ctx.label), body: copy.peekAfterSoundSub }
+    return { title: copy.peekTitle, body: copy.peekSub }
+  }
   switch (ctx?.reason) {
     case 'game':
-      return { title: copy.titleForGame(ctx.label), body: copy.body }
+      return { title: copy.titleForGame(ctx.label), body: ctx.label ? copy.bodyForNamed : copy.body }
     case 'sound':
-      return { title: copy.titleForSound(ctx.label), body: copy.body }
+      return { title: copy.titleForSound(ctx.label), body: ctx.label ? copy.bodyForNamed : copy.body }
     case 'custom-sound':
       return { title: copy.titleForCustomSound, body: copy.bodyForCustomSound }
     case 'manual-light':
@@ -138,24 +152,19 @@ function headingFor(ctx: PaywallContext | null): { title: string; body: string }
   }
 }
 
-function PaywallBody({ context, onDismiss }: { context: PaywallContext | null; onDismiss: () => void }) {
-  const { color } = useTokenColors()
-  const price = useUnlock((s) => s.price)
-  const loadingProduct = useUnlock((s) => s.loadingProduct)
-  const familyShareable = useUnlock((s) => s.familyShareable)
-  const unreachable = useUnlock((s) => s.unreachable)
-  const devPreviewFree = useUnlock((s) => s.devPreviewFree)
+/**
+ * Buying and restoring, shared by the sheet's content (Restore) and its
+ * pinned actions (Buy): one note under the button says how either went.
+ */
+function usePurchase(context: PaywallContext | null) {
   const busy = useUnlock((s) => s.busy)
+  const loadingProduct = useUnlock((s) => s.loadingProduct)
   const [note, setNote] = useState<string | null>(null)
 
   useEffect(() => {
     setNote(null)
     void useUnlock.getState().check()
   }, [context?.reason, context?.label])
-
-  const { title, body } = headingFor(context)
-  const inDevPreview = canPreviewFreeTier && devPreviewFree
-  const showUnavailable = !inDevPreview && !loadingProduct && !price && unreachable
 
   const retryPrice = () => {
     if (busy || loadingProduct) return
@@ -169,23 +178,53 @@ function PaywallBody({ context, onDismiss }: { context: PaywallContext | null; o
     setNote(null)
     const res = await useUnlock.getState().buy()
     if (res === 'pending') setNote(copy.pending)
-    else if (res === 'failed') setNote(useUnlock.getState().unreachable ? copy.unreachable : copy.failed)
+    else if (res === 'failed') setNote(copy.failed)
   }
 
   const restore = async () => {
     if (busy) return
     setNote(null)
     const owned = await useUnlock.getState().restore()
-    if (owned === null) setNote(copy.unreachable)
+    if (owned === null) setNote(copy.restoreUnreachable)
     else if (!owned) setNote(copy.nothingToRestore)
   }
+
+  // Closing Apple's sheet without a code says nothing: there's nothing to report.
+  const redeem = async () => {
+    if (busy) return
+    setNote(null)
+    const owned = await useUnlock.getState().redeem()
+    if (owned === null) setNote(copy.restoreUnreachable)
+  }
+
+  return { note, retryPrice, buy, restore, redeem }
+}
+
+type Purchase = ReturnType<typeof usePurchase>
+
+function PaywallContent({
+  context,
+  peek,
+  onExpand,
+  purchase,
+}: {
+  context: PaywallContext | null
+  peek: boolean
+  onExpand: () => void
+  purchase: Purchase
+}) {
+  const { color } = useTokenColors()
+  const devPreviewFree = useUnlock((s) => s.devPreviewFree)
+  const busy = useUnlock((s) => s.busy)
+  const { title, body } = headingFor(context, peek)
+  const inDevPreview = canPreviewFreeTier && devPreviewFree
 
   return (
     <View style={styles.column}>
       <View style={styles.header}>
         <GlassSurface variant="pill" radius={999} tint={GLASS_TINT.upgrade} style={styles.badge}>
-          <LockOpen size={13} strokeWidth={2} color={UPGRADE_INK} />
-          <Text style={[styles.badgeText, { color: UPGRADE_INK }]}>Full Unlock</Text>
+          <Crown size={13} strokeWidth={2} color={UPGRADE_INK} />
+          <Text style={[styles.badgeText, { color: UPGRADE_INK }]}>{copy.badge}</Text>
         </GlassSurface>
         <Text accessibilityRole="header" style={[styles.title, { color: color.ink }]}>
           {title}
@@ -193,70 +232,142 @@ function PaywallBody({ context, onDismiss }: { context: PaywallContext | null; o
         <Text style={[styles.body, { color: color.ink2 }]}>{body}</Text>
       </View>
 
-      <UnlockFeatureStack />
-      <TrustPillGrid />
-
-      <View style={styles.actions}>
-        <Button variant="upgrade" block disabled={busy !== null || loadingProduct || !price} onPress={() => void buy()}>
-          {busy === 'buy' || (loadingProduct && !price) ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            copy.cta(price)
-          )}
-        </Button>
-        {familyShareable ? (
-          <View style={styles.familyRow}>
-            <Users size={13} strokeWidth={1.8} color={UPGRADE_INK} />
-            <Text style={[styles.familyText, { color: color.ink3 }]}>{copy.familySharing}</Text>
+      {peek ? (
+        // The sheet's own drag up (from its handle) expands it too.
+        <Pressable
+          onPress={onExpand}
+          accessibilityRole="button"
+          accessibilityLabel={copy.peekExpand}
+          style={({ pressed }) => [{ opacity: pressed ? 0.72 : 1 }]}
+        >
+          <GlassSurface variant="pill" radius={16} interactive style={styles.peekExpandPill}>
+            <ChevronUp size={15} strokeWidth={2} color={UPGRADE_INK} />
+            <Text style={[styles.peekExpandText, { color: color.ink2 }]}>{copy.peekExpand}</Text>
+          </GlassSurface>
+        </Pressable>
+      ) : (
+        <>
+          <UnlockFeatureStack />
+          <TrustPillGrid />
+          {inDevPreview ? <Text style={[styles.note, { color: UPGRADE_INK }]}>{copy.devPreviewNote}</Text> : null}
+          <View style={styles.links}>
+            <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => void purchase.restore()} hitSlop={8}>
+              <Text style={[styles.link, { color: color.ink2 }]}>{busy === 'restore' ? '…' : copy.restore}</Text>
+            </Pressable>
+            <Text style={[styles.dot, { color: color.ink3 }]}>·</Text>
+            <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => void purchase.redeem()} hitSlop={8}>
+              <Text style={[styles.link, { color: color.ink2 }]}>{busy === 'redeem' ? '…' : copy.redeem}</Text>
+            </Pressable>
+            <Text style={[styles.dot, { color: color.ink3 }]}>·</Text>
+            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(PRIVACY_URL)} hitSlop={8}>
+              <Text style={[styles.link, { color: color.ink3 }]}>{copy.privacy}</Text>
+            </Pressable>
           </View>
-        ) : null}
-        <Button variant="ghost" size="sm" block onPress={onDismiss}>
-          {copy.notNow}
-        </Button>
-      </View>
+        </>
+      )}
+    </View>
+  )
+}
 
-      {inDevPreview ? <Text style={[styles.note, { color: UPGRADE_INK }]}>{copy.devPreviewNote}</Text> : null}
+/** Buy and "Not now", pinned under the content so they're in reach at any height. */
+function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismiss: () => void; purchase: Purchase }) {
+  const { color } = useTokenColors()
+  const price = useUnlock((s) => s.price)
+  const loadingProduct = useUnlock((s) => s.loadingProduct)
+  const familyShareable = useUnlock((s) => s.familyShareable)
+  const unreachable = useUnlock((s) => s.unreachable)
+  const storeDetail = useUnlock((s) => s.storeDetail)
+  const devPreviewFree = useUnlock((s) => s.devPreviewFree)
+  const busy = useUnlock((s) => s.busy)
+  const inDevPreview = canPreviewFreeTier && devPreviewFree
+  const showUnavailable = !inDevPreview && !loadingProduct && !price && unreachable
+  const { note } = purchase
 
+  return (
+    <View style={styles.actions}>
       {note || showUnavailable ? (
         <View style={styles.statusWrap}>
           <Text accessibilityLiveRegion="polite" style={[styles.note, { color: color.ink2 }]}>
             {note ?? copy.unreachable}
           </Text>
+          {showUnavailable && showStoreDetail && storeDetail ? (
+            <Text selectable style={[styles.storeDetail, { color: color.ink3 }]}>
+              {storeDetail}
+            </Text>
+          ) : null}
           {showUnavailable ? (
-            <Pressable accessibilityRole="button" onPress={retryPrice} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={purchase.retryPrice} hitSlop={8}>
               <Text style={[styles.retryLink, { color: UPGRADE_INK }]}>{copy.retry}</Text>
             </Pressable>
           ) : null}
         </View>
       ) : null}
-
-      <View style={styles.links}>
-        <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => void restore()} hitSlop={8}>
-          <Text style={[styles.link, { color: color.ink2 }]}>{busy === 'restore' ? '…' : copy.restore}</Text>
-        </Pressable>
-        <Text style={[styles.dot, { color: color.ink3 }]}>·</Text>
-        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(PRIVACY_URL)} hitSlop={8}>
-          <Text style={[styles.link, { color: color.ink3 }]}>{copy.privacy}</Text>
-        </Pressable>
-      </View>
+      <Button variant="upgrade" block disabled={busy !== null || loadingProduct || !price} onPress={() => void purchase.buy()}>
+        {busy === 'buy' || (loadingProduct && !price) ? <ActivityIndicator color="#FFFFFF" /> : copy.cta(price)}
+      </Button>
+      {!peek && familyShareable ? (
+        <View style={styles.familyRow}>
+          <Users size={13} strokeWidth={1.8} color={UPGRADE_INK} />
+          <Text style={[styles.familyText, { color: color.ink3 }]}>{copy.familySharing}</Text>
+        </View>
+      ) : null}
+      <Button variant="ghost" size="sm" block onPress={onDismiss}>
+        {copy.notNow}
+      </Button>
     </View>
   )
 }
 
-/** Global dismissible Full Unlock sheet, mounted in RootLayout. */
+/**
+ * Global dismissible Inverna Premium sheet, mounted in RootLayout. The launch
+ * paywall opens as a half-height peek (`compact`) that expands in place, by
+ * the pill or by dragging the sheet up. Closing a launch paywall without
+ * buying counts as a "Not now" (core/launchPaywall).
+ */
 export function PaywallSheet() {
   const paywall = useNav((s) => s.paywall)
   const closePaywall = useNav((s) => s.closePaywall)
   const unlocked = useIsUnlocked()
+  const [expanded, setExpanded] = useState(true)
+  const purchase = usePurchase(paywall)
+
+  useEffect(() => {
+    if (paywall) {
+      setExpanded(!paywall.peek)
+    }
+  }, [paywall])
 
   // Close cleanly the moment purchase or restore succeeds.
   useEffect(() => {
     if (unlocked && paywall) closePaywall()
   }, [unlocked, paywall, closePaywall])
 
+  const peek = Boolean(paywall?.peek) && !expanded
+
+  const expand = () => {
+    feel('tick')
+    setExpanded(true)
+  }
+
+  // "Not now", a drag down or a tap outside.
+  const dismiss = () => {
+    if (paywall?.reason === 'launch' && !useUnlock.getState().busy) {
+      const st = useSettings.getState()
+      st.set({ launchPaywallDeclines: st.launchPaywallDeclines + 1 })
+    }
+    closePaywall()
+  }
+
   return (
-    <Sheet open={paywall !== null} onClose={closePaywall} label={copy.title}>
-      <PaywallBody context={paywall} onDismiss={closePaywall} />
+    <Sheet
+      open={paywall !== null}
+      onClose={dismiss}
+      onDragUp={peek ? expand : undefined}
+      compact={peek}
+      label={copy.title}
+      footer={<PaywallActions peek={peek} onDismiss={dismiss} purchase={purchase} />}
+    >
+      <PaywallContent context={paywall} peek={peek} onExpand={expand} purchase={purchase} />
     </Sheet>
   )
 }
@@ -310,13 +421,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   trustPillText: { fontSize: 12.5, fontWeight: '600', letterSpacing: -0.1 },
-  actions: { gap: 8, marginTop: 2 },
+  actions: { gap: 8 },
   familyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   familyText: { fontSize: 12.5 },
   statusWrap: { alignItems: 'center', gap: 4 },
   note: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  storeDetail: { fontSize: 11.5, lineHeight: 16, textAlign: 'center' },
   retryLink: { fontSize: 13, fontWeight: '600' },
   links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
   link: { fontSize: 13 },
   dot: { fontSize: 13 },
+  peekExpandPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+  },
+  peekExpandText: { fontSize: 13.5, fontWeight: '500', letterSpacing: -0.1 },
 })

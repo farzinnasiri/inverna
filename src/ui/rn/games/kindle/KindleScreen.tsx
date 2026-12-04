@@ -20,10 +20,11 @@ import {
   type KindleState,
   isKindleState,
 } from '@/core/games/kindle/engine'
-import { radius } from '@/design/tokens'
+import { radius, type PieceStone, type ResolvedTokens } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
-import { GlassSurface } from '@/ui/rn/Glass'
+import { Board } from '@/ui/rn/games/Board'
+import { stoneLook, stoneView, type StoneState } from '@/ui/rn/games/material'
 import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
 
 interface KindleSave {
@@ -61,38 +62,29 @@ function prevScore(state: KindleState | undefined): number {
   return state ? state.score : 0
 }
 
-/** Watchmaker Slate-Graphite -> Verdigris -> Indigo -> Oxblood -> Antique Brass -> Moon Ivory ramp. */
-function tilePalette(
-  value: number,
-  ink: string,
-  accentInk: string,
-): { bg: string; fg: string; border: string } {
-  const darkBorder = 'rgba(220, 226, 235, 0.08)'
-  const lightBorder = 'rgba(18, 16, 11, 0.12)'
-  switch (value) {
-    case 2:
-      return { bg: '#262731', fg: ink, border: '#454450' }
-    case 4:
-      return { bg: '#373037', fg: ink, border: '#574B52' }
-    case 8:
-      return { bg: '#2A3442', fg: ink, border: darkBorder }
-    case 16:
-      return { bg: '#364B5E', fg: ink, border: darkBorder }
-    case 32:
-      return { bg: '#3E6157', fg: ink, border: darkBorder }
-    case 64:
-      return { bg: '#585275', fg: ink, border: darkBorder }
-    case 128:
-      return { bg: '#87434B', fg: ink, border: darkBorder }
-    case 256:
-      return { bg: '#9E7F43', fg: accentInk, border: lightBorder }
-    case 512:
-      return { bg: '#B89450', fg: accentInk, border: lightBorder }
-    case 1024:
-      return { bg: '#C9B07C', fg: accentInk, border: lightBorder }
-    default:
-      return { bg: '#DCE0E6', fg: accentInk, border: lightBorder }
-  }
+/**
+ * Each value is a stone in the shared material (ui/rn/games/material): the
+ * small ones are quiet colours, and from 256 the tile starts to light up,
+ * brass, then moon, then the accent itself at 2048.
+ */
+const RAMP: Record<number, [PieceStone | 'accent', StoneState]> = {
+  2: ['stone', 'rest'],
+  4: ['bone', 'rest'],
+  8: ['clay', 'rest'],
+  16: ['straw', 'rest'],
+  32: ['rosewood', 'rest'],
+  64: ['sage', 'rest'],
+  128: ['ochre', 'rest'],
+  256: ['ochre', 'active'],
+  512: ['ochre', 'lit'],
+  1024: ['bone', 'lit'],
+}
+
+function tilePalette(value: number, tokens: ResolvedTokens): { bg: string; fg: string; border: string } {
+  const [tone, state] = RAMP[value] ?? ['accent', 'lit']
+  const look = stoneLook(tone === 'accent' ? tokens.color.accent : tokens.pieces[tone], state, tokens.color.ink)
+  const view = stoneView(look)
+  return { bg: view.backgroundColor, fg: tokens.color.ink, border: view.borderColor }
 }
 
 function tileFontSize(value: number, boardSize: number): { fontSize: number; letterSpacing: number } {
@@ -125,7 +117,7 @@ function KindleTileView({
   boardSize: number
   reduceMotion: boolean
 }) {
-  const { color } = useTokenColors()
+  const tokens = useTokenColors()
   const targetX = tile.col * (cellSize + gap)
   const targetY = tile.row * (cellSize + gap)
 
@@ -285,7 +277,7 @@ function KindleTileView({
     }
   }, [tile.kind, reduceMotion, opacity, scale])
 
-  const palette = tilePalette(tile.value, color.ink, color.accentInk)
+  const palette = tilePalette(tile.value, tokens)
   const typography = tileFontSize(tile.value, boardSize)
   const zIndex =
     tile.kind === 'merged' ? 3 : tile.kind === 'source' || tile.kind === 'extinguished' ? 1 : 2
@@ -611,10 +603,6 @@ export function KindleScreen({ onExit }: GameScreenProps) {
       gameId="kindle"
       hadSave={hadSave}
       score={state.score}
-      stats={[
-        { label: 'Score', value: state.score.toLocaleString() },
-        { label: 'Moves', value: state.moves },
-      ]}
       paused={paused}
       onPauseChange={setPaused}
       onRestart={doRestart}
@@ -641,7 +629,7 @@ export function KindleScreen({ onExit }: GameScreenProps) {
     >
       <View style={styles.stage} onLayout={handleStageLayout}>
         {cellSize > 0 && (
-          <GlassSurface variant="card" radius={radius.lg} style={styles.chassis}>
+          <Board radius={radius.lg} style={styles.chassis}>
             <View
               {...panResponder.panHandlers}
               collapsable={false}
@@ -700,7 +688,7 @@ export function KindleScreen({ onExit }: GameScreenProps) {
                 </View>
               ) : null}
             </View>
-          </GlassSurface>
+          </Board>
         )}
       </View>
     </GameShell>

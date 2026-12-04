@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bestFor,
   EMPTY_HIGH_SCORES,
-  formatBestCompact,
+  describeBest,
   formatScoreValue,
   isBetterScore,
   recordScore,
@@ -50,14 +50,13 @@ describe('highscores', () => {
     expect(isBetterScore('drift', 0, 50)).toBe(false)
   })
 
-  it('formats full and compact score strings cleanly', () => {
-    expect(formatScoreValue('kindle', 2048)).toBe('2,048')
+  it('says every best in the game\'s own unit, and never calls a running total a best', () => {
+    expect(formatScoreValue('kindle', 2048)).toBe('2,048 points')
     expect(formatScoreValue('settle', 1)).toBe('1 line')
-    expect(formatScoreValue('settle', 12)).toBe('12 lines')
-    expect(formatScoreValue('drift', 42)).toBe('42 moves')
-    expect(formatBestCompact('kindle', 2048)).toBe('2,048')
-    expect(formatBestCompact('drift', 42)).toBe('42m')
-    expect(formatBestCompact('drift', null)).toBeNull()
+    expect(describeBest('settle', 12)).toBe('Best · 12 lines')
+    expect(describeBest('drift', 42, true)).toBe('New best · 42 moves')
+    // A count of puzzles goes up every solve: calling it a new best each time would be noise.
+    expect(describeBest('nine', 5, true)).toBe('5 puzzles solved')
   })
 })
 

@@ -4,7 +4,6 @@ import Svg, { Path } from 'react-native-svg'
 import { Lightbulb, RotateCcw, Undo2 } from 'lucide-react-native'
 import {
   clearWeave,
-  countFilledCells,
   createWeave,
   getColumnLine,
   isLineSatisfied,
@@ -22,6 +21,8 @@ import { radius } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GlassSurface } from '@/ui/rn/Glass'
+import { Board } from '@/ui/rn/games/Board'
+import { stoneLook, stoneView } from '@/ui/rn/games/material'
 import { useCalm, useFeedback, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
 
 interface WeaveSave {
@@ -143,7 +144,6 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
     [state.colClues],
   )
 
-  const progress = useMemo(() => countFilledCells(state), [state])
   const hasAnyMarkOrFill = useMemo(
     () => state.grid.some((row) => row.some((c) => c !== 0)),
     [state.grid],
@@ -479,10 +479,6 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
       gameId="weave"
       hadSave={hadSave}
       score={save.completed}
-      stats={[
-        { label: 'Pattern', value: state.puzzleNumber },
-        { label: 'Filled', value: `${progress.filled}/${progress.total}` },
-      ]}
       paused={paused}
       onPauseChange={setPaused}
       onRestart={handleRestart}
@@ -545,7 +541,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
     >
       <View style={styles.stage} onLayout={handleStageLayout}>
         {cellSize > 0 && (
-          <GlassSurface variant="card" radius={radius.lg} style={styles.frame}>
+          <Board radius={radius.lg} lit={state.solved} style={styles.frame}>
             {/* Column clues align with the grid below. */}
             <View style={[styles.topRow, { gap: CLUE_GUTTER }]}>
               <View style={{ width: clueW, height: clueH }} />
@@ -621,8 +617,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
                   {
                     width: gridOuterW,
                     height: gridOuterH,
-                    backgroundColor: color.surface1,
-                    borderColor: state.solved ? color.accentDim : color.lineStrong,
+                    borderColor: color.ink4,
                   },
                 ]}
               >
@@ -643,17 +638,12 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
                             {
                               width: cellSize,
                               height: cellSize,
-                              backgroundColor: 'rgba(16, 18, 24, 0.90)',
                               borderRightWidth:
                                 c === state.cols - 1 ? 0 : isGuideRight ? 1.5 : 1,
                               borderBottomWidth:
                                 r === state.rows - 1 ? 0 : isGuideBottom ? 1.5 : 1,
-                              borderRightColor: isGuideRight
-                                ? 'rgba(194, 161, 95, 0.36)'
-                                : 'rgba(255, 255, 255, 0.11)',
-                              borderBottomColor: isGuideBottom
-                                ? 'rgba(194, 161, 95, 0.36)'
-                                : 'rgba(255, 255, 255, 0.11)',
+                              borderRightColor: isGuideRight ? color.accentDim : color.lineStrong,
+                              borderBottomColor: isGuideBottom ? color.accentDim : color.lineStrong,
                             },
                           ]}
                         >
@@ -661,9 +651,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
                             <View
                               style={[
                                 styles.cellFill,
-                                {
-                                  backgroundColor: state.solved ? pieces.ochre : pieces.straw,
-                                },
+                                stoneView(state.solved ? stoneLook(pieces.ochre, 'lit', color.ink) : stoneLook(pieces.straw)),
                               ]}
                             />
                           ) : null}
@@ -693,7 +681,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
                 ))}
               </View>
             </View>
-          </GlassSurface>
+          </Board>
         )}
       </View>
 
@@ -767,9 +755,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cellFill: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 4,
+    position: 'absolute',
+    top: 1.5,
+    right: 1.5,
+    bottom: 1.5,
+    left: 1.5,
+    borderRadius: 3,
+    borderWidth: 1,
   },
   cursorRing: {
     position: 'absolute',

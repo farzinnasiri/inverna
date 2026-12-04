@@ -22,6 +22,7 @@ import { PixelRatio, StyleSheet, View, useWindowDimensions } from 'react-native'
 import {
   AlphaType,
   BlendMode,
+  BlurStyle,
   Canvas,
   ColorType,
   Fill,
@@ -35,7 +36,15 @@ import {
   StrokeJoin,
   createPicture,
 } from '@shopify/react-native-skia'
-import { makeMutable, useAnimatedReaction, useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated'
+import Animated, {
+  makeMutable,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useDerivedValue,
+  useFrameCallback,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { sceneIndex, type BackdropId } from '@/core/backdrop/scenes'
 import {
@@ -70,6 +79,12 @@ export interface BackdropCanvasProps {
   reduced: boolean
   /** False while this tab is hidden: the clock stops and nothing redraws. */
   active: boolean
+  /** How much of the field shows, 0..1 (onboarding reveals it a layer at a time). */
+  fieldOpacity?: Readonly<SharedValue<number>>
+  /** How much of the particles shows, 0..1. */
+  particleOpacity?: Readonly<SharedValue<number>>
+  /** Scene changes wash in everywhere instead of growing from the dial (SimEnv.wash). */
+  wash?: boolean
 }
 
 const FRAME_PLAYING = 1 / 30
@@ -94,6 +109,7 @@ const ENUMS: GfxEnums = {
   roundJoin: StrokeJoin.Round,
   rgba8888: ColorType.RGBA_8888,
   premul: AlphaType.Premul,
+  blurNormal: BlurStyle.Normal,
 }
 
 interface RenderState {
@@ -120,7 +136,18 @@ function subscribeMotifCues() {
   })
 }
 
-export default function BackdropCanvas({ backdrop, blend, playing, breathHz, descent, reduced, active }: BackdropCanvasProps) {
+export default function BackdropCanvas({
+  backdrop,
+  blend,
+  playing,
+  breathHz,
+  descent,
+  reduced,
+  active,
+  fieldOpacity,
+  particleOpacity,
+  wash = false,
+}: BackdropCanvasProps) {
   const { width: W, height: H } = useWindowDimensions()
   const scene = sceneIndex(backdrop)
   const seed = useMemo(() => Date.now() >>> 0, [])
@@ -134,7 +161,7 @@ export default function BackdropCanvas({ backdrop, blend, playing, breathHz, des
   }, [blendKey, blendSV])
   const dims = useSharedValue({ W, H })
   const reducedSV = useSharedValue(reduced)
-  const env = useSharedValue<SimEnv>({ timeScale: 1, intensity: 1, breathHz })
+  const env = useSharedValue<SimEnv>({ timeScale: 1, intensity: 1, breathHz, wash: wash ? 1 : 0 })
   const frameInterval = useSharedValue(playing ? FRAME_PLAYING : FRAME_IDLE)
   const state = sharedState
   const cue = sharedCue
@@ -149,7 +176,7 @@ export default function BackdropCanvas({ backdrop, blend, playing, breathHz, des
     breatheIn(rs.sim, b.x, b.y, b.charge, b.beat)
     if (b.outId !== rs.outId) {
       rs.outId = b.outId
-      breatheOut(rs.sim, b.strength)
+      breatheOut(rs.sim, b.strength, b.seconds)
     }
     if (b.beckonId !== rs.beckonId) {
       rs.beckonId = b.beckonId
@@ -177,9 +204,10 @@ export default function BackdropCanvas({ backdrop, blend, playing, breathHz, des
       timeScale: (playing ? 1 : 0.6) * (1 - 0.35 * Math.min(1, Math.max(0, descent))),
       intensity: playing ? 1 : 0.72,
       breathHz,
+      wash: wash ? 1 : 0,
     })
     frameInterval.set(playing ? FRAME_PLAYING : FRAME_IDLE)
-  }, [playing, descent, breathHz, env, frameInterval])
+  }, [playing, descent, breathHz, wash, env, frameInterval])
   useEffect(subscribeMotifCues, [])
 
   // With Reduce Motion the scene is drawn once per change, without the clock.
@@ -292,30 +320,38 @@ export default function BackdropCanvas({ backdrop, blend, playing, breathHz, des
     return fieldUniforms(rs.sim, fw, fh, frontEdge(rs.sim), [0.5, (rs.sim.originY * rs.sim.H) / rs.sim.W])
   })
 
+  const fieldStyle = useAnimatedStyle(() => ({ opacity: fieldOpacity ? fieldOpacity.get() : 1 }))
+  const particleStyle = useAnimatedStyle(() => ({ opacity: particleOpacity ? particleOpacity.get() : 1 }))
+
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {fieldEffect && (
         // The transform lives on a wrapping View: Skia's web Canvas ignores transforms in its own style.
-        <View
-          style={{
-            position: 'absolute',
-            width: fw,
-            height: fh,
-            left: (W - fw) / 2,
-            top: (H - fh) / 2,
-            transform: [{ scaleX }, { scaleY }],
-          }}
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              width: fw,
+              height: fh,
+              left: (W - fw) / 2,
+              top: (H - fh) / 2,
+              transform: [{ scaleX }, { scaleY }],
+            },
+            fieldStyle,
+          ]}
         >
           <Canvas style={{ width: fw, height: fh }}>
             <Fill>
               <Shader source={fieldEffect} uniforms={uniforms} />
             </Fill>
           </Canvas>
-        </View>
+        </Animated.View>
       )}
-      <Canvas style={StyleSheet.absoluteFill}>
-        <Picture picture={picture} />
-      </Canvas>
+      <Animated.View style={[StyleSheet.absoluteFill, particleStyle]}>
+        <Canvas style={StyleSheet.absoluteFill}>
+          <Picture picture={picture} />
+        </Canvas>
+      </Animated.View>
     </View>
   )
 }

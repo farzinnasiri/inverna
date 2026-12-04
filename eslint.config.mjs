@@ -25,6 +25,63 @@ export default tseslint.config(
         { object: 'Math', property: 'random', message: 'Use createRng from src/core/rng.ts.' },
         { object: 'Date', property: 'now', message: 'Pass the time in as an argument.' },
       ],
+      // It runs anywhere, and is tested without a device: no UI, no device APIs.
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['react', 'react-*', 'react-native', 'react-native-*', 'expo', 'expo-*', '@shopify/*', '@/ui', '@/ui/*', '@/platform', '@/platform/*'],
+              message: 'The core is pure TypeScript: no React, no device APIs, no UI. Pass what it needs in as arguments.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Device APIs that have an adapter are used through it, so the web build and tests can stand in for them.
+    files: ['src/ui/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+    // The stores are the owners these rules point to.
+    ignores: ['**/*.test.*', 'src/ui/state/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['expo-haptics', 'expo-notifications', 'react-native-audio-api', 'expo-sqlite', 'expo-sqlite/*', 'expo-iap'],
+              message: 'Go through @/platform (haptics, notifications, sound, storage, store).',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          // One owner for playback: a screen that starts, fades or stops the sound itself fights the sleep fade.
+          selector: "CallExpression[callee.object.name='sound'][callee.property.name=/^(setMix|setMaster|setDescent|stop|scheduleSleepFade|cancelSleepFade|prepare)$/]",
+          message: 'Playback goes through useSound (src/ui/state/sound.ts). Screens may only play cues.',
+        },
+        {
+          // The look is flat: hairlines and glass, never drop shadows.
+          selector: 'Property[key.name=/^(shadowColor|shadowOpacity|shadowRadius|shadowOffset|elevation|boxShadow)$/]',
+          message: 'No shadows: use a hairline border or a glass surface.',
+        },
+      ],
+    },
+  },
+  {
+    // Nothing leaves the phone: no analytics, no crash reporting, no data over the network.
+    files: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.*'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Inverna sends nothing off the phone. Change the privacy page first if that ever changes.' },
+        { name: 'XMLHttpRequest', message: 'Inverna sends nothing off the phone.' },
+        { name: 'WebSocket', message: 'Inverna sends nothing off the phone.' },
+      ],
     },
   },
   {

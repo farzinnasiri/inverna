@@ -33,7 +33,7 @@ import { useCoverScreen } from './ambientClock'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { X } from 'lucide-react-native'
 import { useSettings } from '@/ui/state/settings'
-import { GlassSurface } from './Glass'
+import { GLASS_TINT, GlassSurface } from './Glass'
 import { Layer } from './Layer'
 
 export const FRAME_MAX_WIDTH = 440
@@ -63,20 +63,30 @@ export function Button({
 }) {
   const { color } = useTokenColors()
   const isSm = size === 'sm'
-  const isSolid = variant === 'primary' || variant === 'upgrade'
-  const fg = variant === 'primary' ? color.accentInk : variant === 'upgrade' ? '#FFFFFF' : color.ink
-  const height = isSm ? 40 : 50
-  const radius = isSm ? 20 : 16
-  const textStyle = [styles.btnText, { color: fg, fontSize: isSm ? 15 : 16 }, isSolid ? styles.btnTextPrimary : null]
+  const isPrimary = variant === 'primary'
+  const isUpgrade = variant === 'upgrade'
+  const fg = isUpgrade ? '#FFFFFF' : color.ink
+  const height = isSm ? 42 : 52
+  const radius = isSm ? 21 : 26
+  const textStyle = [styles.btnText, { color: fg, fontSize: isSm ? 15 : 16 }, isPrimary || isUpgrade ? styles.btnTextPrimary : null]
   // Words go in a Text wherever they are, so an icon beside a label works too
   // (a bare string inside the glass View crashes on native).
   const label = Children.map(children, (child) =>
     typeof child === 'string' || typeof child === 'number' ? <Text style={textStyle}>{child}</Text> : child,
   )
 
-  // Primary is solid antique brass with crisp dark ink (unmistakably active on
-  // any living scene). Upgrade uses twilight indigo + white ink so Full Unlock
-  // never collides with brass selections. Quiet is plain glass; ghost is text.
+  // Every visible button is genuine Liquid Glass (`GlassSurface`):
+  // - primary: warm antique brass tint inside interactive glass
+  // - upgrade: twilight indigo tint inside interactive glass (Inverna Premium)
+  // - quiet: neutral obsidian-silver interactive glass
+  // - ghost: plain text
+  const glassTint = isPrimary
+    ? GLASS_TINT.primary
+    : isUpgrade
+      ? 'rgba(130, 114, 245, 0.34)'
+      : undefined
+  const glassBorder = isUpgrade ? { borderColor: 'rgba(205, 196, 255, 0.32)' } : undefined
+
   return (
     <Pressable
       disabled={disabled}
@@ -94,30 +104,14 @@ export function Button({
     >
       {variant === 'ghost' ? (
         label
-      ) : isSolid ? (
-        <View
-          style={[
-            styles.btn,
-            {
-              height,
-              borderRadius: radius,
-              borderCurve: 'continuous',
-              paddingHorizontal: isSm ? 16 : 22,
-              backgroundColor: variant === 'upgrade' ? '#7B6CF0' : color.accent,
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: variant === 'upgrade' ? 'rgba(220, 212, 255, 0.42)' : 'rgba(255, 244, 216, 0.36)',
-            },
-            style,
-          ]}
-        >
-          {label}
-        </View>
       ) : (
         <GlassSurface
           variant="pill"
           radius={radius}
+          accent={isPrimary}
+          tint={glassTint}
           interactive
-          style={[styles.btn, { height, paddingHorizontal: isSm ? 16 : 22 }, style]}
+          style={[styles.btn, { height, paddingHorizontal: isSm ? 18 : 24 }, glassBorder, style]}
         >
           {label}
         </GlassSurface>
@@ -401,47 +395,41 @@ export function PillSlider({
           accessibilityValue={{ text: valueLabel(liveBrightness) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => stepBy(e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1)}
-          style={[
-            styles.lightSlider,
-            {
-              backgroundColor: 'rgba(16, 18, 24, 0.88)',
-              borderColor: 'rgba(255, 255, 255, 0.14)',
-              borderCurve: 'continuous',
-            },
-          ]}
         >
-          {/* Smooth UI-thread luminous fill */}
-          <Reanimated.View
-            pointerEvents="none"
-            style={[
-              styles.lightSliderFill,
-              { borderCurve: 'continuous' },
-              fillStyle,
-            ]}
-          />
+          <GlassSurface variant="pill" radius={18} interactive={!disabled} style={styles.lightSlider}>
+            {/* Smooth UI-thread luminous fill */}
+            <Reanimated.View
+              pointerEvents="none"
+              style={[
+                styles.lightSliderFill,
+                { borderCurve: 'continuous' },
+                fillStyle,
+              ]}
+            />
 
-          <View pointerEvents="none" style={styles.lightEndLeft}>
-            {left}
-          </View>
-          <View pointerEvents="none" style={[styles.lightEndRight, { opacity: 0.4 + liveBrightness * 0.6 }]}>
-            {right}
-          </View>
+            <View pointerEvents="none" style={styles.lightEndLeft}>
+              {left}
+            </View>
+            <View pointerEvents="none" style={[styles.lightEndRight, { opacity: 0.4 + liveBrightness * 0.6 }]}>
+              {right}
+            </View>
 
-          {/* Smooth 120fps UI-thread physical thumb */}
-          <Reanimated.View
-            pointerEvents="none"
-            style={[
-              styles.lightThumb,
-              {
-                backgroundColor: color.ink,
-                borderColor: 'rgba(255, 255, 255, 0.45)',
-                borderCurve: 'continuous',
-              },
-              thumbStyle,
-            ]}
-          >
-            <View style={styles.lightThumbGrip} />
-          </Reanimated.View>
+            {/* Smooth 120fps UI-thread physical thumb */}
+            <Reanimated.View
+              pointerEvents="none"
+              style={[
+                styles.lightThumb,
+                {
+                  backgroundColor: color.ink,
+                  borderColor: 'rgba(255, 255, 255, 0.45)',
+                  borderCurve: 'continuous',
+                },
+                thumbStyle,
+              ]}
+            >
+              <View style={styles.lightThumbGrip} />
+            </Reanimated.View>
+          </GlassSurface>
         </View>
       </GestureDetector>
     </View>
@@ -696,6 +684,9 @@ const SHEET_RESIZE = LinearTransition.duration(260).easing(REasing.bezier(0.32, 
  * Lets a control inside a sheet stop the sheet scrolling while a finger is on
  * it (a vertical fader would otherwise move the sheet too).
  */
+/** The strip at the top of every sheet: the handle and the close button. */
+const SHEET_TOP_H = 48
+
 const SheetScrollLock = createContext<(locked: boolean) => void>(() => {})
 export const useSheetScrollLock = () => useContext(SheetScrollLock)
 
@@ -703,27 +694,24 @@ export function Sheet({
   open,
   onClose,
   onDismiss,
+  onDragUp,
   children,
   label,
   footer,
-  closeButton = false,
   compact = false,
   header,
 }: {
   open: boolean
   onClose: () => void
   onDismiss?: () => void
+  /** Optional upward-drag callback for expandable half-sheets (e.g. Inverna Premium peek). */
+  onDragUp?: () => void
   children: ReactNode
   label: string
   /** Pinned under the content (a "Got it" button): always in reach, the content scrolls behind it. */
   footer?: ReactNode
-  /**
-   * A round close button at the top right, for tall sheets with no button of
-   * their own to leave by (tapping outside leaves only a thin strip there).
-   */
   header?: ReactNode
   compact?: boolean
-  closeButton?: boolean
 }) {
   const insets = useDeviceInsets()
   const { color } = useTokenColors()
@@ -736,6 +724,18 @@ export function Sheet({
   // Stays mounted through the exit so closing slides down instead of vanishing.
   const [mounted, setMounted] = useState(open)
   const sheetHeight = useRef(360)
+
+  // Closing shows what it showed as it closed. A sheet whose content changes
+  // after that (its state reset for next time, a step's timer firing) would
+  // resize mid-slide, and the card's resize fights the slide: the reminder
+  // sheet hung half way down with artefacts. Later content waits for next time.
+  const wasOpen = useRef(open)
+  const shown = useRef({ children, header, footer })
+  if (open || wasOpen.current) shown.current = { children, header, footer }
+  useEffect(() => {
+    wasOpen.current = open
+  }, [open])
+  const body = shown.current
 
   const onDismissRef = useRef(onDismiss)
   onDismissRef.current = onDismiss
@@ -766,21 +766,32 @@ export function Sheet({
   }, [open, translateY, backdropOpacity, finishClose])
 
   // Dragging it down runs exactly what tapping outside runs: the latest
-  // onClose, not the one from the first render.
+  // onClose, not the one from the first render. If `onDragUp` is supplied,
+  // dragging upward smoothly expands a half-height peek sheet into full height.
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  const onDragUpRef = useRef(onDragUp)
+  onDragUpRef.current = onDragUp
   const dismissResponder = useRef(
     PanResponder.create({
       // The grab area is only for dragging, so it takes the touch at once
       // and doesn't give it up (NAT-06: on device the drag never started).
       onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+      onMoveShouldSetPanResponder: (_, g) =>
+        (g.dy > 6 || (Boolean(onDragUpRef.current) && g.dy < -6)) && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => {
-        translateY.set(Math.max(0, g.dy))
+        if (g.dy < 0 && onDragUpRef.current) {
+          translateY.set(Math.max(-36, g.dy * 0.38))
+        } else {
+          translateY.set(Math.max(0, g.dy))
+        }
       },
       onPanResponderRelease: (_, g) => {
-        if (g.dy > 80 || g.vy > 0.6) {
+        if (onDragUpRef.current && (g.dy < -36 || g.vy < -0.45)) {
+          translateY.set(withSpring(0, { duration: 280, dampingRatio: 0.92 }))
+          onDragUpRef.current()
+        } else if (g.dy > 80 || g.vy > 0.6) {
           onCloseRef.current()
         } else {
           translateY.set(withSpring(0, { duration: 260, dampingRatio: 1 }))
@@ -807,20 +818,25 @@ export function Sheet({
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close sheet" />
         </Reanimated.View>
 
-        <Reanimated.View style={[styles.sheetWrap, compact && { maxHeight: '50%' }, sheetStyle]}>
-          {/* Height changes (a check-in step, a longer page) animate instead of jumping. */}
+        {/* The frame is always the full sheet height and lets touches through; the card
+            sits on its bottom edge. So when the card changes height (a check-in step, a
+            half sheet opening to full) only the card moves, growing up from the bottom
+            edge: a frame that resized itself would jump first and lift the card's
+            bottom off the screen while it caught up. */}
+        <Reanimated.View pointerEvents="box-none" style={[styles.sheetWrap, sheetStyle]}>
           <Reanimated.View
-            layout={SHEET_RESIZE}
+            layout={open ? SHEET_RESIZE : undefined}
             onLayout={(e: LayoutChangeEvent) => {
               sheetHeight.current = e.nativeEvent.layout.height
             }}
-            style={styles.sheetCard}
+            style={[styles.sheetCard, compact && styles.sheetCardCompact]}
           >
-            {/* Swipe-to-dismiss lives ONLY on the top grab area so vertical faders/sliders never drag the sheet */}
+            {/* Every sheet's top strip, the same on all of them: the handle to drag it
+                away (swipe-to-dismiss lives only here, so faders never drag the sheet)
+                and a round close button. The strip has its own height, so the sheet's
+                content always starts below the button and never under it. */}
             <View {...dismissResponder.panHandlers} style={styles.sheetGrabArea}>
               <View style={[styles.sheetGrab, { backgroundColor: 'rgba(255, 255, 255, 0.28)' }]} />
-            </View>
-            {closeButton ? (
               <Pressable
                 onPress={onClose}
                 hitSlop={10}
@@ -830,8 +846,8 @@ export function Sheet({
               >
                 <X size={16} strokeWidth={2} color={color.ink2} />
               </Pressable>
-            ) : null}
-            {header}
+            </View>
+            {body.header}
             {/* The home-indicator space is inside the scroll, so long sheets run to the bottom edge. */}
             {/* The bottom inset is counted once, here: "never" stops iOS adding the
                 home-indicator inset to the scroll a second time (an empty band under every sheet). */}
@@ -843,11 +859,13 @@ export function Sheet({
               keyboardDismissMode="interactive"
               scrollEnabled={!scrollLocked}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: footer ? 16 : Math.max(insets.bottom, 12) + 4 }}
+              contentContainerStyle={{ paddingBottom: body.footer ? 16 : Math.max(insets.bottom, 12) + 4 }}
             >
-              <SheetScrollLock.Provider value={setScrollLocked}>{children}</SheetScrollLock.Provider>
+              <SheetScrollLock.Provider value={setScrollLocked}>{body.children}</SheetScrollLock.Provider>
             </ScrollView>
-            {footer ? <View style={[styles.sheetFooter, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>{footer}</View> : null}
+            {body.footer ? (
+              <View style={[styles.sheetFooter, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>{body.footer}</View>
+            ) : null}
           </Reanimated.View>
         </Reanimated.View>
       </KeyboardAvoidingView>
@@ -901,8 +919,6 @@ const styles = StyleSheet.create({
   lightSlider: {
     height: 52,
     width: '100%',
-    borderRadius: 18,
-    borderWidth: 1,
     overflow: 'hidden',
     justifyContent: 'center',
   },
@@ -1018,11 +1034,14 @@ const styles = StyleSheet.create({
   sheetWrap: {
     width: '100%',
     maxWidth: FRAME_MAX_WIDTH + 40,
-    maxHeight: '86%',
+    height: '86%',
+    // Gives way to the keyboard's padding.
+    flexShrink: 1,
+    justifyContent: 'flex-end',
   },
   sheetCard: {
     width: '100%',
-    // Shrinks to the 86% cap so long sheets scroll inside instead of running off screen.
+    // Shrinks to the frame (86% of the screen) so long sheets scroll inside instead of running off screen.
     flexShrink: 1,
     backgroundColor: '#0E1016',
     borderTopLeftRadius: 30,
@@ -1039,14 +1058,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     overflow: 'hidden',
   },
+  // A half sheet: half the screen (the frame is 86% of it).
+  sheetCardCompact: {
+    maxHeight: '58%',
+  },
   sheetFooter: {
     paddingTop: 10,
     backgroundColor: '#0E1016',
   },
   sheetClose: {
     position: 'absolute',
-    top: 12,
-    right: 14,
+    top: 10,
+    // Lines up with the right edge of the sheet's content.
+    right: 0,
     width: 30,
     height: 30,
     borderRadius: 15,
@@ -1057,9 +1081,9 @@ const styles = StyleSheet.create({
   },
   sheetGrabArea: {
     width: '100%',
-    // A strip to drag from, not just the 4pt bar.
-    paddingTop: 12,
-    paddingBottom: 16,
+    // A strip to drag from, not just the 4pt bar, tall enough to hold the close button.
+    height: SHEET_TOP_H,
+    paddingTop: 10,
     alignItems: 'center',
   },
   sheetGrab: {

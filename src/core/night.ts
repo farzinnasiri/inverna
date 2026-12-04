@@ -75,6 +75,22 @@ export function formatBedtime12h(value: string): string {
   return `${h12}:${String(m).padStart(2, '0')} ${period}`
 }
 
+/**
+ * Advances a 24h "HH:MM" time when a 12-hour wheel moves to `nextHour12` (1..12)
+ * having crossed `cycleCrossings` 11↔12 boundaries (positive forward, negative back).
+ * An odd number of crossings flips AM↔PM so scrolling 11:30 PM → 12:30 yields 12:30 AM
+ * ("00:30") and 12:30 AM → 11:30 yields 11:30 PM ("23:30").
+ */
+export function stepWheelHour(currentHHMM: string, nextHour12: number, cycleCrossings: number): string {
+  const { h, m } = parseHHMM(currentHHMM)
+  const wasPm = h >= 12
+  const flipped = Math.abs(Math.trunc(cycleCrossings)) % 2 === 1
+  const isPm = flipped ? !wasPm : wasPm
+  const normalized12 = ((Math.trunc(nextHour12) - 1) % 12 + 12) % 12 + 1
+  const h24 = (normalized12 % 12) + (isPm ? 12 : 0)
+  return formatHHMM(h24, m)
+}
+
 /** Minutes the sleep range runs past `bedtime` (0 when it's a single time). */
 export function rangeMinutesOf(schedule: Schedule): number {
   return Math.max(0, Math.min(4 * 60, Math.round(schedule.rangeMinutes ?? 0)))
@@ -174,13 +190,37 @@ export function overrideActive(override: BedtimeOverride | null | undefined, now
 }
 
 /**
- * The schedule in force right now: the usual one, or tonight's bedtime when
- * the user changed it just for tonight. A tonight-only bedtime also applies
- * when the usual schedule is off or skips tonight.
+ * The schedule in force right now. Lights out is one rule: Unplug's lights
+ * out if they unplugged tonight, otherwise tonight's bedtime if they changed
+ * it just for tonight, otherwise the usual one. Unplug keeps its own time, so
+ * it never overwrites a bedtime they set by hand. Either one-night time also
+ * applies when the usual schedule is off or skips tonight.
  */
-export function effectiveSchedule(schedule: Schedule, override: BedtimeOverride | null | undefined, now: Date): Schedule {
-  if (!overrideActive(override, now)) return schedule
-  return { ...schedule, enabled: true, bedtime: override.bedtime, days: [0, 1, 2, 3, 4, 5, 6] }
+export function effectiveSchedule(
+  schedule: Schedule,
+  override: BedtimeOverride | null | undefined,
+  now: Date,
+  unplug?: BedtimeOverride | null,
+): Schedule {
+  const tonight = tonightLightsOut(override, unplug, now)
+  if (!tonight) return schedule
+  return { ...schedule, enabled: true, bedtime: tonight.bedtime, days: [0, 1, 2, 3, 4, 5, 6] }
+}
+
+/**
+ * Tonight's one-night lights out, if there is one: a wind down's first, then tonight's bedtime.
+ * A wind down only moves tonight's bedtime when its lights out lands in the evening (6 PM to 6 AM,
+ * the edge sleep times are learned on): one run at 11:30 in the morning is a rest, not tonight's
+ * bedtime, and taken as one it held the screen at the night level all afternoon.
+ */
+export function tonightLightsOut(override: BedtimeOverride | null | undefined, unplug: BedtimeOverride | null | undefined, now: Date) {
+  return overrideActive(unplug, now) && inTheEvening(unplug.bedtime) ? unplug : overrideActive(override, now) ? override : null
+}
+
+/** 6:00 PM up to (not including) 6:00 AM, for a "HH:MM". */
+function inTheEvening(hhmm: string): boolean {
+  const { h } = parseHHMM(hhmm)
+  return h >= 18 || h < 6
 }
 
 /** Minutes until the next bedtime, or null if the schedule is off. */

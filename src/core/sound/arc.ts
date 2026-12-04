@@ -49,7 +49,7 @@ export interface DescentSnapshot {
   minutesToBed: number | null
   /** User-selected modulation intensity. */
   depth: ModulationDepth
-  /** Whether descent is actively tracking bedtime or a Wind Down session. */
+  /** Whether descent is actively tracking an Unplug session (or explicit override). */
   autoActive: boolean
 }
 
@@ -125,10 +125,9 @@ export interface ComputeDescentOptions {
   session?: Session | null
   preset?: Preset | null
   depth: ModulationDepth
-  followBedtime: boolean
   /** Optional explicit override 0..1 (useful for testing or previewing). */
   overrideProgress?: number
-  /** The pulse the sound was made with; outside the slow-down it plays at this band's rate. */
+  /** The pulse the sound was made with; outside Unplug it plays at this band's rate. */
   band?: BandId | null
 }
 
@@ -138,7 +137,7 @@ const DEFAULT_DESCENT_RANGE: readonly [number, number, number] = [7.8, 5.0, 2.4]
  * Computes the complete live psychoacoustic parameter state for the current instant.
  */
 export function computeDescent(opts: ComputeDescentOptions): DescentSnapshot {
-  const { schedule, now, session, preset, depth, followBedtime, overrideProgress, band } = opts
+  const { schedule, now, session, preset, depth, overrideProgress, band } = opts
   const range = preset?.descentRange ?? DEFAULT_DESCENT_RANGE
 
   const bed = bedtimeDescentProgress(schedule, now)
@@ -151,15 +150,11 @@ export function computeDescent(opts: ComputeDescentOptions): DescentSnapshot {
     progress = clamp01(overrideProgress)
     autoActive = true
   } else if (sessP !== null) {
-    // Active wind-down session always progresses smoothly from mild unwind to deep still.
-    const bedP = followBedtime && bed.inWindow ? bed.progress : 0
-    progress = clamp01(Math.max(0.2 + sessP * 0.8, bedP))
-    autoActive = true
-  } else if (followBedtime && bed.inWindow) {
-    progress = bed.progress
+    // Active Unplug session always progresses smoothly from mild unwind to deep still.
+    progress = clamp01(0.2 + sessP * 0.8)
     autoActive = true
   } else {
-    // Outside the 60m window (daytime preview or bedtime tracking off): sit comfortably in warm Theta midpoint.
+    // Outside Unplug: sit comfortably in warm Theta midpoint (sound keeps its own pulse).
     progress = 0.5
     autoActive = false
   }

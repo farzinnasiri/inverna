@@ -24,6 +24,8 @@ export const INK_SLOTS = 4
 export const GRASS_BLADES = 120
 export const PINE_COUNT = 15
 export const TRANSITION_SECONDS = 3.2
+/** How much faster a change finishes when another scene is already wanted after it. */
+const HURRY = 3
 export const MORPH_SECONDS = 1.3
 export const FRONT_WIDTH = 0.22
 /** The transition front and the delta pulse start here (fractions of W, H): the dial. */
@@ -72,6 +74,12 @@ export interface SimEnv {
   intensity: number
   /** Breath swell rate from the descent arc (~0.1 Hz). Paces the Deep delta pulse. */
   breathHz: number
+  /**
+   * 1: a scene change washes in everywhere at once, in soft patches, with no
+   * centre and no rim of light (onboarding's page turns). 0 (default): it grows
+   * out of the dial as a front, answering the sound you just picked.
+   */
+  wash?: number
 }
 
 export type MotifKind = 'nocturne' | 'adagio' | 'reverie'
@@ -98,6 +106,8 @@ export interface Sim {
   sceneB: number
   /** 0..1 progress of the A -> B front; 1 when settled. */
   prog: number
+  /** 1 while scene changes wash in everywhere (SimEnv.wash), 0 for the front from the dial. */
+  wash: number
   intensity: number
   breathHz: number
 
@@ -173,10 +183,13 @@ export interface Sim {
   chargeTarget: number
   waveAt: number
   waveStrength: number
+  /** How long this wave takes to cross (WAVE_SECONDS unless the breath asked for longer). */
+  waveSeconds: number
   waveR: number
   /** The wave before this one, still crossing when another breath was let out. */
   echoAt: number
   echoStrength: number
+  echoSeconds: number
   echoR: number
   /** The invitation: a pulse of light rising up the screen into the island (pt; -1 when none). */
   beckonAt: number
@@ -253,21 +266,33 @@ function maxCornerDist(s: Sim): number {
   return Math.sqrt(dx * dx + dy * dy)
 }
 
+/** Where a wash reaches a point, 0..1: broad soft patches all over the screen. The shader's `wash` matches it in kind. */
+export function washAt(s: Sim, x: number, y: number): number {
+  'worklet'
+  return Math.min(1, Math.max(0, (vnoise((x / s.W) * 1.8 + 3.1, (y / s.W) * 1.8 + 7.3) - 0.2) / 0.6))
+}
+
 /** Radius of the A -> B front in width units (the shader uses the same formula). */
 export function frontEdge(s: Sim): number {
   'worklet'
   if (s.prog >= 1) return 1e3
   const e = 0.5 - 0.5 * Math.cos(Math.PI * s.prog)
-  return -FRONT_WIDTH + (maxCornerDist(s) + 2 * FRONT_WIDTH) * e
+  // A wash sweeps a noise field (0..1) instead of a distance from the dial.
+  return -FRONT_WIDTH + ((s.wash >= 0.5 ? 1 : maxCornerDist(s)) + 2 * FRONT_WIDTH) * e
 }
 
 /** How much of B is showing at a point: 0 = still A, 1 = B. */
 export function coverAt(s: Sim, x: number, y: number, warp: number): number {
   'worklet'
   if (s.prog >= 1) return 1
-  const dx = x / s.W - ORIGIN_X
-  const dy = (y - s.originY * s.H) / s.W
-  const d = Math.sqrt(dx * dx + dy * dy) + warp
+  let d: number
+  if (s.wash >= 0.5) {
+    d = washAt(s, x, y) + warp * 0.5
+  } else {
+    const dx = x / s.W - ORIGIN_X
+    const dy = (y - s.originY * s.H) / s.W
+    d = Math.sqrt(dx * dx + dy * dy) + warp
+  }
   const e = frontEdge(s)
   return 1 - smoothstep(e - FRONT_WIDTH, e + FRONT_WIDTH, d)
 }
@@ -306,17 +331,17 @@ export function waveReach(W: number, H: number, x: number, y: number): number {
   return Math.sqrt(dx * dx + dy * dy) + W * WAVE_WIDTH * 2
 }
 
-/** 0..1 through a wave's crossing that left at `at`, or -1 when it isn't out. */
-function crossing(s: Sim, at: number): number {
+/** 0..1 through a wave's crossing that left at `at` and takes `seconds`, or -1 when it isn't out. */
+function crossing(s: Sim, at: number, seconds: number): number {
   'worklet'
-  const u = (s.clock - at) / WAVE_SECONDS
+  const u = (s.clock - at) / seconds
   return u >= 0 && u < 1 ? u : -1
 }
 
 /** 0..1 through the out-breath's crossing, or -1 when no wave is out. */
 export function waveProgress(s: Sim): number {
   'worklet'
-  return crossing(s, s.waveAt)
+  return crossing(s, s.waveAt, s.waveSeconds)
 }
 
 /** The wave's strength now: full as it leaves the island, fading as it spreads. */
@@ -330,7 +355,7 @@ export function waveAmp(s: Sim): number {
 /** The earlier wave's strength, while it's still crossing. */
 export function echoAmp(s: Sim): number {
   'worklet'
-  const u = crossing(s, s.echoAt)
+  const u = crossing(s, s.echoAt, s.echoSeconds)
   if (u < 0) return 0
   return s.echoStrength * waveFade(u)
 }
@@ -406,7 +431,8 @@ export function tideHorizon(s: Sim): number {
 
 export function tideMoonX(s: Sim): number {
   'worklet'
-  return s.W * 0.66
+  // Under the moon (backdrop/upper.ts MOON_X): its glints on the water.
+  return s.W * 0.85
 }
 
 export function coveCrestY(s: Sim): number {
@@ -723,6 +749,7 @@ export function createSim(W: number, H: number, scene: number, seed: number): Si
     rng: seed >>> 0,
     sceneA: scene,
     sceneB: scene,
+    wash: 0,
     prog: 1,
     intensity: 1,
     breathHz: 0.1,
@@ -763,11 +790,13 @@ export function createSim(W: number, H: number, scene: number, seed: number): Si
     breathY: 0,
     charge: 0,
     chargeTarget: 0,
+    waveSeconds: WAVE_SECONDS,
     waveAt: -NEVER,
     waveStrength: 0,
     waveR: -1,
     echoAt: -NEVER,
     echoStrength: 0,
+    echoSeconds: WAVE_SECONDS,
     echoR: -1,
     beckonAt: -NEVER,
     beckonR: -1,
@@ -788,13 +817,10 @@ export function createSim(W: number, H: number, scene: number, seed: number): Si
   return s
 }
 
+/** Starts A -> B from a settled scene (only ever called once the last change has finished). */
 function beginTransition(s: Sim, target: number): void {
   'worklet'
-  if (s.prog < 1 && s.prog < 0.5) {
-    // Interrupted early: the old scene is still mostly on screen, keep it as A.
-  } else {
-    s.sceneA = s.sceneB
-  }
+  s.sceneA = s.sceneB
   s.sceneB = target
   s.prog = s.sceneA === s.sceneB ? 1 : 0
 }
@@ -845,15 +871,17 @@ function pluck(s: Sim, k: number, amp: number, decay: number): void {
 }
 
 /** The out-breath: a wave of light leaves the island. `strength` 0..1 (a full held breath is 1). */
-export function breatheOut(s: Sim, strength: number): void {
+export function breatheOut(s: Sim, strength: number, seconds = WAVE_SECONDS): void {
   'worklet'
   // Another breath while the last wave is still out: that one carries on.
   if (waveProgress(s) >= 0) {
     s.echoAt = s.waveAt
     s.echoStrength = s.waveStrength
+    s.echoSeconds = s.waveSeconds
   }
   s.chargeTarget = 0
   s.waveAt = s.clock
+  s.waveSeconds = seconds
   s.waveStrength = Math.min(1, Math.max(0, strength))
   s.waveR = 0
   // What answers at once: the plate re-forms, the delta pulses again, a drop of ink falls.
@@ -877,7 +905,7 @@ function stepBreath(s: Sim, dtReal: number): void {
     s.glint = 1
   }
   s.glint = s.glint > 0.002 ? s.glint * Math.exp(-dtReal * 2.2) : 0
-  const ue = crossing(s, s.echoAt)
+  const ue = crossing(s, s.echoAt, s.echoSeconds)
   s.echoR = ue < 0 ? -1 : reach * waveFront(ue)
   const u = waveProgress(s)
   if (u < 0) {
@@ -1379,11 +1407,21 @@ export function simStep(
   s.intensity = env.intensity
   s.breathHz = env.breathHz > 0 ? env.breathHz : 0.1
 
-  if (target !== s.sceneB) beginTransition(s, target)
+  // A change never cuts into the one still running: every point part way
+  // between two scenes would jump (a flash of the scene it was leaving, or of
+  // the one it was half into). The running change finishes, quicker, and the
+  // newest wanted scene follows from there. It keeps the shape it started
+  // with (a wash or a front) for the same reason.
+  const settled = s.prog >= 1
+  if (settled) {
+    s.wash = env.wash ?? 0
+    if (target !== s.sceneB) beginTransition(s, target)
+  }
   if (cue && cue.id !== s.cueId) ingestCue(s, cue)
 
   if (s.prog < 1) {
-    s.prog = Math.min(1, s.prog + dtReal / TRANSITION_SECONDS)
+    const hurry = target !== s.sceneB ? HURRY : 1
+    s.prog = Math.min(1, s.prog + (dtReal * hurry) / TRANSITION_SECONDS)
     if (s.prog >= 1) s.sceneA = s.sceneB
   }
 
