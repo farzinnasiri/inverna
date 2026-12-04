@@ -237,8 +237,8 @@ function DrumColumn({
                 style={[
                   styles.itemText,
                   {
-                    color: active ? color.ink : color.ink3,
-                    opacity: active ? 1 : dist === 1 ? 0.52 : 0.22,
+                    color: active ? color.ink : dist === 1 ? color.ink2 : color.ink3,
+                    opacity: active ? 1 : dist === 1 ? 0.62 : 0.28,
                     fontWeight: active ? '500' : '300',
                     transform: [{ scale: active ? 1 : dist === 1 ? 0.88 : 0.78 }],
                   },
@@ -288,8 +288,8 @@ export function TimeWheel({
           styles.lens,
           {
             top: (wheelHeight - ITEM_H) / 2,
-            backgroundColor: 'rgba(255, 255, 255, 0.08)',
-            borderColor: 'rgba(255, 255, 255, 0.16)',
+            backgroundColor: 'rgba(255, 255, 255, 0.07)',
+            borderColor: 'rgba(255, 236, 200, 0.18)',
             borderCurve: 'continuous',
           },
         ]}

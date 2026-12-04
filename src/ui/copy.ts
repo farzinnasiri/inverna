@@ -54,7 +54,7 @@ export const play = {
   untilShort: (clock: string) => `until ${clock}`,
   /** Tapping the sound pill (not its play button) opens Sounds. */
   soundOpenHint: 'Opens Sounds, to choose another sound',
-  /** Top corner of Play on the free tier, once they've said "Not now": the way back to Inverna Premium. */
+  /** Top corner of Play whenever they're on the free tier: the way back to Inverna Premium. */
   freeBadge: 'Free',
   freeBadgeLabel: 'Free version. Opens Inverna Premium.',
   timerLabel: 'Sound timer',
@@ -283,9 +283,9 @@ export const studioGuides: Record<'sounds' | 'chords' | 'pulse', StudioGuide> = 
 export type SciencePillarKey = 'attention' | 'sound' | 'light'
 
 export const onboarding = {
-  /** Leaves onboarding for the app; anything unanswered keeps its default. */
+  /** Passes the current page only; whatever it asks keeps its default. */
   skip: 'Skip',
-  skipLabel: 'Skip setup',
+  skipLabel: 'Skip this step',
   back: 'Back',
   mute: 'Mute onboarding sounds',
   unmute: 'Play onboarding sounds',
@@ -294,15 +294,20 @@ export const onboarding = {
   intro: {
     name: 'Inverna',
     /** The first page, on black. Rows don't wrap: "\n" breaks a line, a blank line is a pause before the rest. */
-    tagline: 'Are you doomscrolling\nin bed again?',
+    tagline: 'Can’t sleep?',
     /** The second page, still silent, the first drops already on the dark. */
     tired: 'You’re tired.\nBut your head\nwon’t switch off.\n\nLet’s slow this down.',
     /** As the first drops fall; the water appears as the second line is written. */
     rain: 'Hear that?\nIt’s starting to rain.',
-    /** The pull-down, as a moon to pull down its track. */
-    pullMoon: 'Pull the moon down to breathe',
-    /** The buttons answer in their own words. */
-    button: 'Let’s get started',
+    /** The pull-down breath: clear up front that you pull down and hold. */
+    pullMoon: 'Pull down and hold',
+    /** Fallback button when skipping the staged welcome (Reduce Motion, VoiceOver, or stepping back). */
+    button: 'Continue',
+  },
+  /** The bridge into the questions, after the breath: three drops of light, one a question. */
+  ready: {
+    line: 'Three quick questions\nabout your nights.',
+    button: 'I’m ready',
   },
   bedtime: {
     title: 'Most nights,\nwhen do you fall asleep?',
@@ -324,9 +329,32 @@ export const onboarding = {
       games: 'Play games',
       other: 'Something else',
     },
-    note: 'Choose all that apply.',
+    note: 'Pick any that fit',
     button: 'That’s what I do',
     none: 'None of these',
+  },
+  /**
+   * The bridge out of the questions: their three answers said back to them, a
+   * line each, then that Inverna will use them (src/ui/onboardingRecap.ts).
+   */
+  recap: {
+    title: 'Got it.',
+    asleep: (clock: string) => `You fall asleep around ${clock}.`,
+    /** One per `mind.stages`, lowercased into the line. */
+    mind: (stage: string) => `By then, your mind is ${stage.toLowerCase()}.`,
+    /** What they do in bed, as they'd say it; "Something else" isn't listed. */
+    habitVerbs: {
+      short_video: 'watch videos',
+      x_news: 'read the news',
+      reading: 'read a book',
+      audio: 'listen to something',
+      games: 'play games',
+    },
+    habits: (list: string) => `In bed, you usually ${list}.`,
+    habitsNone: 'In bed, you have your own way of winding down.',
+    /** That it's heard and acted on, said simply: no times again, no how. */
+    closing: 'All set. Let’s begin.',
+    button: 'Let’s go',
   },
   night: {
     /** The last page: "Welcome to Inverna", then "Inverna is sounds", "is light", "is games", then the way in. */
@@ -540,26 +568,22 @@ export const scienceSheet = {
 }
 
 /**
- * One a night an hour before bedtime, rotating across 15 calendar days.
- * Entries with `named` use the user's first name (spaced every 3rd night so it
- * stays personal without feeling automated).
+ * One a night an hour before bedtime, rotating across 10 calendar days.
+ * Each names a feeling true of evenings in general, never what they're doing
+ * right now. Entries with `named` use the user's first name (every 3rd night,
+ * so it stays personal without feeling automated).
  */
 export const reminders: readonly { title: string; named?: string; body: string }[] = [
-  { title: 'Still scrolling?', named: 'Still scrolling, {name}?', body: 'You’re probably not even enjoying what’s on screen right now.' },
-  { title: 'An hour until bed', body: 'You don’t have to sleep yet. Just an easier place to spend the last hour.' },
-  { title: 'Mind still running?', body: 'Staring at the ceiling only makes it louder. A few minutes of puzzles usually helps.' },
-  { title: 'Leave the feed behind', named: 'Good evening, {name}', body: 'Whatever’s trending tonight will still be there in the morning.' },
-  { title: 'Time to wind down', body: 'Bedtime’s in an hour, and the rest of the internet isn’t going anywhere.' },
-  { title: 'Tomorrow can wait', body: 'None of the messages or tabs need an answer tonight.' },
-  { title: 'Stuck in the feed?', named: 'Stuck in the feed, {name}?', body: 'Nothing in here refreshes, and nothing’s trying to keep you awake.' },
-  { title: 'Last hour of the day', body: 'Ten minutes of rain usually does more than another hour of videos.' },
-  { title: 'Give your eyes a break', body: 'The screen’s already dim and warm in here. No bright feeds, no glare.' },
-  { title: 'Ready for bed?', named: 'Ready for bed, {name}?', body: 'Morning you is going to be glad you stopped here.' },
-  { title: 'Nothing to catch up on', body: 'No replies, no next video, no algorithm fighting for your attention.' },
-  { title: 'Not sleepy yet?', body: 'That’s fine. Your brain usually needs an hour to catch up anyway.' },
-  { title: 'You’ve done enough today', named: 'You’ve done enough today, {name}', body: 'Whatever’s left on your list can wait until morning.' },
-  { title: 'Heading to bed soon?', body: 'Your alarm is going to show up faster than it feels right now.' },
-  { title: 'Almost bedtime', body: 'Five more minutes of scrolling usually turns into forty.' },
+  { title: 'Good evening', named: 'Good evening, {name}', body: 'Tonight’s trends will be old news by morning.' },
+  { title: 'An hour until your bedtime', body: 'The light in Inverna is already warming for it.' },
+  { title: 'Tired, but wired?', body: 'A light puzzle holds your mind without waking it.' },
+  { title: 'Not sleepy yet?', named: 'Not sleepy yet, {name}?', body: 'That’s normal. Dim, warm light does the rest.' },
+  { title: 'One tap, and the rain starts', body: 'Then the sound fades out by itself.' },
+  { title: 'Whatever’s left can wait', body: 'Most of it looks smaller by morning.' },
+  { title: 'End the day on something good', named: 'End the day on something good, {name}', body: 'The last hour colours the whole evening.' },
+  { title: 'A new puzzle, or an old favourite?', body: 'No timers, no streaks, nothing to lose.' },
+  { title: 'Bedtime in an hour', body: 'Rain gives the mind something steady to follow.' },
+  { title: 'Ready to call it a day?', named: 'Ready to call it a day, {name}?', body: 'There’s no wrong way to spend the last hour.' },
 ]
 
 /** Contextual Inverna Premium sheet & half-sheet teaser. */

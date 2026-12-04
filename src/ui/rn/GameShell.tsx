@@ -627,8 +627,10 @@ export function GameShell({
             />
           </GlassSurface>
 
-          <Button variant="ghost" size="sm" block onPress={stepOut}>
-            Back to games
+          {/* A real button, in glass with its chevron: as plain text it read as a caption. */}
+          <Button variant="quiet" block onPress={stepOut}>
+            <ChevronLeft size={17} strokeWidth={1.9} color={color.ink} style={{ marginLeft: -4 }} />
+            <Text style={[styles.backBtnText, { color: color.ink }]}>Back to games</Text>
           </Button>
         </View>
       </Sheet>
@@ -997,6 +999,11 @@ const styles = StyleSheet.create({
   readyBtnText: {
     fontSize: 16,
     fontWeight: '600',
+  },
+  // A quiet button's weight, under Resume's.
+  backBtnText: {
+    fontSize: 16,
+    fontWeight: '500',
   },
   controls: {
     width: '100%',

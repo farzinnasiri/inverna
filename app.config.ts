@@ -35,7 +35,7 @@ const VARIANTS: Record<
     icon: './assets/images/icon-beta.png',
     iosIcon: './assets/images/Inverna-Beta.icon',
     // Each App Store Connect app counts its own builds: raise before every upload.
-    buildNumber: '4',
+    buildNumber: '5',
     versionCode: 1,
   },
   production: {

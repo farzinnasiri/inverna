@@ -141,7 +141,7 @@ Inverna is free to download and use with 3 free games (Kumiko, Pond, Settle), 4 
 A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 14 games, all 12 sound presets, unlimited custom sounds, manual brightness and warmth for the night light, set sleep-timer lengths, and the give or take around bedtime.
 
 To test the purchase and restore flow:
-1. Complete onboarding or tap Skip setup (top right) to go straight to Play. On the first night, coming back to Play from a first game or from Sounds offers the bedtime reminder; the next time you come back (or after about 25 seconds on Play), the Inverna Premium sheet rises at half height (pull up or tap to see all of it; "Not now" closes it, and a small "Free" capsule at Play's top left opens it again). Kumiko offers a short walkthrough the first time it opens.
+1. Complete onboarding, tapping Skip (top right) on any page to pass it with its defaults. On the first night, coming back to Play from a first game or from Sounds offers the bedtime reminder; the next time you come back (or after about 25 seconds on Play), the Inverna Premium sheet rises at half height (pull up or tap to see all of it; "Not now" closes it, and a small "Free" capsule at Play's top left opens it again). Kumiko offers a short walkthrough the first time it opens.
 2. Tap any locked game tile (marked with a lock icon, e.g., Weave or Ember), any locked sound preset on Sounds, or Settings → "Unlock all of Inverna".
 3. The unlock sheet displays the localized StoreKit 2 price, Family Sharing notice (when enabled), Restore Purchases button, and Privacy Policy link.
 4. Complete the purchase with a Sandbox Apple Account to unlock all content immediately; on a second device, open Settings → Unlock all of Inverna → Restore Purchases (or Restore Purchases on onboarding's final step) to verify restore. If ownership has already synced via StoreKit 2, Settings shows the unlocked status directly.
@@ -161,6 +161,7 @@ Inverna is a relaxation and wind-down app, not a medical device.
 All lines grounded in real shipped mechanics — zero fake clinical claims, zero hype:
 
 ### Brand & Hero One-Liners
+- ***Inverna. For your last hour before sleep.*** *(Farzin's pick, 2026-12-04: the brand line; says what it's for, accuses no one)*
 - *Doomscrolling in bed again?*
 - *Something quieter than scrolling.*
 - *Games designed to end, not hook you.*
@@ -258,9 +259,10 @@ How Apple handles your icon across App Store & iPhone Home Screen:
 
 ## 8. Onboarding Notes
 
-**Flow (since 2026-11-29, after watching a first-time user at night):** welcome → bedtime → busy mind → phone habits → tonight (a game and a sound picked for them, then "Time to Unplug") → Play. One ask per visit to Play (`src/core/playOffers.ts`): back from a first game or Sounds, the reminder offer; the next return (or a while sitting on Play), the Inverna Premium sheet for free users, naming what they just enjoyed. Rules that came out of it:
+**Flow (since 2026-11-29, after watching a first-time user at night):** welcome → bedtime → busy mind → phone habits → tonight (a game and a sound picked for them, then "Time to Unplug") → Play.
+Since 2026-12-04 the three questions have a bridge on each side (`src/ui/rn/OnboardingBridges.tsx`): after the breath, "Three quick questions about your nights." with three drops of light that rise into the step dots on "I'm ready"; after the last question, "Got it.", the dots come back down as drops, each lighting one answer said back to them, then "All set. Let’s begin." ("Let’s go"). One ask per visit to Play (`src/core/playOffers.ts`): back from a first game or Sounds, the reminder offer; the next return (or a while sitting on Play), the Inverna Premium sheet for free users, naming what they just enjoyed. Rules that came out of it:
 - **Read nothing, get it in seconds.** No "how it works" page (cut 2026-12-03: after the moon's breath, a second calming gesture and 14 seconds of timed lines was too slow). The last page shows what Inverna is; the science stays in Settings, "How Inverna works".
-- **Every question is pre-answered.** Bedtime defaults to 11:30 (11 to 12), the mind slider sits in the middle, no habits picked. Continue always works, so there's no per-page Skip; "Skip setup" (top right) leaves for the app.
+- **Every question is pre-answered.** Bedtime defaults to 11:30 (11 to 12), the mind slider sits in the middle, no habits picked. Continue always works. Skip (top right) passes the current page only and puts back anything changed on it, so that answer stays Inverna's default; skipping the bedtime keeps the "for now" bedtime on Play.
 - **No sound choice.** Rain plays from the first screen and carries into the app with the usual fade. People change it in the app.
 - **Cut:** "what makes it harder to sleep" (mostly repeated the mind slider), the sound pick, the name (typing at night), the reminder switch, and give or take (fixed at 30 minutes; Full Unlock in Settings).
 - **Asked later, in the app:** the reminder, once they're back from a first game; their first name on a later night, then after "Not now" in 3 days, then a month, then never.

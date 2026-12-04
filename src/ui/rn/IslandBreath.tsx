@@ -96,6 +96,8 @@ export interface IslandBreathHandle {
   scrollY: SharedValue<number>
   pull: SharedValue<number>
   phase: SharedValue<number>
+  /** 0..1 progress through the hold count (UI-thread, for visual hold rings). */
+  hold: SharedValue<number>
   /** The words' opacity once the finger is off: the out-breath's and the invitation's. */
   wordsFade: SharedValue<number>
   stage: Stage
@@ -125,6 +127,7 @@ export function useIslandBreath(
   playCue: (volume: number) => void = (volume) => {
     if (useSettings.getState().sfx) sound.cue('exhale', volume)
   },
+  holdSeconds = HOLD_SECONDS,
 ): IslandBreathHandle {
   const { insets, width, height } = useResponsiveLayout()
   const originY = breathOrigin(insets.top, Platform.OS === 'ios')
@@ -136,7 +139,7 @@ export function useIslandBreath(
   /** Thirds of the way to the mark already felt on this pull. */
   const wordsFade = useSharedValue(0)
   const [stage, setStage] = useState<Stage>(null)
-  const [count, setCount] = useState(HOLD_SECONDS)
+  const [count, setCount] = useState(holdSeconds)
   const ticker = useRef<ReturnType<typeof setInterval> | null>(null)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   /** Which breath is current, so a late timer from the last one leaves this one alone. */
@@ -173,10 +176,10 @@ export function useIslandBreath(
   }
   const held = () => {
     setStage('hold')
-    setCount(HOLD_SECONDS)
+    setCount(holdSeconds)
     feel('settle')
     stopTicker()
-    let n = HOLD_SECONDS
+    let n = holdSeconds
     ticker.current = setInterval(() => {
       n -= 1
       if (n < 1) return stopTicker()
@@ -229,7 +232,7 @@ export function useIslandBreath(
       if (ph === IN) return { charge: 0.7 * Math.min(1, pull.get() / BREATH_AT), beat: 0 }
       if (ph === HOLD) {
         const h = hold.get()
-        return { charge: 0.7 + 0.3 * h, beat: Math.exp(-((h * HOLD_SECONDS) % 1) * 5) }
+        return { charge: 0.7 + 0.3 * h, beat: Math.exp(-((h * holdSeconds) % 1) * 5) }
       }
       if (ph === READY) return { charge: 1, beat: 0.35 }
       return { charge: 0, beat: 0 }
@@ -253,8 +256,8 @@ export function useIslandBreath(
         phase.set(HOLD)
         hold.set(0)
         hold.set(
-          // The hold is a count, not decoration: it takes its five seconds with Reduce Motion too.
-          withTiming(1, { duration: HOLD_SECONDS * 1000, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (done) => {
+          // The hold is a count, not decoration: it takes its seconds with Reduce Motion too.
+          withTiming(1, { duration: holdSeconds * 1000, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (done) => {
             if (done && phase.get() === HOLD) {
               phase.set(READY)
               scheduleOnRN(ready)
@@ -389,7 +392,7 @@ export function useIslandBreath(
     },
   }
 
-  return { onScroll, scrollY, pull, phase, wordsFade, stage, count, originY, pageTop, invite, release, drive }
+  return { onScroll, scrollY, pull, phase, hold, wordsFade, stage, count, originY, pageTop, invite, release, drive }
 }
 
 /**

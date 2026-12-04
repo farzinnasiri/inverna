@@ -86,7 +86,7 @@ here, and a new idea gets a row here first.
 | **Paywall** | The sheet that offers Inverna Premium, opened from whatever locked thing was tapped, from the Free capsule, and by Play's offers (half height, once a night; on the first night after they're back from a game or Sounds, naming it). | `PaywallSheet`, `useNav().openPaywall` | upgrade screen |
 | **Play's offers** | The one queue for what Play asks by itself: Inverna Premium, the reminder offer, their first name. One per visit to Play, only when nothing else is open. | `nextPlayOffer` (`src/core/playOffers.ts`), `usePlayOffers` | popups, prompts |
 | **Offer code** | A code from us that makes Inverna Premium free or cheaper, made in App Store Connect and redeemed in Apple's own sheet ("Redeem code" on the paywall), the App Store app, or a redemption link. Apple prices it and checks it; Inverna only asks StoreKit afterwards whether Premium is owned. | `redeemCode` (`src/platform/store.native.ts`), `useUnlock().redeem` | coupon, promo code (Apple's old, retired kind) |
-| **Free capsule** | The small "Free" capsule in Play's top corner after the first "Not now": the way back to the paywall. | `FreeDoor` | badge, banner |
+| **Free capsule** | The small "Free" capsule in Play's top corner whenever they're on the free tier: the way back to the paywall. | `FreeDoor` | badge, banner |
 | **Rating prompt** | Apple's own rating sheet, asked rarely. | `src/ui/rn/reviewPrompt.ts`, `src/core/reviewPrompt.ts` | review popup |
 
 ## The apps

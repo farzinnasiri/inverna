@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { Flame, Lamp, Lightbulb, Moon, Sun, SunDim, Sunset, type LucideIcon } from 'lucide-react-native'
-import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
+import { Flame, Lamp, Lightbulb, Moon, MoonStar, Sun, SunDim, Sunset, type LucideIcon } from 'lucide-react-native'
+import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg'
 import Animated, {
   Easing,
   ReduceMotion,
+  useAnimatedProps,
   useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
@@ -15,8 +16,8 @@ import Animated, {
 } from 'react-native-reanimated'
 import { canPlayPreset } from '@/core/access'
 import { BECKON_SECONDS } from '@/core/backdrop/sim'
-import { GAMES, type GameId } from '@/core/games/catalog'
-import { soundOrder, type SleepProfile } from '@/core/profile'
+import { GAMES, type GameId, type GameMood } from '@/core/games/catalog'
+import { profileIntent, soundOrder, type SleepProfile } from '@/core/profile'
 import type { CueName } from '@/core/sound/engine'
 import { onboarding as copy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -26,7 +27,6 @@ import { GameGlyph } from './GameGlyph'
 import { GlassLens } from './Glass'
 import { useAppActive } from './hooks'
 import { InvernaMark } from './InvernaMark'
-import { MOON_INK } from './SleepMoon'
 import { SoundGlyph } from './SoundGlyph'
 
 /**
@@ -34,11 +34,12 @@ import { SoundGlyph } from './SoundGlyph'
  * - `wave`: a wave runs through the letters, as a sound would (sounds).
  * - `kindle`: it lights up from the middle out, warm (light).
  * - `place`: the letters settle into place one after another, from just to the right (games).
- * - `gather`: the letters draw together out of the last word's (Let's Unplug).
+ * - `ink`: written like the opening lines, a pen passing left to right with the ink coming up
+ *   behind a soft edge, each letter settling a hair (Let's Unplug).
  * - `spread`: the letters drift apart and fade, so the next word seems to form out of them.
  * - `lightsOut`: it goes out like a filament: a dip, a last glow, then dark.
  */
-type Arrive = 'wave' | 'kindle' | 'place' | 'gather'
+type Arrive = 'wave' | 'kindle' | 'place' | 'ink'
 type Leave = 'spread' | 'lightsOut' | 'stay'
 
 const WELCOME = 0
@@ -50,81 +51,85 @@ const CLIMAX = 4
 /** Each beat's word, under "Inverna": none while it's the welcome. */
 const WORDS: readonly ({ word: string; arrive: Arrive; leave: Leave; leaveMs: number } | null)[] = [
   null,
-  { word: copy.night.sound, arrive: 'wave', leave: 'spread', leaveMs: 600 },
-  { word: copy.night.light, arrive: 'kindle', leave: 'lightsOut', leaveMs: 800 },
-  { word: copy.night.games, arrive: 'place', leave: 'spread', leaveMs: 600 },
-  { word: copy.night.unplug, arrive: 'gather', leave: 'stay', leaveMs: 0 },
+  { word: copy.night.sound, arrive: 'wave', leave: 'spread', leaveMs: 520 },
+  { word: copy.night.light, arrive: 'kindle', leave: 'lightsOut', leaveMs: 680 },
+  { word: copy.night.games, arrive: 'place', leave: 'spread', leaveMs: 520 },
+  { word: copy.night.unplug, arrive: 'ink', leave: 'stay', leaveMs: 0 },
 ]
-const WORD_IN_MS = 1000
+const WORD_IN_MS = 860
+/** "Let's Unplug" is written, slower than the beats' words, then read in full before the light rises. */
+const UNPLUG_INK_MS = 1500
+/** The pen's soft edge, in letters: the ink comes up across this many at once. */
+const INK_EDGE = 4
 
-/** How long each beat runs before the next; something is always moving in it. */
-const BEAT_MS = [2600, 3400, 3400, 3400] as const
-/** How long "Let's Unplug" holds, read in full, before the light rises. */
-const CLIMAX_HOLD_MS = 2600
-/** How far the page drifts up after the light, toward the island. */
-const CLIMAX_RISE = 120
+/** How long each beat runs before the next. The welcome takes its time: the words, then the mark drawn, then the name. */
+const BEAT_MS = [4300, 2900, 3300, 3100] as const
+/** How long "Let's Unplug" holds once written, read in full, before the light rises to the island. */
+const CLIMAX_HOLD_MS = 1100
+/** How far the brand block glides upward into the rising light beam. */
+const CLIMAX_RISE = 72
 /**
  * From `onEnterPlay` to Play's exhale: Onboarding begins the handoff 820 ms in
  * (`finish`) and Play lets the breath out 260 ms after that (app/(tabs)/index.tsx).
  */
 const HANDOFF_EXHALE_MS = 1080
+/** The mark starts drawing once "Welcome to" is up. */
+const MARK_DELAY_MS = 1000
 
-/** The ring of sounds: how many, their two sizes (glass can't scale, so depth is size and light), one turn's time. */
+/**
+ * One ring of glass carries the whole page: the same eight lenses hold their
+ * sounds, then their lights, then their games, and all of it draws together
+ * for "Let's Unplug". Each change travels around the ring as a wave of light,
+ * lens to lens, so they hand it on to each other rather than taking turns.
+ */
 const RING = 8
-const RING_NEAR = 68
-const RING_FAR = 54
-const TURN_S = 30
-/** The games field, laid out for a 393 × 650 stage and scaled to the real one: [x, y, near]. */
-const FIELD: readonly (readonly [number, number, boolean])[] = [
-  [-24, 31, true],
-  [134, 10, false],
-  [275, 42, true],
-  [409, 83, false],
-  [63, 114, false],
-  [197, 135, true],
-  [338, 176, true],
-  [-16, 238, true],
-  [126, 258, false],
-  [269, 289, false],
-  [47, 371, false],
-  [173, 412, true],
-  [362, 391, false],
-  [310, 504, false],
-]
-const REF_W = 393
-const REF_H = 650
-const NEAR = 104
-const FAR = 72
-/** The lights, day to night, laid out like the games: [x, y, near]. */
-const LIGHTS: readonly (readonly [LucideIcon, number, number, boolean])[] = [
-  [Sun, 196, 22, false],
-  [SunDim, 318, 96, false],
-  [Sunset, 62, 118, true],
-  [Lamp, 368, 330, true],
-  [Lightbulb, 24, 372, false],
-  [Flame, 118, 548, true],
-  [Moon, 300, 566, false],
-]
+const RING_NEAR = 66
+const RING_FAR = 52
+const TURN_S = 32
+/** How much of the ring a hand-over covers at once, as a share of the way round. */
+const WAVE_W = 0.35
+/** How long the wave takes to go round. */
+const PASS_MS = 1900
+/** The lights the ring carries, day to night, one a lens from the top. */
+const LIGHT_ICONS: readonly LucideIcon[] = [Sun, SunDim, Sunset, Lamp, Lightbulb, Flame, Moon, MoonStar]
+
 /** Cool daylight to candle amber: the night light's whole journey. */
 const LIGHT_COOL = '#EAF1FF'
 const LIGHT_WARM = '#FFAE57'
 const LIGHT_INK = '#FFF5E8'
+/** The wave's own light, and the thread it runs along. */
+const PASS_INK = '#FFEBC8'
+/** Warm ivory-gold for the word "light" so it glows instead of reading dull grey. */
+const LIGHT_WORD_INK = '#F0E4CE'
 /** A light's halo, as a multiple of its lens. */
-const HALO = 2.1
-const LIGHT_NEAR = 86
-const LIGHT_FAR = 64
-const FLY_LIGHT = 0.16
-/** How fast the games open out past them, per second: the near ones pass quicker. */
-const FLY_NEAR = 0.26
-const FLY_FAR = 0.15
-/** The flight's length, about the page's: the scene behind is closest as "Let's Unplug" holds. */
-const FLIGHT_S = 16
+const HALO = 2.05
+/** The flight's length, matching the finale's run. */
+const FLIGHT_S = 13
+/** Top clearance (px inside stage) so lenses fade out before reaching the Dynamic Island / mute button. */
+const TOP_FADE_Y = 74
 
-const WORD_H = 52
-/** "is" ends this far left of the centre line, and the word starts IS_GAP after it. */
-const IS_INSET = 46
+const WORD_H = 50
+/** Between "is" and the word after it. */
 const IS_GAP = 10
-const STAGGER = 0.12
+/** How long the one "is" takes to slide to where the next pair is centred. */
+const IS_SLIDE_MS = 700
+const STAGGER = 0.11
+
+/**
+ * Their sound: the first in their order that they can play (a locked one would
+ * be a promise Play can't keep). It arrives on the recap, and the finale's ring
+ * leads with it.
+ */
+export function matchedSound(profile: SleepProfile, unlocked: boolean): string {
+  return soundOrder(profile).find((s) => canPlayPreset(s, unlocked)) ?? 'theta-rain'
+}
+
+/** When a beat's word starts coming in: as the last one opens out, or after a beat of dark after lights out. */
+function wordAtFor(idx: number) {
+  if (idx === SOUNDS) return 340
+  const prev = idx > 0 ? WORDS[idx - 1] : null
+  return prev ? (prev.leave === 'lightsOut' ? prev.leaveMs + 100 : prev.leaveMs * 0.85) : 0
+}
 
 const clamp01 = (v: number) => {
   'worklet'
@@ -143,6 +148,35 @@ const filament = (x: number) => {
   return 0.58 * (1 - smooth((x - 0.36) / 0.64))
 }
 
+/**
+ * Guarantees a lens fades to zero if it ever nears the central wordmark ellipse or
+ * drifts up into the top chrome zone — zero visual collisions on any screen size.
+ */
+function safeZoneAlpha(x: number, y: number, cx: number, cy: number, halfSize: number): number {
+  'worklet'
+  const topFade = smooth((y - halfSize - TOP_FADE_Y * 0.45) / 56)
+  const dx = (x - cx) / (152 + halfSize * 0.85)
+  const dy = (y - cy) / (98 + halfSize * 0.85)
+  const dist = Math.sqrt(dx * dx + dy * dy)
+  const centerFade = smooth((dist - 0.86) / 0.26)
+  return topFade * centerFade
+}
+
+/** How far the wave (`p`, 0..1 round the ring) has passed lens `i`: 0 before it, 1 once by. */
+function passAt(p: number, i: number): number {
+  'worklet'
+  return smooth((p * (1 + WAVE_W) - i / RING) / WAVE_W)
+}
+
+/** Where on the ring lens `i` sits (radians), and how far out (1 = on the ring). */
+function ringPlace(i: number, time: number, come: number, through: number, gather: number) {
+  'worklet'
+  const angle = -Math.PI / 2 + (i / RING) * Math.PI * 2 + (time / TURN_S) * Math.PI * 2 - (1 - come) * 1.1
+  // It opens a little as the page flies on, and draws in for "Let's Unplug".
+  const reach = (1 + (1 - come) * 0.85) * (1 + 0.012 * through) * (1 - 0.08 * gather)
+  return { angle, reach }
+}
+
 /** One letter's look as its word arrives (`a`, 0..1) and leaves (`l`, 0..1). */
 function letterLook(arrive: Arrive, leave: Leave, a: number, l: number, i: number, n: number) {
   'worklet'
@@ -154,7 +188,7 @@ function letterLook(arrive: Arrive, leave: Leave, a: number, l: number, i: numbe
   if (arrive === 'wave') {
     const p = staggered(a)
     opacity = smooth(p * 1.6)
-    y = (1 - p) * 10 - Math.sin(Math.PI * p) * 9
+    y = (1 - p) * 10 - Math.sin(Math.PI * p) * 8
   } else if (arrive === 'kindle') {
     const p = clamp01(a * 1.35 - (Math.abs(i - mid) / Math.max(1, mid)) * 0.35)
     opacity = smooth(p)
@@ -163,12 +197,13 @@ function letterLook(arrive: Arrive, leave: Leave, a: number, l: number, i: numbe
     x = (1 - p) * 12
     opacity = p
   } else {
-    const p = smooth(a)
-    x = (i - mid) * 16 * (1 - p)
-    opacity = p
+    // The pen is at `a * (n + INK_EDGE)` letters; each letter inks across the edge behind it.
+    const k = smooth(clamp01((a * (n + INK_EDGE) - i) / INK_EDGE))
+    opacity = k
+    y = (1 - k) * 3
   }
   if (leave === 'spread') {
-    // Opens to the right: the word hangs off the "is" before it, so it never runs back into it.
+    // Opens to the right, away from the "is" before it, so it never runs back into it.
     x += i * 14 * smooth(l)
     opacity *= 1 - smooth(l)
   } else if (leave === 'lightsOut') {
@@ -197,7 +232,7 @@ function Letter({
   style: object
 }) {
   const look = useAnimatedStyle(() => letterLook(arrive, leave, a.get(), l.get(), i, n))
-  return <Animated.Text style={[style, look]}>{ch === ' ' ? ' ' : ch}</Animated.Text>
+  return <Animated.Text style={[style, look]}>{ch === ' ' ? '\u00A0' : ch}</Animated.Text>
 }
 
 /** A word a letter at a time, arriving and leaving its own way. */
@@ -227,125 +262,188 @@ function BeatWord({
 }
 
 /**
- * One sound in the ring circling the words. It spirals in from off screen
- * (`come`), turns slowly on the ambient clock (dimmer at the back of the ring),
- * opens as they fly on through it (`through`), and rises away like lanterns
- * as the light comes (`away`).
+ * One lens of the ring. It spirals in carrying a sound (theirs in brass); as
+ * the light wave passes, its sound gives way to a light glowing in it, cool at
+ * first, warming to amber; as the next wave passes, a game settles into it and
+ * the light stays on, low, behind. For "Let's Unplug" the ring draws in, and
+ * rises with the light into the island.
  */
-function RingLens({
+function OrbitLens({
   i,
-  id,
+  size,
   chosen,
+  soundId,
+  LightIcon,
+  gameId,
   cx,
   cy,
   rx,
   ry,
+  height,
   time,
   through,
   come,
-  away,
-  height,
+  toLight,
+  toGames,
+  warm,
+  gather,
+  rise,
 }: {
   i: number
-  id: string
+  size: number
   chosen: boolean
+  soundId: string
+  LightIcon: LucideIcon
+  gameId: GameId
   cx: number
   cy: number
   rx: number
   ry: number
+  height: number
   time: SharedValue<number>
-  /** Seconds since the ring arrived: it keeps opening as they fly on through it. */
+  /** Seconds since the ring arrived: it keeps opening a little as they fly on. */
   through: SharedValue<number>
   come: SharedValue<number>
-  away: SharedValue<number>
-  height: number
+  /** The light wave's way round, 0..1, then the games'. */
+  toLight: SharedValue<number>
+  toGames: SharedValue<number>
+  warm: SharedValue<number>
+  gather: SharedValue<number>
+  rise: SharedValue<number>
 }) {
   const { color } = useTokenColors()
-  const size = i % 2 === 0 ? RING_NEAR : RING_FAR
+  const halo = size * HALO
   const place = useAnimatedStyle(() => {
     const c = smooth(come.get() * 1.5 - i * 0.06)
-    const w = smooth(away.get() * 1.5 - (i % 4) * 0.12)
-    // Spiralling in: from far out and a quarter turn back, onto the ring.
-    const angle = (i / RING) * Math.PI * 2 + (time.get() / TURN_S) * Math.PI * 2 - (1 - c) * 1.2
-    // Flying on: the ring keeps opening, faster as it nears, until they pass through it.
-    const fly = 1 + 0.05 * through.get() + 0.006 * through.get() * through.get()
-    const reach = (1 + (1 - c) * 0.9) * fly
+    const r = rise.get()
+    const { angle, reach } = ringPlace(i, time.get(), c, through.get(), gather.get())
     const x = cx + Math.cos(angle) * rx * reach
-    const y = cy + Math.sin(angle) * ry * reach - w * height * 0.75
-    const back = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(angle))
+    // With the light, into the island.
+    const y = cy + Math.sin(angle) * ry * reach - r * r * height * 0.55
+    const depth = chosen ? 1 : 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(angle))
     return {
-      opacity: c * back * (1 - w),
+      opacity: c * depth * safeZoneAlpha(x, y, cx, cy, size / 2) * (1 - smooth(r / 0.6)),
       transform: [{ translateX: x - size / 2 }, { translateY: y - size / 2 }],
     }
   })
+  const lit = useDerivedValue(() => passAt(toLight.get(), i))
+  const played = useDerivedValue(() => passAt(toGames.get(), i))
+  // The room's lights go down one after another, following the wave round.
+  const warmth = useDerivedValue(() => smooth(warm.get() * 1.4 - (i / RING) * 0.4))
+  /** The wave's flash as it hands a lens its game. */
+  const flash = useDerivedValue(() => {
+    const g = played.get()
+    return g > 0 && g < 1 ? Math.sin(Math.PI * g) : 0
+  })
+  const glowLevel = useDerivedValue(() => lit.get() * (1 - 0.72 * played.get()) + 0.55 * flash.get())
+  const cool = useAnimatedStyle(() => ({ opacity: glowLevel.get() * (1 - warmth.get()) }))
+  const amber = useAnimatedStyle(() => ({ opacity: glowLevel.get() * warmth.get() * 0.82 }))
+  /** Glyphs quieten as the ring draws together, so what's left is its light. */
+  const hush = useDerivedValue(() => 1 - 0.55 * gather.get())
+  const soundStyle = useAnimatedStyle(() => ({
+    opacity: (1 - lit.get()) * hush.get(),
+    transform: [{ scale: 1 - 0.3 * lit.get() }],
+  }))
+  const lightStyle = useAnimatedStyle(() => ({
+    opacity: lit.get() * (1 - played.get()) * hush.get(),
+    transform: [{ scale: 0.7 + 0.3 * lit.get() - 0.3 * played.get() }],
+  }))
+  const gameStyle = useAnimatedStyle(() => ({
+    opacity: played.get() * hush.get(),
+    transform: [{ scale: 0.7 + 0.3 * played.get() }],
+  }))
+  const glyph = Math.round(size * 0.38)
   return (
     <Animated.View style={[styles.lens, { width: size, height: size }, place]} pointerEvents="none">
-      <GlassLens size={size}>
-        <SoundGlyph id={id} size={Math.round(size * 0.36)} color={chosen ? color.accent : color.ink} />
+      <Animated.View style={[styles.lensLight, { left: (size - halo) / 2, top: (size - halo) / 2 }, cool]}>
+        <Glow size={halo} color={LIGHT_COOL} id={`orbit-${i}-cool`} />
+      </Animated.View>
+      <Animated.View style={[styles.lensLight, { left: (size - halo) / 2, top: (size - halo) / 2 }, amber]}>
+        <Glow size={halo} color={LIGHT_WARM} id={`orbit-${i}-warm`} />
+      </Animated.View>
+      <GlassLens size={size} bounce={chosen ? color.accent : '#C2A15F'} light={chosen ? '#FFF0D4' : '#EAF4F2'}>
+        <Animated.View style={[styles.glyph, soundStyle]}>
+          <SoundGlyph id={soundId} size={glyph} color={chosen ? color.accent : color.ink} />
+        </Animated.View>
+        <Animated.View style={[styles.glyph, lightStyle]}>
+          <LightIcon size={Math.round(size * 0.36)} strokeWidth={1.6} color={LIGHT_INK} />
+        </Animated.View>
+        <Animated.View style={[styles.glyph, gameStyle]}>
+          <GameGlyph id={gameId} size={Math.round(size * 0.42)} />
+        </Animated.View>
       </GlassLens>
     </Animated.View>
   )
 }
 
+const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse)
+const SPARK = 46
+
 /**
- * A light, in glass: a glow seen through the lens, with its halo around it and
- * what gives it drawn over (sun to moon). Like the games they come out of the
- * distance and pass by (`rate`, `t`). They arrive cool and bright, and warm
- * to amber and dim with the screen as the night light comes (`warm`).
+ * What ties the ring together: a faint thread along it, and the wave's own
+ * light running round it lens to lens while it hands each one its next thing.
  */
-function LightLens({
-  x,
-  y,
-  vx,
-  vy,
-  size,
-  rate,
-  i,
-  t,
+function RingThread({
+  cx,
+  cy,
+  rx,
+  ry,
+  w,
+  h,
+  time,
+  through,
   come,
-  warm,
-  away,
-  Icon,
+  toLight,
+  toGames,
+  gather,
+  rise,
 }: {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  size: number
-  rate: number
-  i: number
-  t: SharedValue<number>
+  cx: number
+  cy: number
+  rx: number
+  ry: number
+  w: number
+  h: number
+  time: SharedValue<number>
+  through: SharedValue<number>
   come: SharedValue<number>
-  warm: SharedValue<number>
-  away: SharedValue<number>
-  Icon: LucideIcon
+  toLight: SharedValue<number>
+  toGames: SharedValue<number>
+  gather: SharedValue<number>
+  rise: SharedValue<number>
 }) {
-  const halo = size * HALO
-  const place = useAnimatedStyle(() => {
-    const c = smooth(come.get() * 1.4 - i * 0.05)
-    const a = away.get()
-    const spread = 0.22 + rate * t.get() + 1.8 * a * a
+  /** The wave under way (the games' once the light's is round), and how strongly it shows. */
+  const wave = useDerivedValue(() => {
+    const g = toGames.get()
+    const p = g > 0 ? g : toLight.get()
+    return { p, on: p > 0 && p < 1 ? Math.sin(Math.PI * p) : 0 }
+  })
+  const threadProps = useAnimatedProps(() => {
+    const { reach } = ringPlace(0, 0, 1, through.get(), gather.get())
     return {
-      opacity: c * Math.min(1, spread * 1.3) * (1 - a * a),
-      transform: [{ translateX: vx + (x - vx) * spread - size / 2 }, { translateY: vy + (y - vy) * spread - size / 2 }],
+      rx: rx * reach,
+      ry: ry * reach,
+      strokeOpacity: (0.06 + 0.12 * wave.get().on) * smooth(come.get() * 1.3 - 0.3) * (1 - smooth(rise.get() / 0.4)),
     }
   })
-  // One after another, the way a room's lights go down.
-  const warmth = useDerivedValue(() => smooth(warm.get() * 1.5 - i * 0.07))
-  const cool = useAnimatedStyle(() => ({ opacity: (1 - warmth.get()) * (1 - 0.3 * warmth.get()) }))
-  const amber = useAnimatedStyle(() => ({ opacity: warmth.get() * 0.72 }))
+  const sparkStyle = useAnimatedStyle(() => {
+    const { p, on } = wave.get()
+    // Where the wave's middle is: the lens it's handing over to right now.
+    const { angle, reach } = ringPlace(0, time.get(), 1, through.get(), gather.get())
+    const a = angle + Math.PI * 2 * (p * (1 + WAVE_W) - WAVE_W / 2)
+    const x = cx + Math.cos(a) * rx * reach
+    const y = cy + Math.sin(a) * ry * reach
+    return { opacity: on * 0.95, transform: [{ translateX: x - SPARK / 2 }, { translateY: y - SPARK / 2 }] }
+  })
   return (
-    <Animated.View style={[styles.lens, { width: size, height: size }, place]} pointerEvents="none">
-      <Animated.View style={[styles.lensLight, { left: (size - halo) / 2, top: (size - halo) / 2 }, cool]}>
-        <Glow size={halo} color={LIGHT_COOL} id={`light-${i}-cool`} />
+    <>
+      <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+        <AnimatedEllipse cx={cx} cy={cy} fill="none" stroke={PASS_INK} strokeWidth={1} animatedProps={threadProps} />
+      </Svg>
+      <Animated.View style={[styles.lens, { width: SPARK, height: SPARK }, sparkStyle]} pointerEvents="none">
+        <Glow size={SPARK} color={PASS_INK} id="ring-spark" />
       </Animated.View>
-      <Animated.View style={[styles.lensLight, { left: (size - halo) / 2, top: (size - halo) / 2 }, amber]}>
-        <Glow size={halo} color={LIGHT_WARM} id={`light-${i}-warm`} />
-      </Animated.View>
-      <GlassLens size={size}>
-        <Icon size={Math.round(size * 0.36)} strokeWidth={1.6} color={LIGHT_INK} />
-      </GlassLens>
-    </Animated.View>
+    </>
   )
 }
 
@@ -367,74 +465,14 @@ function Glow({ size, color, id }: { size: number; color: string; id: string }) 
 }
 
 /**
- * One game in the field. They fly on through it: each comes out of the dark
- * near the words (the distance) and spreads out past them and off the screen,
- * the near ones faster (`rate`), as if passing them. Glass can't scale, so
- * depth is size, speed and light.
- */
-function FieldLens({
-  x,
-  y,
-  vx,
-  vy,
-  size,
-  rate,
-  i,
-  t,
-  come,
-  away,
-  children,
-}: {
-  x: number
-  y: number
-  /** Where they fly toward: the words. */
-  vx: number
-  vy: number
-  size: number
-  /** How fast it opens out, per second. */
-  rate: number
-  i: number
-  t: SharedValue<number>
-  come: SharedValue<number>
-  away: SharedValue<number>
-  children: ReactNode
-}) {
-  const place = useAnimatedStyle(() => {
-    const c = smooth(come.get() * 1.4 - i * 0.03)
-    const a = away.get()
-    const spread = 0.22 + rate * t.get() + 1.8 * a * a
-    return {
-      opacity: c * Math.min(1, spread * 1.3) * (1 - a * a),
-      transform: [{ translateX: vx + (x - vx) * spread - size / 2 }, { translateY: vy + (y - vy) * spread - size / 2 }],
-    }
-  })
-  return (
-    <Animated.View style={[styles.lens, { width: size, height: size }, place]} pointerEvents="none">
-      <GlassLens size={size}>{children}</GlassLens>
-    </Animated.View>
-  )
-}
-
-/**
- * Onboarding's last page. "Welcome to", over the mark and the name side by
- * side; the welcome goes, and the line under the name says what Inverna is,
- * each with the glass around it:
- * 1. is sounds: their sounds, in glass, spiral in from off screen and circle
- *    the words; theirs is brass, and it starts playing (`onSound`: Onboarding
- *    owns the playing, and the scene follows the sound).
- * 2. is light: the sounds rise away like lanterns, and lights in glass (sun
- *    to moon) come out of the distance, cool and bright, warming to amber and
- *    dimming one after another as the screen warms (`onStep`).
- * 3. is games: the games, in glass, come out of the distance by the words
- *    and pass by on every side, near ones faster than far ones.
- * The whole page is one flight forward (`flight`): the scene behind comes
- * closer toward the island, the ring of sounds opens until they pass through
- * it, and the games fly past.
- * 4. "Let's Unplug" gathers as the games drift off. It holds, then the
- *    scene's light rises into the island and the page follows it; as it
- *    arrives Play takes over, its breath leaving the island as the handoff's
- *    one exhale.
- * A tap moves to the next beat; with Reduce Motion nothing turns or drifts.
+ * Onboarding's one true brand climax and arrival into Play:
+ * 0. Welcome to [ink-drawing InvernaMark] Inverna — the single brand reveal.
+ * 1. is sounds — their matched sound begins playing & its scene washes in as sounds orbit.
+ * 2. is light — the real night light warms the screen to candlelight as outer lights warm.
+ * 3. is games — their matched games lead an outer constellation, 100% clear of the words.
+ * 4. Let's Unplug — holds in warm antique brass, then dissolves cleanly into the rising light
+ *    beam toward the Dynamic Island BEFORE Play's exhale wave explodes outward around
+ *    "See you tonight".
  */
 export function NightArc({
   profile,
@@ -465,46 +503,54 @@ export function NightArc({
   const appActive = useAppActive()
   const [stage, setStage] = useState<{ w: number; h: number } | null>(null)
 
-  // The first sound in their order that they can play: a locked one would be a promise Play can't keep.
+  // Their matched sound (from onboarding answers) leads the halo and begins playing on Beat 1.
   const order = useMemo(() => soundOrder(profile), [profile])
-  const sound = useMemo(() => order.find((s) => canPlayPreset(s, unlocked)) ?? 'theta-rain', [order, unlocked])
+  const sound = useMemo(() => matchedSound(profile, unlocked), [profile, unlocked])
   const ring = useMemo(() => [sound, ...order.filter((s) => s !== sound)].slice(0, RING), [order, sound])
-  const games = useMemo<GameId[]>(() => GAMES.map((g) => g.id).slice(0, FIELD.length), [])
+
+  // Their matched game mood leads the outer game constellation.
+  const games = useMemo<GameId[]>(() => {
+    const intent = profileIntent(profile)
+    const wantedMood: GameMood = intent === 'melt' ? 'calm' : intent
+    const sorted = [...GAMES].sort((a, b) => Number(b.mood === wantedMood) - Number(a.mood === wantedMood))
+    return sorted.map((g) => g.id).slice(0, RING)
+  }, [profile])
 
   const [idx, setIdx] = useState(() => (whole ? CLIMAX : WELCOME))
   const [leavingIdx, setLeavingIdx] = useState<number | null>(null)
-  const [ringGone, setRingGone] = useState(false)
-  const [lightsGone, setLightsGone] = useState(false)
+  /**
+   * One "is" stays on screen through the three beats and slides to where each
+   * new pair sits centred; a fresh "is" per word blinked out and jumped. The
+   * pairs are centred from measured widths (`isW`, `wordW`).
+   */
+  const [isW, setIsW] = useState(0)
+  const [wordW, setWordW] = useState<Record<number, number>>({})
+  const isX = useSharedValue(0)
+  const isShown = useSharedValue(0)
 
   const welcome = useSharedValue(0)
   const brand = useSharedValue(whole ? 1 : 0)
-  const isShown = useSharedValue(0)
   const arrive = [useSharedValue(0), useSharedValue(0), useSharedValue(0), useSharedValue(0), useSharedValue(whole ? 1 : 0)] as const
   const leave = [useSharedValue(0), useSharedValue(0), useSharedValue(0), useSharedValue(0), useSharedValue(0)] as const
   const ringCome = useSharedValue(0)
-  const lightCome = useSharedValue(0)
+  /** The light wave's way round the ring, then the games'. */
+  const toLight = useSharedValue(0)
+  const toGames = useSharedValue(0)
   const warm = useSharedValue(0)
-  const lightAway = useSharedValue(0)
-  const ringAway = useSharedValue(0)
-  const gamesCome = useSharedValue(0)
-  const gamesAway = useSharedValue(0)
+  /** The ring drawing together for "Let's Unplug". */
+  const gather = useSharedValue(0)
   const climaxRise = useSharedValue(0)
 
   const running = !whole && !reduced && !covered && appActive
   const time = useAmbientTime(running)
-  // The ring and the games each have their own clock, from when they arrive.
   const ringTime = useAmbientTime(running && idx >= SOUNDS)
-  const lightTime = useAmbientTime(running && idx >= LIGHT)
-  const fieldTime = useAmbientTime(running && idx >= GAMES_BEAT)
-  // The whole page is one flight forward: the scene behind comes closer the whole way, and a last
-  // push as the light rises into the island.
+
   useAnimatedReaction(
     () => Math.min(1, time.get() / FLIGHT_S) * 0.85 + climaxRise.get() * 0.15,
     (f) => flight.set(f),
   )
   useEffect(
     () => () => {
-      // Back out of the last page: the scene settles back to where it was.
       flight.set(withTiming(0, { duration: 600, reduceMotion: ReduceMotion.System }))
     },
     [flight],
@@ -512,7 +558,6 @@ export function NightArc({
 
   const climaxFiredRef = useRef(false)
   const soundSentRef = useRef(false)
-  /** The light is rising and Play hasn't taken it over yet. */
   const beckoningRef = useRef(false)
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([])
 
@@ -522,7 +567,6 @@ export function NightArc({
   useEffect(
     () => () => {
       timersRef.current.forEach(clearTimeout)
-      // Left mid-rise (Back): the scene goes back to its own pace.
       if (beckoningRef.current) breathFrames.set(false)
     },
     [],
@@ -551,11 +595,10 @@ export function NightArc({
     return () => clearTimeout(t)
   }, [leavingIdx])
 
-  /** The beat `from` gives way to the next. */
   const step = (from: number) => {
     const w = WORDS[from]
     if (w) to(leave[from], 1, w.leaveMs, 0, w.leave === 'lightsOut' ? Easing.linear : undefined)
-    if (from === WELCOME) to(welcome, 0, 600)
+    if (from === WELCOME) to(welcome, 0, 500)
     setLeavingIdx(from)
     setIdx(from + 1)
   }
@@ -571,51 +614,48 @@ export function NightArc({
       return undefined
     }
 
-    // The word comes in as the last one goes: overlapping after a spread (a morph), after a beat of dark after lights out.
-    const prev = idx > 0 ? WORDS[idx - 1] : null
-    const wordAt = idx === SOUNDS ? 450 : prev ? (prev.leave === 'lightsOut' ? prev.leaveMs + 150 : prev.leaveMs * 0.4) : 0
-    if (WORDS[idx]) to(arrive[idx], 1, WORD_IN_MS, wordAt)
+    const wordAt = wordAtFor(idx)
+    if (WORDS[idx]) to(arrive[idx], 1, idx === CLIMAX ? UNPLUG_INK_MS : WORD_IN_MS, wordAt, idx === CLIMAX ? Easing.inOut(Easing.sin) : undefined)
 
+    // The welcome takes its time: "Welcome to" comes up slowly, the mark draws itself (`MARK_DELAY_MS`),
+    // and the name follows the mark (its `onDrawn`).
     if (idx === WELCOME) {
-      to(welcome, 1, 900, 250, Easing.out(Easing.cubic))
-      to(brand, 1, 900, 250, Easing.out(Easing.cubic))
+      to(welcome, 1, 1200, 450, Easing.out(Easing.cubic))
       later(BEAT_MS[WELCOME], () => step(WELCOME))
       return undefined
     }
     if (idx === SOUNDS) {
-      to(isShown, 1, 700, 300)
-      to(ringCome, 1, 2200, 0, Easing.out(Easing.cubic))
-      later(300, sendSound)
+      to(ringCome, 1, 2000, 0, Easing.out(Easing.cubic))
+      later(220, sendSound)
       later(BEAT_MS[SOUNDS], () => step(SOUNDS))
       return undefined
     }
+    // The same lenses, handed on round the ring: their sounds become lights, warming as the screen does...
     if (idx === LIGHT) {
-      // The sounds rise away like lanterns as the lights come out of the distance, cool, and warm with the screen.
-      to(ringAway, 1, 1500, 0, Easing.in(Easing.quad))
-      later(1700, () => setRingGone(true))
-      to(lightCome, 1, 1800, 150, Easing.out(Easing.cubic))
-      to(warm, 1, 2600, 600, Easing.inOut(Easing.sin))
-      later(200, () => props.current.onCue('exhale', 0.4))
+      to(toLight, 1, PASS_MS, 150, Easing.inOut(Easing.sin))
+      to(warm, 1, 2400, 700, Easing.inOut(Easing.sin))
+      later(180, () => props.current.onCue('exhale', 0.4))
       later(BEAT_MS[LIGHT], () => step(LIGHT))
       return undefined
     }
+    // ...and the lights settle in behind their games.
     if (idx === GAMES_BEAT) {
-      to(lightAway, 1, 1800, 0, Easing.in(Easing.quad))
-      to(gamesCome, 1, 2000, 250, Easing.out(Easing.cubic))
-      later(2000, () => setLightsGone(true))
-      later(700, () => props.current.onCue('place', 0.3))
+      to(toLight, 1, 200)
+      to(toGames, 1, PASS_MS, 150, Easing.inOut(Easing.sin))
+      later(300, () => props.current.onCue('place', 0.34))
       later(BEAT_MS[GAMES_BEAT], () => step(GAMES_BEAT))
       return undefined
     }
 
-    // "Let's Unplug": the games drift off, it holds, then the light rises into the island and Play takes over around it.
+    // "Let's Unplug": the ring draws together around it, holds, then rises with the light into the island.
     if (climaxFiredRef.current) return undefined
     climaxFiredRef.current = true
     sendSound()
-    to(isShown, 0, 600)
-    to(gamesAway, 1, 1800, 0, Easing.in(Easing.quad))
-    later(wordAt + 300, () => props.current.onCue('resolve', 0.62))
-    const rise = wordAt + CLIMAX_HOLD_MS
+    to(toLight, 1, 200)
+    to(toGames, 1, 200)
+    to(gather, 1, 1600, 0, Easing.inOut(Easing.cubic))
+    later(wordAt + 240, () => props.current.onCue('resolve', 0.62))
+    const rise = wordAt + UNPLUG_INK_MS + CLIMAX_HOLD_MS
     later(rise, () => {
       beckoningRef.current = true
       breathFrames.set(true)
@@ -623,24 +663,20 @@ export function NightArc({
       breathSignal.set({ ...sig, beckonId: sig.beckonId + 1 })
       climaxRise.set(withTiming(1, ease(BECKON_SECONDS * 1000, Easing.inOut(Easing.cubic))))
     })
-    // Play's breath leaves the island as the light arrives (it also returns the scene to its pace).
+    // Play's exhale fires right as the rising beckon ring strikes the Dynamic Island;
+    // "Inverna / Let's Unplug" has already dissolved to 0% opacity before onEnterPlay runs.
     later(rise + BECKON_SECONDS * 1000 - HANDOFF_EXHALE_MS, () => {
       beckoningRef.current = false
       props.current.onEnterPlay()
     })
     return undefined
-    // Helpers are read when a beat starts; a new render mustn't restart its timers.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- helpers read refs; timers belong to each beat once
   }, [idx, whole, reduced])
 
-  // A tap moves to the next beat; "Let's Unplug" plays out.
   const advanceNow = () => {
     if (idx >= CLIMAX) return
     timersRef.current.forEach(clearTimeout)
     timersRef.current = []
-    // Lenses mid-flight away: their timer to unmount is gone, so finish them here.
-    if (idx === LIGHT) setRingGone(true)
-    if (idx === GAMES_BEAT) setLightsGone(true)
     step(idx)
   }
 
@@ -648,53 +684,62 @@ export function NightArc({
   const w = stage?.w ?? 0
   const h = stage?.h ?? 0
   const cx = w / 2
-  const cy = h * 0.44
-  const rx = Math.min(w * 0.47, 200)
-  const ry = Math.min(h * 0.24, 170)
-  const k = Math.min(1.15, Math.max(0.85, w / REF_W))
+  const cy = h * 0.46
+  const rx = Math.min(w * 0.44, 184)
+  const ry = Math.min(h * 0.28, 215)
+  const k = Math.min(1.12, Math.max(0.86, w / 393))
+  /** The word line spans the words block, which reaches 24 past each side of the stage. */
+  const lineW = w + 48
+  const measured = isW > 0 && wordW[SOUNDS] !== undefined && wordW[LIGHT] !== undefined && wordW[GAMES_BEAT] !== undefined
+  const isLeftFor = (beat: number) => (lineW - (isW + IS_GAP + (wordW[beat] ?? 0))) / 2
 
+  // The "is" comes in with the first word, slides as each new word comes in, and goes as "Let's Unplug" gathers.
+  const isBeatRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (whole || !measured) return
+    if (idx >= SOUNDS && idx <= GAMES_BEAT) {
+      const target = isLeftFor(idx)
+      const at = wordAtFor(idx)
+      const first = isBeatRef.current === null
+      if (first || reduced || isBeatRef.current === idx) isX.set(target)
+      else isX.set(withDelay(at, withTiming(target, ease(IS_SLIDE_MS, Easing.inOut(Easing.cubic)))))
+      if (first) to(isShown, 1, 700, at)
+      isBeatRef.current = idx
+    } else if (idx === CLIMAX && isBeatRef.current !== null && isBeatRef.current !== CLIMAX) {
+      to(isShown, 0, 500)
+      isBeatRef.current = CLIMAX
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- isLeftFor/ease/to are derived from the listed values
+  }, [idx, measured, isW, wordW, lineW, whole, reduced])
+  const isStyle = useAnimatedStyle(() => ({ opacity: isShown.get(), transform: [{ translateX: isX.get() }] }))
+
+  // "Inverna / Let's Unplug" drifts up with the rising light and is gone by half the rise
+  // (about 850 ms in), before "See you tonight" appears (about 1040 ms in).
   const climaxStyle = useAnimatedStyle(() => {
     const r = climaxRise.get()
-    return { opacity: 1 - r * r, transform: [{ translateY: -CLIMAX_RISE * r }] }
+    const alpha = 1 - smooth(r / 0.5)
+    return {
+      opacity: alpha,
+      transform: [{ translateY: -CLIMAX_RISE * r }],
+    }
   })
-  const welcomeStyle = useAnimatedStyle(() => ({ opacity: welcome.get(), transform: [{ translateY: (1 - welcome.get()) * 6 }] }))
-  const lockupStyle = useAnimatedStyle(() => ({ opacity: brand.get() }))
-  const isStyle = useAnimatedStyle(() => ({ opacity: isShown.get() }))
-  const showRing = stage && !whole && idx >= SOUNDS && idx <= LIGHT && !ringGone
-  const showLights = stage && !whole && idx >= LIGHT && idx <= GAMES_BEAT && !lightsGone
-  const showGames = stage && !whole && idx >= GAMES_BEAT
-  const wordStyle = [styles.word, { color: color.ink }]
-  const styleFor = (beat: number) =>
-    beat === LIGHT ? [styles.word, { color: MOON_INK }] : beat === CLIMAX ? [styles.word, styles.unplug, { color: color.ink }] : wordStyle
-  const current = WORDS[idx]?.word
+  const welcomeStyle = useAnimatedStyle(() => ({
+    opacity: welcome.get(),
+    transform: [{ translateY: (1 - welcome.get()) * 6 }],
+  }))
+  const brandNameStyle = useAnimatedStyle(() => ({
+    opacity: brand.get(),
+    transform: [{ translateY: (1 - brand.get()) * 5 }],
+  }))
+  const showRing = stage && !whole && idx >= SOUNDS
 
-  // Far ones first, so the near ones pass in front.
-  const renderField = (near: boolean) =>
-    games.map((id, i) => {
-      const [x, y, isNear] = FIELD[i]!
-      if (isNear !== near) return null
-      const size = Math.round((near ? NEAR : FAR) * k)
-      // Where it would sit at full spread: the layout, opened out around the words so most pass beyond the edges.
-      const lx = (x / REF_W) * w
-      const ly = 24 + (y / REF_H) * h * 1.25
-      return (
-        <FieldLens
-          key={id}
-          x={cx + (lx - cx) * 1.6}
-          y={cy + (ly - cy) * 1.35}
-          vx={cx}
-          vy={cy}
-          size={size}
-          rate={near ? FLY_NEAR : FLY_FAR}
-          i={i}
-          t={fieldTime}
-          come={gamesCome}
-          away={gamesAway}
-        >
-          <GameGlyph id={id} size={Math.round(size * 0.42)} />
-        </FieldLens>
-      )
-    })
+  const styleFor = (beat: number) =>
+    beat === LIGHT
+      ? [styles.word, { color: LIGHT_WORD_INK }]
+      : beat === CLIMAX
+        ? [styles.unplugWord, { color: color.accent }]
+        : [styles.word, { color: color.ink }]
+  const current = WORDS[idx]?.word
 
   return (
     <Pressable style={styles.root} onPress={advanceNow} accessible={false}>
@@ -703,62 +748,53 @@ export function NightArc({
         pointerEvents="none"
         onLayout={(e) => setStage({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
-        {showGames ? (
+        {showRing ? (
           <>
-            {renderField(false)}
-            {renderField(true)}
-          </>
-        ) : null}
-        {showLights
-          ? [false, true].map((near) =>
-              LIGHTS.map(([Icon, lx, ly, isNear], i) => {
-                if (isNear !== near) return null
-                const size = Math.round((near ? LIGHT_NEAR : LIGHT_FAR) * k)
-                const px = (lx / REF_W) * w
-                const py = 24 + (ly / REF_H) * h * 1.25
-                return (
-                  <LightLens
-                    key={i}
-                    x={cx + (px - cx) * 1.6}
-                    y={cy + (py - cy) * 1.35}
-                    vx={cx}
-                    vy={cy}
-                    size={size}
-                    rate={near ? FLY_LIGHT * 1.5 : FLY_LIGHT}
-                    i={i}
-                    t={lightTime}
-                    come={lightCome}
-                    warm={warm}
-                    away={lightAway}
-                    Icon={Icon}
-                  />
-                )
-              }),
-            )
-          : null}
-        {showRing
-          ? ring.map((id, i) => (
-              <RingLens
+            <RingThread
+              cx={cx}
+              cy={cy}
+              rx={rx}
+              ry={ry}
+              w={w}
+              h={h}
+              time={time}
+              through={ringTime}
+              come={ringCome}
+              toLight={toLight}
+              toGames={toGames}
+              gather={gather}
+              rise={climaxRise}
+            />
+            {ring.map((id, i) => (
+              <OrbitLens
                 key={id}
                 i={i}
-                id={id}
+                size={Math.round((id === sound ? RING_NEAR + 4 : i % 2 === 0 ? RING_NEAR : RING_FAR) * k)}
                 chosen={id === sound}
+                soundId={id}
+                LightIcon={LIGHT_ICONS[i]!}
+                gameId={games[i]!}
                 cx={cx}
                 cy={cy}
                 rx={rx}
                 ry={ry}
+                height={h}
                 time={time}
                 through={ringTime}
                 come={ringCome}
-                away={ringAway}
-                height={h}
+                toLight={toLight}
+                toGames={toGames}
+                warm={warm}
+                gather={gather}
+                rise={climaxRise}
               />
-            ))
-          : null}
+            ))}
+          </>
+        ) : null}
 
         {stage ? (
           <Animated.View
-            style={[styles.words, { top: cy - 74 }, climaxStyle]}
+            style={[styles.words, { top: cy - 72 }, climaxStyle]}
             accessible
             accessibilityLabel={
               idx === WELCOME
@@ -769,25 +805,62 @@ export function NightArc({
             }
           >
             <Animated.Text style={[styles.welcome, { color: color.ink2 }, welcomeStyle]}>{copy.night.welcome}</Animated.Text>
-            <Animated.View style={[styles.lockup, lockupStyle]}>
-              <InvernaMark size={46} color={color.ink} />
-              <Text style={[styles.brandName, { color: color.ink }]}>{copy.intro.name}</Text>
-            </Animated.View>
-            {/* One "is" that stays put; only the word after it changes. "Let's Unplug" stands alone, centred. */}
+            <View style={styles.lockup}>
+              <InvernaMark
+                size={50}
+                inkDraw={!whole && !reduced}
+                delay={MARK_DELAY_MS}
+                duration={1600}
+                color={color.ink}
+                onDrawn={() => {
+                  if (whole) return
+                  props.current.onCue('resolve', 0.52)
+                  to(brand, 1, 1000, 0, Easing.out(Easing.cubic))
+                }}
+              />
+              <Animated.Text style={[styles.brandName, { color: color.ink }, brandNameStyle]}>{copy.intro.name}</Animated.Text>
+            </View>
+
+            {/* Each pair sits centred under Inverna; one "is" stays and slides, only the word after it changes.
+                "Let's Unplug" stands alone, centred. */}
             <View style={styles.wordLine}>
-              <Animated.Text style={[styles.isWord, { color: color.ink3 }, isStyle]}>{copy.night.is}</Animated.Text>
+              {measured ? <Animated.Text style={[styles.isWord, { color: color.ink3 }, isStyle]}>{copy.night.is}</Animated.Text> : null}
               {WORDS.map((b, beat) =>
                 b && (idx === beat || leavingIdx === beat) ? (
-                  <View key={beat} style={beat === CLIMAX ? styles.wordRowCentred : styles.wordRow}>
+                  <View
+                    key={beat}
+                    style={beat !== CLIMAX && measured ? [styles.wordRow, { left: isLeftFor(beat) + isW + IS_GAP }] : styles.wordRowCentred}
+                  >
                     <BeatWord word={b.word} arrive={b.arrive} leave={b.leave} a={arrive[beat]} l={leave[beat]} style={styleFor(beat)} />
                   </View>
                 ) : null,
               )}
             </View>
+            {/* Measures the "is" and each word as drawn, so every pair can be centred. */}
+            <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Text style={styles.isWord} onLayout={(e) => setIsW(e.nativeEvent.layout.width)}>
+                {copy.night.is}
+              </Text>
+              {[SOUNDS, LIGHT, GAMES_BEAT].map((beat) => (
+                <View
+                  key={beat}
+                  style={styles.letters}
+                  onLayout={(e) => {
+                    const width = e.nativeEvent.layout.width
+                    setWordW((cur) => (cur[beat] === width ? cur : { ...cur, [beat]: width }))
+                  }}
+                >
+                  {Array.from(WORDS[beat]!.word).map((ch, i) => (
+                    <Text key={i} style={styleFor(beat)}>
+                      {ch === ' ' ? '\u00A0' : ch}
+                    </Text>
+                  ))}
+                </View>
+              ))}
+            </View>
           </Animated.View>
         ) : null}
       </View>
-      {/* The same bottom zone as every other page, left empty: nothing to press here. */}
       <View style={styles.footerSpacer} />
     </Pressable>
   )
@@ -801,13 +874,6 @@ const styles = StyleSheet.create({
   stage: {
     flex: 1,
   },
-  fill: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-  },
   lens: {
     position: 'absolute',
     left: 0,
@@ -816,45 +882,57 @@ const styles = StyleSheet.create({
   lensLight: {
     position: 'absolute',
   },
+  glyph: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   words: {
     position: 'absolute',
-    left: -40,
-    right: -40,
+    left: -24,
+    right: -24,
     alignItems: 'center',
   },
   welcome: {
-    height: 30,
-    fontSize: 21,
-    lineHeight: 30,
-    fontWeight: '300',
-    letterSpacing: 0.3,
+    height: 28,
+    fontSize: 19,
+    lineHeight: 28,
+    fontWeight: '400',
+    letterSpacing: 0.2,
   },
   lockup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 13,
     marginTop: 6,
   },
   brandName: {
-    fontSize: 40,
-    fontWeight: '200',
-    letterSpacing: 1.4,
+    fontSize: 38,
+    fontWeight: '400',
+    letterSpacing: 0.5,
   },
   wordLine: {
-    marginTop: 10,
+    marginTop: 12,
     height: WORD_H,
     alignSelf: 'stretch',
   },
-  // The word starts just left of the centre line, after the "is".
   wordRow: {
     position: 'absolute',
     top: 0,
-    left: '50%',
-    marginLeft: IS_GAP - IS_INSET,
-    right: 0,
     height: WORD_H,
     flexDirection: 'row',
     alignItems: 'flex-end',
+  },
+  measure: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    opacity: 0,
+    alignItems: 'flex-start',
   },
   wordRowCentred: {
     position: 'absolute',
@@ -863,30 +941,33 @@ const styles = StyleSheet.create({
     right: 0,
     height: WORD_H,
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'baseline',
     justifyContent: 'center',
+    gap: 10,
   },
-  // Ends just left of the centre line and sits on the word's baseline.
+  // Sits on the word's baseline.
   isWord: {
     position: 'absolute',
-    right: '50%',
-    marginRight: IS_INSET,
+    left: 0,
     bottom: 6,
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '300',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   letters: {
     flexDirection: 'row',
   },
   word: {
-    fontSize: 42,
+    fontSize: 38,
     lineHeight: WORD_H,
     fontWeight: '300',
     letterSpacing: -0.4,
   },
-  unplug: {
-    fontWeight: '500',
+  unplugWord: {
+    fontSize: 32,
+    lineHeight: WORD_H,
+    fontWeight: '400',
+    letterSpacing: -0.2,
   },
   footerSpacer: {
     minHeight: 64,

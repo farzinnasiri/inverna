@@ -415,12 +415,22 @@ float4 sceneColor(float sid, float2 p, float asp, float3 c1, float3 c2, float3 c
   return sCove(p, asp, c2, c3);
 }
 
+// Interleaved gradient noise for 1-LSB dithering on dark OLED fades: keeps true
+// #000000 strictly off while eliminating 8-bit near-black contour banding.
+float4 ditherDark(float2 fc, float4 c) {
+  float peak = max(c.r, max(c.g, c.b));
+  if (peak < 0.0008) return c;
+  float n = fract(52.9829189 * fract(dot(fc, float2(0.06711056, 0.00583715)))) - 0.5;
+  float3 rgb = clamp(c.rgb + n * (1.2 / 255.0), 0.0, 1.0);
+  return float4(rgb, c.a);
+}
+
 half4 main(float2 fc) {
   float2 p = fc / res.x;
   float asp = res.y / res.x;
   if (settled >= 0.5) {
     float4 still = sceneColor(sb, p, asp, pal[4].rgb, pal[5].rgb, pal[6].rgb, pal[7].rgb) * intensity;
-    return half4(breathLight(p, pal[4].rgb, pal[5].rgb, still));
+    return half4(ditherDark(fc, breathLight(p, pal[4].rgb, pal[5].rgb, still)));
   }
   // Mid-change: each pixel only works out the scene(s) it actually shows.
   // Inside the front it's all the new scene, outside all the old.
@@ -441,6 +451,6 @@ half4 main(float2 fc) {
   }
   float rd = (d - edge) / 0.05;
   col = over(lit(mix(pal[1].rgb, pal[5].rgb, 0.5), exp(-rd * rd) * 0.045 * (1.0 - wash)), col);
-  return half4(breathLight(p, pal[4].rgb, pal[5].rgb, col * intensity));
+  return half4(ditherDark(fc, breathLight(p, pal[4].rgb, pal[5].rgb, col * intensity)));
 }
 `

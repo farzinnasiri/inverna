@@ -13,7 +13,7 @@ import { feel, type HapticIntent } from './feel'
  * thermal swell, long exhale), and falls back cleanly to timed phrases of the
  * five standard events otherwise. Settings → Haptics turns all of it off.
  */
-export type OnboardingMoment = 'clockBeat' | 'reveal' | 'warm' | 'exhale' | 'sink'
+export type OnboardingMoment = 'clockBeat' | 'reveal' | 'warm' | 'exhale'
 
 /** [ms from start, event]. Gaps respect the haptic gate (core/hapticGate). */
 const PHRASES: Record<OnboardingMoment, readonly (readonly [number, HapticIntent])[]> = {
@@ -39,8 +39,6 @@ const PHRASES: Record<OnboardingMoment, readonly (readonly [number, HapticIntent
     [480, 'settle'],
     [860, 'tick'],
   ],
-  // Going under the water: one deep thud, then quiet.
-  sink: [[0, 'commit']],
 }
 
 const hapticsOn = () => useSettings.getState().haptics

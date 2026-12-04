@@ -162,6 +162,6 @@ the app have haptics of their own (`feelMoment` and `feelSlowingHeartbeat` in
 `src/ui/onboardingFeel.ts`), using Apple's Core Haptics
 (`modules/inverna-core-haptics`) on iPhone with the five-event phrases as
 fallback: a soft heartbeat as the welcome opens, a warm swell as the screen
-warms, and a long breath let out on the pull and as Play opens, and one deep thud, then quiet, as they sink under the water on the way to the first question. Settings → Haptics still turns all of it off. Every question page
+warms, and a long breath let out on the pull and as Play opens. Settings → Haptics still turns all of it off. Every question page
 after them follows the rules above, and nothing outside onboarding may use
 these instruments.

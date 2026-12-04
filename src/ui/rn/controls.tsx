@@ -24,6 +24,7 @@ import Reanimated, {
   useSharedValue,
   withSpring,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useDeviceInsets } from './insets'
@@ -251,10 +252,12 @@ export function PillSlider({
   label,
   disabled = false,
   fillColors,
+  liveValue,
+  hideHeader = false,
 }: {
   value: number
   onChange: (position: number) => void
-  title: string
+  title?: string
   valueLabel: (position: number) => string
   left?: ReactNode
   right?: ReactNode
@@ -263,6 +266,10 @@ export function PillSlider({
   disabled?: boolean
   /** The fill's colour at the left and right ends; it blends between them as the thumb moves. */
   fillColors?: readonly [string, string]
+  /** Optional UI-thread shared value mirrored live while dragging (0..1) for zero-lag paired visuals. */
+  liveValue?: SharedValue<number>
+  /** Omit the meta row above the slider when the screen renders its own stage display. */
+  hideHeader?: boolean
 }) {
   const { color } = useTokenColors()
   const hapticsOn = useSettings((s) => s.haptics)
@@ -288,8 +295,9 @@ export function PillSlider({
     if (draggingSV.get() !== 0 || value === lastEmittedRef.current) return
     const nextB = Math.min(1, Math.max(0, value))
     brightnessSV.set(disabled ? withTiming(nextB, { duration: 600, reduceMotion: ReduceMotion.System }) : nextB)
+    liveValue?.set(nextB)
     setLiveBrightness(nextB)
-  }, [value, brightnessSV, draggingSV, disabled])
+  }, [value, brightnessSV, draggingSV, disabled, liveValue])
 
   const emitChange = (nextB: number, force: boolean) => {
     const now = Date.now()
@@ -328,6 +336,7 @@ export function PillSlider({
           const usable = Math.max(1, trackWidthSV.get() - LIGHT_PAD * 2 - LIGHT_THUMB_W)
           const nextB = Math.min(1, Math.max(0, (e.x - LIGHT_PAD - LIGHT_THUMB_W * 0.5) / usable))
           brightnessSV.set(nextB)
+          if (liveValue) liveValue.set(nextB)
           scheduleOnRN(emitChange, nextB, true)
         })
         .onUpdate((e) => {
@@ -335,15 +344,17 @@ export function PillSlider({
           const usable = Math.max(1, trackWidthSV.get() - LIGHT_PAD * 2 - LIGHT_THUMB_W)
           const nextB = Math.min(1, Math.max(0, (e.x - LIGHT_PAD - LIGHT_THUMB_W * 0.5) / usable))
           brightnessSV.set(nextB)
+          if (liveValue) liveValue.set(nextB)
           scheduleOnRN(emitChange, nextB, false)
         })
         .onFinalize(() => {
           'worklet'
           const finalB = brightnessSV.get()
           draggingSV.set(0)
+          if (liveValue) liveValue.set(finalB)
           scheduleOnRN(emitChange, finalB, true)
         }),
-    [brightnessSV, draggingSV, trackWidthSV, disabled],
+    [brightnessSV, draggingSV, trackWidthSV, disabled, liveValue],
   )
 
   const fillFrom = fillColors?.[0] ?? 'rgba(255, 255, 255, 0.12)'
@@ -378,11 +389,12 @@ export function PillSlider({
 
   return (
     <View style={[styles.lightOuter, disabled ? styles.lightLocked : null]}>
-      {/* One row above the slider: what it is, and where it's set now. */}
-      <View style={styles.lightMetaRow}>
-        <Text style={[styles.lightMetaTitle, { color: color.ink3 }]}>{title}</Text>
-        <Text style={[styles.lightMetaStage, { color: color.accent }]}>{valueLabel(liveBrightness)}</Text>
-      </View>
+      {!hideHeader ? (
+        <View style={styles.lightMetaRow}>
+          {title ? <Text style={[styles.lightMetaTitle, { color: color.ink3 }]}>{title}</Text> : <View />}
+          <Text style={[styles.lightMetaStage, { color: color.accent }]}>{valueLabel(liveBrightness)}</Text>
+        </View>
+      ) : null}
       <GestureDetector gesture={panGesture}>
         <View
           onLayout={(e: LayoutChangeEvent) => {

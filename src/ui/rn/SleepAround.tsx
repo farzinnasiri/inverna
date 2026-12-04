@@ -30,12 +30,14 @@ export function SleepAround({
   onChange,
   compact = false,
   showSummary = true,
+  showAroundLabel = true,
   giveOrTake: mode = 'edit',
 }: {
   schedule: Schedule
   onChange: (patch: Pick<Schedule, 'bedtime' | 'rangeMinutes'>) => void
   compact?: boolean
   showSummary?: boolean
+  showAroundLabel?: boolean
   giveOrTake?: 'edit' | 'locked' | 'hidden'
 }) {
   const { color } = useTokenColors()
@@ -44,7 +46,7 @@ export function SleepAround({
 
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.label, { color: color.ink2 }]}>{copy.around}</Text>
+      {showAroundLabel ? <Text style={[styles.label, { color: color.ink2 }]}>{copy.around}</Text> : null}
       <TimeWheel compact={compact} value={centre} onChange={(hhmm) => onChange(rangeAround(hhmm, giveOrTake))} />
 
       {mode === 'edit' ? (
@@ -77,7 +79,7 @@ export function SleepAround({
         </Pressable>
       ) : null}
       {showSummary ? (
-        <Text style={[styles.summary, { color: color.ink3 }]} accessibilityLiveRegion="polite">
+        <Text style={[styles.summary, { color: color.ink2 }]} accessibilityLiveRegion="polite">
           {copy.summary(formatRange(schedule))}
         </Text>
       ) : null}
@@ -116,9 +118,9 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   summary: {
-    fontSize: 13,
+    fontSize: 14,
     textAlign: 'center',
-    marginTop: 6,
+    marginTop: 12,
     fontVariant: ['tabular-nums'],
   },
 })

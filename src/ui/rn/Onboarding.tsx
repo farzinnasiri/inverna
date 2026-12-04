@@ -14,6 +14,9 @@ import {
 } from 'react-native'
 import Animated, {
   Easing,
+  FadeIn,
+  FadeOut,
+  interpolateColor,
   ReduceMotion,
   useAnimatedStyle,
   useDerivedValue,
@@ -53,7 +56,7 @@ import {
 } from '@/core/profile'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { onboarding as copy } from '@/ui/copy'
-import { easeLightPreview } from '@/ui/state/lightPreview'
+import { easeLightPreview, releaseLightPreview, resetLightPreview } from '@/ui/state/lightPreview'
 import { useSettings } from '@/ui/state/settings'
 import { CUES_READY_ONBOARDING_S, useSound } from '@/ui/state/sound'
 import { useIsUnlocked } from '@/ui/state/unlock'
@@ -64,43 +67,30 @@ import { ownLines } from './lines'
 import { GlassSurface } from './Glass'
 import { useReducedMotion, useResponsiveLayout } from './hooks'
 import { EASE_OUT, EdgeSwipeBack, TITLE_MAX_SCALE } from './motion'
-import { MindTangle } from './MindTangle'
-import { NightArc } from './NightArc'
-import { SETTLED as SETTLED_MUFFLE, SinkIn, sunkScene } from './SinkIn'
+import { MIND_BUSY, MIND_CALM, MIND_MID, MindTangle } from './MindTangle'
+import { matchedSound, NightArc } from './NightArc'
+import { ReadyBridge, RecapBridge } from './OnboardingBridges'
 import { SleepAround } from './SleepAround'
 import { holdPrompts } from './promptGate'
 import { WelcomeArc } from './WelcomeArc'
 
-const PAGES: readonly OnboardingPage[] = ['intro', 'sink', 'bedtime', 'mind', 'habits', 'night']
-/** Setup questions begin at bedtime: before it are the welcome and the way down into the water (SinkIn). */
+/** The welcome, a bridge in, the three questions, a bridge out, the finale. */
+const PAGES: readonly OnboardingPage[] = ['intro', 'ready', 'bedtime', 'mind', 'habits', 'recap', 'night']
+/** The three setup questions (3 progress dots); the welcome, the bridges and the finale carry no stepper. */
 const SETUP_START = 2
+const SETUP_END = 5
 
 /**
- * Onboarding's sound: rain, free, built drop by drop from their taps. On the
- * last page their own sleep sound takes over (NightArc), and that one is
- * carried into the app.
+ * Onboarding's rain world stays cohesive through the welcome and the three
+ * questions (warming gently step by step, never biome-hopping), then hands over
+ * to their own matched sleep sound on the finale.
  */
 const TOUR_SOUND = 'theta-rain'
-
-/**
- * Each page has its own atmosphere, so the evening changes as they go. It
- * washes in everywhere at once (`wash`), not as the Sounds tab's ring from the
- * dial: nothing was picked, the evening just moves on. On the last page the
- * scene is their own sound's, and it arrives as the Sounds tab's front of
- * light from the top: there, it answers the sound they'll fall asleep to.
- */
-const PAGE_SCENE: Record<OnboardingPage, string> = {
-  intro: 'theta-rain',
-  // The deep they sink into is the first question's.
-  sink: 'low-tide',
-  bedtime: 'low-tide',
-  mind: 'hearth',
-  habits: 'mist-pine',
-  night: 'theta-rain',
-}
-/** A page's scene starts washing in once the page itself has finished arriving. */
-const SCENE_AFTER_TURN_MS = 700
-const SINK_SCENE_AFTER_MS = 300
+/** Softly tuck rain back during the questions so it feels cosy, then open wide on the finale. */
+const QUESTION_MUFFLE = 0.24
+/** Back and the step dots arrive with the first question's own fade (PageLayer: 220 ms out, then 420 ms in). */
+const SETUP_CHROME_IN = FadeIn.delay(220).duration(420)
+const SETUP_CHROME_OUT = FadeOut.duration(210)
 /** Rain volume levels as onboarding builds from silence -> drops -> full rain. */
 const RAIN_LEVELS: Record<0 | 1 | 2 | 3, number> = {
   0: 0,
@@ -118,18 +108,17 @@ const HABIT_ICON: Record<PhoneHabit, typeof Film> = {
   other: Ellipsis,
 }
 
-/** The busy-mind slider's fill runs from the calm thread colour to the busy one. */
-const MIND_CALM_FILL = 'rgba(143, 176, 255, 0.20)'
-const MIND_BUSY_FILL = 'rgba(242, 148, 74, 0.46)'
+/** The busy-mind slider's fill runs smoothly from calm blue-silver to warm amber. */
+const MIND_CALM_FILL = 'rgba(143, 176, 255, 0.22)'
+const MIND_BUSY_FILL = 'rgba(242, 148, 74, 0.34)'
 
 /** Fixed title box for question pages so titles sit at the exact same height across bedtime, mind & habits. */
-const TITLE_BOX = 76
+const TITLE_BOX = 74
 
 /**
  * Glitch-free sequential page crossfade:
- * - Outgoing page fades out cleanly in 220ms and unmounts BEFORE the incoming page fades in.
- * - Zero `scale` transform on pages containing iOS 26 Liquid Glass (`GlassSurface`), preventing
- *   UIVisualEffectView resampling glitches during transitions.
+ * - Outgoing page fades out cleanly in 210ms and unmounts BEFORE the incoming page fades in.
+ * - Zero `scale` transform on pages containing iOS 26 Liquid Glass (`GlassSurface`).
  */
 function PageLayer({
   leaving,
@@ -149,7 +138,6 @@ function PageLayer({
   const onGoneRef = useRef(onGone)
   onGoneRef.current = onGone
 
-  // Entrance runs once on mount, right after outgoing clears (220ms).
   useEffect(() => {
     if (!animateEnter || reduced) return
     opacity.set(withDelay(220, withTiming(1, { duration: 420, easing: EASE_OUT, reduceMotion: ReduceMotion.System })))
@@ -158,7 +146,6 @@ function PageLayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Exit runs cleanly in 220ms before the next layer arrives (no overlapping GlassView layers).
   useEffect(() => {
     if (!leaving) return
     if (reduced) {
@@ -186,10 +173,11 @@ function PageLayer({
 /**
  * First run as a live layer over Play.
  *
- * Every page occupies the exact same fixed 3-zone frame:
- * 1. Top bar (44pt, fixed — zero overlap between dots, Skip & Mute).
- * 2. Full-height stage (`flex: 1`) where each page crossfades in place without shifting layout.
- * 3. Consistent bottom thumb zone inside each page (62pt min height) for prompts & primary buttons.
+ * One unbroken arc:
+ * 1. Arrive (intro): crisp neutral OLED → rain builds → pull-down breath lights the world.
+ * 2. Shape tonight (3 questions, 3 dots): bedtime, busy mind, bed habits on one warming rain scene.
+ * 3. Climax (night): single ink-drawn Inverna reveal → sounds / light / games → Let's Unplug →
+ *    light rises into the Dynamic Island and bursts outward into Play around "See you tonight".
  */
 export function Onboarding() {
   const { color } = useTokenColors()
@@ -209,7 +197,7 @@ export function Onboarding() {
   const heroY = useOnboardingOverlay((s) => s.heroY)
   const heroFontSize = useOnboardingOverlay((s) => s.heroFontSize)
 
-  const setupPages: readonly OnboardingPage[] = PAGES.slice(SETUP_START)
+  const setupPages: readonly OnboardingPage[] = PAGES.slice(SETUP_START, SETUP_END)
 
   const [index, setIndex] = useState(0)
   const [leaving, setLeaving] = useState<OnboardingPage | null>(null)
@@ -220,19 +208,28 @@ export function Onboarding() {
   const [worldLit, setWorldLit] = useState(false)
   const [rainStage, setRainStage] = useState<0 | 1 | 2 | 3>(0)
   const [nightStep, setNightStep] = useState(0)
-  /** What plays: the rain, then their own sound on the last page. The scene stays the rain. */
+  /** What plays: rain through setup, then their own matched sound on the finale. */
   const [tourSound, setTourSound] = useState(TOUR_SOUND)
   const [handingOff, setHandingOff] = useState(false)
   const [showSeeYouTonight, setShowSeeYouTonight] = useState(false)
 
+  /** Live UI-thread mind busyness so MindTangle morphs at native 120fps directly under the finger. */
+  const liveMind = useSharedValue(profile.mind)
+
   const finishingRef = useRef(false)
   const bedtimeTouched = useRef(false)
+  /** What each page starts with, so Skip can put back whatever was changed on it. */
+  const start = useRef({ profile, schedule })
+  /** Pages left with Skip: their answers stay Inverna's defaults, not theirs. */
+  const skipped = useRef(new Set<OnboardingPage>())
   const completedPages = useRef(new Set<OnboardingPage>())
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
 
   const safeIndex = Math.min(index, PAGES.length - 1)
   const page = PAGES[safeIndex]!
-  const inSetup = safeIndex >= SETUP_START
+  const inSetup = safeIndex >= SETUP_START && safeIndex < SETUP_END
+  /** Back is there on the questions and on the recap (to change an answer); not on the way in. */
+  const canGoBack = inSetup || page === 'recap'
 
   const [screenReader, setScreenReader] = useState(false)
   const whole = reduced || screenReader
@@ -251,6 +248,7 @@ export function Onboarding() {
   useEffect(
     () => () => {
       timers.current.forEach(clearTimeout)
+      if (!finishingRef.current) resetLightPreview()
     },
     [],
   )
@@ -265,22 +263,18 @@ export function Onboarding() {
     if (whole) setWorldLit(true)
   }, [whole])
 
-  // --- Sound: silence first, then the rain, a level per line, through the sound store ---
-  // One effect for every way the level changes: a new line, or unmuting.
+  // --- Sound: silence first, then rain building drop by drop, through the sound store ---
   useEffect(() => {
     if (finishingRef.current || muted || rainStage === 0) return
     const st = useSound.getState()
     const level = RAIN_LEVELS[rainStage]
     if (!st.playing || st.presetId !== tourSound) {
-      // A new sound while one plays crossfades into it.
-      st.playPreset(tourSound, 0, { fadeIn: rainStage === 1 ? 4.5 : 3, level })
+      st.playPreset(tourSound, 0, { fadeIn: rainStage === 1 ? 4.2 : 2.6, level })
     } else {
-      st.setLevel(level, rainStage === 3 ? 4.2 : 2.8)
+      st.setLevel(level, rainStage === 3 ? 3.8 : 2.6)
     }
   }, [muted, rainStage, tourSound])
 
-  // Every tap and page turn here has a sound: keep them ready to play at once
-  // while onboarding is open (bounded; let go when it closes).
   useEffect(() => {
     const { keepCuesReady } = useSound.getState()
     keepCuesReady(CUES_READY_ONBOARDING_S)
@@ -289,8 +283,8 @@ export function Onboarding() {
 
   // Locking the phone mid-onboarding: rain keeps going with the usual fade so it never plays all night by accident.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (next) => {
-      if (next !== 'background' || finishingRef.current) return
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'background' || finishingRef.current) return
       const st = useSound.getState()
       if (st.playing && st.stopAt === null) st.setTimer(useSettings.getState().sleepTimer)
     })
@@ -311,7 +305,6 @@ export function Onboarding() {
     glow: useSharedValue(startLevel),
     rings: useSharedValue(startLevel),
   }
-  /** The in-breath, 0..1: the field and glow brighten toward whole as they pull. */
   const breathLift = useSharedValue(0)
   const fieldShown = useDerivedValue(() => {
     const base = layers.field.get()
@@ -325,22 +318,24 @@ export function Onboarding() {
     () => ({ particles: layers.particles, rings: layers.rings, field: fieldShown, glow: glowShown }),
     [layers.particles, layers.rings, fieldShown, glowShown],
   )
-  /** Even by default, so drops and mist gather rather than arriving at once; the breath's light can burst instead. */
-  const revealLayers = (levels: Partial<Record<BackdropLayer, number>>, ms: number, easing: EasingFunction | EasingFunctionFactory = Easing.inOut(Easing.sin)) => {
+  const revealLayers = (
+    levels: Partial<Record<BackdropLayer, number>>,
+    ms: number,
+    easing: EasingFunction | EasingFunctionFactory = Easing.inOut(Easing.sin),
+  ) => {
     for (const key of Object.keys(levels) as BackdropLayer[]) {
-      const to = levels[key] ?? 0
-      layers[key].set(whole || ms <= 0 ? to : withTiming(to, { duration: ms, easing, reduceMotion: ReduceMotion.System }))
+      const toVal = levels[key] ?? 0
+      layers[key].set(whole || ms <= 0 ? toVal : withTiming(toVal, { duration: ms, easing, reduceMotion: ReduceMotion.System }))
     }
   }
   const revealLayersRef = useRef(revealLayers)
   revealLayersRef.current = revealLayers
   useEffect(() => {
-    if (worldLit) revealLayersRef.current({ particles: 1, field: 1, glow: 1, rings: 1 }, 2400, Easing.bezier(0.22, 1, 0.36, 1))
+    if (worldLit) revealLayersRef.current({ particles: 1, field: 1, glow: 1, rings: 1 }, 2200, Easing.bezier(0.22, 1, 0.36, 1))
   }, [worldLit])
 
   // Smooth fade for the top bar so it never snaps in harshly during the opening.
-  // Nothing over the way down; then the questions' bar fades in.
-  const showTopChrome = page !== 'sink' && (page !== 'intro' || worldLit || rainStage > 0 || whole)
+  const showTopChrome = page !== 'intro' || worldLit || rainStage > 0 || whole
   const topBarOpacity = useSharedValue(showTopChrome ? 1 : 0)
   useEffect(() => {
     topBarOpacity.set(
@@ -348,54 +343,56 @@ export function Onboarding() {
         ? showTopChrome
           ? 1
           : 0
-        : withTiming(showTopChrome ? 1 : 0, { duration: 600, easing: EASE_OUT, reduceMotion: ReduceMotion.System }),
+        : withTiming(showTopChrome ? 1 : 0, { duration: 520, easing: EASE_OUT, reduceMotion: ReduceMotion.System }),
     )
   }, [showTopChrome, reduced, topBarOpacity])
   const topBarStyle = useAnimatedStyle(() => ({ opacity: topBarOpacity.get() }))
 
-  // --- Evening light arc across pages ---
+  // --- Evening light arc: onboarding owns the screen light so 1 AM opens crisp neutral ---
+  const lightInitializedRef = useRef(false)
   useEffect(() => {
     if (finishingRef.current) return
     if (page === 'intro') {
-      easeLightPreview(onboardingLightArc('intro'), 800)
+      // Instant on first mount so a late-night install never flashes sepia before clearing.
+      const ms = lightInitializedRef.current ? 700 : 0
+      lightInitializedRef.current = true
+      easeLightPreview({ ...onboardingLightArc('intro'), ownership: 1 }, ms)
       return
     }
+    lightInitializedRef.current = true
     if (page === 'night') {
-      // The light beat (1) is the one they should see: a slower, deeper warming.
       const sub = Math.min(1, nightStep)
-      easeLightPreview(onboardingLightArc('night', sub), sub === 1 ? 2200 : 1400)
+      easeLightPreview({ ...onboardingLightArc('night', sub), ownership: 1 }, sub === 1 ? 2000 : 1000)
       return
     }
-    // On the way down it warms slowly, all the way to the first question's light.
-    easeLightPreview(onboardingLightArc(page), page === 'sink' ? 4000 : 1200)
+    easeLightPreview({ ...onboardingLightArc(page), ownership: 1 }, 1100)
   }, [page, nightStep])
 
-  // --- Under the water: muffled going down (SinkIn), a little through the questions, clear again at the end ---
+  // --- Gentle acoustic intimacy during the 3 questions, crystal clear on intro & finale ---
   useEffect(() => {
-    if (finishingRef.current || page === 'sink') return
-    const deep = page === 'bedtime' || page === 'mind' || page === 'habits'
-    useSound.getState().setMuffle(deep ? SETTLED_MUFFLE : 0, 1.5)
-  }, [page])
+    if (finishingRef.current) return
+    const tucked = page === 'bedtime' || page === 'mind' || page === 'habits' || page === 'recap'
+    useSound.getState().setMuffle(muted ? 0 : tucked ? QUESTION_MUFFLE : 0, 1.4)
+  }, [page, muted])
   useEffect(() => () => useSound.getState().setMuffle(0, 0.8), [])
 
-  // --- Handoff animations ("See you tonight" locked in place, surface dissolves into Play) ---
+  // --- Handoff animations ("See you tonight" locked in place, zero chrome collision) ---
   const surfaceOpacity = useSharedValue(1)
   const chromeOpacity = useSharedValue(1)
   const phraseOpacity = useSharedValue(0)
   const surfaceStyle = useAnimatedStyle(() => ({ opacity: surfaceOpacity.get() }))
-  // The way down moves the scene itself (SinkIn): 0 and 2 both leave it as it is.
-  const sinkDepth = useSharedValue(0)
-  const { height: screenH } = useWindowDimensions()
-  const sinkStyle = useAnimatedStyle(() => sunkScene(sinkDepth.get(), screenH))
   /** 0..1 through the last page's flight (NightArc drives it). */
   const flight = useSharedValue(0)
   const flightStyle = useAnimatedStyle(() => ({
-    // Toward the island at the top, so the light that rises into it at the end is still where it was.
     transformOrigin: '50% 4%',
-    transform: [{ scale: 1 + 0.24 * flight.get() }],
+    transform: [{ scale: 1 + 0.22 * flight.get() }],
   }))
   const chromeStyle = useAnimatedStyle(() => ({ opacity: chromeOpacity.get() }))
   const phraseStyle = useAnimatedStyle(() => ({ opacity: phraseOpacity.get() }))
+
+  const mindStageTextStyle = useAnimatedStyle(() => ({
+    color: interpolateColor(liveMind.get(), [0, 0.5, 1], [MIND_CALM, MIND_MID, MIND_BUSY]),
+  }))
 
   const tap = (kind: 'tick' | 'commit' = 'tick') => feel(kind)
   const chime = (name: CueName, vol = 0.7) => {
@@ -415,22 +412,21 @@ export function Onboarding() {
     const st = useSound.getState()
     if (st.playing) {
       st.setTimer(useSettings.getState().sleepTimer)
-      // Over ~4 seconds, the rain rises gently to their volume.
       st.setVolume(st.volume, 4)
     }
 
-    // Over ~4 seconds, the night light eases back to their real adaptive/manual light.
-    easeLightPreview({ warmth: 0, dim: 0 }, withPhrase && !reduced ? 4000 : 1200)
+    // Smoothly hand light ownership back to the user's real adaptive or manual night light.
+    releaseLightPreview(withPhrase && !reduced ? 4000 : 1200)
 
     const final = { ...profile, volume: st.volume }
     holdPrompts(5500)
-    const sawBedtime = safeIndex > PAGES.indexOf('bedtime') || bedtimeTouched.current
+    const sawBedtime =
+      (safeIndex > PAGES.indexOf('bedtime') && !skipped.current.has('bedtime')) || bedtimeTouched.current
     set({
       onboarded: true,
       onboardedNight: nightKey(new Date()),
       bedtimeDefault: !sawBedtime,
-      // They already experienced the pull-down breath in onboarding, so Play doesn't prompt it again.
-      ...(worldLit ? { breathTried: true } : null),
+      ...(worldLit && !skipped.current.has('intro') ? { breathTried: true } : null),
       ...(answered
         ? {
             profile: final,
@@ -448,10 +444,15 @@ export function Onboarding() {
       return
     }
 
-    // Full "See you tonight" handoff — serene, unhurried emergence of Play:
+    // Collision-free "See you tonight" handoff:
+    // 1. Remaining top mute button clears cleanly in 320ms (NightArc's text already dissolved into the beam).
+    // 2. "See you tonight" emerges after chrome clears (420ms delay), reaching full glow right as
+    //    Play's Dynamic Island wave explodes outward at 1080ms.
     setShowSeeYouTonight(true)
-    chromeOpacity.set(withTiming(0, { duration: 680, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
-    phraseOpacity.set(withTiming(1, { duration: 840, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
+    chromeOpacity.set(withTiming(0, { duration: 320, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
+    phraseOpacity.set(
+      withDelay(420, withTiming(1, { duration: 760, easing: EASE_OUT, reduceMotion: ReduceMotion.System })),
+    )
 
     later(820, () => {
       useOnboardingOverlay.getState().beginHandoff(true)
@@ -460,33 +461,54 @@ export function Onboarding() {
       )
     })
 
-    // Onboarding unmounts here; the phrase stays on Play a little longer (5.4 s in all).
     later(3150, () => {
       useOnboardingOverlay.getState().finishHandoff(2250)
     })
   }
 
-  // Calm, double-tap-guarded page turns (~750ms).
+  // Calm, double-tap-guarded page turns.
   const lastTurnRef = useRef(0)
-  /** `quiet`: a turn they didn't make (the way down ending) is neither felt nor heard. */
-  const go = (to: number, { quiet = false }: { quiet?: boolean } = {}) => {
+  const go = (toIdx: number, { quiet = false }: { quiet?: boolean } = {}) => {
     const now = Date.now()
-    if (now - lastTurnRef.current < 550) return
+    if (now - lastTurnRef.current < 500) return false
     lastTurnRef.current = now
     if (!quiet) tap()
-    let target = Math.max(0, Math.min(PAGES.length - 1, to))
-    // The way down plays going forward, and never backwards or for VoiceOver and Reduce Motion.
-    if (PAGES[target] === 'sink' && (target < safeIndex || whole)) target += target < safeIndex ? -1 : 1
-    if (target === safeIndex) return
-    // Mark a page completed only when advancing forward past it (not when backing out early).
+    const target = Math.max(0, Math.min(PAGES.length - 1, toIdx))
+    if (target === safeIndex) return false
     if (target > safeIndex) completedPages.current.add(page)
     if (!quiet) chime('tap', 0.48)
     setHasTurned(true)
     if (!reduced) setLeaving(page)
     setIndex(target)
+    return true
   }
-  const next = () => (safeIndex === PAGES.length - 1 ? finish({ withPhrase: true }) : go(safeIndex + 1))
-  const skip = () => finish({ withPhrase: false })
+  const next = () => {
+    skipped.current.delete(page)
+    if (safeIndex === PAGES.length - 1) finish({ withPhrase: true })
+    else go(safeIndex + 1)
+  }
+  /** Skip passes this page only: anything changed on it goes back to the default, and the rest carries on. */
+  const skip = () => {
+    if (!go(safeIndex + 1)) return
+    skipped.current.add(page)
+    const initial = start.current
+    if (page === 'intro') {
+      // Past the breath: the rain and the lit scene they'd have arrived at.
+      setRainStage(3)
+      setWorldLit(true)
+    } else if (page === 'bedtime' && bedtimeTouched.current) {
+      bedtimeTouched.current = false
+      setSchedule(initial.schedule)
+    } else if (page === 'mind') {
+      liveMind.set(initial.profile.mind)
+      setProfile((p) => ({ ...p, mind: initial.profile.mind }))
+    } else if (page === 'habits') {
+      setProfile((p) => ({ ...p, habits: initial.profile.habits }))
+    } else if (page === 'recap') {
+      // Their sound arrives as the recap finishes; skipped early, it still comes with them.
+      setTourSound(matchedSound(profile, unlocked))
+    }
+  }
 
   const toggleHabit = (h: PhoneHabit) => {
     tap()
@@ -494,25 +516,22 @@ export function Onboarding() {
     update({ habits: profile.habits.includes(h) ? profile.habits.filter((x) => x !== h) : [...profile.habits, h] })
   }
 
-  // The scene follows the page once the new page has arrived (220 ms out, 420 ms in), not on
-  // the same frame: mounting a page of glass, its fade and the start of the wash used to land
-  // together, and that's where page turns stuttered.
-  const sceneWanted = page === 'night' ? tourSound : PAGE_SCENE[page]
-  const [scene, setScene] = useState(sceneWanted)
+  // One cohesive rain scene through setup; switches cleanly to their own matched sound on the finale.
+  // The rain's scene until the recap; there their own sound arrives and the scene follows it.
+  const scene = tourSound
+  // Back before the recap: the rain again, until the recap brings theirs back with any changed answers.
+  const beforeRecap = PAGES.indexOf(page) < PAGES.indexOf('recap')
   useEffect(() => {
-    if (sceneWanted === scene) return
-    // On the way down (no glass to mount) it changes as they go under, so the deep has formed in the dark.
-    const t = setTimeout(() => setScene(sceneWanted), reduced ? 0 : page === 'sink' ? SINK_SCENE_AFTER_MS : SCENE_AFTER_TURN_MS)
-    return () => clearTimeout(t)
-  }, [sceneWanted, scene, reduced, page])
+    if (beforeRecap) setTourSound(TOUR_SOUND)
+  }, [beforeRecap])
   const mindStage = (p: number) => copy.mind.stages[Math.min(copy.mind.stages.length - 1, Math.floor(p * copy.mind.stages.length))]!
-  const titleTop = Math.round(height * 0.036)
+  const titleTop = Math.round(height * 0.032)
   const titleBoxH = TITLE_BOX * Math.min(TITLE_MAX_SCALE, Math.max(1, fontScale))
 
   const targetHeroY = heroY ?? Math.round(insets.top + (isCompact ? 34 : 52))
   const targetHeroFont = heroFontSize || (isCompact ? 28 : 32)
 
-  /** Shared layout for the 3 setup question pages: identical title spot, clear subtitle when needed, and bottom Liquid Glass button. */
+  /** Shared layout for the 3 setup question pages: centred harmony, consistent rhythm, bottom glass CTA. */
   const renderQuestion = (
     pg: 'bedtime' | 'mind' | 'habits',
     body: ReactNode,
@@ -529,9 +548,7 @@ export function Onboarding() {
         >
           {copy[pg].title}
         </Text>
-        {opts?.subtitle ? (
-          <Text style={[styles.questionSub, { color: color.ink2 }]}>{opts.subtitle}</Text>
-        ) : null}
+        {opts?.subtitle ? <Text style={[styles.questionSub, { color: color.ink3 }]}>{opts.subtitle}</Text> : null}
       </View>
       <View style={styles.questionBody}>
         {opts?.flexBody ? (
@@ -557,20 +574,37 @@ export function Onboarding() {
     if (pg === 'intro') {
       return (
         <WelcomeArc
-          whole={whole || completedPages.current.has('intro')}
+          // Whole only when they've come back to it: the copy fading out as they leave must stay as it was,
+          // or it flips to the come-back version (the line and a Continue button) for the length of its fade.
+          whole={whole || (page === 'intro' && completedPages.current.has('intro'))}
           reduced={reduced}
           breathLift={breathLift}
-          onReveal={revealLayers}
+          // Once they've left (Skip mid-welcome), its last timers must not dim the scene or the rain again.
+          onReveal={page === 'intro' ? revealLayers : () => {}}
           onCue={chime}
-          onRainStage={setRainStage}
+          onRainStage={(s) => setRainStage((r) => (s > r ? s : r))}
           onWorldArrive={() => setWorldLit(true)}
-          onShowMe={() => go(1)}
+          onShowMe={() => go(1, { quiet: true })}
         />
       )
     }
 
-    // The way down is drawn full screen over the scene (SinkIn, below); nothing on the page itself.
-    if (pg === 'sink') return <View style={styles.sinkPage} />
+    if (pg === 'ready') {
+      return <ReadyBridge reduced={whole} onCue={chime} onReady={() => go(PAGES.indexOf('bedtime'))} />
+    }
+
+    if (pg === 'recap') {
+      return (
+        <RecapBridge
+          profile={profile}
+          schedule={schedule}
+          reduced={whole}
+          onCue={chime}
+          onShaped={() => setTourSound(matchedSound(profile, unlocked))}
+          onDone={() => go(PAGES.indexOf('night'))}
+        />
+      )
+    }
 
     if (pg === 'bedtime') {
       return renderQuestion(
@@ -578,6 +612,7 @@ export function Onboarding() {
         <SleepAround
           schedule={schedule}
           giveOrTake="hidden"
+          showAroundLabel={false}
           onChange={(patch) => {
             chime('tap', 0.45)
             bedtimeTouched.current = true
@@ -594,20 +629,30 @@ export function Onboarding() {
         'mind',
         <View style={styles.mindBody}>
           <View style={[styles.mindCenter, { marginHorizontal: -(sideMargin + 4) }]}>
-            <MindTangle busy={profile.mind} reduced={reduced} height={Math.round(Math.min(230, Math.max(165, height * 0.25)))} />
+            <MindTangle
+              busy={profile.mind}
+              busyValue={liveMind}
+              reduced={reduced}
+              height={Math.round(Math.min(240, Math.max(170, height * 0.27)))}
+            />
           </View>
           <View style={styles.mindSliderWrap}>
+            <Animated.Text style={[styles.mindStageReadout, mindStageTextStyle]} accessibilityLiveRegion="polite">
+              {mindStage(profile.mind)}
+            </Animated.Text>
             <PillSlider
               fillColors={[MIND_CALM_FILL, MIND_BUSY_FILL]}
               value={profile.mind}
+              liveValue={liveMind}
+              hideHeader
+              label={copy.mind.label}
               onChange={(v) => {
                 if (mindStage(v) !== mindStage(profile.mind)) chime('tap', 0.55)
                 update({ mind: v })
               }}
-              title={copy.mind.label}
               valueLabel={mindStage}
-              left={<Moon size={16} strokeWidth={1.65} color={color.ink3} />}
-              right={<Waves size={17} strokeWidth={1.65} color={color.accent} />}
+              left={<Moon size={16} strokeWidth={1.7} color={color.ink2} />}
+              right={<Waves size={17} strokeWidth={1.7} color={color.accent} />}
             />
           </View>
         </View>,
@@ -630,17 +675,37 @@ export function Onboarding() {
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={copy.habits.habits[h]}
-                style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+                style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.985 : 1 }] }]}
               >
-                {/* Each row its own regular glass, like the Skip pill: grouped in one
-                    container the rows went clear and the words sank into the scene. */}
-                <GlassSurface variant="pill" radius={18} accent={on} interactive style={styles.habitRow}>
-                  <Icon size={19} strokeWidth={1.7} color={color.ink} />
-                  <Text style={[styles.habitText, { color: color.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                <GlassSurface
+                  variant="pill"
+                  radius={18}
+                  accent={on}
+                  tint={on ? 'rgba(194, 161, 95, 0.24)' : undefined}
+                  interactive
+                  style={[
+                    styles.habitRow,
+                    on ? styles.habitRowSelected : null,
+                  ]}
+                >
+                  <Icon size={19} strokeWidth={1.75} color={on ? color.accent : color.ink2} />
+                  <Text
+                    style={[styles.habitText, { color: on ? color.ink : color.ink2 }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
                     {copy.habits.habits[h]}
                   </Text>
-                  <View style={[styles.check, { borderColor: on ? 'transparent' : color.lineStrong }]}>
-                    {on ? <Check size={17} strokeWidth={2.2} color={color.ink} /> : null}
+                  <View
+                    style={[
+                      styles.check,
+                      on
+                        ? { backgroundColor: color.accent, borderColor: color.accent }
+                        : { borderColor: color.lineStrong, backgroundColor: 'transparent' },
+                    ]}
+                  >
+                    {on ? <Check size={14} strokeWidth={2.6} color={color.accentInk} /> : null}
                   </View>
                 </GlassSurface>
               </Pressable>
@@ -671,52 +736,47 @@ export function Onboarding() {
     <View style={[StyleSheet.absoluteFill, styles.overlayRoot]} pointerEvents={handingOff ? 'none' : 'auto'}>
       {/* Opaque black base + living night scene (fades out during handoff to reveal Play's scene). */}
       <Animated.View style={[StyleSheet.absoluteFill, styles.surface, surfaceStyle]} pointerEvents="none">
-        <Animated.View style={[StyleSheet.absoluteFill, sinkStyle]}>
-          {/* The last page flies forward into the world: the scene comes closer toward the island. */}
-          <Animated.View style={[StyleSheet.absoluteFill, flightStyle]}>
-            {/* The pages before wash in their atmosphere; on the last page their sound arrives as a front of
-                light from the top, the same as on Play. */}
-            <AmbientBackdrop presetId={scene} reveal={reveal} wash={page !== 'night'} />
-          </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, flightStyle]}>
+          {/* The questions wash their light in everywhere at once; on the recap their own scene comes as
+              Play's front of light from the top, answering what they told us. */}
+          <AmbientBackdrop presetId={scene} reveal={reveal} wash={page !== 'recap' && page !== 'night'} />
         </Animated.View>
       </Animated.View>
 
-      {page === 'sink' ? (
-        <SinkIn
-          depth={sinkDepth}
-          onMuffle={(amount, ramp) => useSound.getState().setMuffle(muted ? 0 : amount, ramp)}
-          onCue={chime}
-          onDone={() => go(PAGES.indexOf('bedtime'), { quiet: true })}
-        />
-      ) : null}
-
-      {/* Main onboarding chrome & pages (fades out before "See you tonight" hands off to Play). */}
+      {/* Main onboarding chrome & pages (clears before "See you tonight" hands off to Play). */}
       <Animated.View style={[StyleSheet.absoluteFill, chromeStyle]}>
-        <EdgeSwipeBack onBack={() => go(safeIndex - 1)} enabled={safeIndex > 0 && !handingOff}>
+        <EdgeSwipeBack onBack={() => go(safeIndex - 1)} enabled={canGoBack && !handingOff}>
           <View
             style={[
               styles.frame,
               { paddingTop: insets.top + 6, paddingBottom: Math.max(insets.bottom, 16) + 8, paddingHorizontal: sideMargin + 4 },
             ]}
           >
-            {/* Fixed 44pt top bar: centered dots never collide with Skip + Mute. */}
+            {/* Fixed 44pt top bar: 3 dots during setup only; clean unencumbered stage on the finale. */}
             <Animated.View style={[styles.top, topBarStyle]} pointerEvents={showTopChrome ? 'box-none' : 'none'}>
               <View style={styles.topLeft}>
-                {safeIndex > 0 ? (
-                  <GlassButton onPress={() => go(safeIndex - 1)} label={copy.back}>
-                    <ChevronLeft size={21} strokeWidth={1.9} color={color.ink} style={{ marginLeft: -2 }} />
-                  </GlassButton>
+                {/* Back and the dots come and go with the pages' own fade, never popping in. */}
+                {canGoBack ? (
+                  <Animated.View entering={reduced ? undefined : SETUP_CHROME_IN} exiting={reduced ? undefined : SETUP_CHROME_OUT}>
+                    <GlassButton onPress={() => go(safeIndex - 1)} label={copy.back}>
+                      <ChevronLeft size={21} strokeWidth={1.9} color={color.ink} style={{ marginLeft: -2 }} />
+                    </GlassButton>
+                  </Animated.View>
                 ) : null}
               </View>
 
-              {/* Center slot: progress dots during setup. */}
               <View style={styles.topCenter} pointerEvents="none">
                 {inSetup ? (
-                  <View style={styles.dots} accessibilityLabel={`Step ${safeIndex - SETUP_START + 1} of ${setupPages.length}`}>
+                  <Animated.View
+                    entering={reduced ? undefined : SETUP_CHROME_IN}
+                    exiting={reduced ? undefined : SETUP_CHROME_OUT}
+                    style={styles.dots}
+                    accessibilityLabel={`Step ${safeIndex - SETUP_START + 1} of ${setupPages.length}`}
+                  >
                     {setupPages.map((p, i) => (
                       <StepDot key={p} active={i === safeIndex - SETUP_START} accent={color.accent} reduced={reduced} />
                     ))}
-                  </View>
+                  </Animated.View>
                 ) : null}
               </View>
 
@@ -764,17 +824,14 @@ export function Onboarding() {
         </EdgeSwipeBack>
       </Animated.View>
 
-      {/* "See you tonight": locked at Play's exact hero position while Play builds itself around it. */}
+      {/* "See you tonight": locked at Play's exact hero position, arriving only after chrome has cleared. */}
       {showSeeYouTonight ? (
         <Animated.View
           pointerEvents="none"
           style={[styles.seeYouLayer, { top: targetHeroY, paddingHorizontal: sideMargin + 12 }, phraseStyle]}
         >
           <Text
-            style={[
-              styles.seeYouText,
-              { color: color.ink, fontSize: targetHeroFont },
-            ]}
+            style={[styles.seeYouText, { color: color.ink, fontSize: targetHeroFont }]}
             numberOfLines={1}
             adjustsFontSizeToFit
           >
@@ -782,7 +839,6 @@ export function Onboarding() {
           </Text>
         </Animated.View>
       ) : null}
-
     </View>
   )
 }
@@ -846,9 +902,6 @@ function StepDot({ active, accent, reduced }: { active: boolean; accent: string;
 }
 
 const styles = StyleSheet.create({
-  sinkPage: {
-    flex: 1,
-  },
   overlayRoot: {
     zIndex: 50,
   },
@@ -898,7 +951,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     justifyContent: 'center',
   },
-
   skipText: {
     fontSize: 14,
     fontWeight: '500',
@@ -928,19 +980,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   titleBox: {
+    alignItems: 'center',
     justifyContent: 'flex-start',
     gap: 8,
   },
   title: {
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: '600',
-    letterSpacing: -0.6,
-    lineHeight: 36,
+    letterSpacing: -0.55,
+    lineHeight: 35,
+    textAlign: 'center',
   },
   questionSub: {
-    fontSize: 15,
-    fontWeight: '500',
-    letterSpacing: -0.1,
+    fontSize: 14,
+    fontWeight: '400',
+    letterSpacing: 0.05,
+    textAlign: 'center',
   },
   questionBody: {
     flex: 1,
@@ -960,6 +1015,13 @@ const styles = StyleSheet.create({
   },
   mindSliderWrap: {
     paddingBottom: 20,
+    gap: 12,
+  },
+  mindStageReadout: {
+    fontSize: 16,
+    fontWeight: '500',
+    letterSpacing: -0.1,
+    textAlign: 'center',
   },
   questionScroll: {
     flexGrow: 1,
@@ -976,13 +1038,16 @@ const styles = StyleSheet.create({
   habitRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
+    gap: 11,
+    paddingHorizontal: 14,
     height: 54,
+  },
+  habitRowSelected: {
+    borderColor: 'rgba(224, 196, 138, 0.42)',
   },
   habitText: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '500',
   },
   check: {

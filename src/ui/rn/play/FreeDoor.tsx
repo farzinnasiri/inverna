@@ -6,22 +6,21 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { GlassSurface } from '@/ui/rn/Glass'
 import { EASE_OUT } from '@/ui/rn/motion'
 import { useNav } from '@/ui/state/nav'
-import { useSettings } from '@/ui/state/settings'
 import { isAppUnlocked, useUnlock } from '@/ui/state/unlock'
 
 /**
  * The Free capsule (GLOSSARY): the way back to Inverna Premium on the free tier, a small "Free" capsule in
- * Play's top corner. It comes once they've said "Not now" to the sheet, fading
- * in as the sheet goes, so they see where it went; after the second "Not now"
- * the sheet never opens by itself again, and this is the door. Quiet on
- * purpose: grey, no brass, no motion. The locked tiles already say what's missing.
+ * Play's top corner, there whenever they're on the free tier. While the sheet is
+ * open it steps aside, and fades back in as the sheet goes, so they see where it
+ * went; after the second "Not now" the sheet never opens by itself again, and
+ * this is the door. Quiet on purpose: grey, no brass, no motion. The locked
+ * tiles already say what's missing.
  */
 export function FreeDoor({ hidden }: { hidden: boolean }) {
   const { color } = useTokenColors()
   const free = useUnlock((s) => s.status !== 'checking' && !isAppUnlocked(s))
-  const saidNotNow = useSettings((s) => s.launchPaywallDeclines > 0)
   const sheetOpen = useNav((s) => s.paywall !== null)
-  const shown = free && saidNotNow && !hidden
+  const shown = free && !hidden
 
   const fade = useSharedValue(0)
   useEffect(() => {
@@ -34,7 +33,7 @@ export function FreeDoor({ hidden }: { hidden: boolean }) {
   }, [shown, sheetOpen, fade])
   const style = useAnimatedStyle(() => ({ opacity: fade.get() }))
 
-  if (!free || !saidNotNow) return null
+  if (!free) return null
   return (
     <Animated.View style={[styles.slot, style]} pointerEvents={shown ? 'box-none' : 'none'}>
       <Pressable
