@@ -3,19 +3,22 @@ import { AppState, Platform } from 'react-native'
 import { useIsFocused, usePathname } from 'expo-router'
 import { useShallow } from 'zustand/react/shallow'
 import { GAMES } from '@/core/games/catalog'
-import { nightKey } from '@/core/night'
+import { hintDue } from '@/core/hints'
+import { nightKey, nightPhase } from '@/core/night'
 import { nextPlayOffer, type PlayOffer } from '@/core/playOffers'
 import { presetById } from '@/core/sound/catalog'
 import { openWhenQuiet } from '@/ui/rn/promptGate'
+import { useHints } from '@/ui/state/hints'
 import { useNav } from '@/ui/state/nav'
-import { useSettings } from '@/ui/state/settings'
-import { useSound } from '@/ui/state/sound'
+import { useSession } from '@/ui/state/session'
+import { currentSchedule, useSettings } from '@/ui/state/settings'
+import { currentTonight, useSound } from '@/ui/state/sound'
 import { isAppUnlocked, useUnlock } from '@/ui/state/unlock'
 
 /** On the night they onboard, sitting on Play this long with nothing open brings the Inverna Premium sheet. */
 const WAIT_ON_PLAY_MS = 25_000
 /** How long Play settles before an offer comes up: longer for Inverna Premium at launch, so Play is seen first. */
-const OPEN_DELAY_MS: Record<PlayOffer, number> = { premium: 2300, reminder: 1500, name: 1500 }
+const OPEN_DELAY_MS: Record<PlayOffer, number> = { premium: 2300, reminder: 1500, name: 1500, windDownHint: 2600 }
 
 /**
  * Play's offers, one at a time (core/playOffers decides which): Inverna
@@ -46,8 +49,10 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
       launchPaywallAt: s.launchPaywallAt,
       launchPaywallDeclines: s.launchPaywallDeclines,
       playedEver: Object.values(s.plays).some((n) => (n ?? 0) > 0),
+      windDownHint: s.hints.windDown,
     })),
   )
+  const winding = useSession((s) => s.session !== null)
 
   // Where they went from Play, and whether they've come back from anywhere this launch.
   const awayFrom = useRef<string | null>(null)
@@ -112,6 +117,8 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
       triedSomething: settings.playedEver || cameBack,
       waitedOnPlay,
       askedThisVisit,
+      // In the evening before bed (or past it), with no wind-down running: when "Get ready for bed" is the next thing to do.
+      windDownHint: !winding && hintDue(settings.windDownHint, nightKey(now)) && nightPhase(currentSchedule(now), now).phase !== 'day',
     },
     now,
   )
@@ -128,9 +135,11 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
       } else if (offer === 'reminder') {
         set({ reminderOfferAt: Date.now() })
         useNav.getState().setReminderOffer(true)
-      } else {
+      } else if (offer === 'name') {
         set({ nameOfferAt: Date.now() })
         useNav.getState().setNameOffer(true)
+      } else {
+        useHints.getState().show('windDown')
       }
     }, OPEN_DELAY_MS[offer])
   }, [playFocused, anySheetOpen, offer])
@@ -145,7 +154,9 @@ function whatTheyJustEnjoyed(from: string | null): { kind: 'game' | 'sound'; nam
     return meta ? { kind: 'game', name: meta.name } : null
   }
   if (from.startsWith('/sounds')) {
-    const name = presetById(useSound.getState().presetId ?? useSettings.getState().sessionPreset)?.name
+    const { presetId, mixMeta } = useSound.getState()
+    const tonight = currentTonight()
+    const name = presetId ? presetById(presetId)?.name : (mixMeta?.title ?? tonight.saved?.name ?? presetById(tonight.presetId)?.name)
     return name ? { kind: 'sound', name } : null
   }
   return null

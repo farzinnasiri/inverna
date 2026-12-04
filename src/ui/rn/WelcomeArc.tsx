@@ -60,12 +60,39 @@ const ONBOARDING_HOLD_SECONDS = 3
 type PlannedWord = { text: string; at: number; len: number }
 
 /**
+ * Every line written at once, as one short paragraph: each line's pen starts
+ * at its own beginning, and the longest line sets how long it takes.
+ */
+function writeTogether(text: string) {
+  const rows: (PlannedWord[] | null)[] = []
+  let longest = 0
+  for (const line of text.split('\n')) {
+    if (line === '') {
+      rows.push(null)
+      continue
+    }
+    const words: PlannedWord[] = []
+    let c = 0
+    for (const w of line.split(' ')) {
+      words.push({ text: w, at: c, len: w.length })
+      c += w.length + 1
+    }
+    longest = Math.max(longest, line.length)
+    rows.push(words)
+  }
+  const end = longest + PEN_SOFT
+  const ms = (end / PEN_CPS) * 1000
+  return { rows, moves: [{ to: end, delay: 0, ms }], lineStartMs: rows.map(() => 0), doneMs: ms, end }
+}
+
+/**
  * Where the pen goes for a piece of copy: each line's words at their place
  * along the pen's path (in characters), and the pen's moves, a line at a time,
  * with a pause at a blank line. One line is fully inked before the pen starts
  * the next.
  */
-export function writePlan(text: string) {
+export function writePlan(text: string, { together = false }: { together?: boolean } = {}) {
+  if (together) return writeTogether(text)
   const rows: (PlannedWord[] | null)[] = []
   const moves: { to: number; delay: number; ms: number }[] = []
   const lineStartMs: number[] = []
@@ -664,6 +691,7 @@ function RainBreathStage({
 /** Copy written in by the pen, and faded up and away when it's done with. */
 export function CleanSentence({
   text,
+  together = false,
   leaving,
   waitForClear,
   finishNow,
@@ -671,6 +699,8 @@ export function CleanSentence({
   color,
 }: {
   text: string
+  /** Write every line at once, as one paragraph, instead of a line after another. */
+  together?: boolean
   leaving: boolean
   waitForClear: boolean
   /** Incremented when the user taps mid-write to finish the sentence smoothly right away. */
@@ -678,7 +708,7 @@ export function CleanSentence({
   reduced: boolean
   color: string
 }) {
-  const plan = useMemo(() => writePlan(text), [text])
+  const plan = useMemo(() => writePlan(text, { together }), [text, together])
   const pen = useSharedValue(reduced ? plan.end : 0)
   const exit = useSharedValue(0)
   const delay = waitForClear && !reduced ? ENTER_DELAY_MS : 0

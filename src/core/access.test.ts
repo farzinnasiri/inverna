@@ -12,10 +12,11 @@ import {
   FREE_GAMES,
   FREE_PRESETS,
   isPresetFree,
+  tonightsSound,
 } from './access'
 import { GAMES } from './games/catalog'
 import { UNTIL_LIGHTS_OUT } from './night'
-import { DEFAULT_PRESET_ID, PRESETS } from './sound/catalog'
+import { DEFAULT_PRESET_ID, PRESETS, SILENT_MIX, type CustomSound } from './sound/catalog'
 
 describe('freemium access boundaries', () => {
   it('allows the free games when locked and locks the rest until unlocked', () => {
@@ -46,13 +47,11 @@ describe('freemium access boundaries', () => {
     }
   })
 
-  it('caps saved custom sounds at 1 when locked and removes the cap when unlocked', () => {
+  // The free tier made its one sound in the Composer; now that only happens in onboarding.
+  it('keeps making sounds in the Composer for Full Unlock, and keeps one of their own on the free tier', () => {
     expect(FREE_CUSTOM_SOUND_LIMIT).toBe(1)
-    expect(canCreateCustomSound(0, false)).toBe(true)
-    expect(canCreateCustomSound(1, false)).toBe(false)
-    expect(canCreateCustomSound(5, false)).toBe(false)
-    expect(canCreateCustomSound(1, true)).toBe(true)
-    expect(canCreateCustomSound(20, true)).toBe(true)
+    expect(canCreateCustomSound(false)).toBe(false)
+    expect(canCreateCustomSound(true)).toBe(true)
   })
 
   it('locks manual night light sliders while free and unlocks them after purchase', () => {
@@ -80,5 +79,21 @@ describe('freemium access boundaries', () => {
   it('locks the give or take around bedtime while free', () => {
     expect(canChangeGiveOrTake(false)).toBe(false)
     expect(canChangeGiveOrTake(true)).toBe(true)
+  })
+
+  // Their onboarding sound was kept as tonight's sound, but wind down and the
+  // Play pill started the default rain after a relaunch: only presets resolved.
+  it("plays their own sound as tonight's sound while it's theirs, else a preset", () => {
+    const sound = (id: string): CustomSound => ({ id, name: id, hint: '', icon: 'mix', mix: SILENT_MIX, createdAt: 0 })
+    const sounds = [sound('mine-1'), sound('mine-2')]
+    expect(tonightsSound('mine-1', sounds, false)).toEqual({ presetId: null, saved: sounds[0] })
+    // A second sound from a lapsed Full Unlock stays on disk but isn't theirs to play.
+    expect(tonightsSound('mine-2', sounds, false)).toEqual({ presetId: DEFAULT_PRESET_ID, saved: null })
+    expect(tonightsSound('mine-2', sounds, true)).toEqual({ presetId: null, saved: sounds[1] })
+    // Deleted, the default rain.
+    expect(tonightsSound('mine-1', [], false)).toEqual({ presetId: DEFAULT_PRESET_ID, saved: null })
+    const locked = PRESETS.find((p) => !isPresetFree(p.id))!
+    expect(tonightsSound(locked.id, sounds, false)).toEqual({ presetId: DEFAULT_PRESET_ID, saved: null })
+    expect(tonightsSound(locked.id, sounds, true)).toEqual({ presetId: locked.id, saved: null })
   })
 })

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ADAPTIVE_NIGHT } from './night'
 import { FADE_SECONDS, sessionDone, sessionEnd, sessionLevels, sessionProgress, type Session } from './session'
 
 describe('wind-down session curve', () => {
@@ -17,6 +18,11 @@ describe('wind-down session curve', () => {
     expect(start.fade).toBe(0)
     expect(mid.fade).toBe(0)
     expect(end.fade).toBe(1)
+  })
+
+  it('never dims past the night level, so a game stays readable until the fade to black', () => {
+    const beforeFade = sessionLevels(s, s.startedAt + (15 * 60 - FADE_SECONDS - 1) * 1000)
+    expect(beforeFade.dim).toBeLessThanOrEqual(ADAPTIVE_NIGHT.dim)
   })
 
   it('begins fading only in the final FADE_SECONDS', () => {

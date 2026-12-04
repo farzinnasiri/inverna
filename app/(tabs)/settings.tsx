@@ -305,7 +305,7 @@ export default function SettingsScreen() {
           {confirmWipe ? (
             <View style={styles.wipeConfirm}>
               <HoldButton label={settingsCopy.eraseHold} onConfirm={() => void eraseAll()} />
-              <Button variant="ghost" size="sm" block onPress={() => setConfirmWipe(false)}>
+              <Button variant="quiet" size="sm" block onPress={() => setConfirmWipe(false)}>
                 Cancel
               </Button>
             </View>

@@ -293,6 +293,17 @@ describe('sound store: one deadline', () => {
     expect(useSound.getState()).toMatchObject({ playing: true, presetId: preset.id, stopAt: lightsOut + PAST })
   })
 
+  // The sound they kept in onboarding is tonight's sound, but getting ready
+  // for bed started the default rain: only presets could be tonight's sound.
+  it("starting Unplug with nothing playing starts their own sound when it's tonight's sound, on the free tier too", () => {
+    useUnlock.setState({ status: 'locked' })
+    useSettings.setState({ customSounds: [] })
+    const mine = saveCustomSound({ mix: RAIN, name: 'Mine', hint: '', icon: 'rain' }, null, false, { fromOnboarding: true })!
+    useSettings.setState({ sessionPreset: mine.id, sleepTimer: 30 })
+    startWindDown(20)
+    expect(useSound.getState()).toMatchObject({ playing: true, presetId: null, mix: RAIN, mixMeta: { id: mine.id, title: 'Mine' } })
+  })
+
   // Unplug used to borrow tonight's bedtime: starting it overwrote a bedtime set by hand, and ending it erased it.
   it("starting and ending Unplug leaves tonight's bedtime as they set it", async () => {
     const { endWindDown } = await import('../windDown')
@@ -449,10 +460,12 @@ it('keeps the first saved sound playable after a downgrade and preserves the res
   expect(useSettings.getState().customSounds).toEqual(library)
 })
 
-it('rejects a second simultaneous save or duplicate while still allowing the free sound to be edited', () => {
+// The free tier's one sound is made in onboarding: the Composer can change it, never add another.
+it('lets the free tier keep and edit its onboarding sound, but not make one in the Composer', () => {
   useSettings.setState({ customSounds: [] })
   const fields = { mix: RAIN, name: 'First', hint: '', icon: 'rain' as const }
-  const first = saveCustomSound(fields, null, false)!
+  expect(saveCustomSound(fields, null, false)).toBeNull()
+  const first = saveCustomSound(fields, null, false, { fromOnboarding: true })!
   expect(saveCustomSound(fields, null, false)).toBeNull()
   expect(saveCustomSound({ ...fields, name: 'Edited' }, first.id, false)?.id).toBe(first.id)
   expect(useSettings.getState().customSounds.map((sound) => sound.name)).toEqual(['Edited'])

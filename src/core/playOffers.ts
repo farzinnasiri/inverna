@@ -3,8 +3,11 @@ import { nameOfferDue, type NameOfferState } from './nameOffer'
 import { nightKey } from './night'
 import { reminderOfferDue, type ReminderOfferState } from './reminderOffer'
 
-/** What Play may ask, one at a time: Inverna Premium, the bedtime reminder, their first name. */
-export type PlayOffer = 'premium' | 'reminder' | 'name'
+/**
+ * What Play may ask, one at a time: Inverna Premium, the bedtime reminder,
+ * their first name, and the hint that lights "Get ready for bed" (core/hints).
+ */
+export type PlayOffer = 'premium' | 'reminder' | 'name' | 'windDownHint'
 
 export interface PlayOffersState {
   /** Known to be on the free tier (not while StoreKit is still being asked). */
@@ -21,6 +24,8 @@ export interface PlayOffersState {
   waitedOnPlay: boolean
   /** Something was already asked on this visit to Play (since they last came to it). */
   askedThisVisit: boolean
+  /** "Get ready for bed" could be lit now: its hint is due tonight, it's evening and no wind-down is running. */
+  windDownHint: boolean
 }
 
 /**
@@ -36,6 +41,8 @@ export interface PlayOffersState {
  * - Later nights: Inverna Premium once a night (core/launchPaywall), then the
  *   reminder now and then (core/reminderOffer), then their first name
  *   (core/nameOffer), which never shares a night with another ask.
+ * - Last, "Get ready for bed" lit in the evening, from the second night (the
+ *   first has enough asks), when nothing else is due this visit.
  */
 export function nextPlayOffer(s: PlayOffersState, now: Date): PlayOffer | null {
   if (s.askedThisVisit) return null
@@ -50,5 +57,6 @@ export function nextPlayOffer(s: PlayOffersState, now: Date): PlayOffer | null {
   if (reminderDue) return 'reminder'
   const premiumTonight = s.premium.lastShownAt !== null && nightKey(new Date(s.premium.lastShownAt)) === tonight
   if (!premiumTonight && nameOfferDue(s.name, now)) return 'name'
+  if (s.windDownHint && s.reminder.onboarded && !firstNight) return 'windDownHint'
   return null
 }

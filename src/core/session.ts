@@ -1,3 +1,5 @@
+import { ADAPTIVE_NIGHT } from './night'
+
 /**
  * The wind-down session: the heart of Inverna.
  *
@@ -47,7 +49,8 @@ export function sessionLevels(s: Session, now: number): SessionLevels {
   const fadeStart = total - FADE_SECONDS
   return {
     warmth: 0.45 + 0.55 * t,
-    dim: 0.05 + 0.45 * t,
+    // Down to the night level and no further: still readable until the fade to black.
+    dim: 0.05 + (ADAPTIVE_NIGHT.dim - 0.05) * t,
     volume: 1 - 0.6 * t,
     calm: clamp01(p * 1.15),
     fade: elapsed <= fadeStart ? 0 : smooth(clamp01((elapsed - fadeStart) / FADE_SECONDS)),

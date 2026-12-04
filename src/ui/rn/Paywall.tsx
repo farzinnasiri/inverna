@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
-import { ChevronUp, Crown, Gamepad2, Infinity as InfinityIcon, Lock, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
+import { Check, ChevronUp, Clock, Crown, Gamepad2, Infinity as InfinityIcon, Lock, PenLine, Pin, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
 import { canPreviewFreeTier, showStoreDetail } from '@/platform'
 import { feel } from '@/ui/feel'
 import { paywall as copy } from '@/ui/copy'
@@ -15,29 +15,16 @@ import { GLASS_TINT, GlassSurface } from './Glass'
 /** Twilight Indigo accent dedicated to Full Unlock (brass stays reserved for selections). */
 export const UPGRADE_INK = '#BFB5FF'
 
+/** What Premium gives: the paywall and the Premium sheet show this same list. */
 const FEATURE_ITEMS = [
-  {
-    key: 'games' as const,
-    Icon: Gamepad2,
-    ink: '#BFB5FF',
-    bg: 'rgba(142, 124, 255, 0.16)',
-    border: 'rgba(142, 124, 255, 0.34)',
-  },
-  {
-    key: 'sounds' as const,
-    Icon: Waves,
-    ink: '#8BE0EA',
-    bg: 'rgba(63, 184, 201, 0.16)',
-    border: 'rgba(63, 184, 201, 0.34)',
-  },
-  {
-    key: 'light' as const,
-    Icon: SunMoon,
-    ink: '#FFC88C',
-    bg: 'rgba(240, 154, 69, 0.16)',
-    border: 'rgba(240, 154, 69, 0.34)',
-  },
+  { key: 'games' as const, Icon: Gamepad2, ink: '#BFB5FF', bg: 'rgba(142, 124, 255, 0.16)', border: 'rgba(142, 124, 255, 0.34)' },
+  { key: 'sounds' as const, Icon: Waves, ink: '#8BE0EA', bg: 'rgba(63, 184, 201, 0.16)', border: 'rgba(63, 184, 201, 0.34)' },
+  { key: 'own' as const, Icon: PenLine, ink: '#9BE3B8', bg: 'rgba(82, 204, 146, 0.14)', border: 'rgba(82, 204, 146, 0.32)' },
+  { key: 'light' as const, Icon: SunMoon, ink: '#FFC88C', bg: 'rgba(240, 154, 69, 0.16)', border: 'rgba(240, 154, 69, 0.34)' },
+  { key: 'timer' as const, Icon: Clock, ink: '#8EC5FF', bg: 'rgba(100, 168, 255, 0.16)', border: 'rgba(100, 168, 255, 0.34)' },
+  { key: 'pins' as const, Icon: Pin, ink: '#F2B8D8', bg: 'rgba(226, 132, 186, 0.16)', border: 'rgba(226, 132, 186, 0.34)' },
 ] as const
+const CHECK_INK = '#7CE0B0'
 
 const TRUST_PILLS = [
   {
@@ -74,12 +61,21 @@ const TRUST_PILLS = [
  * Visual feature stack shared by the Paywall sheet and Onboarding's final tier explainer.
  * `plain`: in the app's own ink and hairlines, no colours of its own (onboarding's last page).
  */
-export function UnlockFeatureStack({ compact = false, plain = false }: { compact?: boolean; plain?: boolean }) {
+export function UnlockFeatureStack({
+  compact = false,
+  plain = false,
+  checked = false,
+}: {
+  compact?: boolean
+  plain?: boolean
+  /** Already theirs (the Premium sheet): a check on each line. */
+  checked?: boolean
+}) {
   const { color } = useTokenColors()
   return (
     <GlassSurface variant="card" radius={20} style={[styles.card, compact ? styles.cardCompact : null]}>
       {FEATURE_ITEMS.map(({ key, Icon, ...tint }, idx) => {
-        const item = copy.features[key]
+        const title = copy.features[key]
         const { ink, bg, border } = plain ? { ink: color.ink2, bg: 'transparent', border: color.lineStrong } : tint
         return (
           <View
@@ -93,14 +89,14 @@ export function UnlockFeatureStack({ compact = false, plain = false }: { compact
             <View style={[styles.iconBadge, compact ? styles.iconBadgeCompact : null, { backgroundColor: bg, borderColor: border }]}>
               <Icon size={compact ? 15 : 17} strokeWidth={1.85} color={ink} />
             </View>
-            <View style={styles.featureCopy}>
-              <Text style={[styles.featureTitle, compact ? styles.featureTitleCompact : null, { color: color.ink }]}>
-                {item.title}
-              </Text>
-              <Text style={[styles.featureDetail, { color: color.ink2 }]} numberOfLines={compact ? 1 : 2}>
-                {item.detail}
-              </Text>
-            </View>
+            <Text style={[styles.featureTitle, compact ? styles.featureTitleCompact : null, { color: color.ink }]} numberOfLines={2}>
+              {title}
+            </Text>
+            {checked ? (
+              <View style={styles.checkBadge} accessibilityLabel="Unlocked">
+                <Check size={13} strokeWidth={2.4} color={CHECK_INK} />
+              </View>
+            ) : null}
           </View>
         )
       })}
@@ -147,6 +143,8 @@ function headingFor(ctx: PaywallContext | null, peek: boolean): { title: string;
       return { title: copy.titleForTimer, body: copy.bodyForTimer }
     case 'give-or-take':
       return { title: copy.titleForGiveOrTake, body: copy.bodyForGiveOrTake }
+    case 'pin':
+      return { title: copy.titleForPin, body: copy.bodyForPin }
     default:
       return { title: copy.title, body: copy.body }
   }
@@ -296,9 +294,9 @@ function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismis
             </Text>
           ) : null}
           {showUnavailable ? (
-            <Pressable accessibilityRole="button" onPress={purchase.retryPrice} hitSlop={8}>
-              <Text style={[styles.retryLink, { color: UPGRADE_INK }]}>{copy.retry}</Text>
-            </Pressable>
+            <Button variant="quiet" size="sm" onPress={purchase.retryPrice}>
+              {copy.retry}
+            </Button>
           ) : null}
         </View>
       ) : null}
@@ -311,7 +309,7 @@ function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismis
           <Text style={[styles.familyText, { color: color.ink3 }]}>{copy.familySharing}</Text>
         </View>
       ) : null}
-      <Button variant="ghost" size="sm" block onPress={onDismiss}>
+      <Button variant="quiet" size="sm" block onPress={onDismiss}>
         {copy.notNow}
       </Button>
     </View>
@@ -389,7 +387,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 15, lineHeight: 21 },
   card: { paddingHorizontal: 14, paddingVertical: 4 },
   cardCompact: { paddingHorizontal: 12, paddingVertical: 2 },
-  featureRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
+  featureRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
   featureRowCompact: { paddingVertical: 8, gap: 10 },
   featureDiv: { borderTopWidth: StyleSheet.hairlineWidth },
   iconBadge: {
@@ -402,10 +400,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconBadgeCompact: { width: 32, height: 32, borderRadius: 10 },
-  featureCopy: { flex: 1, gap: 1 },
-  featureTitle: { fontSize: 15, fontWeight: '600', letterSpacing: -0.2 },
+  featureTitle: { flex: 1, fontSize: 15, fontWeight: '600', letterSpacing: -0.2 },
   featureTitleCompact: { fontSize: 14 },
-  featureDetail: { fontSize: 13, lineHeight: 18 },
+  checkBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(82, 204, 146, 0.34)',
+    backgroundColor: 'rgba(82, 204, 146, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pillGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   trustPill: {
     width: '48.5%',
@@ -427,7 +433,6 @@ const styles = StyleSheet.create({
   statusWrap: { alignItems: 'center', gap: 4 },
   note: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
   storeDetail: { fontSize: 11.5, lineHeight: 16, textAlign: 'center' },
-  retryLink: { fontSize: 13, fontWeight: '600' },
   links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
   link: { fontSize: 13 },
   dot: { fontSize: 13 },

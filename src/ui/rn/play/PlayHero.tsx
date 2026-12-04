@@ -22,8 +22,7 @@ import { EASE_OUT, FadeSwap, Rise } from '@/ui/rn/motion'
 import { holdPrompts } from '@/ui/rn/promptGate'
 import { SoundGlyph } from '@/ui/rn/SoundGlyph'
 import { SoundRibbon } from '@/ui/rn/sound/SoundRibbon'
-import { useSettings } from '@/ui/state/settings'
-import { useAmbientToggle, useSound } from '@/ui/state/sound'
+import { useAmbientToggle, useSound, useTonightsSound } from '@/ui/state/sound'
 import { clock12, type Hero } from './hero'
 
 /** Least height the hero needs: the big line, one line under it, and the accessory slot. */
@@ -282,13 +281,13 @@ function PlayRibbon({ width, active = true }: { width: number; active?: boolean 
   const presetId = useSound((s) => s.presetId)
   const liveMix = useSound((s) => s.mix)
   const breathHz = useSound((s) => s.descent.breathHz)
-  const sessionPreset = useSettings((s) => s.sessionPreset)
+  const tonight = useTonightsSound()
   const focused = useIsFocused()
   const appActive = useAppActive()
   const covered = useCovered()
   const reduced = useReducedMotion()
-  const id = presetId ?? sessionPreset
-  const mix = (playing ? liveMix : null) ?? presetById(id ?? '')?.mix ?? null
+  const id = presetId ?? tonight.presetId
+  const mix = (playing ? liveMix : null) ?? (id ? presetById(id)?.mix : null) ?? tonight.saved?.mix ?? null
   const palette = SCENE_PALETTES[paletteFamily(resolveBackdrop(id, mix))]
   const l = mix?.layers ?? {}
   const energy = (l.rain ?? 0) + (l.waves ?? 0) + (l.fire ?? 0) + (l.wind ?? 0) + (l.brown ?? 0) + (l.pink ?? 0) + (mix?.padGain ?? 0) * 0.8

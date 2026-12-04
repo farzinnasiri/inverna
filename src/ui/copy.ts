@@ -60,7 +60,7 @@ export const play = {
   timerLabel: 'Sound timer',
   timerHint: 'When the sound fades out',
   /** In a game's peek: put it on Play's first page, or take it off. */
-  pin: 'Pin to the first page',
+  pin: 'Pin',
   unpin: 'Unpin',
   /** In a pinned game's peek: move the pins around by dragging. */
   reorder: 'Reorder pins',
@@ -177,7 +177,17 @@ export const studioCopy = {
   deleteHold: 'Hold to delete this sound',
   yours: 'Your sound',
   yourMix: 'Your mix',
-  editHint: 'Touch and hold to edit',
+  editHint: 'Touch and hold to fine-tune or pin',
+}
+
+/** Holding a sound in Sounds (SoundPeek): the Composer on it, and pinning it. */
+export const soundPeek = {
+  fineTune: 'Fine-tune',
+  pin: 'Pin',
+  pinnedLabel: 'pinned',
+  premium: 'Inverna Premium',
+  /** On the orb: hold it for the same card, for what's playing. */
+  orbHint: 'Touch and hold to fine-tune',
 }
 
 /** One line in a studio guide: what it is, and when to reach for it. */
@@ -304,9 +314,9 @@ export const onboarding = {
     /** Fallback button when skipping the staged welcome (Reduce Motion, VoiceOver, or stepping back). */
     button: 'Continue',
   },
-  /** The bridge into the questions, after the breath: three drops of light, one a question. */
+  /** The bridge into the questions, after the breath: a drop of light for each question. */
   ready: {
-    line: 'Three quick questions\nabout your nights.',
+    line: 'A few questions\nabout your nights.',
     button: 'I’m ready',
   },
   bedtime: {
@@ -333,10 +343,44 @@ export const onboarding = {
     button: 'That’s what I do',
     none: 'None of these',
   },
-  /**
-   * The bridge out of the questions: their three answers said back to them, a
-   * line each, then that Inverna will use them (src/ui/onboardingRecap.ts).
-   */
+  /** The night light's dial: the screen changes as they turn it. Inverna's own night is where it starts. */
+  /** The night light, one dial a page: how bright, then how warm. */
+  warmth: {
+    title: 'How warm do you like\nyour screen at night?',
+    label: 'Warmth',
+    /** VoiceOver values, one per dial step. */
+    steps: ['Coolest', 'Cool', 'A little warm', 'Warm', 'Warmer', 'Very warm', 'Warmest'],
+    button: 'That’s how I like it',
+  },
+  brightness: {
+    title: 'How bright do you like\nyour screen at night?',
+    label: 'Brightness',
+    steps: ['Darkest', 'Very dim', 'Dim', 'Soft', 'A little bright', 'Bright', 'Very bright'],
+    button: 'That feels right',
+  },
+  /** Their own sound, made from what Inverna offers for their answers; then how much soft noise and music under it. */
+  sound: {
+    title: 'A sound\nof your own',
+    subtitle: 'Tap one to turn it on or off.\nUse − and + to set how loud.',
+    /** Read out on a lens: how loud it is. */
+    levels: ['Off', 'Low', 'Medium', 'High'] as const,
+    off: 'Off',
+    nature: { rain: 'Rain', waves: 'Waves', fire: 'Fire', wind: 'Wind' },
+    button: 'Sounds good',
+  },
+  extras: {
+    title: 'Add soft noise\nor some music?',
+    hum: 'Soft noise',
+    music: 'Music',
+    button: 'I like it',
+  },
+  /** After the recap: the sound made for them, named, before the finale. */
+  yourSound: {
+    /** Over the glass; under it, its name, and "Made by you". */
+    title: 'Meet',
+    madeBy: 'Made by you',
+    button: 'Let’s get started',
+  },
   recap: {
     title: 'Got it.',
     asleep: (clock: string) => `You fall asleep around ${clock}.`,
@@ -352,9 +396,18 @@ export const onboarding = {
     },
     habits: (list: string) => `In bed, you usually ${list}.`,
     habitsNone: 'In bed, you have your own way of winding down.',
+    /** The dials, in words; one per step, darkest and coolest first. */
+    warmthWords: ['as cool as it goes', 'cool', 'a little warm', 'warm', 'warmer', 'very warm', 'as warm as it goes'],
+    brightnessWords: ['as dark as it goes', 'very dim', 'dim', 'soft', 'a little bright', 'bright', 'very bright'],
+    /** The two together, or the one they set. */
+    both: (warmth: string, brightness: string) => `${warmth} and ${brightness}`,
+    light: (words: string) => `You like your screen ${words}.`,
     /** That it's heard and acted on, said simply: no times again, no how. */
     closing: 'All set. Let’s begin.',
     button: 'Let’s go',
+    /** When their own sound comes next: there's something to show them. */
+    closingMore: 'And one more thing.',
+    buttonMore: 'Show me',
   },
   night: {
     /** The last page: "Welcome to Inverna", then "Inverna is sounds", "is light", "is games", then the way in. */
@@ -371,6 +424,8 @@ export const onboarding = {
 /** The sound timer: when the sound fades out. Only a timer for the sound; a wind-down overrides it. */
 export const soundTimer = {
   title: 'Sound timer',
+  /** The button beside the volume: says what it's set to. */
+  label: (summary: string) => `Sound timer, ${summary}`,
   chip: 'Sound timer',
   sub: 'When the sound fades out, gently.',
   fadingAt: (clock: string) => `Fading out at ${clock}`,
@@ -402,6 +457,11 @@ export const settingsCopy = {
   lightAdaptiveSummary: 'Adaptive',
   lightManualSummary: 'Manual',
   adaptiveLabel: 'Adaptive light & colour',
+  /** Opens the night light's dial; before they've ever set it, the first time. */
+  recalibrate: 'Recalibrate',
+  calibrate: 'Calibrate',
+  calibrateNote: 'Set how your screen looks at night, in the light you’re in now',
+  close: 'Close',
   adaptiveNote: 'Dims and warms the screen by itself as bedtime gets closer, whatever time that is. Normal colours the rest of the time.',
   brightness: 'Brightness',
   warmth: 'Warmth',
@@ -420,7 +480,7 @@ export const settingsCopy = {
   unlockTitle: 'Inverna Premium',
   unlockNote: 'All 14 games, 12 sounds, unlimited mixes & manual light',
   unlockedBadge: 'Premium',
-  unlockedTitle: 'All yours, for good',
+  unlockedTitle: 'All yours, for life',
   unlockedDone: 'Done',
   unlockedNote: 'Thank you for supporting quiet, offline software',
   manualLightLocked: 'Adaptive light is free. Manual brightness & warmth are part of Inverna Premium.',
@@ -591,31 +651,36 @@ export const paywall = {
   badge: 'Inverna Premium',
   title: 'Unlock everything',
   peekTitle: 'Make every night yours',
-  peekSub: 'Every game, every sleep sound, and a night light you set yourself. Pay once and keep it.',
+  peekSub: 'Every game and sound, and your own brightness and warmth. Pay once, keep it for life.',
   peekExpand: 'See everything you get',
   /** The first-session sheet, right after they enjoyed something: it names it. */
   peekAfterGame: (name: string) => `Enjoyed ${name}?`,
-  peekAfterGameSub: 'Premium opens every game and every sleep sound, and a night light you set yourself. Pay once and keep it.',
+  peekAfterGameSub: 'Premium opens every game and sound, and your own brightness and warmth. Pay once, keep it for life.',
   peekAfterSound: (name: string) => `Like ${name}?`,
-  peekAfterSoundSub: 'Premium opens every sleep sound and every game, and a night light you set yourself. Pay once and keep it.',
+  peekAfterSoundSub: 'Premium opens every sound and game, and your own brightness and warmth. Pay once, keep it for life.',
   // Titles fit one line on a 6.3-inch iPhone at 27pt: 22 characters or fewer, names included where they can be.
   titleForGame: (name?: string) => (name ? `Unlock ${name}` : 'Unlock every game'),
   titleForSound: (name?: string) => (name ? `Unlock ${name}` : 'Unlock every sound'),
   titleForCustomSound: 'Save more sounds',
   titleForManualLight: 'Set the light yourself',
-  body: 'Every game and sound is yours. You pay once, not every month.',
-  bodyForNamed: 'You also get every other game and sound. You pay once, not every month.',
+  body: 'Pay once, and it’s yours for life.',
+  bodyForNamed: 'Plus everything else. Pay once, keep it for life.',
   bodyForCustomSound: 'Your first saved sound is free. With Premium, save as many as you like.',
   bodyForManualLight: 'The adaptive night light is free. With Premium, you choose how warm and how bright.',
   titleForTimer: 'Choose when it fades',
   bodyForTimer: 'Fading at your bedtime is free. With Premium, pick any time: 15 minutes, an hour, or anything between.',
+  titleForPin: 'Pin games and sounds',
+  bodyForPin: 'With Premium, pin the games and sounds you like best, and they come first.',
   titleForGiveOrTake: 'Set your give or take',
   bodyForGiveOrTake: 'Changing your bedtime is always free. With Premium, you choose how much give or take it has.',
+  /** What Premium gives, one plain line each; the same list on the paywall and the Premium sheet. */
   features: {
-    games: { title: 'All 14 games', detail: 'Lanterns, Hue, Nine and the rest' },
-    sounds: { title: 'All 12 sounds', detail: 'And save as many of your own as you like' },
-    light: { title: 'Your own night light', detail: 'Choose how warm and how bright it is' },
-    timers: { title: 'Any sound timer', detail: 'And your own give or take around bedtime' },
+    games: '14 games crafted for bedtime',
+    sounds: '12 sounds designed for sleep',
+    own: 'Make and save your own sounds',
+    light: 'Choose brightness and warmth',
+    timer: 'Choose when your sound stops',
+    pins: 'Pin your top games and sounds',
   },
   pills: {
     offline: 'Plays offline',
@@ -662,6 +727,23 @@ export const nameOffer = {
   done: (name: string) => `Nice to meet you, ${name}.`,
 }
 
+/**
+ * Hints: one control lit, the rest dimmed, at the moment it's useful (core/hints).
+ * Two lines: what to do, then what happens. Tapping the control does it;
+ * tapping anywhere else closes the hint.
+ */
+export const hintsCopy = {
+  windDown: {
+    line: 'Tap here as you get ready for bed.',
+    more: 'The screen and the sound slow down with you, then it’s lights out.',
+  },
+  moon: {
+    line: 'Tap the moon when you’re ready to sleep.',
+    more: 'One slow breath, then lights out. Your sound plays on.',
+  },
+  dismiss: 'Close hint',
+}
+
 /** Goodnight: the black screen after lights out. */
 export const goodnight = {
   title: 'Goodnight',
@@ -679,6 +761,10 @@ export const goodnight = {
   readyForNap: 'Ready for a nap?',
   /** Before they press: the moon is held through one breath. */
   holdToBreathe: 'Hold the moon and breathe in',
+  /** The breath is full. Says what to let go of: "Let go" alone read as the breath, and they kept holding. */
+  letGoMoon: 'Let go of the moon',
+  /** Still holding a while later: plainer, without telling them off. */
+  liftFinger: 'Lift your finger to sleep',
   /** VoiceOver can't hold: activating goes straight to sleep. */
   holdLabel: 'Hold to breathe, then sleep',
 }

@@ -34,7 +34,7 @@ import { useCoverScreen } from './ambientClock'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { X } from 'lucide-react-native'
 import { useSettings } from '@/ui/state/settings'
-import { GLASS_TINT, GlassSurface } from './Glass'
+import { getNativeGlassBinding, GLASS_TINT, GlassSurface } from './Glass'
 import { Layer } from './Layer'
 
 export const FRAME_MAX_WIDTH = 440
@@ -79,13 +79,15 @@ export function Button({
   // Every visible button is genuine Liquid Glass (`GlassSurface`):
   // - primary: warm antique brass tint inside interactive glass
   // - upgrade: twilight indigo tint inside interactive glass (Inverna Premium)
-  // - quiet: neutral obsidian-silver interactive glass
+  // - quiet: neutral obsidian-silver interactive glass (on iOS, with a little light in it: see GLASS_TINT.quiet)
   // - ghost: plain text
   const glassTint = isPrimary
     ? GLASS_TINT.primary
     : isUpgrade
       ? 'rgba(130, 114, 245, 0.34)'
-      : undefined
+      : getNativeGlassBinding()
+        ? GLASS_TINT.quiet
+        : undefined
   const glassBorder = isUpgrade ? { borderColor: 'rgba(205, 196, 255, 0.32)' } : undefined
 
   return (

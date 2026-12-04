@@ -11,14 +11,12 @@
  *
  * So there is one rule for the sound after lights out, not one per button.
  */
-import { fallbackFreePreset } from '@/core/access'
+import { markHintUsed } from '@/ui/state/hints'
 import { formatBedtime12h, formatHHMM, nightKey } from '@/core/night'
-import { DEFAULT_PRESET_ID } from '@/core/sound/catalog'
 import { feel } from '@/ui/feel'
 import { useSession } from '@/ui/state/session'
 import { useSettings } from '@/ui/state/settings'
-import { useSound } from '@/ui/state/sound'
-import { isAppUnlocked } from '@/ui/state/unlock'
+import { playTonightsSound, useSound } from '@/ui/state/sound'
 
 /** The lengths the bar steps through, in minutes. */
 export const WIND_DOWN_LENGTHS = [15, 30, 45, 60] as const
@@ -38,6 +36,7 @@ export function nextWindDownLength(minutes: number): number {
  */
 export function startWindDown(minutes: number): void {
   feel('commit')
+  markHintUsed('windDown')
   const now = new Date()
   const end = new Date(now.getTime() + minutes * 60_000)
   useSettings.getState().set({
@@ -46,8 +45,7 @@ export function startWindDown(minutes: number): void {
   useSession.getState().start(minutes, useSound.getState().presetId)
   const sound = useSound.getState()
   if (!sound.playing) {
-    const st = useSettings.getState()
-    sound.playPreset(fallbackFreePreset(st.sessionPreset ?? DEFAULT_PRESET_ID, isAppUnlocked()), st.sleepTimer)
+    playTonightsSound(useSettings.getState().sleepTimer)
   }
 }
 
@@ -71,8 +69,7 @@ export function goToSleep(): void {
   feel('commit')
   const sound = useSound.getState()
   if (!sound.playing) {
-    const st = useSettings.getState()
-    sound.playPreset(fallbackFreePreset(st.sessionPreset ?? DEFAULT_PRESET_ID, isAppUnlocked()), st.sleepTimer)
+    playTonightsSound(useSettings.getState().sleepTimer)
   }
   lightsOut(new Date())
 }
@@ -86,8 +83,7 @@ export function takeANap(): void {
   feel('commit')
   const sound = useSound.getState()
   if (!sound.playing) {
-    const st = useSettings.getState()
-    sound.playPreset(fallbackFreePreset(st.sessionPreset ?? DEFAULT_PRESET_ID, isAppUnlocked()), st.sleepTimer)
+    playTonightsSound(useSettings.getState().sleepTimer)
   }
   useSound.getState().lightsOut(Date.now())
   useSession.getState().goodnight()

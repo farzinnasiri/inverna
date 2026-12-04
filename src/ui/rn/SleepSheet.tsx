@@ -8,25 +8,29 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Sheet } from './controls'
 import { GlassLens } from './Glass'
 import { useFeedback } from './hooks'
+import { GOODNIGHT_FADE_MS } from './SessionCurtain'
 import { MOON_FILL, MOON_INK } from './SleepMoon'
 
 /** One breath before sleep: in while the moon is held, a short hold, then let go and out. */
 const IN_MS = 3000
 const HOLD_MS = 2000
 const OUT_MS = 4200
+/** Still holding this long after "Let go of the moon": the plainer line. */
+const NUDGE_AFTER_MS = 4000
 /**
  * Letting go is lights out at once: Goodnight starts darkening behind the sheet
- * while "Breathe out" shows, and the sheet slides away into a screen that's
- * already nearly dark. Closing first used to leave a pause: the sheet's own
- * dimming lifted just as Goodnight's slow start began, and they cancelled out.
+ * while "Breathe out" shows, and the sheet slides away once the screen behind
+ * it is fully black. Going sooner lifted the sheet's own dark backdrop off a
+ * screen that wasn't black yet, so it brightened for a moment before the black
+ * (on the phone, in a dark room, a flash).
  */
-const CLOSE_AFTER_MS = 2200
-/** The title gives way to the breath's words (and back) slowly, never a swap. */
+const CLOSE_AFTER_MS = GOODNIGHT_FADE_MS + 200
+/** The title gives way to the breath's words (and back) slowly: each line leaves before the next comes, never two on top of each other. */
 const WORDS_IN_MS = 520
 const WORDS_OUT_MS = 380
 const LENS = 132
 
-type Phase = 'idle' | 'in' | 'hold' | 'ready' | 'out'
+type Phase = 'idle' | 'in' | 'hold' | 'ready' | 'nudge' | 'out'
 
 /**
  * The moon's sheet in a game: "Ready for sleep?" (or "Ready for a nap?" in
@@ -92,6 +96,7 @@ export function SleepSheet({
       setPhase('hold')
     })
     later(IN_MS + HOLD_MS, () => setPhase('ready'))
+    later(IN_MS + HOLD_MS + NUDGE_AFTER_MS, () => setPhase('nudge'))
   }
 
   const breatheOut = () => {
@@ -111,7 +116,7 @@ export function SleepSheet({
       fill.set(ease(0, 500))
       return
     }
-    if (phase === 'hold' || phase === 'ready') breatheOut()
+    if (phase === 'hold' || phase === 'ready' || phase === 'nudge') breatheOut()
   }
 
   // Moonlight inside the glass, growing with the breath (the light, not the glass, changes size).
@@ -127,12 +132,14 @@ export function SleepSheet({
       : phase === 'hold'
         ? breathCopy.hold
         : phase === 'ready'
-          ? breathCopy.letGo
-          : phase === 'out'
+          ? copy.letGoMoon
+          : phase === 'nudge'
+            ? copy.liftFinger
+            : phase === 'out'
             ? breathCopy.out
             : null
   const title = nap ? copy.readyForNap : copy.readyForSleep
-  const lit = phase === 'ready' || phase === 'hold'
+  const lit = phase === 'ready' || phase === 'nudge' || phase === 'hold'
 
   return (
     <Sheet open={open} onClose={phase === 'out' ? () => {} : onClose} label={title} compact>
@@ -141,7 +148,7 @@ export function SleepSheet({
           {words === null ? (
             <Animated.View
               key="ask"
-              entering={FadeIn.duration(WORDS_IN_MS)}
+              entering={FadeIn.delay(WORDS_OUT_MS).duration(WORDS_IN_MS)}
               exiting={FadeOut.duration(WORDS_OUT_MS)}
               style={styles.slotFill}
             >
@@ -153,7 +160,7 @@ export function SleepSheet({
           ) : (
             <Animated.Text
               key={words}
-              entering={FadeIn.duration(WORDS_IN_MS)}
+              entering={FadeIn.delay(WORDS_OUT_MS).duration(WORDS_IN_MS)}
               exiting={FadeOut.duration(WORDS_OUT_MS)}
               style={[styles.slotFill, styles.title, styles.breathWords, { color: MOON_INK }]}
               numberOfLines={1}

@@ -7,6 +7,7 @@ import { play as copy } from '@/ui/copy'
 import { Button } from '@/ui/rn/controls'
 import { GameGlyph } from '@/ui/rn/GameGlyph'
 import { GlassSurface } from '@/ui/rn/Glass'
+import { UPGRADE_INK } from '@/ui/rn/Paywall'
 import { useHighScores } from '@/ui/state/highscores'
 import { useSettings } from '@/ui/state/settings'
 
@@ -19,6 +20,7 @@ export function GamePeek({
   id,
   locked = false,
   pinned,
+  pinLocked = false,
   pinsFull,
   canReorder,
   onReorder,
@@ -28,6 +30,8 @@ export function GamePeek({
   id: GameId
   locked?: boolean
   pinned: boolean
+  /** Free plan: pinning is Premium (the button says so, and opens it). */
+  pinLocked?: boolean
   pinsFull: boolean
   /** Two or more pins: offer to drag them into order. */
   canReorder: boolean
@@ -41,7 +45,7 @@ export function GamePeek({
   const table = useHighScores((s) => s.table)
   const bestValue = id !== 'pond' && id !== 'kumiko' ? latestBest(table, id) : null
   const facts = [bestValue !== null ? describeBest(id, bestValue) : null, plays > 0 ? copy.peekPlays(plays) : copy.peekNew].filter((f): f is string => Boolean(f))
-  const canPin = !locked && (pinned || !pinsFull)
+  const canPin = !locked && (pinned || pinLocked || !pinsFull)
 
   return (
     <View style={styles.peek}>
@@ -82,6 +86,8 @@ export function GamePeek({
           <Button variant="quiet" block onPress={onPin} disabled={!canPin}>
             {pinned ? (
               <PinOff size={15} strokeWidth={1.8} color={color.ink} />
+            ) : pinLocked ? (
+              <Lock size={14} strokeWidth={1.9} color={UPGRADE_INK} />
             ) : (
               <Pin size={15} strokeWidth={1.8} color={canPin ? color.ink : color.ink3} />
             )}
@@ -91,7 +97,7 @@ export function GamePeek({
           </Button>
         ) : null}
         {pinned && canReorder ? (
-          <Button variant="ghost" size="sm" block onPress={onReorder}>
+          <Button variant="quiet" size="sm" block onPress={onReorder}>
             <GripHorizontal size={15} color={color.ink2} />
             {copy.reorder}
           </Button>

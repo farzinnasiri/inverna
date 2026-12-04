@@ -12,6 +12,7 @@ const base: PlayOffersState = {
   triedSomething: false,
   waitedOnPlay: false,
   askedThisVisit: false,
+  windDownHint: false,
 }
 
 describe("Play's offers", () => {
@@ -60,5 +61,15 @@ describe("Play's offers", () => {
     expect(nextPlayOffer(later, at(5, 22))).toBe(null)
     // The next night, with Inverna Premium bought, it's the name's turn.
     expect(nextPlayOffer({ ...later, free: false }, at(6, 22))).toBe('name')
+  })
+
+  it('lights "Get ready for bed" last, from the second night, when nothing else is due this visit', () => {
+    const due = { ...base, windDownHint: true, triedSomething: true }
+    // The first night has the reminder and Inverna Premium to ask.
+    expect(nextPlayOffer({ ...due, reminder: { ...base.reminder, reminders: true }, free: false }, at(1, 22))).toBe(null)
+    expect(nextPlayOffer(due, at(2))).toBe('premium')
+    const premiumTonight = { ...due, free: false, reminder: { ...base.reminder, reminders: true }, name: { ...base.name, userName: 'Sam' } }
+    expect(nextPlayOffer(premiumTonight, at(2))).toBe('windDownHint')
+    expect(nextPlayOffer({ ...premiumTonight, askedThisVisit: true }, at(2))).toBe(null)
   })
 })

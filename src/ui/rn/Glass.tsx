@@ -134,6 +134,11 @@ export const GLASS_TINT = {
   suggested: 'rgba(194, 161, 95, 0.2)',
   /** Full Unlock / upgrade surfaces: twilight indigo so brass stays reserved for selections. */
   upgrade: 'rgba(130, 114, 245, 0.18)',
+  /**
+   * A second action ("Just play"). iOS's own glass on a dark sheet is dark on
+   * dark: without a little light in it the button reads as plain words.
+   */
+  quiet: 'rgba(255, 255, 255, 0.09)',
 } as const
 const SELECTED_WEB_BG = 'rgba(70, 58, 34, 0.62)'
 

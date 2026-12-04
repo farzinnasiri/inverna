@@ -9,11 +9,14 @@ import {
   DEFAULT_SCHEDULE,
   effectiveSchedule,
   isBedtimeOverride,
+  isLightCalibration,
   isSchedule,
   nightKey,
   type BedtimeOverride,
+  type LightCalibration,
   type Schedule,
 } from '@/core/night'
+import { HINT_IDS, isHintState, type HintId, type HintState } from '@/core/hints'
 import { learnedRange, recordSignal, type SleepSignal, type SleepSignalKind } from '@/core/sleepRange'
 import type { ModulationDepth } from '@/core/sound/arc'
 import { DEFAULT_PRESET_ID, isCustomSound, isMix, SILENT_MIX, type CustomSound, type Mix } from '@/core/sound/catalog'
@@ -90,6 +93,12 @@ export interface SettingsState {
   walkthroughsOffered: GameId[]
   /** Games pinned to Play's first page, in their order there (press and hold a game, Pin). */
   pinnedGames: GameId[]
+  /**
+   * Sounds pinned to the front of the Sounds tab, in their order there (ids of
+   * presets or of their own sounds). Pinning is Premium; the sound made in
+   * onboarding is pinned for everyone.
+   */
+  pinnedSounds: string[]
   /** Play has shown, once, that the games page sideways (a small nudge after onboarding). */
   playNudged: boolean
   /** Sound volume, 0..1, kept between launches. */
@@ -115,6 +124,10 @@ export interface SettingsState {
   sleepSignals: SleepSignal[]
   /** Nights the usual range was learned from; null while it's still what they said. */
   rangeLearnedNights: number | null
+  /** How they like their screen at night, set with the dials; at most one for a dark room and one for a lit room. Empty: Inverna's own. */
+  lightCalibrations: LightCalibration[]
+  /** The two hints (core/hints): which nights each was shown, and whether the control has been used. */
+  hints: Partial<Record<HintId, HintState>>
   set: (patch: Partial<Omit<SettingsState, 'set' | 'setSchedule' | 'recordSleep'>>) => void
   /** A change made by hand. Changing the range starts learning over. */
   setSchedule: (patch: Partial<Schedule>) => void
@@ -181,6 +194,7 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   plays: (v) => isRecord(v) && Object.entries(v).every(([k, n]) => isGameId(k) && isNumber(n)),
   walkthroughsOffered: isArrayOf(isGameId),
   pinnedGames: isArrayOf(isGameId),
+  pinnedSounds: isArrayOf(isString),
   playNudged: isBoolean,
   volume: isUnit,
   lastLightsOut: isNullable(isString),
@@ -192,6 +206,8 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   unplugLightsOut: isNullable(isBedtimeOverride),
   sleepSignals: isArrayOf(isSleepSignal),
   rangeLearnedNights: isNullable(isNumber),
+  lightCalibrations: isArrayOf(isLightCalibration),
+  hints: (v) => isRecord(v) && Object.entries(v).every(([k, h]) => (HINT_IDS as readonly string[]).includes(k) && isHintState(h)),
 }
 
 export const useSettings = create<SettingsState>()(
@@ -233,6 +249,7 @@ export const useSettings = create<SettingsState>()(
       plays: {},
       walkthroughsOffered: [],
       pinnedGames: [],
+      pinnedSounds: [],
       playNudged: false,
       volume: 0.85,
       lastLightsOut: null,
@@ -244,6 +261,8 @@ export const useSettings = create<SettingsState>()(
       unplugLightsOut: null,
       sleepSignals: [],
       rangeLearnedNights: null,
+      lightCalibrations: [],
+      hints: {},
       set: (patch) => set(patch),
       setSchedule: (patch) =>
         set((s) => {
@@ -302,6 +321,8 @@ export function saveCustomSound(
   fields: Pick<CustomSound, 'name' | 'hint' | 'icon' | 'mix'>,
   editingId: string | null,
   unlocked: boolean,
+  /** The sound made in onboarding: theirs to keep on any plan, as the first of their sounds. */
+  { fromOnboarding = false }: { fromOnboarding?: boolean } = {},
 ): CustomSound | null {
   const { customSounds, set } = useSettings.getState()
   if (editingId !== null) {
@@ -311,12 +332,13 @@ export function saveCustomSound(
     set({ customSounds: customSounds.map((sound) => sound.id === editingId ? edited : sound) })
     return edited
   }
-  if (!canCreateCustomSound(customSounds.length, unlocked)) return null
+  if (!fromOnboarding && !canCreateCustomSound(unlocked)) return null
   const createdAt = Date.now()
   const prefix = `mine-${createdAt.toString(36)}`
   let id = prefix
   for (let suffix = 1; customSounds.some((sound) => sound.id === id); suffix++) id = `${prefix}-${suffix}`
   const added = { id, ...fields, createdAt }
-  set({ customSounds: [...customSounds, added] })
+  // First, so it's the one a free plan keeps (canUseSavedSound counts from the start).
+  set({ customSounds: fromOnboarding ? [added, ...customSounds] : [...customSounds, added] })
   return added
 }

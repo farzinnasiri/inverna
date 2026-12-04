@@ -4,7 +4,7 @@
  * Inverna is free to download and genuinely usable every night:
  * - 3 games: the two flagships (Kumiko, Pond) and Settle
  * - 4 core sound presets covering rain, piano, waves and deep brown noise
- * - 1 saved custom sound in the Composer (editable and replaceable anytime)
+ * - The one sound they made in onboarding, changed in the Composer and saved again
  * - Adaptive night light, Wind-down, Evening check-in, and a sleep timer that
  *   fades at the end of their sleep time (or plays all night)
  *
@@ -14,7 +14,7 @@
  */
 import type { GameId } from './games/catalog'
 import { UNTIL_LIGHTS_OUT } from './night'
-import { DEFAULT_PRESET_ID, presetById } from './sound/catalog'
+import { DEFAULT_PRESET_ID, presetById, type CustomSound } from './sound/catalog'
 
 /** Games open to everyone without paying (flagships Kumiko & Pond, and Settle). */
 export const FREE_GAMES: readonly GameId[] = ['kumiko', 'pond', 'settle']
@@ -22,7 +22,7 @@ export const FREE_GAMES: readonly GameId[] = ['kumiko', 'pond', 'settle']
 /** Sound presets open to everyone (matches all 3 onboarding families + brown noise). */
 export const FREE_PRESETS: readonly string[] = ['theta-rain', 'nocturne', 'low-tide', 'deep-drift']
 
-/** How many custom sounds a free user can keep saved in the Composer. */
+/** How many of their own sounds a free user keeps: the one made in onboarding. */
 export const FREE_CUSTOM_SOUND_LIMIT = 1
 
 const FREE_GAME_SET = new Set<GameId>(FREE_GAMES)
@@ -51,9 +51,13 @@ export function fallbackFreePreset(id: string | null | undefined, unlocked: bool
   return DEFAULT_PRESET_ID
 }
 
-/** Free users can create and save 1 custom sound; Full Unlock allows unlimited. */
-export function canCreateCustomSound(existingCount: number, unlocked: boolean): boolean {
-  return unlocked || existingCount < FREE_CUSTOM_SOUND_LIMIT
+/**
+ * Making a new sound in the Composer is Full Unlock. On the free tier the only
+ * way to make one is onboarding's sound page (saveCustomSound's
+ * `fromOnboarding`); that sound can be changed and saved again, never added to.
+ */
+export function canCreateCustomSound(unlocked: boolean): boolean {
+  return unlocked
 }
 
 /** Adaptive night light is free; manual brightness & warmth sliders require Full Unlock. */
@@ -83,4 +87,19 @@ export function allowedTimer(choice: number, unlocked: boolean): number {
 /** Free users set their bedtime; the give or take around it (default 30 minutes) is Full Unlock. */
 export function canChangeGiveOrTake(unlocked: boolean): boolean {
   return unlocked
+}
+
+/** Tonight's sound, ready to play: a preset, or one of their own sounds. */
+export type TonightsSound = { presetId: string; saved: null } | { presetId: null; saved: CustomSound }
+
+/**
+ * Tonight's sound (settings' `sessionPreset`) holds a preset's id or the id of
+ * one of their own sounds. It plays as their sound while that's theirs to use;
+ * otherwise as the preset, or the default rain when the preset is locked or
+ * their sound is gone.
+ */
+export function tonightsSound(id: string | null | undefined, sounds: readonly CustomSound[], unlocked: boolean): TonightsSound {
+  const own = id ? sounds.find((sound) => sound.id === id) : undefined
+  if (own && canUseSavedSound(own.id, sounds, unlocked)) return { presetId: null, saved: own }
+  return { presetId: fallbackFreePreset(id, unlocked), saved: null }
 }

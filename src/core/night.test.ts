@@ -21,6 +21,13 @@ import {
   ribbonEarliest,
   ribbonOffset,
   type Schedule,
+  BRIGHTNESS_STEPS,
+  DEFAULT_STEP,
+  isLightCalibration,
+  nightLevel,
+  WARMTH_STEPS,
+  withCalibration,
+  type LightCalibration,
 } from './night'
 
 describe('night schedule & filter', () => {
@@ -57,6 +64,11 @@ describe('night schedule & filter', () => {
     expect(adaptiveFilter(sched, new Date(2026, 10, 24, 2, 0))).toEqual(ADAPTIVE_NIGHT)
     // Never as far as the sliders go.
     expect(ADAPTIVE_NIGHT.dim).toBeLessThan(manualFilter(0, 0).dim)
+  })
+
+  it('keeps the night level readable in a dark room, where iOS has already dimmed the screen', () => {
+    // At 0.45 (slider ~35%) the screen was too dark to read in a black room; 60–70% was readable.
+    expect(brightnessForDim(ADAPTIVE_NIGHT.dim)).toBeGreaterThanOrEqual(0.6)
   })
 
   it('eases scheduled dimming as iPhone brightness rises while keeping bedtime warmth', () => {
@@ -241,5 +253,49 @@ describe('a wind down in the daytime', () => {
   it('still moves bedtime when it ends in the evening', () => {
     const evening = new Date(2026, 11, 3, 21, 0)
     expect(effectiveSchedule(usual, null, evening, { night: nightKey(evening), bedtime: '21:30' }).bedtime).toBe('21:30')
+  })
+})
+
+describe('light calibration', () => {
+  const sched = { ...DEFAULT_SCHEDULE, bedtime: '23:00', leadMinutes: 60 }
+  const cal = (warmth: number, dim: number, display: number | null, at = 1): LightCalibration => ({ warmth, dim, display, at })
+
+  it('reaches the level they set at bedtime, and the evening never goes past it', () => {
+    const mine = { warmth: 0.35, dim: 0.08 }
+    expect(adaptiveFilter(sched, new Date(2026, 10, 23, 23, 30), mine)).toEqual(mine)
+    const evening = adaptiveFilter(sched, new Date(2026, 10, 23, 21, 30), mine)
+    expect(evening.dim).toBeLessThanOrEqual(mine.dim)
+    expect(evening.warmth).toBeLessThanOrEqual(mine.warmth)
+  })
+
+  it('both dials start at Inverna’s own night', () => {
+    expect(WARMTH_STEPS[DEFAULT_STEP]).toBe(ADAPTIVE_NIGHT.warmth)
+    expect(BRIGHTNESS_STEPS[DEFAULT_STEP]).toBe(ADAPTIVE_NIGHT.dim)
+  })
+
+  it('keeps one per room: recalibrating in the dark leaves the lit-room one', () => {
+    const lit = cal(0.5, 0.1, 0.8, 1)
+    const dark = cal(0.9, 0.3, 0.1, 2)
+    const darker = cal(1, 0.4, 0.05, 3)
+    expect(withCalibration(withCalibration([lit], dark), darker)).toEqual([lit, darker])
+    // Where the room can't be told (web), the newest is the only one.
+    expect(withCalibration([lit, dark], cal(0.2, 0.2, null))).toHaveLength(1)
+  })
+
+  it('slides between the dark-room and lit-room levels with the screen’s brightness', () => {
+    const list = [cal(0.9, 0.3, 0.1, 1), cal(0.5, 0.1, 0.8, 2)]
+    expect(nightLevel(list, 0.1)).toEqual({ warmth: 0.9, dim: 0.3 })
+    expect(nightLevel(list, 0.8)).toEqual({ warmth: 0.5, dim: 0.1 })
+    const mid = nightLevel(list, 0.45)!
+    expect(mid.dim).toBeLessThan(0.3)
+    expect(mid.dim).toBeGreaterThan(0.1)
+    // Brightness unknown: the latest one they set.
+    expect(nightLevel(list, null)).toEqual({ warmth: 0.5, dim: 0.1 })
+    expect(nightLevel([], 0.5)).toBeNull()
+  })
+
+  it('reads back only a well-formed calibration', () => {
+    expect(isLightCalibration(cal(0.5, 0.2, null))).toBe(true)
+    expect(isLightCalibration({ warmth: 2, dim: 0, display: null, at: 1 })).toBe(false)
   })
 })

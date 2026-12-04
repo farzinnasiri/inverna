@@ -187,7 +187,12 @@ export default function HomeScreen() {
   const togglePin = (id: GameId) => {
     if (!canPlayGame(id, unlocked)) return
     if (livePins.includes(id)) {
+      // Taking a pin off is always theirs to do; putting one on is Premium.
       setSettings({ pinnedGames: useSettings.getState().pinnedGames.filter((pin) => pin !== id) })
+    } else if (!unlocked) {
+      feel('tick')
+      useNav.getState().openPaywall('pin', gameMeta(id).name)
+      return
     } else if (livePins.length < PIN_LIMIT) {
       if (Math.abs(pagerOffset.current) > 1 || placed.some((tile) => tile.id === id && tile.page !== 0)) {
         // Persist now, but keep the old layout visible until the pager lands.
@@ -603,6 +608,7 @@ export default function HomeScreen() {
             id={gameSheet.id}
             locked={!canPlayGame(gameSheet.id, unlocked)}
             pinned={sheetPinIndex >= 0}
+            pinLocked={!unlocked}
             canReorder={livePins.length > 1}
             onReorder={() => {
               pendingPin.current = { id: gameSheet.id, reorder: true }

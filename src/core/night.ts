@@ -276,24 +276,110 @@ export function nightPhase(schedule: Schedule, now: Date): { phase: NightPhase; 
  * - From bedtime until 6 AM: the night level. Warm (less blue, which keeps
  *   melatonin suppressed) and dim enough to be easy on dark-adapted eyes, yet
  *   still easy to read. It never goes as far as the sliders can.
+ *
+ * The dimming sits on top of iOS's own: in a dark room auto-brightness has
+ * already turned the screen right down. At 0.45 (the slider near 35%) the
+ * screen was too dark to read in a black room; it took 60–70% to read
+ * comfortably, so the night level sits there.
  */
-export const ADAPTIVE_NIGHT: NightFilter = { warmth: 0.75, dim: 0.45 }
+export const ADAPTIVE_NIGHT: NightFilter = { warmth: 0.75, dim: 0.25 }
 const ADAPTIVE_EVENING: NightFilter = { warmth: 0.3, dim: 0.12 }
 const EVENING_LEAD_MIN = 180
 
-export function adaptiveFilter(schedule: Schedule, now: Date): NightFilter {
+/**
+ * `night` is the level it reaches at bedtime: Inverna's own, or what they set
+ * with the dials (`nightLevel`). The evening never goes further than the night.
+ */
+export function adaptiveFilter(schedule: Schedule, now: Date, night: NightFilter = ADAPTIVE_NIGHT): NightFilter {
   const { phase, progress } = nightPhase(schedule, now)
-  if (phase === 'bedtime') return ADAPTIVE_NIGHT
+  if (phase === 'bedtime') return night
+  const evening = { warmth: Math.min(ADAPTIVE_EVENING.warmth, night.warmth), dim: Math.min(ADAPTIVE_EVENING.dim, night.dim) }
   const lerp = (a: NightFilter, b: NightFilter, t: number): NightFilter => ({
     warmth: a.warmth + (b.warmth - a.warmth) * t,
     dim: a.dim + (b.dim - a.dim) * t,
   })
-  if (phase === 'winding') return lerp(ADAPTIVE_EVENING, ADAPTIVE_NIGHT, smooth(progress))
+  if (phase === 'winding') return lerp(evening, night, smooth(progress))
   const toWindDown = minutesUntilBedtime(schedule, now)
   if (toWindDown === null) return { warmth: 0, dim: 0 }
   const before = toWindDown - schedule.leadMinutes
   if (before >= EVENING_LEAD_MIN || before < 0) return { warmth: 0, dim: 0 }
-  return lerp({ warmth: 0, dim: 0 }, ADAPTIVE_EVENING, smooth(1 - before / EVENING_LEAD_MIN))
+  return lerp({ warmth: 0, dim: 0 }, evening, smooth(1 - before / EVENING_LEAD_MIN))
+}
+
+/* ------------------------------------------------------------ calibration */
+
+/**
+ * How someone likes their screen at night, set by turning two dials (in
+ * onboarding, and Settings → Recalibrate) while the screen itself changes.
+ */
+export interface LightCalibration {
+  warmth: number
+  dim: number
+  /**
+   * iOS's screen brightness when it was set (0..1). With auto-brightness on
+   * it follows the room, so it says roughly how dark the room was. Null where
+   * it can't be read (the web).
+   */
+  display: number | null
+  at: number
+}
+
+/** The warmth dial's steps, coolest first. The fourth is Inverna's own night warmth. */
+export const WARMTH_STEPS = [0.15, 0.35, 0.55, 0.75, 0.85, 0.93, 1] as const
+/** The brightness dial's steps as `dim`, darkest first. The fourth is Inverna's own night level. */
+export const BRIGHTNESS_STEPS = [0.45, 0.38, 0.31, 0.25, 0.17, 0.08, 0] as const
+/** Where both dials start: Inverna's own night. */
+export const DEFAULT_STEP = 3
+
+/** Under this iOS brightness the room counts as dark; at or over it, lit. */
+const DARK_ROOM = 0.35
+
+export function isLightCalibration(v: unknown): v is LightCalibration {
+  if (typeof v !== 'object' || v === null) return false
+  const c = v as Record<string, unknown>
+  const unit = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1
+  return unit(c.warmth) && unit(c.dim) && (c.display === null || unit(c.display)) && typeof c.at === 'number' && Number.isFinite(c.at)
+}
+
+export function calibrationRoom(display: number | null): 'dark' | 'lit' | null {
+  if (display === null) return null
+  return display < DARK_ROOM ? 'dark' : 'lit'
+}
+
+/**
+ * Keeps one calibration per room: setting it again in a dark room replaces
+ * the dark one and leaves the lit one. Where the room can't be told, the new
+ * one is the only one.
+ */
+export function withCalibration(list: readonly LightCalibration[], next: LightCalibration): LightCalibration[] {
+  const room = calibrationRoom(next.display)
+  if (room === null) return [next]
+  return [...list.filter((c) => calibrationRoom(c.display) !== room && calibrationRoom(c.display) !== null), next]
+}
+
+/**
+ * The night level they chose. With one calibration, that's it. With one for
+ * a dark room and one for a lit room, it slides between the two with the
+ * screen's brightness now (which follows the room). Null when they never set
+ * it: Inverna's own level applies.
+ */
+export function nightLevel(list: readonly LightCalibration[], display: number | null): NightFilter | null {
+  if (list.length === 0) return null
+  const dark = list.find((c) => calibrationRoom(c.display) === 'dark')
+  const lit = list.find((c) => calibrationRoom(c.display) === 'lit')
+  if (!dark || !lit || display === null) {
+    const latest = list.reduce((a, b) => (b.at > a.at ? b : a))
+    return { warmth: latest.warmth, dim: latest.dim }
+  }
+  const t = smooth(clamp01((display - dark.display!) / Math.max(0.05, lit.display! - dark.display!)))
+  return { warmth: dark.warmth + (lit.warmth - dark.warmth) * t, dim: dark.dim + (lit.dim - dark.dim) * t }
+}
+
+/** The dial step nearest a value (for starting the dials where the light is now). */
+export function nearestStep(steps: readonly number[], value: number): number {
+  let best = 0
+  for (let i = 1; i < steps.length; i++) if (Math.abs(steps[i]! - value) < Math.abs(steps[best]! - value)) best = i
+  return best
 }
 
 /**

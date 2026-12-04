@@ -13,6 +13,8 @@ import { PaywallSheet } from '@/ui/rn/Paywall'
 import { DeviceInsetsProvider } from '@/ui/rn/insets'
 import { NameOfferSheet } from '@/ui/rn/NameOfferSheet'
 import { ReminderOfferSheet } from '@/ui/rn/ReminderOfferSheet'
+import { LightCalibrator } from '@/ui/rn/LightCalibrator'
+import { Spotlight } from '@/ui/rn/Spotlight'
 import { NightFilterOverlay, NightFilterProvider } from '@/ui/rn/NightFilterOverlay'
 import { LaunchVeil } from '@/ui/rn/LaunchVeil'
 import { Onboarding } from '@/ui/rn/Onboarding'
@@ -175,6 +177,8 @@ export default function RootLayout() {
               <NameOfferSheet />
               <PaywallSheet />
               <SessionCurtain />
+              <LightCalibrator />
+              <Spotlight />
               <NightFilterOverlay />
               <LaunchVeil />
             </View>

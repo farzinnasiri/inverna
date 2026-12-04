@@ -72,7 +72,7 @@ export function NameOfferSheet() {
             <Button variant="primary" block disabled={name.trim() === ''} onPress={save}>
               {copy.save}
             </Button>
-            <Button variant="ghost" size="sm" block onPress={() => close(true)}>
+            <Button variant="quiet" size="sm" block onPress={() => close(true)}>
               {copy.notNow}
             </Button>
           </View>

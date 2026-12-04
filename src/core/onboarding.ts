@@ -1,12 +1,33 @@
 /**
  * Pure, deterministic state & curves for onboarding:
- * - Evening light arc (warmth + dim) across onboarding pages
+ * - Onboarding's screen light (warmth + dim) page by page
  * - Blending onboarding's light preview with the app's real night light
  * - Slowing heartbeat intervals (72 → 54 BPM)
  */
 
-/** `ready` and `recap` are the bridges into and out of the three questions. */
-export type OnboardingPage = 'intro' | 'ready' | 'bedtime' | 'mind' | 'habits' | 'recap' | 'night'
+/**
+ * `ready` and `recap` are the bridges into and out of the questions.
+ * `brightness` and `warmth` are the night light's two dials, a page each;
+ * `sound` is the sounds Inverna picked them, to change, `extras` how much hum
+ * and music under them. `yourSound` shows them the sound that was made for
+ * them, before the finale.
+ */
+export type OnboardingPage =
+  | 'intro'
+  | 'ready'
+  | 'bedtime'
+  | 'mind'
+  | 'habits'
+  | 'brightness'
+  | 'warmth'
+  | 'sound'
+  | 'extras'
+  | 'recap'
+  | 'yourSound'
+  | 'night'
+
+/** From the night light's first dial on, the screen can be theirs. */
+const FROM_DIAL: readonly OnboardingPage[] = ['brightness', 'warmth', 'sound', 'extras', 'recap', 'yourSound', 'night']
 
 export interface LightArcTarget {
   warmth: number
@@ -14,31 +35,18 @@ export interface LightArcTarget {
 }
 
 /**
- * One continuous evening light arc across onboarding: neutral on intro so the
- * opening reads crisp at any hour, warming gently through the three questions,
- * and blooming to candlelight on the light beat of the finale. It stays gentle:
- * past about 0.6 warmth the multiply layer turns glass muddy and ink tan.
+ * Onboarding's screen light. Until the night light's dials the screen is theirs,
+ * as bright and as white as they keep it: no warmth, no dimming, whatever the
+ * hour. On the dials it shows what they turn (`mine`), and kept, it stays theirs to the
+ * end. Skipped, the screen stays neutral until the finale's light beat, which
+ * shows Inverna's own night. It stays gentle: past about 0.6 warmth the
+ * multiply layer turns glass muddy and ink tan.
  */
-export function onboardingLightArc(page: OnboardingPage, subStep = 0): LightArcTarget {
-  switch (page) {
-    case 'intro':
-      return { warmth: 0, dim: 0 }
-    // The first touch of warmth, as the questions are about to begin.
-    case 'ready':
-      return { warmth: 0.08, dim: 0.01 }
-    case 'bedtime':
-      return { warmth: 0.16, dim: 0.02 }
-    case 'mind':
-      return { warmth: 0.28, dim: 0.04 }
-    case 'habits':
-    case 'recap':
-      return { warmth: 0.38, dim: 0.06 }
-    case 'night': {
-      // Their sound first, then the light beat, where the warming and dimming is the point; it stays for the rest.
-      if (subStep <= 0) return { warmth: 0.38, dim: 0.06 }
-      return { warmth: 0.58, dim: 0.14 }
-    }
-  }
+export function onboardingLightArc(page: OnboardingPage, subStep = 0, mine: LightArcTarget | null = null): LightArcTarget {
+  if (mine && FROM_DIAL.includes(page)) return mine
+  // The light beat, where the warming and dimming is the point; it stays for the rest.
+  if (page === 'night' && subStep >= 1) return { warmth: 0.58, dim: 0.14 }
+  return { warmth: 0, dim: 0 }
 }
 
 /**

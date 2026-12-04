@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { canUseManualLight } from '@/core/access'
-import { adaptiveFilter, combineFilters, easeAdaptiveDimming, manualFilter, type NightFilter } from '@/core/night'
+import { adaptiveFilter, combineFilters, easeAdaptiveDimming, manualFilter, nightLevel, type NightFilter } from '@/core/night'
 import { blendLightPreview } from '@/core/onboarding'
 import { sessionLevels } from '@/core/session'
 import { applyTokens } from '@/design/tokens'
@@ -23,6 +23,7 @@ export function NightFilterProvider({ children }: { children: ReactNode }) {
   const warmth = useSettings((s) => s.warmth)
   const brightness = useSettings((s) => s.brightness)
   const adaptive = useSettings((s) => s.adaptiveLight)
+  const calibrations = useSettings((s) => s.lightCalibrations)
   // Manual warmth & brightness require Full Unlock; free tier always uses Adaptive.
   const effectiveAdaptive = canUseManualLight(unlocked) ? adaptive : true
   const session = useSession((s) => s.session)
@@ -62,11 +63,18 @@ export function NightFilterProvider({ children }: { children: ReactNode }) {
     }
   }, [appActive, effectiveAdaptive])
 
-  const baseFilter = effectiveAdaptive
-    ? easeAdaptiveDimming(adaptiveFilter(schedule, new Date(now)), displayBrightness)
-    : manualFilter(warmth, brightness)
+  // Their own night (the dials) when they've set one, for the room they're in; else Inverna's, eased on a bright screen.
+  const calibrated = nightLevel(calibrations, displayBrightness)
+  const baseFilter = !effectiveAdaptive
+    ? manualFilter(warmth, brightness)
+    : calibrated
+      ? adaptiveFilter(schedule, new Date(now), calibrated)
+      : easeAdaptiveDimming(adaptiveFilter(schedule, new Date(now)), displayBrightness)
   const sessLevels = session ? sessionLevels(session, now) : null
-  const sessFilter = sessLevels ? { warmth: sessLevels.warmth, dim: sessLevels.dim } : { warmth: 0, dim: 0 }
+  // A wind down never dims past the night they set: it's for the screen they said they can read.
+  const sessFilter = sessLevels
+    ? { warmth: sessLevels.warmth, dim: calibrated ? Math.min(sessLevels.dim, calibrated.dim) : sessLevels.dim }
+    : { warmth: 0, dim: 0 }
   // Onboarding's evening light arc owns the screen light while active, then blends smoothly back.
   const previewWarmth = useLightPreview((s) => s.warmth)
   const previewDim = useLightPreview((s) => s.dim)

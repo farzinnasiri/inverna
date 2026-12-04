@@ -381,10 +381,9 @@ export function MixSheet({
   const appActive = useAppActive()
   const descent = useSound((s) => s.descent)
   const modulationDepth = useSettings((s) => s.modulationDepth)
-  const customSoundsCount = useSettings((s) => s.customSounds.length)
   const setSettings = useSettings((s) => s.set)
   const unlocked = useIsUnlocked()
-  const canCreateNew = canCreateCustomSound(customSoundsCount, unlocked)
+  const canCreateNew = canCreateCustomSound(unlocked)
 
   const [step, setStep] = useState<'mix' | 'name'>('mix')
   const [guide, setGuide] = useState<GuideTopic | null>(null)

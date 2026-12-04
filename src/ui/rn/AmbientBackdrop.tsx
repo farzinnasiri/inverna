@@ -13,9 +13,9 @@ import Animated, {
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { SCENE_PALETTES, paletteFamily, resolveBackdrop, resolveBlend } from '@/core/backdrop/scenes'
 import { TRANSITION_SECONDS } from '@/core/backdrop/sim'
-import { DEFAULT_PRESET_ID, presetById, type Mix, type SoundSceneId } from '@/core/sound/catalog'
-import { useSettings } from '@/ui/state/settings'
-import { useSound } from '@/ui/state/sound'
+import type { TonightsSound } from '@/core/access'
+import { presetById, type Mix, type SoundSceneId } from '@/core/sound/catalog'
+import { currentTonight, useSound, useTonightsSound } from '@/ui/state/sound'
 import { useAmbientTime, useCovered } from './ambientClock'
 import { SkiaBackdrop } from './backdrop/SkiaBackdrop'
 import { useAppActive, useReducedMotion } from './hooks'
@@ -198,7 +198,7 @@ interface Held {
   playing: boolean
   mix: Mix | null
   presetId: string | null
-  savedPreset: string | null
+  tonight: TonightsSound
 }
 
 /** After a sheet closes, how long a change keeps washing in (one whole transition, and a little). */
@@ -218,7 +218,7 @@ function useHeldBehindSheets(covered: boolean): { held: Held | null; washing: bo
     if (covered) {
       wasCovered.current = true
       const s = useSound.getState()
-      setHeld({ playing: s.playing, mix: s.mix, presetId: s.presetId, savedPreset: useSettings.getState().sessionPreset })
+      setHeld({ playing: s.playing, mix: s.mix, presetId: s.presetId, tonight: currentTonight() })
       return undefined
     }
     setHeld(null)
@@ -245,8 +245,10 @@ function useHeldBehindSheets(covered: boolean): { held: Held | null; washing: bo
  * repeats are cancelled and the scene clock stops, so coming back is instant
  * with nothing rebuilt. All tabs share one scene simulation.
  */
-export function AmbientBackdrop({
+function AmbientBackdropView({
   presetId,
+  mix,
+  tint,
   still = false,
   dim = 1,
   reveal,
@@ -254,6 +256,13 @@ export function AmbientBackdrop({
 }: {
   /** Show this sound's scene instead of the one playing or saved (onboarding pages). */
   presetId?: string
+  /** Or this mix's scene, as the Composer's mixes show (onboarding's own sound). */
+  mix?: Mix | null
+  /**
+   * Only the colour of this mix, over the scene that shows: a hint of a sound
+   * still being made, while the scene itself waits (onboarding's sound pages).
+   */
+  tint?: Mix | null
   /** Colour only: no particles and no drifting, so it costs next to nothing (behind games). */
   still?: boolean
   /** 0..1 overall strength. */
@@ -268,6 +277,7 @@ export function AmbientBackdrop({
   const { width, height } = useWindowDimensions()
   const covered = useCovered()
   const { held, washing } = useHeldBehindSheets(covered)
+  const liveTonight = useTonightsSound()
   // Behind a sheet the scene shows what it showed when the sheet opened, and
   // these don't even re-render it: the Composer's faders change the sound a
   // dozen times a second.
@@ -276,18 +286,22 @@ export function AmbientBackdrop({
   const soundPreset = useSound((s) => (held ? held.presetId : s.presetId))
   const breathHz = useSound((s) => s.descent.breathHz)
   const descent = useSound((s) => s.descent.progress)
-  const savedPreset = useSettings((s) => (held ? held.savedPreset : s.sessionPreset))
+  const tonight = held ? held.tonight : liveTonight
   const reduced = useReducedMotion()
 
-  const activePresetId = presetId ?? soundPreset ?? savedPreset ?? DEFAULT_PRESET_ID
-  const activeMix = presetId ? (presetById(presetId)?.mix ?? null) : (soundMix ?? presetById(activePresetId)?.mix ?? null)
-  const backdrop = resolveBackdrop(presetId ?? (playing ? soundPreset : activePresetId), activeMix)
+  // Told what to show (onboarding): that preset, or that mix. Otherwise what plays, or tonight's sound.
+  const told = presetId !== undefined || Boolean(mix)
+  const activePresetId = soundPreset ?? tonight.presetId
+  const scenePreset = told ? (presetId ?? null) : playing ? soundPreset : activePresetId
+  const activeMix = told
+    ? presetId
+      ? (presetById(presetId)?.mix ?? null)
+      : (mix ?? null)
+    : (soundMix ?? (activePresetId ? presetById(activePresetId)?.mix : null) ?? tonight.saved?.mix ?? null)
+  const backdrop = resolveBackdrop(scenePreset, activeMix)
   // A hand-made mix weaves its other loud layers in (rain and fire: drops and embers).
-  const blend = useMemo(
-    () => resolveBlend(presetId ?? (playing ? soundPreset : activePresetId), activeMix),
-    [presetId, playing, soundPreset, activePresetId, activeMix],
-  )
-  const family = paletteFamily(backdrop)
+  const blend = useMemo(() => resolveBlend(scenePreset, activeMix), [scenePreset, activeMix])
+  const family = paletteFamily(tint ? resolveBackdrop(null, tint) : backdrop)
 
   // Slow crossfade between colour families, on two atmosphere layers that stay
   // mounted and trade places. The new family is drawn into the hidden layer
@@ -447,3 +461,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
   },
 })
+
+/** Drawn again only when what it's told changes: onboarding's pages re-render on every tap. */
+export const AmbientBackdrop = memo(AmbientBackdropView)

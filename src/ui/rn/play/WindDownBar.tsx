@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, type ComponentRef } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { Moon } from 'lucide-react-native'
@@ -6,6 +6,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { play as copy } from '@/ui/copy'
 import { GlassSurface } from '@/ui/rn/Glass'
 import { FadeSwap } from '@/ui/rn/motion'
+import { useHintTarget } from '@/ui/state/hints'
 
 export const WIND_H = 56
 /** The length pill at rest; while getting ready it closes into a round moon button. */
@@ -49,6 +50,9 @@ export function WindDownBar({
   onLength: () => void
 }) {
   const { color } = useTokenColors()
+  // The hint can light "Get ready for bed" (not while getting ready: then it's lights out and Stop).
+  const mainRef = useRef<ComponentRef<typeof View>>(null)
+  useHintTarget('windDown', mainRef, onStart, !running)
 
   const sideW = useSharedValue(running ? WIND_H : LENGTH_W)
   useEffect(() => {
@@ -59,7 +63,7 @@ export function WindDownBar({
 
   return (
     <View style={styles.windRow}>
-      <View style={styles.windMain}>
+      <View ref={mainRef} style={styles.windMain} collapsable={false}>
         {/* No scale on press: scaling iOS glass makes it resample and flicker. */}
         <Pressable
           onPress={running ? onEnd : onStart}

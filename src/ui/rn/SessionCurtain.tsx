@@ -13,7 +13,7 @@ import { useSound } from '@/ui/state/sound'
 import { lightsOut } from '@/ui/windDown'
 
 /** How long the screen takes to go dark after "I'm going to sleep": slow and even, never a jump. */
-const GOODNIGHT_FADE_MS = 2800
+export const GOODNIGHT_FADE_MS = 2800
 /** The words come once it's dark. */
 const WORDS_FADE_MS = 1400
 /** Back in: the dark lifts, quicker than it fell. */

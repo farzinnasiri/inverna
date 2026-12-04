@@ -158,7 +158,7 @@ export function TonightSheet({ open, onClose }: { open: boolean; onClose: () => 
           {scope === 'tonight' ? `Use ${formatBedtime12h(bedtime)} tonight` : `Use ${formatBedtime12h(bedtime)} every night`}
         </Button>
         {active ? (
-          <Button variant="ghost" size="sm" block onPress={backToUsual}>
+          <Button variant="quiet" size="sm" block onPress={backToUsual}>
             Reset to {formatBedtime12h(schedule.bedtime)}
           </Button>
         ) : null}

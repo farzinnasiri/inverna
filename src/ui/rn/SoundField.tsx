@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { soundPeek } from '@/ui/copy'
 import { PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { Play } from 'lucide-react-native'
@@ -41,6 +42,7 @@ export function SoundField({
   breathHz = 0.1,
   onToggle,
   onSwipe,
+  onHold,
   size: sizeProp,
 }: {
   /** Diameter; the screen sizes it to fit. Defaults to a size from the window. */
@@ -54,6 +56,8 @@ export function SoundField({
   breathHz?: number
   onToggle: () => void
   onSwipe?: (dir: -1 | 1) => void
+  /** Touch and hold: the sound's card (Fine-tune, Pin). */
+  onHold?: () => void
 }) {
   const { color } = useTokenColors()
   const reduced = useReducedMotion()
@@ -99,8 +103,10 @@ export function SoundField({
     <View {...panResponder.panHandlers} style={styles.wrap}>
       <Pressable
         onPress={onToggle}
+        onLongPress={onHold}
         accessibilityRole="button"
         accessibilityLabel={playing ? `Pause ${label}` : `Play ${label}`}
+        accessibilityHint={onHold ? soundPeek.orbHint : undefined}
         style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.97 : 1 }] }]}
       >
         <GlassLens size={size} rim={false} interactive>

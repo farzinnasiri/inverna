@@ -63,7 +63,7 @@ export function ReminderOfferSheet() {
             <Button variant="primary" block onPress={() => void Linking.openSettings()}>
               {copy.openSettings}
             </Button>
-            <Button variant="ghost" size="sm" block onPress={() => close(false)}>
+            <Button variant="quiet" size="sm" block onPress={() => close(false)}>
               {copy.notNow}
             </Button>
           </View>
@@ -77,7 +77,7 @@ export function ReminderOfferSheet() {
             <Button variant="primary" block onPress={() => void accept()}>
               {copy.yes}
             </Button>
-            <Button variant="ghost" size="sm" block onPress={() => close(true)}>
+            <Button variant="quiet" size="sm" block onPress={() => close(true)}>
               {copy.notNow}
             </Button>
           </View>

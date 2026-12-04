@@ -53,7 +53,7 @@ import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
 import { useAppActive, useCalm, useFeedback, useGameSave, useReducedMotion } from '@/ui/rn/hooks'
 import { currentSchedule, useSettings } from '@/ui/state/settings'
-import { useSound } from '@/ui/state/sound'
+import { useSound, useTonightsSound } from '@/ui/state/sound'
 import { goToSleep } from '@/ui/windDown'
 import { RoomCaption, RoomLamp } from '../RoomLamp'
 import { KumikoBoard } from './KumikoBoard'
@@ -164,10 +164,10 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
   // Sound-aware Shoji Light caustic colour from the playing sound or saved night preset.
   const presetId = useSound((s) => s.presetId)
   const mix = useSound((s) => s.mix)
-  const sessionPreset = useSettings((s) => s.sessionPreset)
+  const tonight = useTonightsSound()
   const palette = useMemo(
-    () => SCENE_PALETTES[paletteFamily(resolveBackdrop(presetId ?? sessionPreset, mix))],
-    [presetId, sessionPreset, mix],
+    () => SCENE_PALETTES[paletteFamily(resolveBackdrop(presetId ?? tonight.presetId, mix ?? tonight.saved?.mix ?? null))],
+    [presetId, tonight.presetId, tonight.saved, mix],
   )
   const shojiColor = palette.caustic
 

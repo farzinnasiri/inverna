@@ -1,10 +1,10 @@
 import { AppState } from 'react-native'
 import { create } from 'zustand'
-import { allowedTimer, canUseSavedSound, canPlayPreset, fallbackFreePreset } from '@/core/access'
+import { allowedTimer, canUseSavedSound, canPlayPreset, tonightsSound, type TonightsSound } from '@/core/access'
 import { computeDescent, type DescentSnapshot } from '@/core/sound/arc'
 import { minutesUntilRangeEnd, UNTIL_LIGHTS_OUT } from '@/core/night'
 import { sessionEnd, sessionLevels } from '@/core/session'
-import { DEFAULT_PRESET_ID, isSilent, presetById, type Mix, type SoundIconId } from '@/core/sound/catalog'
+import { DEFAULT_PRESET_ID, isSilent, presetById, type CustomSound, type Mix, type SoundIconId } from '@/core/sound/catalog'
 import { DEFAULT_HARMONIC_KEY, type HarmonicKeyId } from '@/core/sound/harmonics'
 import { sound } from '@/platform'
 import { useSession } from './session'
@@ -81,6 +81,15 @@ export interface MixMeta {
   title: string
   hint: string
   icon: SoundIconId
+}
+
+/** How a saved sound is named while it plays. */
+export const mixMetaOf = (sound: CustomSound): MixMeta => ({ id: sound.id, title: sound.name, hint: sound.hint, icon: sound.icon })
+
+/** Tonight's sound as it would play now (see `tonightsSound`). */
+export function currentTonight(): TonightsSound {
+  const { sessionPreset, customSounds } = useSettings.getState()
+  return tonightsSound(sessionPreset, customSounds, isAppUnlocked())
 }
 
 const SLEEP_FADE_SECONDS = 12
@@ -264,13 +273,15 @@ export const useSound = create<SoundState>()((set, get) => {
   // the first game sound after a relaunch too.
   sound.setMaster(useSettings.getState().volume, 0)
 
-  const initialPreset = presetById(useSettings.getState().sessionPreset ?? DEFAULT_PRESET_ID)
-  const initialKey = initialPreset?.harmonicKey ?? DEFAULT_HARMONIC_KEY
-  const initialDescent = buildDescentSnapshot(initialPreset?.id ?? DEFAULT_PRESET_ID, initialPreset?.mix ?? null)
+  const tonight = currentTonight()
+  const initialPreset = tonight.presetId ? presetById(tonight.presetId) : undefined
+  const initialMix = tonight.saved?.mix ?? initialPreset?.mix ?? null
+  const initialKey = initialPreset?.harmonicKey ?? initialMix?.harmonicKey ?? DEFAULT_HARMONIC_KEY
+  const initialDescent = buildDescentSnapshot(tonight.presetId ?? DEFAULT_PRESET_ID, initialMix)
   sound.setHarmonicKey?.(initialKey)
   sound.setDescent?.(initialDescent, 0.1)
   // Only tonight's sound is worked out ahead; the rest wait until something plays.
-  if (initialPreset) sound.prepare?.(initialPreset.mix)
+  if (initialMix) sound.prepare?.(initialMix)
 
   return {
     playing: false,
@@ -448,10 +459,25 @@ export const useSound = create<SoundState>()((set, get) => {
   }
 })
 
+/** Starts tonight's sound: one of their own sounds, or a preset. */
+export function playTonightsSound(timerMinutes: number): void {
+  const tonight = currentTonight()
+  const st = useSound.getState()
+  if (tonight.saved) st.playMix(tonight.saved.mix, timerMinutes, mixMetaOf(tonight.saved))
+  else st.playPreset(tonight.presetId, timerMinutes)
+}
+
+/** Tonight's sound, for a screen to name or paint. */
+export function useTonightsSound(): TonightsSound {
+  const id = useSettings((s) => s.sessionPreset)
+  const sounds = useSettings((s) => s.customSounds)
+  return tonightsSound(id, sounds, useIsUnlocked())
+}
+
 /**
  * One-tap ambient sound control shared by Play, the game top bar and the game
  * Sound sheet: plays what played last (a preset, a saved sound by its name,
- * or Your mix), else tonight's preset; or fades it out.
+ * or Your mix), else tonight's sound; or fades it out.
  */
 export function useAmbientToggle(): { playing: boolean; name: string; icon: SoundIconId; toggle: () => void } {
   const playing = useSound((s) => s.playing)
@@ -459,18 +485,21 @@ export function useAmbientToggle(): { playing: boolean; name: string; icon: Soun
   const mix = useSound((s) => s.mix)
   const mixMeta = useSound((s) => s.mixMeta)
   const sessionPreset = useSettings((s) => s.sessionPreset)
+  const sounds = useSettings((s) => s.customSounds)
   const unlocked = useIsUnlocked()
   const lastIsMix = presetId === null && mix !== null && !isSilent(mix)
-  const safeId = fallbackFreePreset(presetId ?? sessionPreset ?? DEFAULT_PRESET_ID, unlocked)
-  const preset = presetById(safeId)
-  const name = lastIsMix ? (mixMeta?.title ?? 'Your mix') : (preset?.name ?? 'Sound')
-  const icon: SoundIconId = lastIsMix ? (mixMeta?.icon ?? 'mix') : (preset?.icon ?? 'rain')
+  // What played last this launch, else tonight's sound.
+  const next = tonightsSound(presetId ?? sessionPreset, sounds, unlocked)
+  const preset = next.presetId ? presetById(next.presetId) : undefined
+  const name = lastIsMix ? (mixMeta?.title ?? 'Your mix') : (next.saved?.name ?? preset?.name ?? 'Sound')
+  const icon: SoundIconId = lastIsMix ? (mixMeta?.icon ?? 'mix') : (next.saved?.icon ?? preset?.icon ?? 'rain')
   const toggle = () => {
     const st = useSound.getState()
     const timer = useSettings.getState().sleepTimer
     if (st.playing) st.stop(0.8)
     else if (lastIsMix && st.mix) st.playMix(st.mix, timer, st.mixMeta)
-    else st.playPreset(safeId, timer)
+    else if (next.saved) st.playMix(next.saved.mix, timer, mixMetaOf(next.saved))
+    else st.playPreset(next.presetId, timer)
   }
   return { playing, name, icon, toggle }
 }

@@ -8,6 +8,7 @@ export type PaywallReason =
   | 'manual-light'
   | 'timer'
   | 'give-or-take'
+  | 'pin'
   | 'settings'
   | 'launch'
   | 'general'
@@ -32,6 +33,9 @@ interface NavState {
   nameOffer: boolean
   /** Contextual Inverna Premium sheet (null when closed). */
   paywall: PaywallContext | null
+  /** Settings → Recalibrate: the night light's dial is up. */
+  calibrating: boolean
+  setCalibrating: (open: boolean) => void
   setMixOpen: (open: boolean) => void
   setCheckIn: (open: boolean) => void
   setReminderOffer: (open: boolean) => void
@@ -46,6 +50,8 @@ export const useNav = create<NavState>()((set) => ({
   reminderOffer: false,
   nameOffer: false,
   paywall: null,
+  calibrating: false,
+  setCalibrating: (calibrating) => set({ calibrating }),
   setMixOpen: (mixOpen) => set({ mixOpen }),
   setCheckIn: (checkIn) => set({ checkIn }),
   setReminderOffer: (reminderOffer) => set({ reminderOffer }),

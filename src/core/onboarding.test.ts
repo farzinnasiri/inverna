@@ -2,27 +2,27 @@ import { describe, expect, it } from 'vitest'
 import { blendLightPreview, onboardingLightArc, slowingHeartbeatSchedule } from './onboarding'
 
 describe('onboarding core', () => {
-  it('deepens warmth and dimming page by page until lights out on night', () => {
-    const intro = onboardingLightArc('intro')
-    const ready = onboardingLightArc('ready')
-    const bedtime = onboardingLightArc('bedtime')
-    const mind = onboardingLightArc('mind')
-    const habits = onboardingLightArc('habits')
-    const recap = onboardingLightArc('recap')
-    const nightEnd = onboardingLightArc('night', 2)
-
-    expect(intro).toEqual({ warmth: 0, dim: 0 })
-    expect(ready.warmth).toBeGreaterThan(intro.warmth)
-    expect(bedtime.warmth).toBeGreaterThan(ready.warmth)
-    expect(mind.warmth).toBeGreaterThan(bedtime.warmth)
-    expect(habits.warmth).toBeGreaterThan(mind.warmth)
-    // The recap holds the last question's light; the finale's light beat is the next step up.
-    expect(recap).toEqual(habits)
-    expect(nightEnd.warmth).toBeGreaterThan(recap.warmth)
-    expect(nightEnd.dim).toBeGreaterThan(habits.dim)
+  // Replaying onboarding at night, the questions came up warm and dim before
+  // they'd touched the night light: the screen is theirs until the dial.
+  it('leaves the screen as they have it until the dial, then shows the night on the light beat', () => {
+    for (const page of ['intro', 'ready', 'bedtime', 'mind', 'habits'] as const) expect(onboardingLightArc(page)).toEqual({ warmth: 0, dim: 0 })
+    // Skipped the dial: still neutral through their sound and the recap.
+    for (const page of ['sound', 'extras', 'recap'] as const) expect(onboardingLightArc(page)).toEqual({ warmth: 0, dim: 0 })
+    expect(onboardingLightArc('night', 0)).toEqual({ warmth: 0, dim: 0 })
+    const lightBeat = onboardingLightArc('night', 1)
+    expect(lightBeat.warmth).toBeGreaterThan(0)
+    expect(lightBeat.dim).toBeGreaterThan(0)
     // Deeper than this, the multiply layer turns the glass muddy and white text tan.
-    expect(nightEnd.warmth).toBeLessThanOrEqual(0.6)
-    expect(nightEnd.dim).toBeLessThanOrEqual(0.2)
+    expect(lightBeat.warmth).toBeLessThanOrEqual(0.6)
+    expect(lightBeat.dim).toBeLessThanOrEqual(0.2)
+  })
+
+  it('shows what they turn on the dial, and keeps it theirs to the end once set', () => {
+    const mine = { warmth: 0.93, dim: 0.38 }
+    for (const page of ['warmth', 'brightness', 'sound', 'extras', 'recap'] as const) expect(onboardingLightArc(page, 0, mine)).toEqual(mine)
+    expect(onboardingLightArc('night', 1, mine)).toEqual(mine)
+    // Back on a question before the dial, the screen is theirs again.
+    expect(onboardingLightArc('habits', 0, mine)).toEqual(onboardingLightArc('habits'))
   })
 
   it('prevents late-night adaptive dimming from drowning onboarding intro on frame zero', () => {

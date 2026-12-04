@@ -1,4 +1,4 @@
-import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, {
   Easing,
@@ -23,6 +23,9 @@ import { useSettings, type Difficulty } from '@/ui/state/settings'
 import { gameDoor as doorCopy, walkthroughCopy } from '@/ui/copy'
 import { goToSleep, takeANap } from '@/ui/windDown'
 import { eveningMinute } from '@/core/sleepRange'
+import { hintDue } from '@/core/hints'
+import { nightKey } from '@/core/night'
+import { markHintUsed, useHints, useHintTarget } from '@/ui/state/hints'
 import { useSession } from '@/ui/state/session'
 import { SleepMoon, useSleepPrompt } from './SleepMoon'
 import { SleepSheet } from './SleepSheet'
@@ -80,6 +83,8 @@ const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 const TOP_BAR_HEIGHT = 46
 /** The stats row under the top bar (its `minHeight`). */
 const TELEMETRY_HEIGHT = 24
+/** Once the moon has opened to ask, the beat before its hint lights it. */
+const MOON_HINT_AFTER_MS = 1600
 
 const DIFFICULTIES: readonly { value: Difficulty; label: string }[] = [
   { value: 'easy', label: doorCopy.easy },
@@ -276,6 +281,7 @@ export function GameShell({
    */
   const [napping, setNapping] = useState(false)
   const openSleep = () => {
+    markHintUsed('moon')
     const now = new Date()
     setNapping(eveningMinute(now.getHours(), now.getMinutes()) === null)
     openSheet('sleep')
@@ -341,6 +347,16 @@ export function GameShell({
     drowsiness,
   })
   const sleepOpen = useSharedValue(0)
+
+  // The first times the moon asks, it's also lit (core/hints): the rest dims and two lines say what it does.
+  const moonRef = useRef<ComponentRef<typeof View>>(null)
+  useHintTarget('moon', moonRef, openSleep)
+  const askingQuietly = sleep.showing && appActive && ready && !paused && sheet === null && walkStep === null && !goodnight
+  useEffect(() => {
+    if (!askingQuietly || !hintDue(useSettings.getState().hints.moon, nightKey(new Date()))) return
+    const t = setTimeout(() => useHints.getState().show('moon'), MOON_HINT_AFTER_MS)
+    return () => clearTimeout(t)
+  }, [askingQuietly])
   const [barWidth, setBarWidth] = useState(0)
   // From the moon's left edge to just before Sound & light: Back (44) and the gap, the two buttons on the right and theirs.
   const sleepWidth = barWidth - sideMargin * 2 - 44 - 8 - 96 - 8
@@ -388,7 +404,9 @@ export function GameShell({
             <TopGlassButton label="Back" onPress={stepOut}>
               <ChevronLeft size={21} strokeWidth={1.75} color={color.ink} style={styles.backChevron} />
             </TopGlassButton>
-            <SleepMoon open={sleepOpen} showing={sleep.showing} width={sleepWidth} reduced={reducedMotion} onPress={openSleep} />
+            <View ref={moonRef} collapsable={false}>
+              <SleepMoon open={sleepOpen} showing={sleep.showing} width={sleepWidth} reduced={reducedMotion} onPress={openSleep} />
+            </View>
           </View>
 
           <Animated.View pointerEvents="none" style={[styles.titleWrap, { paddingHorizontal: titleInset }, titleStyle]}>
@@ -508,7 +526,7 @@ export function GameShell({
             {walkthroughCopy.again}
           </Button>
           {showBestPill && (
-            <Button variant="ghost" size="sm" block onPress={() => clearGameBest(gameId)}>
+            <Button variant="quiet" size="sm" block onPress={() => clearGameBest(gameId)}>
               Reset best
             </Button>
           )}
@@ -551,7 +569,7 @@ export function GameShell({
             </Button>
           )}
           {!offerWalkthrough ? (
-            <Button variant="ghost" size="sm" block onPress={() => openSheet('help')}>
+            <Button variant="quiet" size="sm" block onPress={() => openSheet('help')}>
               How to play
             </Button>
           ) : null}
@@ -583,11 +601,11 @@ export function GameShell({
               {doorCopy.replay}
             </Button>
           ) : null}
-          <Button variant="ghost" size="sm" block onPress={closeSheet}>
+          <Button variant="quiet" size="sm" block onPress={closeSheet}>
             {doorCopy.keepPlaying}
           </Button>
           {hasOptions && !optionsOpen ? (
-            <Button variant="ghost" size="sm" block onPress={() => setOptionsOpen(true)}>
+            <Button variant="quiet" size="sm" block onPress={() => setOptionsOpen(true)}>
               {readyExtra ? doorCopy.moreOptions : doorCopy.difficulty}
             </Button>
           ) : null}
@@ -881,7 +899,7 @@ function WalkthroughSheet({
             ))}
           </View>
           {!last ? (
-            <Button variant="ghost" onPress={() => onStep(null)}>
+            <Button variant="quiet" onPress={() => onStep(null)}>
               {walkthroughCopy.skip}
             </Button>
           ) : null}

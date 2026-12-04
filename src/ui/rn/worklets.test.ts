@@ -23,6 +23,14 @@ function sourceFiles(dir: string): string[] {
 }
 
 const WORKLET_FILES = sourceFiles(SRC).filter((f) => readFileSync(f, 'utf8').includes("'worklet'"))
+/** Files that may run code on the UI thread: a worklet directive, or a hook or gesture that makes its callbacks worklets. */
+const UI_FILES = sourceFiles(SRC).filter((f) =>
+  /'worklet'|useAnimatedStyle|useDerivedValue|useAnimatedReaction|useAnimatedProps|usePathValue|Gesture\./.test(readFileSync(f, 'utf8')),
+)
+/** Hooks whose callbacks run on the UI thread. */
+const UI_HOOKS = new Set(['useAnimatedStyle', 'useDerivedValue', 'useAnimatedReaction', 'useAnimatedProps', 'usePathValue'])
+/** Gesture callbacks, which run on the UI thread. */
+const GESTURE_CALLBACKS = /^on(Begin|Start|Update|Change|End|Finalize|TouchesDown|TouchesMove|TouchesUp|TouchesCancelled)$/
 
 /** Module-level functions in order: declarations and consts holding a function. */
 function topLevelFunctions(sf: ts.SourceFile): { name: string; body: ts.Node }[] {
@@ -51,6 +59,32 @@ function calledNames(node: ts.Node): Set<string> {
   return names
 }
 
+const isFunction = (n: ts.Node): n is ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration =>
+  ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n)
+
+/** Has the `'worklet'` directive as its first statement. */
+function hasDirective(body: ts.Node | undefined): boolean {
+  if (!body || !ts.isBlock(body)) return false
+  const first = body.statements[0]
+  return !!first && ts.isExpressionStatement(first) && ts.isStringLiteral(first.expression) && first.expression.text === 'worklet'
+}
+
+/** Every function that runs on the UI thread: marked `'worklet'`, or a UI hook's or a gesture's callback. */
+function uiFunctions(sf: ts.SourceFile): ts.Node[] {
+  const out: ts.Node[] = []
+  const visit = (n: ts.Node) => {
+    if (isFunction(n) && hasDirective(n.body)) out.push(n)
+    if (ts.isCallExpression(n)) {
+      const callee = n.expression
+      const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : ''
+      if (UI_HOOKS.has(name) || GESTURE_CALLBACKS.test(name)) for (const arg of n.arguments) if (isFunction(arg)) out.push(arg)
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(sf)
+  return out
+}
+
 describe('worklets', () => {
   it('are found (the check below would pass vacuously otherwise)', () => {
     expect(WORKLET_FILES.length).toBeGreaterThan(3)
@@ -67,5 +101,15 @@ describe('worklets', () => {
       }
     })
     expect(problems).toEqual([])
+  })
+
+  // LightDial's dial rotated through a plain helper (angleOf) from a style on
+  // the UI thread: "Tried to synchronously call a Remote Function" on device.
+  it.each(UI_FILES.map((f) => [relative(SRC, f), f]))('%s only calls worklets from the UI thread', (_rel, file) => {
+    const sf = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
+    const plain = new Set(topLevelFunctions(sf).filter((fn) => !hasDirective(fn.body)).map((fn) => fn.name))
+    const problems = new Set<string>()
+    for (const fn of uiFunctions(sf)) for (const name of calledNames(fn)) if (plain.has(name)) problems.add(`${name} is called on the UI thread but isn't a worklet`)
+    expect([...problems]).toEqual([])
   })
 })

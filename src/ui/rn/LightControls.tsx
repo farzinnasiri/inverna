@@ -8,7 +8,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav } from '@/ui/state/nav'
 import { useSettings } from '@/ui/state/settings'
 import { useIsUnlocked } from '@/ui/state/unlock'
-import { PillSlider, Toggle } from './controls'
+import { Button, PillSlider, Toggle } from './controls'
 import { useNightFilterMetrics } from './NightFilterOverlay'
 import { UPGRADE_INK } from './Paywall'
 
@@ -22,6 +22,7 @@ export function LightControls({ inGame = false }: { inGame?: boolean } = {}) {
   const brightness = useSettings((s) => s.brightness)
   const set = useSettings((s) => s.set)
   const { base } = useNightFilterMetrics()
+  const calibrated = useSettings((s) => s.lightCalibrations.length > 0)
 
   const shownWarmth = effectiveAdaptive ? base.warmth : warmth
   const shownBrightness = effectiveAdaptive ? brightnessForDim(base.dim) : brightness
@@ -60,6 +61,17 @@ export function LightControls({ inGame = false }: { inGame?: boolean } = {}) {
         </View>
         <Toggle label={settingsCopy.adaptiveLabel} checked={effectiveAdaptive} onChange={setAdaptive} />
       </View>
+      {/* Adaptive follows what they set on the dial: here they set it again, in the light they're in. */}
+      {effectiveAdaptive && !inGame ? (
+        <Button
+          variant="quiet"
+          block
+          onPress={() => useNav.getState().setCalibrating(true)}
+          accessibilityLabel={`${calibrated ? settingsCopy.recalibrate : settingsCopy.calibrate}. ${settingsCopy.calibrateNote}`}
+        >
+          {calibrated ? settingsCopy.recalibrate : settingsCopy.calibrate}
+        </Button>
+      ) : null}
       {inGame ? (
         effectiveAdaptive ? null : (
           brightnessSlider
