@@ -112,7 +112,7 @@ I made Inverna for my own always-on ADHD brain that couldn't switch off at midni
 
 BUILT FOR THE LAST HOUR OF YOUR DAY
 • Games made to end: No timers, no streaks, no ads, and no "just one more round." Just something gentle for your hands until you're ready to put your phone down.
-• Seamless all-night sound: 12 offline soundscapes plus a 7-layer Composer (rain, waves, fire, wind, brown, pink & white noise, soft chords). Synthesized live on your phone — no ads, no track changes, no sudden pauses. Every game tap plays softly in the same key as your sound.
+• Seamless all-night sound: 12 offline soundscapes plus a Composer with 7 nature and noise layers (rain, waves, fire, wind, brown, pink & white noise) and optional soft chords. Synthesized live on your phone — no ads, no track changes, no sudden pauses. Game sounds follow the key of your sound.
 • Wind down & warm OLED light: True #000000 black surfaces stay off while adaptive warmth dims harsh blue light toward candlelight as bedtime gets closer.
 
 14 CLASSICS, REBUILT FOR NIGHT
@@ -133,21 +133,21 @@ Inverna is a relaxation and evening wind-down app, not a medical device, and is 
 ### App Review Notes (Freemium + StoreKit 2 Sandbox)
 
 ```text
-Inverna is an offline evening wind-down app: 14 games, real-time on-device sound synthesis, and a warm low-blue night light. No account, login, or network is needed.
+Inverna is an offline evening wind-down app: 14 games, real-time on-device sound synthesis, and a warm low-blue night light. No account or login is needed, and everything you do at night works offline; buying, restoring and redeeming use the App Store as usual.
 
 MONETIZATION & TESTING (com.oooflabs.inverna.unlock)
 Inverna is free to download and use with 3 free games (Kumiko, Pond, Settle), 4 free sleep sounds (Theta rain, Nocturne, Lunar tide, Deep delta), 1 saved custom sound in the Composer, the adaptive night light (it follows the hour on its own), Wind-down, and Sleep timer.
 
-A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 14 games, all 12 sound presets, unlimited custom sounds, manual brightness and warmth for the night light, sleep-timer lengths of 15, 30, 45 or 60 minutes (free: it fades at bedtime), the give or take around bedtime, and pinning games and sounds (the sound made in onboarding is pinned for everyone).
+A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 14 games, all 12 sound presets, unlimited custom sounds, manual brightness and warmth for the night light, sleep-timer lengths of 15, 30, 45 or 60 minutes (free: fade at the end of the sleep time, or play all night), the give or take around bedtime, and pinning games and sounds (the sound made in onboarding is pinned for everyone).
 
 To test the purchase and restore flow:
-1. Complete onboarding, tapping Skip (top right) on any page to pass it with its defaults. On the first night, coming back to Play from a first game or from Sounds offers the bedtime reminder; the next time you come back (or after about 25 seconds on Play), the Inverna Premium sheet rises at half height (pull up or tap to see all of it; "Not now" closes it, and a small "Free" capsule at Play's top left opens it again). Kumiko offers a short walkthrough the first time it opens.
+1. Complete onboarding, tapping Skip (top right) on any setup page to pass it with its defaults; the last screen has its own button into Play. On the first night, coming back to Play from a first game or from Sounds offers the bedtime reminder; the next time you come back (or after about 25 seconds on Play), the Inverna Premium sheet rises at half height (pull up or tap to see all of it; "Not now" closes it, and a small "Free" capsule at Play's top left opens it again). Kumiko offers a short walkthrough the first time it opens.
 2. Tap any locked game tile (marked with a lock icon, e.g., Weave or Ember), any locked sound preset on Sounds, or Settings → "Inverna Premium".
-3. The unlock sheet displays the localized StoreKit 2 price, Family Sharing notice (when enabled), and a Restore · Redeem · Privacy row (shown at half height and full height).
+3. The unlock sheet displays the localized StoreKit 2 price, a Restore · Redeem · Privacy row at half height and full height, and, once pulled up to full height, the Family Sharing note.
 4. Complete the purchase with a Sandbox Apple Account to unlock all content immediately; on a second device, open Settings → Inverna Premium → Restore to verify restore. If ownership has already synced via StoreKit 2, Settings shows the unlocked status directly.
 
 BACKGROUND AUDIO & PERMISSIONS
-- Sounds tab → tap the center orb → lock the device: synthesized audio continues in the background with Lock Screen controls and fades out automatically with the sleep timer.
+- Sounds tab → tap the center orb → lock the device: synthesized audio continues in the background with Lock Screen controls and fades out automatically with the sleep timer ("End of my sleep time" by default; "All night" keeps playing, and a wind-down, if one is running, lets the sound play 30 minutes past lights out). For a quick fade test, unlock, pick 15 minutes on the timer, and don't start a wind-down.
 - Inverna never records audio. NSMicrophoneUsageDescription is present solely because react-native-audio-api links AVAudioSession symbols; microphone permission is never requested.
 - Bedtime reminders use local notifications only (off by default); all features work without notifications.
 
