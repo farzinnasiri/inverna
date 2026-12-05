@@ -22,7 +22,7 @@ asc testflight review submit --build-id <build> --confirm
 Set up on 2026-12-05: the en-US beta description, feedback email and links;
 the external group **Night testers** (`b4f6317a-0922-4023-9d1e-70e1d28b4bde`,
 feedback on, public link https://testflight.apple.com/join/e1CG5HAK capped at
-50 testers); What to Test on build 7. Still to do: the Beta App Review contact
+50 testers); What to Test on builds 7 and 8. Still to do: the Beta App Review contact
 (needs a phone number), then add the build to the group and submit.
 
 Export compliance needs no answer per build: `ITSAppUsesNonExemptEncryption`
@@ -56,7 +56,7 @@ Inverna Beta is the TestFlight build of Inverna, an offline evening wind-down ap
 
 ## What to Test (per build)
 
-Build 7:
+Builds 7 and 8:
 
 ```text
 Thanks for testing! Please use Inverna at night, in bed, for a few nights.
