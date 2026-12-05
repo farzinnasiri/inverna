@@ -609,7 +609,7 @@ const styles = StyleSheet.create({
   },
   roomKanji: {
     alignItems: 'center',
-    opacity: 0.16,
+    opacity: 0.26,
   },
   stage: {
     flex: 1,

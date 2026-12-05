@@ -1,6 +1,14 @@
 import { rotateMaskCW } from './generator'
 import type { KumikoBand, KumikoTile, TileKind } from './types'
 
+/**
+ * A miter corner cuts across at this share of the way from the tile's centre
+ * to its edge. The drawn strand and a closed shape's fill both use it, so the
+ * fill meets the line at a cut corner (they once differed, and a black wedge
+ * showed inside every chamfer).
+ */
+export const MITER_CUT = 0.52
+
 /** Each mask is one continuous piece of material, in unrotated tile coordinates. */
 export function strandMasks(tile: KumikoTile): number[] {
   if (tile.kind !== 'twin') return [tile.baseMask]
@@ -219,10 +227,10 @@ function segmentCommand(
 
   // Crisp 45° wooden miter bevel.
   if (kind === 'miter') {
-    const p1x = cx + ix * 0.84
-    const p1y = cy + iy * 0.84
-    const p2x = cx + ox * 0.84
-    const p2y = cy + oy * 0.84
+    const p1x = cx + ix * MITER_CUT
+    const p1y = cy + iy * MITER_CUT
+    const p2x = cx + ox * MITER_CUT
+    const p2y = cy + oy * MITER_CUT
     return `L ${p1x} ${p1y} L ${p2x} ${p2y} L ${ex} ${ey}`
   }
 

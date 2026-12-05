@@ -32,6 +32,12 @@ export interface SoundEngine {
   setMuffle?(amount: number, rampSeconds?: number): void
   setMaster(volume: number, rampSeconds?: number): void
   /**
+   * 0..1: the sound's share of their volume, for onboarding's rain building
+   * up. Game sounds don't pass through it, so a quiet rain never makes the
+   * buttons hard to hear.
+   */
+  setAmbientLevel?(level: number, rampSeconds?: number): void
+  /**
    * Schedule a CoreAudio/WebAudio-thread fade-out on the native audio timeline so
    * sleep timers fade cleanly to silence on time even when iOS suspends JS while locked.
    */

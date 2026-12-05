@@ -21,7 +21,7 @@ import { useKeys } from '@/ui/rn/hooks'
 import { KumikoLoom } from './KumikoLoom'
 import type { LivePiece, LoomPanelData, RoomLattice } from './KumikoLoomCanvas'
 import { KumikoSeals, type SealData } from './KumikoSeals'
-import { latticePath, lookOf, loomPalette, placePanel, roomLattice, sealSpot, strandPath, tileMasks, type PlacedStrand } from './loomGeometry'
+import { latticeBleed, latticePath, lookOf, loomPalette, placePanel, roomLattice, sealSpot, strandPath, tileMasks, type PlacedStrand } from './loomGeometry'
 
 const EASE_SILK = Easing.bezier(0.22, 1, 0.36, 1)
 /** Pulling back and coming back in ease at both ends: a fast start reads as a jump. */
@@ -231,7 +231,7 @@ export function KumikoBoard({
         const id = `${r.key}:${r.y0}:${r.y1}:${box.x0}:${box.x1}:${cell}`
         let d = cache.get(id)
         if (d === undefined) {
-          d = latticePath(roomLattice(r.key || undefined), { ...box, y0: r.y0, y1: r.y1 }, cell)
+          d = latticePath(roomLattice(r.key || undefined), { ...box, y0: r.y0 - latticeBleed(cell), y1: r.y1 + latticeBleed(cell) }, cell)
           cache.set(id, d)
         }
         return { ...r, key: `${r.key}:${r.y1}`, d }

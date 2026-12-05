@@ -49,7 +49,7 @@ interface SoundState {
   updateMix: (mix: Mix, meta?: MixMeta | null, presetId?: string | null) => void
   /** `rampSeconds`: how long the change takes (a slider follows the finger; a return to their volume is slow). */
   setVolume: (volume: number, rampSeconds?: number) => void
-  /** Scales the live master gain temporarily (0..1 of their volume) without changing saved volume (onboarding rain swell). */
+  /** The sound's share of their volume for now (onboarding's rain building up); the saved volume and game sounds stay as they are. */
   setLevel: (level: number, rampSeconds?: number) => void
   /** 0..1: the sound heard as if from under water (onboarding's way in); 0 is as it was. */
   setMuffle: (amount: number, rampSeconds?: number) => void
@@ -337,7 +337,8 @@ export const useSound = create<SoundState>()((set, get) => {
       sound.setHarmonicKey?.(preset.harmonicKey)
       sound.setDescent?.(descent, 0.6)
       sound.setNowPlayingMeta?.(nowPlayingFor(preset.id, null, stopAt))
-      sound.setMaster(get().volume * (opts?.level ?? 1), 0.5)
+      sound.setMaster(get().volume, 0.5)
+      sound.setAmbientLevel?.(opts?.level ?? 1, 0.5)
       sound.setMix(preset.mix, opts?.fadeIn ?? 1.4)
       // Playing only if the engine really started (no audio context: stays stopped).
       if (!sound.isRunning) return
@@ -410,6 +411,8 @@ export const useSound = create<SoundState>()((set, get) => {
     setVolume: (raw, rampSeconds = 0.12) => {
       const volume = Math.min(1, Math.max(0, raw))
       sound.setMaster(volume, rampSeconds)
+      // Their volume is the whole sound again (onboarding's rain level ends here).
+      sound.setAmbientLevel?.(1, rampSeconds)
       set({ volume })
       // A slider sends about a dozen a second: the gain follows each, the saved setting only the last.
       saveVolumeSoon(volume)
@@ -417,7 +420,7 @@ export const useSound = create<SoundState>()((set, get) => {
 
     setLevel: (raw, rampSeconds = 2.0) => {
       const level = Math.min(1, Math.max(0, raw))
-      sound.setMaster(get().volume * level, rampSeconds)
+      sound.setAmbientLevel?.(level, rampSeconds)
     },
 
     setMuffle: (amount, rampSeconds = 1.2) => {

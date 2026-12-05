@@ -14,7 +14,7 @@
  * - A panel looks the same live and finished; leaving, it only dims.
  */
 import { memo, useEffect, useMemo, useRef } from 'react'
-import { Canvas, Group, Path, Skia, type SkPath } from '@shopify/react-native-skia'
+import { Canvas, Group, LinearGradient, Path, Skia, vec, type SkPath } from '@shopify/react-native-skia'
 import {
   Easing,
   useDerivedValue,
@@ -25,7 +25,7 @@ import {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated'
-import { cored, glows, W, widthOf, type Look, type LoomPalette, type PlacedStrand } from './loomGeometry'
+import { cored, glows, latticeBleed, W, widthOf, type Look, type LoomPalette, type PlacedStrand } from './loomGeometry'
 
 export interface LivePiece {
   key: string
@@ -45,6 +45,8 @@ export interface LoomPanelData {
 }
 
 /** One room's lattice, clipped to the room's panels (loom pixels). */
+const CLEAR = 'rgba(0,0,0,0)'
+
 export interface RoomLattice {
   key: string
   d: string
@@ -254,13 +256,25 @@ export default function KumikoLoomCanvas({
         path = Skia.Path.MakeFromSVGString(r.d)
         parsed.set(r.d, path)
       }
-      return { key: r.key, path, clip: Skia.XYWHRect(-gridX - width * 2, r.y0, width * 5, r.y1 - r.y0) }
+      // Fades out across the room's ends rather than stopping on a straight line (see latticeBleed).
+      const bleed = latticeBleed(cell)
+      const y0 = r.y0 - bleed
+      const span = Math.max(1, r.y1 + bleed - y0)
+      const edge = Math.min(0.5, (2 * bleed) / span)
+      return {
+        key: r.key,
+        path,
+        clip: Skia.XYWHRect(-gridX - width * 2, y0, width * 5, span),
+        from: vec(0, y0),
+        to: vec(0, y0 + span),
+        stops: [0, edge, 1 - edge, 1],
+      }
     })
-  }, [lattice, gridX, width])
+  }, [lattice, gridX, width, cell])
   const shojiPaths = useMemo(() => shoji.paths.map((d) => pathOf(d)), [shoji.paths])
   const shojiOpacity = useSharedValue(0)
   useEffect(() => {
-    const target = shoji.paths.length > 0 ? 0.07 : 0
+    const target = shoji.paths.length > 0 ? 0.11 : 0
     shojiOpacity.set(reduced ? target : withTiming(target, { duration: 520, easing: Easing.out(Easing.quad) }))
   }, [shoji.paths.length, reduced, shojiOpacity])
 
@@ -271,7 +285,9 @@ export default function KumikoLoomCanvas({
           {latticePaths.map((r) =>
             r.path ? (
               <Group key={r.key} clip={r.clip}>
-                <Path path={r.path} style="stroke" strokeWidth={0.75} color={palette.lattice} />
+                <Path path={r.path} style="stroke" strokeWidth={1}>
+                  <LinearGradient start={r.from} end={r.to} positions={r.stops} colors={[CLEAR, palette.lattice, palette.lattice, CLEAR]} />
+                </Path>
               </Group>
             ) : null,
           )}

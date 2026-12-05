@@ -71,6 +71,8 @@ interface AudioGraph {
   textureAmDepth: GainNodeLike
   ambientGateGain: GainNodeLike
   sleepFadeGain: GainNodeLike
+  /** The sound's share of their volume (onboarding's rain building up); game sounds don't pass through it. */
+  ambientLevelGain: GainNodeLike
   masterGain: GainNodeLike
   cueBloom: CueBloomBus
   motifBloom: CueBloomBus
@@ -117,6 +119,7 @@ export function createNeuroSoundEngine({
   // sound can't wait for. The sound store sets this (`keepCuesReady`).
   let cuesReadyUntil = 0
   let masterVolume = 0.85
+  let ambientLevel = 1
   /** 0..1: the sound heard as if from under water (onboarding's way in). */
   let muffle = 0
   // Ramps on these two params are tracked here: the native `param.value` does
@@ -300,6 +303,9 @@ export function createNeuroSoundEngine({
       const sleepFadeGain = ctx.createGain()
       setParam(sleepFadeGain.gain, 1)
 
+      const ambientLevelGain = ctx.createGain()
+      setParam(ambientLevelGain.gain, ambientLevel)
+
       const masterGain = ctx.createGain()
       setParam(masterGain.gain, masterVolume)
 
@@ -315,6 +321,7 @@ export function createNeuroSoundEngine({
         textureAmDepth.gain.setValueAtTime(initTexAm, t0)
         ambientGateGain.gain.setValueAtTime(1, t0)
         sleepFadeGain.gain.setValueAtTime(1, t0)
+        ambientLevelGain.gain.setValueAtTime(ambientLevel, t0)
         masterGain.gain.setValueAtTime(masterVolume, t0)
       } catch {
         /* mock fallback */
@@ -363,7 +370,8 @@ export function createNeuroSoundEngine({
       textureAmVca.connect(ambientGateGain)
 
       ambientGateGain.connect(sleepFadeGain)
-      sleepFadeGain.connect(masterGain)
+      sleepFadeGain.connect(ambientLevelGain)
+      ambientLevelGain.connect(masterGain)
       masterGain.connect(busOutput)
 
       const pad = createHarmonicPadController(ctx, ambientGateGain)
@@ -398,6 +406,7 @@ export function createNeuroSoundEngine({
         textureAmDepth,
         ambientGateGain,
         sleepFadeGain,
+        ambientLevelGain,
         masterGain,
         cueBloom,
         motifBloom,
@@ -840,6 +849,13 @@ export function createNeuroSoundEngine({
       if (!graph) return
       const safeRamp = Math.max(0, Number.isFinite(rampSeconds) ? rampSeconds : 0.2)
       rampParam(graph.masterGain.gain, masterVolume, safeRamp, graph.ctx.currentTime)
+    },
+
+    setAmbientLevel(level: number, rampSeconds = 2) {
+      ambientLevel = clamp(Number.isFinite(level) ? level : 1, 0, 1)
+      if (!graph) return
+      const safeRamp = Math.max(0, Number.isFinite(rampSeconds) ? rampSeconds : 2)
+      rampParam(graph.ambientLevelGain.gain, ambientLevel, safeRamp, graph.ctx.currentTime)
     },
 
     scheduleSleepFade(delaySeconds: number, fadeSeconds = 12) {

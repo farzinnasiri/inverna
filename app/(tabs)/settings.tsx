@@ -22,7 +22,7 @@ import { SleepAround } from '@/ui/rn/SleepAround'
 import { IslandBreath, useIslandBreath } from '@/ui/rn/IslandBreath'
 import { LightControls } from '@/ui/rn/LightControls'
 import { ScienceSheet } from '@/ui/rn/ScienceSheet'
-import { LICENSES } from '@/ui/licenses.generated'
+import { LICENSE_GROUPS } from '@/ui/licenses.generated'
 import { MakerPortrait } from '@/ui/rn/portrait/MakerPortrait'
 import { PRIVACY_URL, SUPPORT_URL } from '@/ui/links'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
@@ -420,12 +420,21 @@ export default function SettingsScreen() {
       <Sheet open={licensesOpen} onClose={() => setLicensesOpen(false)} label={settingsCopy.licenses}>
         <Text style={[styles.aboutTitle, { color: color.ink }]}>{settingsCopy.licenses}</Text>
         <Text style={[styles.aboutLine, { color: color.ink2 }]}>{settingsCopy.licensesIntro}</Text>
-        {LICENSES.map((notice) => (
-          <View key={notice.name} style={styles.licenseBlock}>
-            <Text style={[styles.licenseName, { color: color.ink }]}>
-              {notice.name} · {notice.license}
-            </Text>
-            <Text style={[styles.licenseText, { color: color.ink3 }]}>{notice.text}</Text>
+        {/* Each licence text once, after the libraries under it and their copyright lines. */}
+        {LICENSE_GROUPS.map((group) => (
+          <View key={group.packages[0]!.names[0]} style={styles.licenseBlock}>
+            <Text style={[styles.licenseName, { color: color.ink }]}>{group.license}</Text>
+            {group.packages.map((p) => (
+              <View key={p.names[0]} style={styles.licensePackage}>
+                <Text style={[styles.licensePackageName, { color: color.ink2 }]}>{p.names.join(', ')}</Text>
+                {p.copyright.map((line) => (
+                  <Text key={line} style={[styles.licenseText, { color: color.ink3 }]}>
+                    {line}
+                  </Text>
+                ))}
+              </View>
+            ))}
+            <Text style={[styles.licenseText, styles.licenseBody, { color: color.ink3 }]}>{group.text}</Text>
           </View>
         ))}
       </Sheet>
@@ -641,6 +650,9 @@ const styles = StyleSheet.create({
   licenseBlock: { marginTop: 18, gap: 6 },
   licenseName: { fontSize: 15, fontWeight: '600' },
   licenseText: { fontSize: 11.5, lineHeight: 16 },
+  licensePackage: { gap: 1 },
+  licensePackageName: { fontSize: 13, fontWeight: '500', lineHeight: 18 },
+  licenseBody: { marginTop: 6 },
   versionText: {
     fontSize: 13.5,
     fontVariant: ['tabular-nums'],

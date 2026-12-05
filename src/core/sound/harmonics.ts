@@ -110,6 +110,16 @@ export interface QuantizedNote {
 const MOTIF = [0, 2, 1, 3, 2, 4, 3, 5, 4, 2, 3, 1] as const
 /** Opening tune during onboarding: rises gently in the rain's key before resolving home. */
 const OPENING_TUNE = [0, 2, 3, 4] as const
+/**
+ * A move's sound (tap, place, clear, chime, undo, drop) is brighter than the
+ * slow phrases (exhale, resolve): through a phone's speaker a soft tone
+ * filtered near 1 kHz came out muffled, and a move has to be heard. Its
+ * filter opens to about 2.2 kHz and closes to about 1.5 kHz at the darkest.
+ */
+const MOVE_BRIGHTNESS = 1.76
+const MOVE_DARKENING = 0.32
+const PHRASE_DARKENING = 0.44
+
 const clamp01 = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0))
 
 /**
@@ -119,7 +129,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 
  * Over music, cues sit an octave above it and quieter, like chimes over the
  * room, and a plain turn ticks on the root or the fifth instead of a tune.
  */
-const OVER_MUSIC_GAIN = 0.5
+const OVER_MUSIC_GAIN = 0.75
 const TAP_OVER_MUSIC = [0, 3] as const
 
 export function resolveGameNotes(
@@ -152,7 +162,8 @@ function gameNotes(
   const idx = Math.abs(Math.floor(stepIndex)) % MOTIF.length
   const deg = fixedDegree ?? MOTIF[idx]!
 
-  const cutoffScale = 1 - d * 0.44
+  const phrase = cue === 'exhale' || cue === 'resolve'
+  const cutoffScale = phrase ? 1 - d * PHRASE_DARKENING : MOVE_BRIGHTNESS * (1 - d * MOVE_DARKENING)
   const velScale = 1 - d * 0.24
   const overtoneScale = (key.timbre === 'glass' ? 0.22 : key.timbre === 'velvet' ? 0.08 : 0.14) * (1 - d * 0.4)
   const panShift = ((deg - 2.5) / 5) * 0.42

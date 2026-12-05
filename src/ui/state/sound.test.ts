@@ -33,6 +33,7 @@ const engine = vi.hoisted(() => {
       setDescent: rec('setDescent'),
       setHarmonicKey: rec('setHarmonicKey'),
       setMaster: rec('setMaster'),
+      setAmbientLevel: rec('setAmbientLevel'),
       scheduleSleepFade: rec('scheduleSleepFade'),
       cancelSleepFade: rec('cancelSleepFade'),
       stop: (...args: unknown[]) => {
@@ -476,15 +477,19 @@ it('lets the free tier keep and edit one sound of its own, made in onboarding or
   expect(saveCustomSound(fields, null, false)).toBeNull()
 })
 
-it('scales live tour rain level without overwriting saved user volume', () => {
+it('scales the tour rain on its own level, leaving saved volume and game sounds alone', () => {
   useSettings.setState({ volume: 0.8 })
   useSound.setState({ volume: 0.8 })
   useSound.getState().playPreset('theta-rain', 0, { fadeIn: 4, level: 0.14 })
   useSound.getState().setLevel(0.28, 3)
   expect(useSound.getState().volume).toBe(0.8)
   expect(useSettings.getState().volume).toBe(0.8)
-  const lastMaster = engine.calls.filter((c) => c.name === 'setMaster').at(-1)
-  expect(lastMaster?.args).toEqual([0.8 * 0.28, 3])
+  // Game sounds pass through the master, so it stays at their volume.
+  expect(engine.calls.filter((c) => c.name === 'setMaster').at(-1)?.args).toEqual([0.8, 0.5])
+  expect(engine.calls.filter((c) => c.name === 'setAmbientLevel').at(-1)?.args).toEqual([0.28, 3])
+  // Back to their volume: the whole sound again.
+  useSound.getState().setVolume(0.8, 4)
+  expect(engine.calls.filter((c) => c.name === 'setAmbientLevel').at(-1)?.args).toEqual([1, 4])
 })
 
 it('only activates acoustic descent during Unplug, never passively before bedtime', () => {

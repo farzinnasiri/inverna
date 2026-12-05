@@ -56,7 +56,7 @@ Inverna Beta is the TestFlight build of Inverna, an offline evening wind-down ap
 
 ## What to Test (per build)
 
-Build 10:
+Build 11:
 
 ```text
 Thanks for testing! Please use Inverna at night, in bed, for a few nights.

@@ -11,7 +11,7 @@
  * - thread: closed, and carries on into the next panel or comes from the last (moon blue)
  */
 import { analyzeBand, KUMIKO_COLS, type KumikoBand, type TileKind } from '@/core/games/kumiko/engine'
-import type { Strand } from '@/core/games/kumiko/strands'
+import { MITER_CUT, type Strand } from '@/core/games/kumiko/strands'
 import { hexToRgb, rgbToHex, type ResolvedTokens } from '@/design/tokens'
 
 export type Look = 'loose' | 'joined' | 'loop' | 'big' | 'thread' | 'ghost' | 'guide'
@@ -34,7 +34,7 @@ export function strandPath(mask: number, kind: TileKind): string {
     const [x2, y2] = PORT_POINTS[b]!
     if ((a + 2) % 4 === b) return `M ${x1} ${y1} L ${x2} ${y2}`
     if (kind === 'miter') {
-      const k = 0.52
+      const k = MITER_CUT
       return `M ${x1} ${y1} L ${x1 * k} ${y1 * k} L ${x2 * k} ${y2 * k} L ${x2} ${y2}`
     }
     // A quarter circle around the corner the two ports share.
@@ -107,7 +107,8 @@ export function loomPalette(tokens: ResolvedTokens, shoji: string): LoomPalette 
     haloFar: each((look) => over(line[look], BLACK, 0.09)),
     core: each((look) => over(color.ink, line[look], 0.72)),
     flash: each((look) => over(color.ink, line[look], 0.45)),
-    lattice: over(color.ink4, BLACK, 0.2),
+    // Seen on a phone: 0.42 was too much (the diamonds of 櫓), 0.2 in a 0.75 line barely there at night (the scales of 鱗).
+    lattice: over(color.ink4, BLACK, 0.27),
     shoji,
   }
 }
@@ -334,6 +335,15 @@ function kikko(out: string[], box: Box, R: number): void {
     }
   }
 }
+
+/**
+ * A room's lattice doesn't stop on a straight line where the room ends: it
+ * fades over this many tiles, centred on the edge, so the pattern reaches the
+ * room's last panel (a crest included) and two rooms cross-fade.
+ */
+export const LATTICE_FADE_CELLS = 1.5
+/** How far a room's lattice reaches past its ends, fading out. */
+export const latticeBleed = (cell: number) => (LATTICE_FADE_CELLS * cell) / 2
 
 /**
  * A room's lattice: faint, behind the weave, the same across every panel of

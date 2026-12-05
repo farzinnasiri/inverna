@@ -158,3 +158,22 @@ describe('Unplug Iso-descent engine', () => {
   })
 
 })
+
+describe('game sounds through a phone speaker', () => {
+  it('keeps a move bright enough to hear, even at the darkest, while slow phrases stay soft', () => {
+    for (const key of Object.keys(HARMONIC_KEYS) as HarmonicKeyId[]) {
+      for (const cue of ['tap', 'place', 'clear', 'undo'] as const) {
+        const lead = resolveGameNotes(cue, key, 0, 1)[0]!
+        expect(lead.cutoff).toBeGreaterThan(1150)
+        expect(resolveGameNotes(cue, key, 0, 0)[0]!.cutoff).toBeGreaterThan(1700)
+      }
+      expect(resolveGameNotes('exhale', key, 0, 1)[0]!.cutoff).toBeLessThan(700)
+    }
+  })
+
+  it('plays a move over music an octave up and only a little quieter', () => {
+    const alone = resolveGameNotes('tap', 'd-dorian', 0, 0.5, false)[0]!
+    const over = resolveGameNotes('tap', 'd-dorian', 0, 0.5, true)[0]!
+    expect(over.gain / alone.gain).toBeGreaterThanOrEqual(0.7)
+  })
+})

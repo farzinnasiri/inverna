@@ -9,6 +9,13 @@ import type { AudioContextLike, AudioNodeLike, BiquadFilterNodeLike, GainNodeLik
  */
 const BUTTERWORTH_Q_DB = -3.01
 const MAX_ACTIVE_CUE_VOICES = 8
+/**
+ * Every note starts with its octave partial at least this loud, fading to the
+ * note's own within ATTACK_PARTIAL_S: a clear start a phone speaker carries,
+ * then the soft sine tail. Not a click (the attack is still 5 ms or more).
+ */
+const ATTACK_PARTIAL = 0.2
+const ATTACK_PARTIAL_S = 0.035
 
 let activeCueVoices = 0
 
@@ -141,6 +148,11 @@ function playQuantizedNote(
       overtone.frequency.setValueAtTime(note.freq * 2, start)
       overtoneGainNode = ctx.createGain()
       setParam(overtoneGainNode.gain, note.overtoneGain)
+      const strike = Math.max(note.overtoneGain, ATTACK_PARTIAL)
+      if (strike > note.overtoneGain) {
+        overtoneGainNode.gain.setValueAtTime(strike, start)
+        overtoneGainNode.gain.exponentialRampToValueAtTime(note.overtoneGain, start + note.attack + ATTACK_PARTIAL_S)
+      }
       overtone.connect(overtoneGainNode)
       overtoneGainNode.connect(filter)
     }
