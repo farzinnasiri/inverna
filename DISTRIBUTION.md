@@ -85,7 +85,7 @@ Every field required for App Store submission (character limits verified; zero r
 | **Subtitle** | `Classic Puzzles & Brown Noise` | **29 / 30 chars.** Zero token overlap with Title and Keywords. Unlocks cross-field combos (`classic games`, `sleep puzzles`, `brown noise sleep`, `puzzles & sounds`). |
 | **Primary Category** | `Health & Fitness` | Same shelf as *Loóna*, *Dark Noise*, *Endel*, *Lunare*, *Sleepy Arcade*. *(Note: Apple Review may occasionally ask hybrid game apps to move to `Games`.)* |
 | **Secondary Category** | `Games` → `Puzzle` | Captures calm-puzzle browsers without fighting ad-heavy *Offline Games* (388k ratings) head-on. |
-| **Keywords (100 chars)** | `bedtime,wind,down,calm,relax,cozy,night,light,dim,rain,pink,white,ambient,sudoku,2048,offline,unwind` | **100 / 100 chars.** Zero spaces after commas, zero duplicates, zero competitor trademarks, zero medical triggers. Replaced `scroll` with higher-intent `unwind`. Validate real demand in Apple Ads after launch. |
+| **Keywords (100 chars)** | `bedtime,wind,down,calm,relax,cozy,night,light,dim,rain,pink,white,ambient,sudoku,nap,offline,unwind` | **99 / 100 chars.** Zero spaces after commas, zero duplicates, zero other apps' or games' names (`2048` was dropped: it's another game's title, a 2.3.7 risk), zero medical triggers. Replaced `scroll` with higher-intent `unwind`. Validate real demand in Apple Ads after launch. |
 | **Promotional Text** | `Doomscrolling in bed again? Swap the feed for 14 games, seamless sleep sounds, and warm OLED night light. Start free — pay once, no subscription, no data collected.` | **164 / 170 chars.** Updatable anytime without a build; not indexed. |
 | **IAP Display Name** | `Inverna Premium` | **15 / 30 chars.** Shown in App Store IAP list & purchase sheet (`com.oooflabs.inverna.unlock`). |
 | **IAP Description** | `All 14 games, 12 sounds, mixes & manual light` | **45 / 45 chars.** Exact Apple limit. |
@@ -116,7 +116,7 @@ BUILT FOR THE LAST HOUR OF YOUR DAY
 • Wind down & warm OLED light: True #000000 black surfaces stay off while adaptive warmth dims harsh blue light toward candlelight as bedtime gets closer.
 
 14 CLASSICS, REBUILT FOR NIGHT
-Endless loops (Kumiko) · Koi pond (Pond) · Falling blocks (Settle) · Colour gradient (Hue) · Sudoku (Nine) · Nonogram (Weave) · 2048 (Ember) · Connect paths (Thread) · Lights out (Dim) · Sliding tiles (Drift) · Light paths (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
+Endless loops (Kumiko) · Koi pond (Pond) · Falling blocks (Settle) · Colour gradient (Hue) · Sudoku (Nine) · Nonogram (Weave) · Number merge (Ember) · Connect paths (Thread) · Lights out (Dim) · Sliding tiles (Drift) · Light paths (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
 
 TRY FREE. OWN IT ONCE.
 • Free forever: Kumiko, Pond, and Settle; Theta rain, Nocturne, Lunar tide, and Deep delta; 1 saved custom sound in the Composer; adaptive night light, Wind-down, and a sound timer.
@@ -145,6 +145,9 @@ To test the purchase and restore flow:
 2. Tap any locked game tile (marked with a lock icon, e.g., Weave or Ember), any locked sound preset on Sounds, or Settings → "Inverna Premium".
 3. The unlock sheet displays the localized StoreKit 2 price, a Restore · Redeem · Privacy row at half height and full height, and, once pulled up to full height, the Family Sharing note.
 4. Complete the purchase with a Sandbox Apple Account to unlock all content immediately; on a second device, open Settings → Inverna Premium → Restore to verify restore. If ownership has already synced via StoreKit 2, Settings shows the unlocked status directly.
+
+GOING TO SLEEP (the core flow)
+Play → open Kumiko (free) → the moon at the top left → hold it for about 5 seconds (breathe in, hold), then let go. The screen fades to black and shows Goodnight; the sound plays on for 30 minutes. Tap anywhere to come back. "Get ready for bed" on Play starts a timed wind-down that ends the same way.
 
 BACKGROUND AUDIO & PERMISSIONS
 - Sounds tab → tap the center orb → lock the device: synthesized audio continues in the background with Lock Screen controls and fades out automatically with the Sound timer (the timer icon on Sounds; "End of my sleep time" by default; "All night" keeps playing, and a wind-down, if one is running, lets the sound play 30 minutes past lights out). For a quick fade test, first buy Inverna Premium (sandbox), then pick 15 minutes on the timer, and don’t start a wind-down.
@@ -230,7 +233,7 @@ Avoid: leaning on "slow / slower / slows down" and "put the phone down" in every
 | **4** | **Pillar 2: Seamless Sound** | **Seamless all-night sleep sound.** | No ads. No loops. No sudden pauses. | **Sounds** glowing watchmaker orb (`Theta rain`) + clean sound preset cards. |
 | **5** | **Sound Composer** | **Mix your own night sound.** | Rain, fire, waves, brown & pink noise. | **Composer (`MixSheet`)** with live layer faders + crisp monochrome SoundGlyphs on `#000000`. |
 | **6** | **Warm OLED & Sleep Prompt** | **Dims to candlelight by bedtime.** | True black OLED. Gently reminds you to stop. | Active warm amber **Night Light** over a game, its moon opened into **"Sleepy? Let's sleep."** |
-| **7** | **Catalog Depth** | **From endless loops to Sudoku.** | Kumiko, Pond, Hue, Nine, Weave & more. | Crisp 4-board real UI showcase (**Kumiko**, **Pond**, **Hue**, **Nine**). |
+| **7** | **Catalog Depth** | **From endless loops to Sudoku.** | Kumiko, Pond and Settle free. Hue, Nine, Weave & more with Premium. | Crisp 4-board real UI showcase (**Kumiko**, **Pond**, **Hue**, **Nine**), with a small **Premium** label on Hue and Nine (§2.3: paid content shown in screenshots is marked). |
 | **8** | **Trust Closer** | **Start free. Own it once.** | Play offline. No subscription. Data not collected. | Clean trust pills (`Play Offline · Pay Once · Zero Ads · No Data Collected`) + real Settings / Free-taste view (**no dollar price** per §2.3.7). |
 
 ### Product Page Hero Banner & Animated Video Specs (App Store Creative Assets)

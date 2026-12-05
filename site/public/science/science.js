@@ -61,7 +61,7 @@ const BANDS = {
   delta: {
     title: 'δ Delta',
     hz: '0.5–4 Hz',
-    state: 'Deep, restorative slow-wave sleep.',
+    state: 'The slow, even rhythm seen in deep sleep.',
     role: 'Near bedtime, modulation slows toward ~2.4 Hz before fading out on its own.',
     cycles: 1.2,
     ghost: 2,

@@ -176,7 +176,7 @@ export function SessionCurtain() {
     const now = new Date()
     const lines = morningCopy.lines
     return (
-      <Animated.View style={[StyleSheet.absoluteFill, styles.curtain, curtainStyle]}>
+      <Animated.View accessibilityViewIsModal style={[StyleSheet.absoluteFill, styles.curtain, curtainStyle]}>
         <Pressable
           disabled={lifting}
           accessibilityRole="button"
@@ -210,7 +210,12 @@ export function SessionCurtain() {
   }
 
   return (
-    <Animated.View pointerEvents={ended ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, styles.curtain, curtainStyle]}>
+    // Over everything for VoiceOver too, once it's Goodnight: the game underneath can't be reached.
+    <Animated.View
+      pointerEvents={ended ? 'auto' : 'none'}
+      accessibilityViewIsModal={ended}
+      style={[StyleSheet.absoluteFill, styles.curtain, curtainStyle]}
+    >
       <Pressable
         disabled={!ended || lifting}
         accessibilityRole="button"

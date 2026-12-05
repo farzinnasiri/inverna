@@ -242,7 +242,7 @@ export const GAMES: readonly GameMeta[] = [
   {
     id: 'kindle',
     name: 'Ember',
-    classic: '2048',
+    classic: 'Number merge',
     line: 'Slide matching numbers together until you reach 2048.',
     effect: 'Gentle planning',
     mood: 'focus',

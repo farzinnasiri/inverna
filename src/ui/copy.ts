@@ -150,9 +150,9 @@ export const studioCopy = {
   guide: 'Guide',
   bands: {
     off: { name: 'Off', target: 'No pulse' },
-    alpha: { name: 'Relax', target: 'Calm and awake' },
-    theta: { name: 'Drift off', target: 'The edge of sleep' },
-    delta: { name: 'Deep sleep', target: 'Deep sleep' },
+    alpha: { name: 'Evening', target: 'Getting ready for bed' },
+    theta: { name: 'In bed', target: 'Lying in bed, ready to sleep' },
+    delta: { name: 'Asleep', target: 'Once you’re asleep' },
   },
   strengths: {
     subtle: { name: 'Gentle', sub: 'Barely there' },
@@ -273,9 +273,9 @@ export const studioGuides: Record<'sounds' | 'chords' | 'pulse', StudioGuide> = 
         title: 'Which rhythm',
         rows: [
           { id: 'off', name: 'Off', use: 'Just the sound. For when any pulse distracts you.' },
-          { id: 'alpha', name: 'Relax', tag: 'α 8–12 Hz', use: 'Calm but awake. Before bed: reading, a game, tidying up.' },
-          { id: 'theta', name: 'Drift off', tag: 'θ 4–8 Hz', use: 'The edge of sleep. Lying in bed, ready to fall asleep. A good default.' },
-          { id: 'delta', name: 'Deep sleep', tag: 'δ 1–4 Hz', use: 'The slowest rhythm. For lying in the dark once you’re ready to sleep, and for sound that plays on through the night.' },
+          { id: 'alpha', name: 'Evening', tag: 'α 8–12 Hz', use: 'The fastest of the three. For the evening: reading, a game, tidying up.' },
+          { id: 'theta', name: 'In bed', tag: 'θ 4–8 Hz', use: 'Slower. For lying in bed when you’re ready to sleep. A good place to start.' },
+          { id: 'delta', name: 'Asleep', tag: 'δ 1–4 Hz', use: 'The slowest. For lying in the dark once you’re ready to sleep, and for a sound that plays all night.' },
         ],
       },
       {
@@ -543,7 +543,7 @@ export const scienceSheet = {
     key: 'sound' as SciencePillarKey,
     kicker: 'Sound',
     title: 'A sound that slows down',
-    lead: 'As you get sleepy, brain activity slows from fast and busy to slow and even. Inverna’s sound has a soft pulse. When you get ready for bed, it slows the same way until lights out. Tap a band to see what it is.',
+    lead: 'As you get sleepy, brain activity slows from fast and busy to slow and even. Inverna’s sound has a soft pulse. When you get ready for bed, it slows down too, until lights out. Tap a band to see what it is.',
     bands: [
       {
         key: 'beta',
@@ -574,7 +574,7 @@ export const scienceSheet = {
         symbol: 'δ',
         name: 'Delta',
         hz: '0.5–4 Hz',
-        state: 'Deep, restorative slow-wave sleep.',
+        state: 'The slow, even rhythm seen in deep sleep.',
         role: 'Where it ends, just before the sound fades out on its own.',
       },
     ] satisfies readonly WaveBandInfo[],
@@ -896,7 +896,7 @@ export const about = {
   title: 'Hi, I’m Farzin',
   lines: [
     'I built Inverna because my always-on ADHD brain wouldn’t switch off at night. Lying in silence didn’t work, scrolling kept me up way too late, and I’d wake up exhausted every morning.',
-    'Sound apps and classical music helped, but I was always fiddling with timers and switching between apps. Then one night I was playing Tetris in a dark room, wishing it had calmer music, and before I knew it I was drifting off. I actually had a really good night’s sleep.',
+    'Sound apps and classical music helped, but I was always fiddling with timers and switching between apps. Then one night I was playing a classic arcade game in a dark room, wishing it had calmer music, and before I knew it I was drifting off. I actually had a really good night’s sleep.',
     'I woke up the next morning obsessed with the idea and started putting all the pieces together. So I built the app I wished existed, hoping it helps you get some rest too.',
   ],
 }

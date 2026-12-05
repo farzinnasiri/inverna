@@ -13,7 +13,7 @@ import { createRng } from '../../rng'
 import { isArrayOf, isBoolean, isNullable, isNumber, isOneOf, isRecord } from '../../decode'
 
 export const BOARD_COLS = 10
-export const BOARD_ROWS = 20
+export const BOARD_ROWS = 18
 
 /** Base gravity at calm = 0 (ms per row). */
 export const BASE_GRAVITY_MS = 850

@@ -129,18 +129,19 @@ describe('settle engine', () => {
 
   it('blooms cleared lines for ~260ms before collapsing rows and counting lines', () => {
     const board = createEmptyBoard()
+    const bottom = BOARD_ROWS - 1
     // Fill bottom row except cols 3..6 so horizontal I piece completes it
     for (let c = 0; c < BOARD_COLS; c++) {
-      if (c < 3 || c > 6) board[19]![c] = 'clay'
+      if (c < 3 || c > 6) board[bottom]![c] = 'clay'
     }
-    // Put a marker block on row 18 col 0 to verify collapse shifts rows down
-    board[18]![0] = 'rose'
+    // Put a marker block on the row above, col 0 to verify collapse shifts rows down
+    board[bottom - 1]![0] = 'rose'
 
     let state = stateWithActive('I', { board }, { x: 3, y: 0, rotation: 0 })
     state = hardDrop(state)
 
     // Entering clear bloom phase
-    expect(state.clearingRows).toEqual([19])
+    expect(state.clearingRows).toEqual([bottom])
     expect(state.clearTimerMs).toBe(CLEAR_DURATION_MS)
     expect(state.active).toBeNull()
     expect(state.pieces).toBe(1)
@@ -149,15 +150,15 @@ describe('settle engine', () => {
 
     // Halfway through bloom: still blooming
     state = tickSettle(state, CLEAR_DURATION_MS / 2, 0)
-    expect(state.clearingRows).toEqual([19])
+    expect(state.clearingRows).toEqual([bottom])
     expect(state.lines).toBe(0)
 
-    // Past bloom: row collapses, marker shifts from row 18 to row 19, next piece spawns
+    // Past bloom: row collapses, marker shifts down to the bottom row, next piece spawns
     state = tickSettle(state, CLEAR_DURATION_MS, 0)
     expect(state.clearingRows).toEqual([])
     expect(state.lines).toBe(1)
-    expect(state.board[19]![0]).toBe('rose')
-    expect(state.board[18]![0]).toBeNull()
+    expect(state.board[bottom]![0]).toBe('rose')
+    expect(state.board[bottom - 1]![0]).toBeNull()
     expect(state.active).not.toBeNull()
   })
 
@@ -225,14 +226,14 @@ describe('settle engine', () => {
 
   it('dissolves bottom 4 rows on top-out instead of game over', () => {
     const board = createEmptyBoard()
-    // Build a tall stack with a 2-column gap on cols 0..1 on rows 1..14 so no row fills
+    // Build a tall stack with a 2-column gap on cols 0..1 on every row but the top so no row fills
     for (let r = 1; r < BOARD_ROWS; r++) {
       for (let c = 2; c < BOARD_COLS - 1; c++) {
         board[r]![c] = r >= BOARD_ROWS - DISSOLVE_ROWS ? 'ember' : 'sand'
       }
     }
-    // Marker at row 15 col 0 (just above bottom 4 rows 16..19)
-    board[15]![0] = 'honey'
+    // Marker at col 0 just above the bottom DISSOLVE_ROWS rows
+    board[BOARD_ROWS - DISSOLVE_ROWS - 1]![0] = 'honey'
 
     // Block spawn zone at row 0 cols 3..6 so next piece cannot spawn without dissolving
     board[0]![3] = 'clay'
@@ -254,8 +255,8 @@ describe('settle engine', () => {
     expect(state.dissolving).not.toBeNull()
     expect(state.dissolving?.rows).toHaveLength(DISSOLVE_ROWS)
     expect(state.dissolving?.remainingMs).toBe(DISSOLVE_DURATION_MS)
-    // Marker that was at row 15 shifted down by DISSOLVE_ROWS to row 19
-    expect(state.board[19]![0]).toBe('honey')
+    // The marker shifted down by DISSOLVE_ROWS to the bottom row
+    expect(state.board[BOARD_ROWS - 1]![0]).toBe('honey')
 
     // Dissolve notice fades cleanly to null after DISSOLVE_DURATION_MS
     state = tickSettle(state, DISSOLVE_DURATION_MS + 10, 0)
@@ -264,7 +265,7 @@ describe('settle engine', () => {
 
   it('handles 4-line clears accurately and reports lastClearCount = 4', () => {
     const board = createEmptyBoard()
-    for (let r = 16; r < BOARD_ROWS; r++) {
+    for (let r = BOARD_ROWS - 4; r < BOARD_ROWS; r++) {
       for (let c = 0; c < BOARD_COLS - 1; c++) {
         board[r]![c] = 'saffron'
       }
@@ -273,7 +274,7 @@ describe('settle engine', () => {
     let state = stateWithActive('I', { board }, { x: 7, y: 0, rotation: 1 })
     state = hardDrop(state)
 
-    expect(state.clearingRows).toEqual([16, 17, 18, 19])
+    expect(state.clearingRows).toEqual([BOARD_ROWS - 4, BOARD_ROWS - 3, BOARD_ROWS - 2, BOARD_ROWS - 1])
     expect(state.lastClearCount).toBe(4)
     state = tickSettle(state, CLEAR_DURATION_MS + 5, 0)
     expect(state.lines).toBe(4)

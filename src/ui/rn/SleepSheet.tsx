@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { AnimatedText, Text } from '@/ui/rn/Text'
-import Animated, { Easing, FadeIn, FadeOut, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import { Text } from '@/ui/rn/Text'
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { Moon } from 'lucide-react-native'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { breath as breathCopy, goodnight as copy } from '@/ui/copy'
@@ -10,6 +10,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Sheet } from './controls'
 import { GlassLens } from './Glass'
 import { useFeedback, useReducedMotion } from './hooks'
+import { FadeSwap } from './motion'
 import { GOODNIGHT_FADE_MS } from './SessionCurtain'
 import { MOON_INK } from './SleepMoon'
 
@@ -27,9 +28,6 @@ const NUDGE_AFTER_MS = 4000
  * backdrop early flashed the screen behind it.
  */
 const CLOSE_AFTER_MS = GOODNIGHT_FADE_MS + 200
-/** The title gives way to the breath's words (and back) slowly: each line leaves before the next comes, never two on top of each other. */
-const WORDS_IN_MS = 520
-const WORDS_OUT_MS = 380
 const LENS = 132
 /** The moonlight's colour: the moon's cool blue-white. */
 const MOON_GLOW = '#B9C6FF'
@@ -155,30 +153,26 @@ export function SleepSheet({
     >
       <View style={styles.body}>
         <View style={styles.topSlot}>
-          {words === null ? (
-            <Animated.View
-              key="ask"
-              entering={FadeIn.delay(WORDS_OUT_MS).duration(WORDS_IN_MS)}
-              exiting={FadeOut.duration(WORDS_OUT_MS)}
-              style={styles.slotFill}
-            >
-              <Text style={[styles.title, { color: color.ink }]} accessibilityRole="header">
-                {title}
+          {/* Plain opacity, not Reanimated's entering/exiting: an exiting animation
+              outlives the sheet, and its copy of the card came back over Goodnight's black. */}
+          <FadeSwap swapKey={words ?? 'ask'} reduced={reduced} style={styles.slotFill}>
+            {words === null ? (
+              <View style={styles.slotFill}>
+                <Text style={[styles.title, { color: color.ink }]} accessibilityRole="header">
+                  {title}
+                </Text>
+                <Text style={[styles.hint, { color: color.ink2 }]}>{copy.holdToBreathe}</Text>
+              </View>
+            ) : (
+              <Text
+                style={[styles.slotFill, styles.title, styles.breathWords, { color: MOON_INK }]}
+                numberOfLines={1}
+                accessibilityLiveRegion="polite"
+              >
+                {words}
               </Text>
-              <Text style={[styles.hint, { color: color.ink2 }]}>{copy.holdToBreathe}</Text>
-            </Animated.View>
-          ) : (
-            <AnimatedText
-              key={words}
-              entering={FadeIn.delay(WORDS_OUT_MS).duration(WORDS_IN_MS)}
-              exiting={FadeOut.duration(WORDS_OUT_MS)}
-              style={[styles.slotFill, styles.title, styles.breathWords, { color: MOON_INK }]}
-              numberOfLines={1}
-              accessibilityLiveRegion="polite"
-            >
-              {words}
-            </AnimatedText>
-          )}
+            )}
+          </FadeSwap>
         </View>
         <Pressable
           onPressIn={pressIn}

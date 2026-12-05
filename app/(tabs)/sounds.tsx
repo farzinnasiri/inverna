@@ -46,6 +46,8 @@ interface SoundItem {
   custom: CustomSound | null
 }
 
+/** Room kept at a preset card's right for each mark (lock or live dot, pen): 12pt and a gap. */
+const MARK_W = 18
 
 const clockIn = (minutes: number) => {
   const d = new Date(Date.now() + minutes * 60_000)
@@ -553,7 +555,15 @@ export default function SoundsScreen() {
                               accent={live || selected}
                               style={[styles.presetCard, { height: rowH }]}
                             >
-                              <View style={styles.presetTop}>
+                              {/* The marks (lock, live dot, pen) keep a fixed corner of their own, and the
+                                  name fits the room left beside them: in the same row, a long name at a
+                                  large text size pushed the lock off the card instead of shrinking. */}
+                              <View
+                                style={[
+                                  styles.presetTop,
+                                  { paddingRight: ((locked || live ? 1 : 0) + (item.custom ? 1 : 0)) * MARK_W },
+                                ]}
+                              >
                                 <View style={[styles.presetTitleRow, locked ? { opacity: 0.72 } : null]}>
                                   <SoundGlyph
                                     icon={item.icon}
@@ -570,15 +580,17 @@ export default function SoundsScreen() {
                                     {item.name}
                                   </Text>
                                 </View>
-                                {locked ? (
-                                  <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
-                                ) : live ? (
-                                  <View style={[styles.liveDot, { backgroundColor: color.accent }]} />
-                                ) : null}
-                                {/* Made by them: a small pen, quiet but there. */}
-                                {item.custom ? (
-                                  <PenLine size={12} strokeWidth={1.7} color={live || selected ? color.accent : color.ink3} />
-                                ) : null}
+                                <View style={styles.presetMarks} pointerEvents="none">
+                                  {locked ? (
+                                    <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
+                                  ) : live ? (
+                                    <View style={[styles.liveDot, { backgroundColor: color.accent }]} />
+                                  ) : null}
+                                  {/* Made by them: a small pen, quiet but there. */}
+                                  {item.custom ? (
+                                    <PenLine size={12} strokeWidth={1.7} color={live || selected ? color.accent : color.ink3} />
+                                  ) : null}
+                                </View>
                               </View>
                               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={[styles.presetHint, { color: color.ink3 }]}>
                                 {item.hint}
@@ -797,6 +809,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
+  },
+  presetMarks: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
   },
   presetTitleRow: {
