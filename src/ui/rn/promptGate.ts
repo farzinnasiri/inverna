@@ -14,9 +14,9 @@ export function holdPrompts(ms: number): void {
   quietUntil = Math.max(quietUntil, Date.now() + ms)
 }
 
-/** True while a permission dialog may be up, prompts are held, Goodnight is showing, or the app is in the background. */
+/** True while a permission dialog may be up, prompts are held, Goodnight or good morning is showing, or the app is in the background. */
 export function promptsHeld(): boolean {
-  return asking > 0 || Date.now() < quietUntil || useSession.getState().ended || AppState.currentState !== 'active'
+  return asking > 0 || Date.now() < quietUntil || useSession.getState().ended || useSession.getState().morning || AppState.currentState !== 'active'
 }
 
 /** True while something that may show the iOS permission dialog is running. */

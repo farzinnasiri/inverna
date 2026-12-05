@@ -22,7 +22,7 @@ asc testflight review submit --build-id <build> --confirm
 Set up on 2026-12-05: the en-US beta description, feedback email and links;
 the external group **Night testers** (`b4f6317a-0922-4023-9d1e-70e1d28b4bde`,
 feedback on, public link https://testflight.apple.com/join/e1CG5HAK capped at
-50 testers); What to Test on builds 7 and 8. Still to do: the Beta App Review contact
+50 testers); What to Test on builds 7, 8 and 9. Still to do: the Beta App Review contact
 (needs a phone number), then add the build to the group and submit.
 
 Export compliance needs no answer per build: `ITSAppUsesNonExemptEncryption`
@@ -56,15 +56,17 @@ Inverna Beta is the TestFlight build of Inverna, an offline evening wind-down ap
 
 ## What to Test (per build)
 
-Builds 7 and 8:
+Build 9:
 
 ```text
 Thanks for testing! Please use Inverna at night, in bed, for a few nights.
 
 • Go through the first setup.
 • In the evening, tap "Get ready for bed" on Play.
-• Play a game until you feel sleepy, then tap the moon to go to sleep.
+• Play a game until you feel sleepy, then hold the moon and let go to go to sleep.
 • Lock your phone with a sound playing. Does it keep playing, and fade when it should?
+• If you wake up in the night, open Inverna. You can play your sound again from the dark screen.
+• In the morning, open Inverna. Does it say good morning?
 • Try Inverna Premium. In TestFlight it's a test purchase, so you won't be charged.
 
 Tell us anything that was confusing, too bright, too loud, or kept you awake: take a screenshot in the app to send feedback through TestFlight.

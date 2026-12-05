@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, AppState, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native'
-import { Text } from '@/ui/rn/Text'
+import { AnimatedText, Text } from '@/ui/rn/Text'
 import Animated, {
   Easing,
   FadeIn,
@@ -916,9 +916,9 @@ export function Onboarding() {
             />
           </View>
           <View style={styles.mindSliderWrap}>
-            <Animated.Text style={[styles.mindStageReadout, mindStageTextStyle]} accessibilityLiveRegion="polite">
+            <AnimatedText style={[styles.mindStageReadout, mindStageTextStyle]} accessibilityLiveRegion="polite">
               {mindStage(profile.mind)}
-            </Animated.Text>
+            </AnimatedText>
             <PillSlider
               fillColors={[MIND_CALM_FILL, MIND_BUSY_FILL]}
               value={profile.mind}

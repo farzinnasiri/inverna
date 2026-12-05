@@ -25,6 +25,9 @@ import { SoundRibbon } from '@/ui/rn/sound/SoundRibbon'
 import { useAmbientToggle, useSceneSound, useSound } from '@/ui/state/sound'
 import { clock12, type Hero } from './hero'
 
+/** How far the sound pill's words follow the text size: the pill doesn't grow. */
+const SOUND_ROW_MAX_SCALE = 1.25
+
 /** Least height the hero needs: the big line, one line under it, and the accessory slot. */
 export const HERO_MIN = 144
 export const SOUND_ROW_H = 48
@@ -45,6 +48,7 @@ export function PlayHero({
   reduced,
   revealPhase = 'idle',
   holdHeroPhrase = false,
+  topReserve = 0,
   onBedtime,
   onTimer,
 }: {
@@ -60,6 +64,12 @@ export function PlayHero({
   revealPhase?: OverlayPhase
   /** Holds "See you tonight" in the hero slot during the onboarding handoff so nothing jumps. */
   holdHeroPhrase?: boolean
+  /**
+   * Room kept clear at the top for the Free capsule (its measured bottom edge).
+   * The big line is centred across the whole width, so whatever its words and
+   * however big the text, it can only meet the capsule by sharing its band.
+   */
+  topReserve?: number
   onBedtime: () => void
   onTimer: () => void
 }) {
@@ -155,7 +165,7 @@ export function PlayHero({
   return (
     <WaveLift baseX={0} baseY={insetTop} amount={0.5} style={styles.heroLift}>
       {/* While hidden behind onboarding, skip the initial Rise offset so measureInWindow captures exact resting Y. */}
-      <Rise {...ARRIVE_HERO} delay={90} reduced={reduced || revealPhase !== 'idle'} style={[styles.hero, { minHeight: HERO_MIN }]}>
+      <Rise {...ARRIVE_HERO} delay={90} reduced={reduced || revealPhase !== 'idle'} style={[styles.hero, { minHeight: HERO_MIN + topReserve, paddingTop: topReserve }]}>
         <Pressable
           onPress={onBedtime}
           disabled={running || revealPhase !== 'idle'}
@@ -181,6 +191,8 @@ export function PlayHero({
                 ]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
+                // Display text, already 54pt: it doesn't grow with the text size (grown, it shrank to fit and ran under Free).
+                maxFontSizeMultiplier={1}
               >
                 {displayBig}
               </Text>
@@ -225,10 +237,23 @@ export function PlayHero({
               >
                 <SoundGlyph icon={ambient.icon} size={16} color={ambient.playing ? color.accent : color.ink2} />
               </View>
-              <Text style={[styles.soundName, { color: color.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              {/* A pill of fixed height: its words stop at 1.25× (like the time wheel's digits), and both give a little to fit. */}
+              <Text
+                style={[styles.soundName, { color: color.ink }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+                maxFontSizeMultiplier={SOUND_ROW_MAX_SCALE}
+              >
                 {ambient.name}
               </Text>
-              <Text style={[styles.soundFade, { color: color.ink3 }]} numberOfLines={1}>
+              <Text
+                style={[styles.soundFade, { color: color.ink3 }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                maxFontSizeMultiplier={SOUND_ROW_MAX_SCALE}
+              >
                 {fadeLine ?? ''}
               </Text>
             </Pressable>
@@ -393,7 +418,7 @@ const styles = StyleSheet.create({
   // The time keeps its room on a small iPhone; a long name gives way first.
   soundFade: {
     flexGrow: 1,
-    flexShrink: 0,
+    flexShrink: 0.5,
     fontSize: 13,
     fontWeight: '500',
     fontVariant: ['tabular-nums'],

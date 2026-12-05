@@ -72,6 +72,11 @@ export default tseslint.config(
           message: 'Playback goes through useSound (src/ui/state/sound.ts). Screens may only play cues.',
         },
         {
+          // Reanimated's Animated.Text is react-native's Text underneath, without the ceiling (Kumiko's walkthrough ran off the screen).
+          selector: "JSXMemberExpression[object.name='Animated'][property.name='Text']",
+          message: "Use AnimatedText from '@/ui/rn/Text' (it carries the text-size ceiling).",
+        },
+        {
           // The look is flat: hairlines and glass, never drop shadows.
           selector: 'Property[key.name=/^(shadowColor|shadowOpacity|shadowRadius|shadowOffset|elevation|boxShadow)$/]',
           message: 'No shadows: use a hairline border or a glass surface.',

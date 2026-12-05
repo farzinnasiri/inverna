@@ -96,7 +96,7 @@ export default function SettingsScreen() {
     feel('commit')
     // Nothing of theirs stays on the lock screen or can be resumed from it.
     useSound.getState().reset()
-    useSession.getState().dismiss()
+    useSession.getState().reset()
     useHighScores.getState().clearAll()
     // Every sheet, offer and hint that was up or waiting goes too.
     useNav.setState(useNav.getInitialState())

@@ -234,6 +234,9 @@ export default function HomeScreen() {
   // takes whatever is left, its content centred so changing text never moves
   // the games. It still scrolls with a little give, like the other tabs.
   const windH = useWindH()
+  // The Free capsule's band, kept clear above Play's big line (0 once Premium).
+  const [freeBottom, setFreeBottom] = useState(0)
+  const heroReserve = freeBottom > 0 ? freeBottom + 6 : 0
   const sectionGap = isCompact ? 10 : 14
   const tileGap = isCompact ? 8 : 10
   const bottomReserve = tabBarClearance(insets.bottom)
@@ -241,7 +244,7 @@ export default function HomeScreen() {
   // From the scroll view's real height once it's measured (see Sounds).
   const frameAvail = (viewportH > 0 ? viewportH : height) - insets.top - bottomReserve
   const fitRow = Math.floor(
-    (frameAvail - HERO_MIN - SOUND_ROW_H - 14 - pagerFooterH - windH - sectionGap * 3 - tileGap * (PAGE_ROWS - 1)) / PAGE_ROWS,
+    (frameAvail - HERO_MIN - heroReserve - SOUND_ROW_H - 14 - pagerFooterH - windH - sectionGap * 3 - tileGap * (PAGE_ROWS - 1)) / PAGE_ROWS,
   )
   const rowH = clamp(fitRow, 68, preferredRow)
   const gridH = rowH * PAGE_ROWS + tileGap * (PAGE_ROWS - 1)
@@ -437,7 +440,7 @@ export default function HomeScreen() {
         ]}
       >
         <View style={[styles.frame, { gap: sectionGap }]}>
-          <FreeDoor hidden={overlayPhase !== 'idle' || holdHeroPhrase} />
+          <FreeDoor hidden={overlayPhase !== 'idle' || holdHeroPhrase} onBottom={setFreeBottom} />
           <PlayHero
             hero={hero}
             running={Boolean(session)}
@@ -448,6 +451,7 @@ export default function HomeScreen() {
             reduced={reduced}
             revealPhase={overlayPhase}
             holdHeroPhrase={holdHeroPhrase}
+            topReserve={heroReserve}
             onBedtime={() => setTonightOpen(true)}
             onTimer={() => setTimerOpen(true)}
           />

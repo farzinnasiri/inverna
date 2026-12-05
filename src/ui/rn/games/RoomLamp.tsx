@@ -7,6 +7,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
+import { AnimatedText } from '@/ui/rn/Text'
 import Animated, {
   Easing,
   FadeIn,
@@ -51,7 +52,7 @@ export function RoomCaption({ name, color }: { name: string; color: string }) {
     )
   }, [opacity])
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }))
-  return <Animated.Text style={[styles.caption, { color }, style]}>{name}</Animated.Text>
+  return <AnimatedText style={[styles.caption, { color }, style]}>{name}</AnimatedText>
 }
 
 const styles = StyleSheet.create({

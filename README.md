@@ -50,7 +50,7 @@ Each game opens on a door that offers a short walkthrough the first time, and ea
 ### On-device sleep tools
 - **Wind-down sessions** (`15 / 30 / 45 / 60 min`) — progressively warm and dim the screen, soften audio, ease game pacing (`calm: 0 → 1`), and end with a quiet fade to black.
 - **One synthesis engine** — every sound and game cue is synthesized live on the device (Web Audio on the web, `react-native-audio-api` on iOS and Android), with lock-screen playback; no audio files are bundled.
-- **Native device polish** — `expo-haptics` tactile engine on iOS/Android, `expo-notifications` daily on-device bedtime wind-down reminders (with `.ics` fallback on Web), `expo-sqlite` synchronous local persistence, and `expo-keep-awake` during sessions.
+- **Native device polish** — `expo-haptics` tactile engine on iOS/Android, `expo-notifications` daily on-device bedtime wind-down reminders (with `.ics` fallback on Web), `expo-sqlite` synchronous local persistence, and `expo-keep-awake` only while a game is played during a wind down (elsewhere the phone's own Auto-Lock decides).
 
 ## Architecture
 

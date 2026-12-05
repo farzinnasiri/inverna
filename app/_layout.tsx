@@ -1,7 +1,7 @@
 import '@/platform/boot'
 import { useEffect } from 'react'
 import { AppState, Platform, StyleSheet, View } from 'react-native'
-import { router, Stack } from 'expo-router'
+import { router, Stack, usePathname } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -123,16 +123,22 @@ export default function RootLayout() {
     return () => clearInterval(id)
   }, [schedule, tonightBedtime, unplugLightsOut, modulationDepth, session, soundPresetId, savedPreset, syncDescent])
 
-  // Keep the screen awake during a wind down only. A playing sound must not:
-  // "put my phone down" means the screen sleeps while the sound plays on.
+  // Keep the screen awake only while a game is being played during a wind down
+  // (a long think over a board shouldn't lock it). Anywhere else the phone's own
+  // Auto-Lock decides: set down on the dresser during a wind down, it goes dark
+  // like any phone, and the sound and lights out carry on without the screen
+  // (the fade runs on the audio clock; a lights out passed while locked is
+  // caught up on return). A playing sound never holds it either.
+  const pathname = usePathname()
+  const inGame = pathname.startsWith('/game')
   useEffect(() => {
     if (Platform.OS === 'web') return
-    if (sessionActive) {
+    if (sessionActive && inGame) {
       void activateKeepAwakeAsync('inverna-session').catch(() => {})
     } else {
       void deactivateKeepAwake('inverna-session').catch(() => {})
     }
-  }, [sessionActive])
+  }, [sessionActive, inGame])
 
   // Register PWA service worker on web production builds.
   useEffect(() => {

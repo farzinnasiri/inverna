@@ -32,7 +32,7 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
   const playFocused = useIsFocused()
   const pathname = usePathname()
   // Anything else up (a sheet, the light calibrator, a hint) or Goodnight: no offer, and a pending one is cancelled.
-  const goodnight = useSession((s) => s.ended)
+  const goodnight = useSession((s) => s.ended || s.morning)
   const hintShowing = useHints((s) => s.active !== null)
   const anySheetOpen =
     useNav((s) => s.checkIn || s.mixOpen || s.reminderOffer || s.nameOffer || s.paywall !== null || s.calibrating) ||

@@ -752,9 +752,15 @@ export const hintsCopy = {
 /** Goodnight: the black screen after lights out. */
 export const goodnight = {
   title: 'Goodnight',
-  /** When the sound stops. Not its name: they chose it, they know. */
-  playsUntil: (clock: string) => `Sound plays until ${clock}`,
-  playsAllNight: 'Sound plays all night',
+  /** With their first name, when they gave one. */
+  titleFor: (name: string) => (name ? `Goodnight, ${name}` : 'Goodnight'),
+  /** What to do now: the phone can go down, the sound doesn't need the screen. */
+  lockNow: 'You can lock your phone now.',
+  /** When the sound stops. Not its name: they chose it, they know. "Keep playing" says locking won't stop it. */
+  playsUntil: (clock: string) => `Your sound will keep playing until ${clock}.`,
+  playsAllNight: 'Your sound will keep playing all night.',
+  /** Awake in the night after the sound has faded: the same sound again, without leaving the dark. */
+  playAgain: (name: string) => `Play ${name} again`,
   back: 'Tap anywhere to come back',
   /** A game's moon button: opens the sleep sheet. */
   goingToSleep: 'I’m going to sleep',
@@ -772,6 +778,32 @@ export const goodnight = {
   liftFinger: 'Lift your finger to sleep',
   /** VoiceOver can't hold: activating goes straight to sleep. */
   holdLabel: 'Hold to breathe, then sleep',
+}
+
+/**
+ * Good morning: the first visit in the daytime after a night's sleep. The hours
+ * are lights out to now, so they're "about", and never judged (no "only", no
+ * "great"). One line of the day under them, the same all day.
+ */
+export const morning = {
+  title: (part: 'morning' | 'afternoon', name: string) => {
+    const hello = part === 'morning' ? 'Good morning' : 'Good afternoon'
+    return name ? `${hello}, ${name}` : hello
+  },
+  slept: (hours: number) => {
+    const whole = Math.floor(hours)
+    const half = hours - whole >= 0.5
+    if (!half) return `You slept about ${whole} ${whole === 1 ? 'hour' : 'hours'}.`
+    return `You slept about ${whole} and a half hours.`
+  },
+  lines: [
+    'Time to start your day.',
+    'Rise and shine.',
+    'Take your time getting up.',
+    'Open the curtains and let the light in.',
+    'Have a good day.',
+  ],
+  back: 'Tap anywhere to continue',
 }
 
 export const gameDoor = {

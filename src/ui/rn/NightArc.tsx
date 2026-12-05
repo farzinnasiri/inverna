@@ -43,6 +43,13 @@ import { SoundGlyph } from './SoundGlyph'
 type Arrive = 'wave' | 'kindle' | 'place' | 'ink'
 type Leave = 'spread' | 'lightsOut' | 'stay'
 
+/**
+ * The arrival's words are display type (21–38pt) set into measured slots that
+ * rise, slide and swap: they keep their size at any text size (grown, "games"
+ * was cut along its bottom).
+ */
+const SCENE_TEXT_SCALE = 1
+
 const WELCOME = 0
 const SOUNDS = 1
 const LIGHT = 2
@@ -233,7 +240,7 @@ function Letter({
   style: object
 }) {
   const look = useAnimatedStyle(() => letterLook(arrive, leave, a.get(), l.get(), i, n))
-  return <AnimatedText style={[style, look]}>{ch === ' ' ? '\u00A0' : ch}</AnimatedText>
+  return <AnimatedText maxFontSizeMultiplier={SCENE_TEXT_SCALE} style={[style, look]}>{ch === ' ' ? '\u00A0' : ch}</AnimatedText>
 }
 
 /** A word a letter at a time, arriving and leaving its own way. */
@@ -805,7 +812,7 @@ export function NightArc({
                   : `${copy.intro.name} ${copy.night.is} ${current}`
             }
           >
-            <AnimatedText style={[styles.welcome, { color: color.ink2 }, welcomeStyle]}>{copy.night.welcome}</AnimatedText>
+            <AnimatedText maxFontSizeMultiplier={SCENE_TEXT_SCALE} style={[styles.welcome, { color: color.ink2 }, welcomeStyle]}>{copy.night.welcome}</AnimatedText>
             <View style={styles.lockup}>
               <InvernaMark
                 size={50}
@@ -819,13 +826,13 @@ export function NightArc({
                   to(brand, 1, 1000, 0, Easing.out(Easing.cubic))
                 }}
               />
-              <AnimatedText style={[styles.brandName, { color: color.ink }, brandNameStyle]}>{copy.intro.name}</AnimatedText>
+              <AnimatedText maxFontSizeMultiplier={SCENE_TEXT_SCALE} style={[styles.brandName, { color: color.ink }, brandNameStyle]}>{copy.intro.name}</AnimatedText>
             </View>
 
             {/* Each pair sits centred under Inverna; one "is" stays and slides, only the word after it changes.
                 "Let's Unplug" stands alone, centred. */}
             <View style={styles.wordLine}>
-              {measured ? <AnimatedText style={[styles.isWord, { color: color.ink3 }, isStyle]}>{copy.night.is}</AnimatedText> : null}
+              {measured ? <AnimatedText maxFontSizeMultiplier={SCENE_TEXT_SCALE} style={[styles.isWord, { color: color.ink3 }, isStyle]}>{copy.night.is}</AnimatedText> : null}
               {WORDS.map((b, beat) =>
                 b && (idx === beat || leavingIdx === beat) ? (
                   <View
@@ -839,7 +846,7 @@ export function NightArc({
             </View>
             {/* Measures the "is" and each word as drawn, so every pair can be centred. */}
             <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Text style={styles.isWord} onLayout={(e) => setIsW(e.nativeEvent.layout.width)}>
+              <Text maxFontSizeMultiplier={SCENE_TEXT_SCALE} style={styles.isWord} onLayout={(e) => setIsW(e.nativeEvent.layout.width)}>
                 {copy.night.is}
               </Text>
               {[SOUNDS, LIGHT, GAMES_BEAT].map((beat) => (
@@ -852,7 +859,7 @@ export function NightArc({
                   }}
                 >
                   {Array.from(WORDS[beat]!.word).map((ch, i) => (
-                    <Text key={i} style={styleFor(beat)}>
+                    <Text key={i} maxFontSizeMultiplier={SCENE_TEXT_SCALE} style={styleFor(beat)}>
                       {ch === ' ' ? '\u00A0' : ch}
                     </Text>
                   ))}

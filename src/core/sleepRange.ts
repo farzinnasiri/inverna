@@ -60,16 +60,35 @@ function startMinute(schedule: Schedule): number {
 }
 
 /**
- * Add tonight's signal, keeping one per night (the latest; a lights-out beats
- * leaving the app at the same minute) and the last KEEP_NIGHTS nights.
- * Daytime moments are ignored.
+ * A second lights out this long after the first is a wake in the night (back
+ * to sleep at 3 AM), not a fresh start: the night began at the first.
+ */
+export const RESTART_WITHIN_MIN = 120
+
+/**
+ * Which of two signals on the same night says when it began:
+ * - a lights out beats leaving the app, whenever the leaving was: opening
+ *   Inverna for a minute at 3 AM doesn't move an 11 PM lights out;
+ * - between two lights outs, the later one if it came soon after (they got
+ *   up and went to bed again), else the first (a wake in the night);
+ * - between two leavings, the later one.
+ */
+function keeps(prev: SleepSignal, next: SleepSignal): SleepSignal {
+  if (prev.kind !== next.kind) return prev.kind === 'lightsOut' ? prev : next
+  if (prev.kind === 'lightsOut') return next.minute > prev.minute && next.minute - prev.minute <= RESTART_WITHIN_MIN ? next : prev
+  return next.minute >= prev.minute ? next : prev
+}
+
+/**
+ * Add tonight's signal, keeping one per night (see `keeps`) and the last
+ * KEEP_NIGHTS nights. Daytime moments are ignored.
  */
 export function recordSignal(signals: readonly SleepSignal[], night: string, at: Date, kind: SleepSignalKind): SleepSignal[] {
   const minute = eveningMinute(at.getHours(), at.getMinutes())
   if (minute === null) return [...signals]
   const prev = signals.find((s) => s.night === night)
-  const later = !prev || minute > prev.minute || (minute === prev.minute && kind === 'lightsOut')
-  const next: SleepSignal = later ? { night, minute, kind } : prev
+  const signal: SleepSignal = { night, minute, kind }
+  const next = prev ? keeps(prev, signal) : signal
   return [...signals.filter((s) => s.night !== night), next]
     .sort((a, b) => (a.night < b.night ? -1 : a.night > b.night ? 1 : 0))
     .slice(-KEEP_NIGHTS)

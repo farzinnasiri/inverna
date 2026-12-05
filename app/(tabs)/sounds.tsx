@@ -806,6 +806,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   presetName: {
+    // Without it the name keeps its own width and pushes the lock off the card instead of shrinking.
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '600',
     letterSpacing: -0.15,

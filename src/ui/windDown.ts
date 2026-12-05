@@ -94,7 +94,7 @@ export function takeANap(): void {
     playTonightsSound(useSettings.getState().sleepTimer)
   }
   useSound.getState().lightsOut(Date.now())
-  useSession.getState().goodnight()
+  useSession.getState().goodnight(Date.now(), true)
 }
 
 /** Whether it's the evening or night, when going to sleep is tonight's lights out (else it's a nap). */

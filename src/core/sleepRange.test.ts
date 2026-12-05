@@ -22,15 +22,29 @@ describe('sleep range learning', () => {
     expect(eveningMinute(14, 0)).toBeNull()
   })
 
-  it('keeps the latest signal per night, and only the recent nights', () => {
+  it('keeps one signal per night: the latest leaving, but a lights out over any leaving', () => {
     let list: SleepSignal[] = []
     list = recordSignal(list, 'n1', new Date(2026, 10, 1, 23, 0), 'leftApp')
     list = recordSignal(list, 'n1', new Date(2026, 10, 2, 0, 20), 'leftApp')
-    list = recordSignal(list, 'n1', new Date(2026, 10, 1, 22, 0), 'lightsOut')
     expect(list).toEqual([{ night: 'n1', minute: eveningMinute(0, 20), kind: 'leftApp' }])
-    // A lights-out at the same minute is the stronger signal.
-    list = recordSignal(list, 'n1', new Date(2026, 10, 2, 0, 20), 'lightsOut')
-    expect(list[0]!.kind).toBe('lightsOut')
+    list = recordSignal(list, 'n1', new Date(2026, 10, 2, 0, 40), 'lightsOut')
+    expect(list).toEqual([{ night: 'n1', minute: eveningMinute(0, 40), kind: 'lightsOut' }])
+    // Opening Inverna for a minute at 3 AM doesn't move it.
+    list = recordSignal(list, 'n1', new Date(2026, 10, 2, 3, 0), 'leftApp')
+    expect(list[0]).toMatchObject({ minute: eveningMinute(0, 40), kind: 'lightsOut' })
+  })
+
+  it('takes a second lights out soon after as the real one, and a later one as a wake in the night', () => {
+    let list: SleepSignal[] = []
+    list = recordSignal(list, 'n1', new Date(2026, 10, 1, 22, 0), 'lightsOut')
+    list = recordSignal(list, 'n1', new Date(2026, 10, 1, 23, 15), 'lightsOut')
+    expect(list[0]!.minute).toBe(eveningMinute(23, 15))
+    list = recordSignal(list, 'n1', new Date(2026, 10, 2, 3, 30), 'lightsOut')
+    expect(list[0]!.minute).toBe(eveningMinute(23, 15))
+  })
+
+  it('keeps only the recent nights, and never a daytime moment', () => {
+    let list: SleepSignal[] = []
     // Daytime use isn't a bedtime.
     expect(recordSignal([], 'n2', new Date(2026, 10, 2, 13, 0), 'leftApp')).toEqual([])
 

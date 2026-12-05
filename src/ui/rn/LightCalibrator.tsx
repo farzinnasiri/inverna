@@ -24,7 +24,9 @@ import { EASE_OUT } from './motion'
  * light as this one, the screen takes on what they turn, and keeping it sets
  * their night for this kind of room (a dark room and a lit room each keep
  * their own: core/night `withCalibration`). Under the night filter, so the
- * warmth is the real warmth.
+ * warmth is the real warmth. The brightness dial is shown on a neutral screen
+ * (at its brightest, their night's amber made the page look yellow-red); the
+ * warmth comes in with the warmth dial.
  */
 export function LightCalibrator() {
   const open = useNav((s) => s.calibrating)
@@ -72,8 +74,9 @@ function Calibrate({ reduced }: { reduced: boolean }) {
       const night = nightLevel(useSettings.getState().lightCalibrations, b) ?? ADAPTIVE_NIGHT
       const start = { warmth: nearestStep(WARMTH_STEPS, night.warmth), brightness: nearestStep(BRIGHTNESS_STEPS, night.dim) }
       setSteps(start)
-      useLightPreview.getState().set(WARMTH_STEPS[start.warmth]!, BRIGHTNESS_STEPS[start.brightness]!, 0)
-      easeLightPreview({ warmth: WARMTH_STEPS[start.warmth]!, dim: BRIGHTNESS_STEPS[start.brightness]!, ownership: 1 }, 700)
+      // Brightness first, on a neutral screen (as in onboarding): the warmth comes in with its own dial.
+      useLightPreview.getState().set(0, BRIGHTNESS_STEPS[start.brightness]!, 0)
+      easeLightPreview({ warmth: 0, dim: BRIGHTNESS_STEPS[start.brightness]!, ownership: 1 }, 700)
     })
     return () => {
       live = false
@@ -84,7 +87,8 @@ function Calibrate({ reduced }: { reduced: boolean }) {
     setSteps((cur) => {
       if (!cur) return cur
       const next = { ...cur, [part]: step }
-      easeLightPreview({ warmth: WARMTH_STEPS[next.warmth]!, dim: BRIGHTNESS_STEPS[next.brightness]!, ownership: 1 }, 260)
+      const warmth = part === 'warmth' ? WARMTH_STEPS[next.warmth]! : 0
+      easeLightPreview({ warmth, dim: BRIGHTNESS_STEPS[next.brightness]!, ownership: 1 }, 260)
       return next
     })
 
@@ -106,6 +110,7 @@ function Calibrate({ reduced }: { reduced: boolean }) {
     if (part === 'brightness') {
       feel('tick')
       setPart('warmth')
+      easeLightPreview({ warmth: WARMTH_STEPS[steps.warmth]!, dim: BRIGHTNESS_STEPS[steps.brightness]!, ownership: 1 }, 700)
       return
     }
     feel('commit')

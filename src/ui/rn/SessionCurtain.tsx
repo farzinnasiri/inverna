@@ -1,16 +1,22 @@
-import { useEffect, useState } from 'react'
-import { AppState, Pressable, StyleSheet } from 'react-native'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AppState, Pressable, StyleSheet, View } from 'react-native'
+import { router, usePathname } from 'expo-router'
+import { Sunrise } from 'lucide-react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, { Easing, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { sessionDone, sessionEnd, sessionLevels } from '@/core/session'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { goodnight as copy } from '@/ui/copy'
+import { greetingPart, hoursSlept, lineOfTheDay } from '@/core/goodnight'
+import { goodnight as copy, morning as morningCopy } from '@/ui/copy'
 import { clock12 } from './play/hero'
 import { useCoverScreen } from './ambientClock'
+import { Button } from './controls'
+import { feel } from '@/ui/feel'
 import { useReducedMotion } from './hooks'
 import { maybeAskForReview } from './reviewPrompt'
 import { useSession } from '@/ui/state/session'
-import { useSound } from '@/ui/state/sound'
+import { useSettings } from '@/ui/state/settings'
+import { playTonightsSound, useAmbientToggle, useSound } from '@/ui/state/sound'
 import { lightsOut } from '@/ui/windDown'
 
 /** How long the screen takes to go dark after "I'm going to sleep": slow and even, never a jump. */
@@ -19,12 +25,37 @@ export const GOODNIGHT_FADE_MS = 2800
 const WORDS_FADE_MS = 1400
 /** Back in: the dark lifts, quicker than it fell. */
 const LIFT_MS = 600
+/** Leaving a game for Sounds or Play under the dark: the route's own fade settles before the dark lifts. */
+const ROUTE_SETTLE_MS = 320
+/** Good morning's sun: the warm of first light, against the moon's cool blue. */
+const SUN_INK = '#FFD9A8'
+
+/**
+ * Takes the app to Sounds or Play, leaving a game if one is open (it saved
+ * when Goodnight fell). Happens under the dark, so it's never seen.
+ */
+function goTo(to: 'sounds' | 'play', pathname: string): void {
+  const href = to === 'sounds' ? '/sounds' : '/'
+  if (pathname === href || pathname.startsWith('/onboarding')) return
+  try {
+    if (router.canDismiss()) router.dismissAll()
+    router.navigate(href)
+  } catch {
+    /* navigation not ready (just launched): Play is the first screen anyway */
+  }
+}
 const EVEN = Easing.inOut(Easing.quad)
 
 /**
  * Goodnight: the black screen after lights out. A wind down dims toward it
  * as lights out nears; "I'm going to sleep" fades to it from wherever they
- * are. Either way it says how long the sound plays on, and a tap comes back.
+ * are. Either way it says they can lock the phone and how long the sound
+ * plays on, and a tap comes back.
+ *
+ * Coming back is read from the clock (core/goodnight): within a few minutes
+ * the tap returns to where they were; later, never to the game (Sounds at
+ * night, Play in the day); and the first visit the morning after a night's
+ * sleep is good morning instead, on the same dark.
  */
 export function SessionCurtain() {
   const { color } = useTokenColors()
@@ -39,8 +70,11 @@ export function SessionCurtain() {
 
   const [curtainOpacity, setCurtainOpacity] = useState(0)
   const [lifting, setLifting] = useState(false)
-  // Goodnight is opaque: everything moving underneath rests (games pause through useBackgroundPause).
-  useCoverScreen(ended)
+  const morning = useSession((s) => s.morning)
+  const sleptAt = useSession((s) => s.sleptAt)
+  const greeted = useSession((s) => s.greeted)
+  // Goodnight and good morning are opaque: everything moving underneath rests (games pause through useBackgroundPause).
+  useCoverScreen(ended || morning)
 
   useEffect(() => {
     const tick = () => {
@@ -70,9 +104,12 @@ export function SessionCurtain() {
   }, [session, playing, stopAt, syncSessionPlayback])
 
   // The wind down's dimming follows the clock; Goodnight eases the rest of the way to black.
+  // Good morning is there as the app opens, before the first frame: no fade in.
   const opacity = useSharedValue(0)
-  useEffect(() => {
-    if (ended) {
+  useLayoutEffect(() => {
+    if (morning) {
+      opacity.set(1)
+    } else if (ended) {
       // From wherever the wind down's dimming had got to, at the same even pace.
       opacity.set(
         withTiming(1, {
@@ -84,48 +121,115 @@ export function SessionCurtain() {
     } else {
       opacity.set(curtainOpacity)
     }
-  }, [ended, curtainOpacity, reduced, opacity])
+  }, [morning, ended, curtainOpacity, reduced, opacity])
 
-  // Coming back to the app the next day: last night's Goodnight is over.
+  const name = useSettings((s) => s.userName.trim())
+  const ambientName = useAmbientToggle().name
+  const pathname = usePathname()
+  const pathRef = useRef(pathname)
+  pathRef.current = pathname
+
+  // Opening the app, or coming back to it: last night's Goodnight may be over,
+  // good morning may be due, and after a real sleep it isn't the game that waits.
+  const wake = useCallback(() => {
+    const to = useSession.getState().wake(Date.now())
+    if (to) goTo(to, pathRef.current)
+  }, [])
   useEffect(() => {
+    wake()
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') useSession.getState().expire(Date.now())
+      if (state === 'active') wake()
     })
     return () => sub.remove()
-  }, [])
+  }, [wake])
 
-  // A tap back in lifts the dark, then Goodnight is over (and a paused game's menu can open).
+  // A tap lifts the dark onto where they'll be (the game only if they came straight back), then it's over.
   const comeBack = () => {
     if (lifting) return
     setLifting(true)
-    opacity.set(withTiming(0, { duration: reduced ? 150 : LIFT_MS, easing: EVEN, reduceMotion: ReduceMotion.System }))
+    const wasMorning = useSession.getState().morning
+    const to = wasMorning ? null : useSession.getState().wake(Date.now())
+    if (to) goTo(to, pathRef.current)
+    // The night ran into the morning with the app open: good morning takes the tap's place.
+    if (!wasMorning && useSession.getState().morning) {
+      setLifting(false)
+      return
+    }
+    const lift = reduced ? 150 : LIFT_MS
+    const settle = to && !reduced ? ROUTE_SETTLE_MS : 0
     setTimeout(() => {
-      dismiss()
+      opacity.set(withTiming(0, { duration: lift, easing: EVEN, reduceMotion: ReduceMotion.System }))
+    }, settle)
+    setTimeout(() => {
+      if (wasMorning) greeted()
+      else dismiss()
       setLifting(false)
       // Back from Goodnight: a good moment, now and then, to ask for a rating.
-      maybeAskForReview(2200)
-    }, reduced ? 150 : LIFT_MS)
+      if (!wasMorning) maybeAskForReview(2200)
+    }, settle + lift)
   }
   const curtainStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }))
 
-  if (!ended && curtainOpacity <= 0.01) return null
+  if (!ended && !morning && curtainOpacity <= 0.01) return null
+
+  if (morning) {
+    const now = new Date()
+    const lines = morningCopy.lines
+    return (
+      <Animated.View style={[StyleSheet.absoluteFill, styles.curtain, curtainStyle]}>
+        <Pressable
+          disabled={lifting}
+          accessibilityRole="button"
+          accessibilityLabel={morningCopy.title(greetingPart(now), name)}
+          accessibilityHint={morningCopy.back}
+          onPress={comeBack}
+          style={styles.tap}
+        >
+          <View style={styles.restWrap}>
+            <Sunrise size={36} strokeWidth={1.5} color={SUN_INK} style={styles.sun} />
+            <Text style={[styles.restTitle, { color: color.ink }]}>{morningCopy.title(greetingPart(now), name)}</Text>
+            {sleptAt !== null ? (
+              <Text style={[styles.restLine, { color: color.ink2 }]}>{morningCopy.slept(hoursSlept(sleptAt, now))}</Text>
+            ) : null}
+            <Text style={[styles.restLine, { color: color.ink2 }]}>{lines[lineOfTheDay(now, lines.length)]}</Text>
+            <Text style={[styles.restHint, { color: color.ink4 }]}>{morningCopy.back}</Text>
+          </View>
+        </Pressable>
+      </Animated.View>
+    )
+  }
 
   const soundLine = !playing ? null : stopAt ? copy.playsUntil(clock12(new Date(stopAt))) : copy.playsAllNight
+  // The sound has faded and they're up in the night: the same sound again, for
+  // the same half hour as lights out, and the screen stays dark. Not a lights
+  // out (nothing recorded, bedtime unmoved).
+  const playAgain = () => {
+    feel('tick')
+    playTonightsSound(useSettings.getState().sleepTimer)
+    useSound.getState().lightsOut(Date.now())
+  }
 
   return (
     <Animated.View pointerEvents={ended ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, styles.curtain, curtainStyle]}>
       <Pressable
         disabled={!ended || lifting}
         accessibilityRole="button"
-        accessibilityLabel={copy.title}
+        accessibilityLabel={copy.titleFor(name)}
         accessibilityHint={copy.back}
         onPress={comeBack}
         style={styles.tap}
       >
         {ended && (
           <Animated.View entering={reduced ? undefined : FadeIn.delay(GOODNIGHT_FADE_MS).duration(WORDS_FADE_MS)} style={styles.restWrap}>
-            <Text style={[styles.restTitle, { color: color.ink2 }]}>{copy.title}</Text>
-            {soundLine ? <Text style={[styles.restSound, { color: color.ink3 }]}>{soundLine}</Text> : null}
+            <Text style={[styles.restTitle, { color: color.ink }]}>{copy.titleFor(name)}</Text>
+            <Text style={[styles.restLine, { color: color.ink2 }]}>{copy.lockNow}</Text>
+            {soundLine ? (
+              <Text style={[styles.restLine, { color: color.ink2 }]}>{soundLine}</Text>
+            ) : (
+              <Button size="sm" onPress={playAgain} style={styles.playAgain}>
+                {copy.playAgain(ambientName)}
+              </Button>
+            )}
             <Text style={[styles.restHint, { color: color.ink4 }]}>{copy.back}</Text>
           </Animated.View>
         )}
@@ -149,17 +253,29 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 32,
   },
-  restTitle: {
-    fontSize: 24,
-    fontWeight: '300',
-    letterSpacing: -0.4,
+  sun: {
+    marginBottom: 6,
   },
-  restSound: {
-    fontSize: 15,
+  restTitle: {
+    fontSize: 38,
+    lineHeight: 44,
+    fontWeight: '400',
+    letterSpacing: -0.6,
     textAlign: 'center',
+    marginBottom: 8,
+  },
+  restLine: {
+    fontSize: 17,
+    lineHeight: 23,
+    textAlign: 'center',
+  },
+  playAgain: {
+    marginTop: 6,
+    paddingHorizontal: 20,
   },
   restHint: {
     fontSize: 13,
-    marginTop: 14,
+    marginTop: 18,
+    textAlign: 'center',
   },
 })

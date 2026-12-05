@@ -119,11 +119,13 @@ serif. Six strict classes:
   sentence or a button.
 
 **Text size.** Text follows the system size up to the first accessibility size
-(1.6×, `MAX_FONT_SCALE` in `src/ui/rn/Text.tsx`); always import `Text` and
-`TextInput` from there (lint enforces it). Layouts hold that size: heights are
-floors (`minHeight`), not fixed; labels wrap; names in a grid sized to the
-screen (Play's tiles, Sounds' cards) shrink to fit rather than end in "…".
-The time wheel's digits, already 28pt, stop at 1.25×.
+(1.6×, `MAX_FONT_SCALE` in `src/ui/rn/Text.tsx`); always import `Text`,
+`TextInput` and `AnimatedText` from there, never Reanimated's `Animated.Text`
+(lint enforces both). Layouts hold that size: heights are floors
+(`minHeight`), not fixed; labels wrap; names in a grid sized to the screen
+(Play's tiles, Sounds' cards) shrink to fit rather than end in "…". The time
+wheel's digits (28pt) and Play's sound pill stop at 1.25×; Play's big line,
+display text at 54pt, doesn't grow.
 
 ## Copy rules
 

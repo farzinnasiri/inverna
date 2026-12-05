@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import type { LayoutChangeEvent } from 'react-native'
 import { Pressable, StyleSheet } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
@@ -17,7 +18,14 @@ import { isAppUnlocked, useUnlock } from '@/ui/state/unlock'
  * this is the door. Quiet on purpose: grey, no brass, no motion. The locked
  * tiles already say what's missing.
  */
-export function FreeDoor({ hidden }: { hidden: boolean }) {
+export function FreeDoor({
+  hidden,
+  onBottom,
+}: {
+  hidden: boolean
+  /** Where the capsule's band ends (0 when there's no capsule): Play keeps its big line below it. */
+  onBottom?: (y: number) => void
+}) {
   const { color } = useTokenColors()
   const free = useUnlock((s) => s.status !== 'checking' && !isAppUnlocked(s))
   const sheetOpen = useNav((s) => s.paywall !== null)
@@ -33,10 +41,17 @@ export function FreeDoor({ hidden }: { hidden: boolean }) {
     )
   }, [shown, sheetOpen, fade])
   const style = useAnimatedStyle(() => ({ opacity: fade.get() }))
+  useEffect(() => {
+    if (!free) onBottom?.(0)
+  }, [free, onBottom])
 
   if (!free) return null
   return (
-    <Animated.View style={[styles.slot, style]} pointerEvents={shown ? 'box-none' : 'none'}>
+    <Animated.View
+      style={[styles.slot, style]}
+      pointerEvents={shown ? 'box-none' : 'none'}
+      onLayout={(e: LayoutChangeEvent) => onBottom?.(Math.ceil(e.nativeEvent.layout.y + e.nativeEvent.layout.height))}
+    >
       <Pressable
         onPress={() => useNav.getState().openPaywall('general')}
         accessibilityRole="button"

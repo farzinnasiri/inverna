@@ -676,9 +676,13 @@ export function MixSheet({
                   ]}
                 >
                   <WaveGlyph kind={id === 'deep' ? 'strong' : 'gentle'} color={active ? color.accent : color.ink3} width={34} height={18} />
-                  <View>
-                    <Text style={[styles.strengthName, { color: active ? color.ink : color.ink2 }]}>{copy.strengths[id].name}</Text>
-                    <Text style={[styles.strengthSub, { color: color.ink3 }]}>{copy.strengths[id].sub}</Text>
+                  <View style={styles.strengthWords}>
+                    <Text style={[styles.strengthName, { color: active ? color.ink : color.ink2 }]} numberOfLines={1}>
+                      {copy.strengths[id].name}
+                    </Text>
+                    <Text style={[styles.strengthSub, { color: color.ink3 }]} numberOfLines={2}>
+                      {copy.strengths[id].sub}
+                    </Text>
                   </View>
                 </Pressable>
               )
@@ -1005,13 +1009,17 @@ const styles = StyleSheet.create({
   },
   strengthCard: {
     flex: 1,
-    height: 56,
+    minHeight: 56,
+    paddingVertical: 8,
     borderRadius: 14,
     borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 14,
+  },
+  strengthWords: {
+    flexShrink: 1,
   },
   strengthName: {
     fontSize: 14,

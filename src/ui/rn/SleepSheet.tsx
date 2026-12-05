@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { Text } from '@/ui/rn/Text'
+import { AnimatedText, Text } from '@/ui/rn/Text'
 import Animated, { Easing, FadeIn, FadeOut, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { Moon } from 'lucide-react-native'
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { breath as breathCopy, goodnight as copy } from '@/ui/copy'
 import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Sheet } from './controls'
 import { GlassLens } from './Glass'
-import { useFeedback } from './hooks'
+import { useFeedback, useReducedMotion } from './hooks'
 import { GOODNIGHT_FADE_MS } from './SessionCurtain'
-import { MOON_FILL, MOON_INK } from './SleepMoon'
+import { MOON_INK } from './SleepMoon'
 
 /** One breath before sleep: in while the moon is held, a short hold, then let go and out. */
 const IN_MS = 3000
@@ -19,17 +20,19 @@ const OUT_MS = 4200
 /** Still holding this long after "Let go of the moon": the plainer line. */
 const NUDGE_AFTER_MS = 4000
 /**
- * Letting go is lights out at once: Goodnight starts darkening behind the sheet
- * while "Breathe out" shows, and the sheet slides away once the screen behind
- * it is fully black. Going sooner lifted the sheet's own dark backdrop off a
- * screen that wasn't black yet, so it brightened for a moment before the black
- * (on the phone, in a dark room, a flash).
+ * Letting go is lights out at once: Goodnight darkens the screen while
+ * "Breathe out" shows, and the sheet darkens with it (Sheet's `darkenMs`), so
+ * it's all one black when the sheet goes. It isn't slid away: sliding over the
+ * black stuttered as lights out re-rendered the app, and lifting the sheet's
+ * backdrop early flashed the screen behind it.
  */
 const CLOSE_AFTER_MS = GOODNIGHT_FADE_MS + 200
 /** The title gives way to the breath's words (and back) slowly: each line leaves before the next comes, never two on top of each other. */
 const WORDS_IN_MS = 520
 const WORDS_OUT_MS = 380
 const LENS = 132
+/** The moonlight's colour: the moon's cool blue-white. */
+const MOON_GLOW = '#B9C6FF'
 
 type Phase = 'idle' | 'in' | 'hold' | 'ready' | 'nudge' | 'out'
 
@@ -58,6 +61,7 @@ export function SleepSheet({
 }) {
   const { color } = useTokenColors()
   const { cue } = useFeedback()
+  const reduced = useReducedMotion()
   const [phase, setPhase] = useState<Phase>('idle')
   const fill = useSharedValue(0)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -120,11 +124,10 @@ export function SleepSheet({
     if (phase === 'hold' || phase === 'ready' || phase === 'nudge') breatheOut()
   }
 
-  // Moonlight inside the glass, growing with the breath (the light, not the glass, changes size).
-  const light = useAnimatedStyle(() => ({
-    opacity: 0.25 + 0.75 * fill.get(),
-    transform: [{ scale: 0.35 + 0.65 * fill.get() }],
-  }))
+  // Moonlight inside the glass, brightening with the in-breath and dimming with the out.
+  // A soft glow with no edge, that only changes in strength: a flat disc that
+  // grew under the glass showed as a circle with a ring round it, and shrank back the same way.
+  const light = useAnimatedStyle(() => ({ opacity: 0.12 + 0.88 * fill.get() }))
 
   // Above the moon, where the thumb holding it doesn't cover them.
   const words =
@@ -143,7 +146,13 @@ export function SleepSheet({
   const lit = phase === 'ready' || phase === 'nudge' || phase === 'hold'
 
   return (
-    <Sheet open={open} onClose={phase === 'out' ? () => {} : onClose} label={title} compact>
+    <Sheet
+      open={open}
+      onClose={phase === 'out' ? () => {} : onClose}
+      label={title}
+      compact
+      darkenMs={phase === 'out' ? (reduced ? 200 : GOODNIGHT_FADE_MS) : null}
+    >
       <View style={styles.body}>
         <View style={styles.topSlot}>
           {words === null ? (
@@ -159,7 +168,7 @@ export function SleepSheet({
               <Text style={[styles.hint, { color: color.ink2 }]}>{copy.holdToBreathe}</Text>
             </Animated.View>
           ) : (
-            <Animated.Text
+            <AnimatedText
               key={words}
               entering={FadeIn.delay(WORDS_OUT_MS).duration(WORDS_IN_MS)}
               exiting={FadeOut.duration(WORDS_OUT_MS)}
@@ -168,7 +177,7 @@ export function SleepSheet({
               accessibilityLiveRegion="polite"
             >
               {words}
-            </Animated.Text>
+            </AnimatedText>
           )}
         </View>
         <Pressable
@@ -184,7 +193,19 @@ export function SleepSheet({
           style={styles.lensWrap}
         >
           <View style={styles.lens}>
-            <Animated.View pointerEvents="none" style={[styles.light, light]} />
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, light]}>
+              <Svg width={LENS} height={LENS}>
+                <Defs>
+                  <RadialGradient id="moonlight" cx="50%" cy="50%" rx="50%" ry="50%">
+                    <Stop offset="0" stopColor={MOON_GLOW} stopOpacity={0.5} />
+                    <Stop offset="0.45" stopColor={MOON_GLOW} stopOpacity={0.28} />
+                    <Stop offset="0.8" stopColor={MOON_GLOW} stopOpacity={0.08} />
+                    <Stop offset="1" stopColor={MOON_GLOW} stopOpacity={0} />
+                  </RadialGradient>
+                </Defs>
+                <Circle cx={LENS / 2} cy={LENS / 2} r={LENS / 2} fill="url(#moonlight)" />
+              </Svg>
+            </Animated.View>
             <GlassLens size={LENS}>
               <Moon size={34} strokeWidth={1.6} color={lit ? MOON_INK : color.ink} fill={lit ? MOON_INK : 'transparent'} />
             </GlassLens>
@@ -217,15 +238,6 @@ const styles = StyleSheet.create({
     height: LENS,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  light: {
-    position: 'absolute',
-    left: LENS * 0.08,
-    top: LENS * 0.08,
-    width: LENS * 0.84,
-    height: LENS * 0.84,
-    borderRadius: LENS * 0.42,
-    backgroundColor: MOON_FILL,
   },
   topSlot: {
     alignSelf: 'stretch',

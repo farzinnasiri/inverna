@@ -87,8 +87,8 @@ function AttentionVisual({ active }: { active: boolean }) {
     <View style={[styles.visualWell, { borderColor: color.line }]}>
       <View style={styles.compareRow}>
         <View style={styles.compareHead}>
-          <Text style={[styles.visualLabel, { color: color.ink3 }]}>{copy.attention.compare.emptyLabel}</Text>
-          <Text style={[styles.visualTag, { color: color.ink3 }]}>{copy.attention.compare.emptyTag}</Text>
+          <Text numberOfLines={1} style={[styles.fitLabel, styles.visualLabel, { color: color.ink3 }]}>{copy.attention.compare.emptyLabel}</Text>
+          <Text numberOfLines={1} style={[styles.fitLabel, styles.visualTag, { color: color.ink3 }]}>{copy.attention.compare.emptyTag}</Text>
         </View>
         <View style={styles.trackBox}>
           <View style={[styles.trackLine, { backgroundColor: color.line }]} />
@@ -101,8 +101,8 @@ function AttentionVisual({ active }: { active: boolean }) {
 
       <View style={styles.compareRow}>
         <View style={styles.compareHead}>
-          <Text style={[styles.visualLabel, { color: color.ink }]}>{copy.attention.compare.playLabel}</Text>
-          <Text style={[styles.visualTag, { color: color.accent }]}>{copy.attention.compare.playTag}</Text>
+          <Text numberOfLines={1} style={[styles.fitLabel, styles.visualLabel, { color: color.ink }]}>{copy.attention.compare.playLabel}</Text>
+          <Text numberOfLines={1} style={[styles.fitLabel, styles.visualTag, { color: color.accent }]}>{copy.attention.compare.playTag}</Text>
         </View>
         <View style={styles.trackBox}>
           <View style={[styles.trackLine, { backgroundColor: color.accentWash }]} />
@@ -249,8 +249,8 @@ function SpectrumVisual({ active }: { active: boolean }) {
   return (
     <View style={[styles.visualWell, { borderColor: color.line }]}>
       <View style={styles.compareHead}>
-        <Text style={[styles.visualLabel, { color: color.ink3 }]}>{copy.light.spectrum.peakLabel}</Text>
-        <Text style={[styles.visualTag, { color: color.ink3 }]}>{copy.light.spectrum.peakBadge}</Text>
+        <Text numberOfLines={1} style={[styles.fitLabel, styles.visualLabel, { color: color.ink3 }]}>{copy.light.spectrum.peakLabel}</Text>
+        <Text numberOfLines={1} style={[styles.fitLabel, styles.visualTag, { color: color.ink3 }]}>{copy.light.spectrum.peakBadge}</Text>
       </View>
 
       <View style={styles.spectrumWrap}>
@@ -287,9 +287,9 @@ function SpectrumVisual({ active }: { active: boolean }) {
       </View>
 
       <View style={styles.compareHead}>
-        <Text style={[styles.spectrumNm, { color: color.ink3 }]}>{copy.light.spectrum.startNm}</Text>
-        <Text style={[styles.spectrumSafe, { color: color.accent }]}>{copy.light.spectrum.safeBadge}</Text>
-        <Text style={[styles.spectrumNm, { color: color.ink3 }]}>{copy.light.spectrum.endNm}</Text>
+        <Text numberOfLines={1} style={[styles.fitLabel, styles.spectrumNm, { color: color.ink3 }]}>{copy.light.spectrum.startNm}</Text>
+        <Text numberOfLines={1} style={[styles.fitLabel, styles.spectrumSafe, { color: color.accent }]}>{copy.light.spectrum.safeBadge}</Text>
+        <Text numberOfLines={1} style={[styles.fitLabel, styles.spectrumNm, { color: color.ink3 }]}>{copy.light.spectrum.endNm}</Text>
       </View>
     </View>
   )
@@ -413,6 +413,10 @@ export function ScienceSheet({ open, onClose }: { open: boolean; onClose: () => 
 }
 
 const styles = StyleSheet.create({
+  // A label sharing a row in a diagram: it shrinks to fit (Text) rather than run off the side.
+  fitLabel: {
+    flexShrink: 1,
+  },
   sheetTitle: {
     fontSize: 26,
     fontWeight: '600',

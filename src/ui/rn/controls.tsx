@@ -1,6 +1,6 @@
 import { useCallback, Children, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Animated, Easing, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
-import { Text } from '@/ui/rn/Text'
+import { Animated, Easing, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
+import { MAX_FONT_SCALE, Text } from '@/ui/rn/Text'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Reanimated, {
   Easing as REasing,
@@ -711,9 +711,17 @@ export function Sheet({
   footer,
   compact = false,
   header,
+  darkenMs,
 }: {
   open: boolean
   onClose: () => void
+  /**
+   * Goodnight is falling: the whole sheet fades to black over this long, with
+   * the screen behind it, and closing once it's dark is instant. A sheet that
+   * slid down over the black showed every re-render of lights out as a
+   * stutter (on the phone, the sheet seemed to go down two or three times).
+   */
+  darkenMs?: number | null
   onDismiss?: () => void
   /** Optional upward-drag callback for expandable half-sheets (e.g. Inverna Premium peek). */
   onDragUp?: () => void
@@ -726,6 +734,11 @@ export function Sheet({
 }) {
   const insets = useDeviceInsets()
   const { color } = useTokenColors()
+  // A half sheet grows with the text size (58% of the screen, up to 82% at the
+  // largest), so its words still show above its buttons instead of one line of them.
+  const { fontScale } = useWindowDimensions()
+  const grow = (Math.min(MAX_FONT_SCALE, Math.max(1, fontScale)) - 1) / (MAX_FONT_SCALE - 1)
+  const compactMax = `${Math.round(58 + 24 * grow)}%` as const
   // While open, the moving scene behind it rests (it's dimmed under the sheet anyway).
   useCoverScreen(open)
   const [scrollLocked, setScrollLocked] = useState(false)
@@ -755,10 +768,24 @@ export function Sheet({
     onDismissRef.current?.()
   }, [])
 
+  // Black over the whole sheet, its backdrop included, while Goodnight falls.
+  const dark = useSharedValue(0)
+  const darkening = darkenMs != null
+  useEffect(() => {
+    if (darkenMs == null) return
+    dark.set(withTiming(1, { duration: darkenMs, easing: REasing.inOut(REasing.quad) }))
+  }, [darkenMs, dark])
+  const darkStyle = useAnimatedStyle(() => ({ opacity: dark.get() }))
+
   useEffect(() => {
     const ease = REasing.bezier(0.32, 0.72, 0, 1)
     if (!open) {
       if (!mounted) return
+      // Already black, over black: nothing left to see go.
+      if (darkening) {
+        finishClose()
+        return
+      }
       backdropOpacity.set(withTiming(0, { duration: 200 }))
       translateY.set(
         withTiming(sheetHeight.current + 24, { duration: 220, easing: ease }, (finished) => {
@@ -768,13 +795,14 @@ export function Sheet({
       return
     }
     setMounted(true)
+    dark.set(0)
     translateY.set(360)
     backdropOpacity.set(0)
     backdropOpacity.set(withTiming(1, { duration: 200 }))
     translateY.set(withTiming(0, { duration: 300, easing: ease }))
     // `mounted` is read, not watched: re-running when it turns true would restart the opening slide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, translateY, backdropOpacity, finishClose])
+  }, [open, translateY, backdropOpacity, finishClose, dark])
 
   // Dragging it down runs exactly what tapping outside runs: the latest
   // onClose, not the one from the first render. If `onDragUp` is supplied,
@@ -840,7 +868,7 @@ export function Sheet({
             onLayout={(e: LayoutChangeEvent) => {
               sheetHeight.current = e.nativeEvent.layout.height
             }}
-            style={[styles.sheetCard, compact && styles.sheetCardCompact]}
+            style={[styles.sheetCard, compact && { maxHeight: compactMax }]}
           >
             {/* Every sheet's top strip, the same on all of them: the handle to drag it
                 away (swipe-to-dismiss lives only here, so faders never drag the sheet)
@@ -879,12 +907,16 @@ export function Sheet({
             ) : null}
           </Reanimated.View>
         </Reanimated.View>
+        {darkening ? <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.sheetDark, darkStyle]} /> : null}
       </KeyboardAvoidingView>
     </Layer>
   )
 }
 
 const styles = StyleSheet.create({
+  sheetDark: {
+    backgroundColor: '#000000',
+  },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1074,9 +1106,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   // A half sheet: half the screen (the frame is 86% of it).
-  sheetCardCompact: {
-    maxHeight: '58%',
-  },
   sheetFooter: {
     paddingTop: 10,
     backgroundColor: SHEET_BG,

@@ -12,9 +12,30 @@ import Animated from 'react-native-reanimated'
  */
 export const MAX_FONT_SCALE = 1.6
 
-/** React Native's Text, with Inverna's text-size ceiling. Use this, never react-native's. */
+/**
+ * A line kept to a set number of lines may shrink this far before it's cut
+ * with "…": back to its normal size at the largest text size (1 / 1.6).
+ */
+export const FIT_MIN_SCALE = 1 / MAX_FONT_SCALE
+
+/**
+ * React Native's Text, with Inverna's text-size ceiling. Use this, never react-native's.
+ *
+ * Text kept to `numberOfLines` shrinks to fit before it's cut: a label that
+ * fits at the normal size never ends in "…" just because the text size went
+ * up (App Review found "Overthinki…", "Name your s…", "No data collec…").
+ * A screen can still choose its own `adjustsFontSizeToFit`/`minimumFontScale`.
+ */
 export const Text = forwardRef<ComponentRef<typeof RNText>, TextProps>(function Text(props, ref) {
-  return <RNText maxFontSizeMultiplier={MAX_FONT_SCALE} {...props} ref={ref} />
+  const fit = props.numberOfLines != null && props.adjustsFontSizeToFit === undefined
+  return (
+    <RNText
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
+      {...(fit ? { adjustsFontSizeToFit: true, minimumFontScale: FIT_MIN_SCALE } : null)}
+      {...props}
+      ref={ref}
+    />
+  )
 })
 
 /** React Native's TextInput, with the same ceiling. */

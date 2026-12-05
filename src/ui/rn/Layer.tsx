@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Modal, Platform, StyleSheet, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { LayoutAnimationConfig } from 'react-native-reanimated'
 import { FullWindowOverlay } from 'react-native-screens'
 import { NightFilterOverlay } from './NightFilterOverlay'
 
@@ -25,12 +26,18 @@ export function Layer({
 }) {
   if (!visible) return null
 
+  // skipExiting: when the layer goes, it goes whole. Without it, a child with
+  // an exiting animation (the sleep sheet's "Breathe out") kept a copy of the
+  // sheet on screen to play it: the sheet came back over Goodnight's black,
+  // and a sheet that had slid away seemed to go down twice.
   const content = (
     <GestureHandlerRootView style={styles.root}>
-      <View style={styles.root}>
-        {children}
-        <NightFilterOverlay dimOnly />
-      </View>
+      <LayoutAnimationConfig skipExiting>
+        <View style={styles.root}>
+          {children}
+          <NightFilterOverlay dimOnly />
+        </View>
+      </LayoutAnimationConfig>
     </GestureHandlerRootView>
   )
 

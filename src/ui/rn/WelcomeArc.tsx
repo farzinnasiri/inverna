@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { Text } from '@/ui/rn/Text'
+import { AnimatedText, Text } from '@/ui/rn/Text'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   Easing,
@@ -672,14 +672,14 @@ function RainBreathStage({
             </FadeSwap>
             <View style={styles.countSlot}>
               {holding ? (
-                <Animated.Text
+                <AnimatedText
                   key={count}
                   entering={FadeIn.duration(260)}
                   exiting={FadeOut.duration(180)}
                   style={[styles.count, { color: color.ink }]}
                 >
                   {count}
-                </Animated.Text>
+                </AnimatedText>
               ) : null}
             </View>
           </View>

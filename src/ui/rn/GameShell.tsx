@@ -1,6 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { PanResponder, Pressable, StyleSheet, View } from 'react-native'
-import { Text } from '@/ui/rn/Text'
+import { AnimatedText, Text } from '@/ui/rn/Text'
 import Animated, {
   Easing,
   FadeIn,
@@ -895,14 +895,14 @@ function WalkthroughSheet({
         <Text style={[styles.kicker, { color: color.ink3 }]}>
           {kicker} · {walkthroughCopy.step(step + 1, steps.length)}
         </Text>
-        <Animated.Text
+        <AnimatedText
           key={step}
           entering={reduced ? undefined : FadeIn.duration(220)}
           style={[styles.walkText, { color: color.ink }]}
           accessibilityLiveRegion="polite"
         >
           {steps[step]}
-        </Animated.Text>
+        </AnimatedText>
         <View style={styles.walkActions}>
           <View style={styles.walkDots}>
             {steps.map((_, i) => (
