@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { Pressable, StyleSheet, Text } from 'react-native'
+import { Pressable, StyleSheet } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
 import { play as copy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -59,7 +60,8 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   capsule: {
-    height: 28,
+    minHeight: 28,
+    paddingVertical: 4,
     paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',

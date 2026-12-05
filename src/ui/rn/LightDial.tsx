@@ -13,6 +13,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated'
+import { AnimatedText } from '@/ui/rn/Text'
 import { scheduleOnRN } from 'react-native-worklets'
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg'
 import { Flame, Moon, Snowflake, Sun } from 'lucide-react-native'
@@ -320,7 +321,7 @@ export function DialWords({ text, reduced }: { text: string; reduced: boolean })
   const shown = text.charAt(0).toUpperCase() + text.slice(1)
   return (
     <View style={wordStyles.slot} pointerEvents="none">
-      <Animated.Text
+      <AnimatedText
         key={shown}
         entering={reduced ? undefined : FadeIn.delay(120).duration(360)}
         exiting={reduced ? undefined : FadeOut.duration(140)}
@@ -328,7 +329,7 @@ export function DialWords({ text, reduced }: { text: string; reduced: boolean })
         accessibilityLiveRegion="polite"
       >
         {shown}
-      </Animated.Text>
+      </AnimatedText>
     </View>
   )
 }

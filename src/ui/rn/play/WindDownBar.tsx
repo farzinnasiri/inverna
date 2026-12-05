@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ComponentRef } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { MAX_FONT_SCALE, Text } from '@/ui/rn/Text'
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { Moon } from 'lucide-react-native'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -11,6 +12,22 @@ import { useHintTarget } from '@/ui/state/hints'
 export const WIND_H = 56
 /** The length pill at rest; while getting ready it closes into a round moon button. */
 const LENGTH_W = 80
+
+/** The text size the bar is laid out for (the system size, up to Inverna's ceiling). */
+function useTextScale(): number {
+  const { fontScale } = useWindowDimensions()
+  return Math.min(MAX_FONT_SCALE, Math.max(1, fontScale))
+}
+
+/**
+ * The bar's height for the current text size: 56 at normal sizes; with large
+ * text it grows so "Get ready for bed" and the length fit whole, on two lines
+ * if need be, rather than turn into "Get re…".
+ */
+export function useWindH(): number {
+  const s = useTextScale()
+  return s <= 1.15 ? WIND_H : Math.round(WIND_H + (s - 1) * 42)
+}
 
 /** The side pill changing shape: a soft spring with a little give, never a bounce. */
 const MORPH = { duration: 700, dampingRatio: 0.82, reduceMotion: ReduceMotion.System } as const
@@ -50,15 +67,19 @@ export function WindDownBar({
   onLength: () => void
 }) {
   const { color } = useTokenColors()
+  const scale = useTextScale()
+  const barH = useWindH()
+  const large = barH > WIND_H
+  const lengthW = Math.round(LENGTH_W * scale)
   // The hint can light "Get ready for bed" (not while getting ready: then it's lights out and Stop).
   const mainRef = useRef<ComponentRef<typeof View>>(null)
   useHintTarget('windDown', mainRef, onStart, !running)
 
-  const sideW = useSharedValue(running ? WIND_H : LENGTH_W)
+  const sideW = useSharedValue(running ? barH : lengthW)
   useEffect(() => {
-    const to = running ? WIND_H : LENGTH_W
+    const to = running ? barH : lengthW
     sideW.set(reduced ? to : withSpring(to, MORPH))
-  }, [running, reduced, sideW])
+  }, [running, reduced, sideW, barH, lengthW])
   const sideStyle = useAnimatedStyle(() => ({ width: sideW.get() }))
 
   return (
@@ -72,19 +93,19 @@ export function WindDownBar({
           accessibilityHint={running ? copy.endWindDownHint : copy.windDownHint}
           style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1 })}
         >
-          <GlassSurface variant="pill" radius={WIND_H / 2} interactive style={styles.windBar}>
+          <GlassSurface variant="pill" radius={barH / 2} interactive style={[styles.windBar, { height: barH }]}>
             <FadeSwap swapKey={running ? 'running' : 'ready'} reduced={reduced} style={styles.windContent}>
               {running ? (
                 <>
-                  <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={1}>
+                  <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={large ? 2 : 1}>
                     {copy.lightsOutAt(lightsOut)}
                   </Text>
                   <Text style={[styles.windStop, { color: color.ink3 }]}>· {copy.stopWindDown}</Text>
                 </>
               ) : (
                 <>
-                  <Moon size={17} strokeWidth={1.7} color={color.ink2} />
-                  <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={1}>
+                  {large ? null : <Moon size={17} strokeWidth={1.7} color={color.ink2} />}
+                  <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={large ? 2 : 1}>
                     {copy.windDown}
                   </Text>
                 </>
@@ -105,7 +126,7 @@ export function WindDownBar({
           onAccessibilityAction={running ? undefined : onLength}
           style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1 })}
         >
-          <GlassSurface variant="pill" radius={WIND_H / 2} interactive style={styles.windSide}>
+          <GlassSurface variant="pill" radius={barH / 2} interactive style={[styles.windSide, { height: barH }]}>
             <FadeSwap swapKey={running ? 'sleep' : 'length'} reduced={reduced}>
               {running ? (
                 <Moon size={19} strokeWidth={1.75} color={color.ink} />
@@ -132,7 +153,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   windBar: {
-    height: WIND_H,
     justifyContent: 'center',
     paddingHorizontal: 20,
     overflow: 'hidden',
@@ -154,7 +174,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   windSide: {
-    height: WIND_H,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

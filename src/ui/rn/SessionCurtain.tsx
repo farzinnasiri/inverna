@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { AppState, Pressable, StyleSheet, Text } from 'react-native'
+import { AppState, Pressable, StyleSheet } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, { Easing, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { sessionDone, sessionEnd, sessionLevels } from '@/core/session'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'

@@ -54,6 +54,14 @@ export default tseslint.config(
               message: 'Go through @/platform (haptics, notifications, sound, storage, store).',
             },
           ],
+          // One text-size ceiling for the whole app (src/ui/rn/Text.tsx): past it, layouts cut words in half.
+          paths: [
+            {
+              name: 'react-native',
+              importNames: ['Text', 'TextInput'],
+              message: "Use Text and TextInput from '@/ui/rn/Text' (they carry the text-size ceiling).",
+            },
+          ],
         },
       ],
       'no-restricted-syntax': [

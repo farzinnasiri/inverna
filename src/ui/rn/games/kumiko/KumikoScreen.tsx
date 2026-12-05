@@ -10,7 +10,8 @@
  * - **Tonight's weave** pullback finale on Sleep timer / Put phone down before fading to `#000000`
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, {
   Easing,
   FadeIn,

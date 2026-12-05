@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { PanResponder, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
+import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { ScreenReaderGrid, useScreenReader } from '@/ui/rn/games/ScreenReaderGrid'
 import Svg, { Path } from 'react-native-svg'
 import { Lightbulb, RotateCcw, Undo2 } from 'lucide-react-native'

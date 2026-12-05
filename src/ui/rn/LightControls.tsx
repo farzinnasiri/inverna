@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { Flame, Lock, Moon, Snowflake, Sun } from 'lucide-react-native'
 import { canUseManualLight } from '@/core/access'
 import { brightnessForDim } from '@/core/night'

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { Infinity as InfinityIcon, Lock, Moon } from 'lucide-react-native'
 import { allowedTimer, canUseTimer } from '@/core/access'
 import { feel } from '@/ui/feel'
@@ -147,20 +148,24 @@ const styles = StyleSheet.create({
   wideCell: {
     width: '100%',
   },
+  // Heights are floors, not fixed: with large text a tile grows to fit its number and unit.
   tile: {
-    height: 78,
+    minHeight: 78,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 1,
   },
   wideTile: {
-    height: 68,
+    minHeight: 68,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     paddingHorizontal: 18,
   },
   wideText: {
+    flexShrink: 1,
     gap: 1,
   },
   unit: {

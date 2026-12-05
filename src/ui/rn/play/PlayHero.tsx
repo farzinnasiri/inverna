@@ -4,7 +4,8 @@
  * bedtime, or the sound's ribbon), and the sound with its timer.
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useIsFocused, useRouter } from 'expo-router'
@@ -186,7 +187,7 @@ export function PlayHero({
             </Animated.View>
             {/* Nothing under "See you tonight": Play's own line comes in with Play's own words. */}
             <Animated.View style={[aroundStyle, titleStyle]}>
-              <Text style={[styles.sub, { color: color.ink2 }]} numberOfLines={1}>
+              <Text style={[styles.sub, { color: color.ink2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
                 {heldPhrase ? ' ' : hero.sub}
               </Text>
             </Animated.View>
@@ -224,7 +225,7 @@ export function PlayHero({
               >
                 <SoundGlyph icon={ambient.icon} size={16} color={ambient.playing ? color.accent : color.ink2} />
               </View>
-              <Text style={[styles.soundName, { color: color.ink }]} numberOfLines={1}>
+              <Text style={[styles.soundName, { color: color.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
                 {ambient.name}
               </Text>
               <Text style={[styles.soundFade, { color: color.ink3 }]} numberOfLines={1}>

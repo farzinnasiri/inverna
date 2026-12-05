@@ -1,20 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native'
+import { Platform, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { formatHHMM, parseHHMM, stepWheelHour } from '@/core/night'
 import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { GlassSurface } from './Glass'
 
 const ITEM_H = 46
+/**
+ * The digits start at 28pt, already display size, and the rows snap at a fixed
+ * height. Like iOS's own time picker, they follow the text size only a little
+ * (1.25×, which still fits a row); VoiceOver reads the value in full.
+ */
+const DIGIT_MAX_SCALE = 1.25
 const VISIBLE_ROWS = 5
 const WHEEL_H = ITEM_H * VISIBLE_ROWS
 const PAD_V = ITEM_H * 2
@@ -257,6 +255,7 @@ function DrumColumn({
               style={styles.itemRow}
             >
               <Text
+                maxFontSizeMultiplier={DIGIT_MAX_SCALE}
                 style={[
                   styles.itemText,
                   {
@@ -332,7 +331,9 @@ export function TimeWheel({
             onChange(stepWheelHour(value, nextHour12, cycleCrossings))
           }}
         />
-        <Text style={[styles.colon, { color: color.accent }]}>:</Text>
+        <Text maxFontSizeMultiplier={DIGIT_MAX_SCALE} style={[styles.colon, { color: color.accent }]}>
+          :
+        </Text>
         <DrumColumn
           items={minLabels}
           selectedIndex={minIdx}

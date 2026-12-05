@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
-import {
-  AccessibilityInfo,
-  PanResponder,
-  StyleSheet,
-  Text,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native'
+import { AccessibilityInfo, PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Svg, { Circle, G, Path, Polygon, Rect } from 'react-native-svg'
 import { RotateCcw as _RotateCcw, Undo2 as _Undo2 } from 'lucide-react-native'
 

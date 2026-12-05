@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { StyleSheet, Text, TextInput, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '@/ui/rn/Text'
 import { UserRound } from 'lucide-react-native'
 import { feel } from '@/ui/feel'
 import { nameOffer as copy } from '@/ui/copy'

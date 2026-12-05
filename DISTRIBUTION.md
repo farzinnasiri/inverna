@@ -147,7 +147,7 @@ To test the purchase and restore flow:
 4. Complete the purchase with a Sandbox Apple Account to unlock all content immediately; on a second device, open Settings → Inverna Premium → Restore to verify restore. If ownership has already synced via StoreKit 2, Settings shows the unlocked status directly.
 
 BACKGROUND AUDIO & PERMISSIONS
-- Sounds tab → tap the center orb → lock the device: synthesized audio continues in the background with Lock Screen controls and fades out automatically with the Sound timer (the timer icon on Sounds; "End of my sleep time" by default; "All night" keeps playing, and a wind-down, if one is running, lets the sound play 30 minutes past lights out). For a quick fade test, unlock, pick 15 minutes on the timer, and don't start a wind-down.
+- Sounds tab → tap the center orb → lock the device: synthesized audio continues in the background with Lock Screen controls and fades out automatically with the Sound timer (the timer icon on Sounds; "End of my sleep time" by default; "All night" keeps playing, and a wind-down, if one is running, lets the sound play 30 minutes past lights out). For a quick fade test, first buy Inverna Premium (sandbox), then pick 15 minutes on the timer, and don’t start a wind-down.
 - Inverna never records audio. NSMicrophoneUsageDescription is present solely because react-native-audio-api links AVAudioSession symbols; microphone permission is never requested.
 - Bedtime reminders use local notifications only (off by default); all features work without notifications.
 

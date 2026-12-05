@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import {
-  PanResponder,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native'
+import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Svg, { Line, Rect } from 'react-native-svg'
 import {
   ChevronDown as _ChevronDown,

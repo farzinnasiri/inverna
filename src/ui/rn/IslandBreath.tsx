@@ -33,7 +33,8 @@
  * and haptics remain.
  */
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
-import { Platform, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native'
+import { Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, {
   cancelAnimation,
   Easing,

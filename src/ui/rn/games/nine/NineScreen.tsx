@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { Eraser, Lightbulb, Pencil, Undo2 } from 'lucide-react-native'
 import {
   BOARD_SIZE,

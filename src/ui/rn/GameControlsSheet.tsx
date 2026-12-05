@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react-native'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useAmbientToggle, useSound } from '@/ui/state/sound'

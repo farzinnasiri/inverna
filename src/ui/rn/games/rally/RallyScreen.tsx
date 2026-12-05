@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { PanResponder, Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
+import { PanResponder, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
 import Svg, { Circle, Line, Rect } from 'react-native-svg'
 import {

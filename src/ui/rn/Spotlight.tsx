@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
 import Svg, { Path } from 'react-native-svg'
 import { hintsCopy } from '@/ui/copy'

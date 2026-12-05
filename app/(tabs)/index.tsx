@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { AppState, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
+import { AppState, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, {
   Easing,
   ReduceMotion,
@@ -35,7 +36,7 @@ import { useGameOrder } from '@/ui/rn/play/useGameOrder'
 import { usePlayOffers } from '@/ui/rn/play/usePlayOffers'
 import { FreeDoor } from '@/ui/rn/play/FreeDoor'
 import { holdPrompts } from '@/ui/rn/promptGate'
-import { WIND_H, WindDownBar } from '@/ui/rn/play/WindDownBar'
+import { WindDownBar, useWindH } from '@/ui/rn/play/WindDownBar'
 import { TimerSheet } from '@/ui/rn/TimerSheet'
 import { TonightSheet } from '@/ui/rn/TonightSheet'
 import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
@@ -232,6 +233,7 @@ export default function HomeScreen() {
   // games take the height they want (up to a comfortable size), and the hero
   // takes whatever is left, its content centred so changing text never moves
   // the games. It still scrolls with a little give, like the other tabs.
+  const windH = useWindH()
   const sectionGap = isCompact ? 10 : 14
   const tileGap = isCompact ? 8 : 10
   const bottomReserve = tabBarClearance(insets.bottom)
@@ -239,7 +241,7 @@ export default function HomeScreen() {
   // From the scroll view's real height once it's measured (see Sounds).
   const frameAvail = (viewportH > 0 ? viewportH : height) - insets.top - bottomReserve
   const fitRow = Math.floor(
-    (frameAvail - HERO_MIN - SOUND_ROW_H - 14 - pagerFooterH - WIND_H - sectionGap * 3 - tileGap * (PAGE_ROWS - 1)) / PAGE_ROWS,
+    (frameAvail - HERO_MIN - SOUND_ROW_H - 14 - pagerFooterH - windH - sectionGap * 3 - tileGap * (PAGE_ROWS - 1)) / PAGE_ROWS,
   )
   const rowH = clamp(fitRow, 68, preferredRow)
   const gridH = rowH * PAGE_ROWS + tileGap * (PAGE_ROWS - 1)
@@ -562,7 +564,7 @@ export default function HomeScreen() {
                     accessibilityHint={copy.reorderDoneHint}
                     style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.98 : 1 }] }]}
                   >
-                    <GlassSurface variant="pill" radius={WIND_H / 2} tint={GLASS_TINT.primary} style={styles.doneBar}>
+                    <GlassSurface variant="pill" radius={windH / 2} tint={GLASS_TINT.primary} style={[styles.doneBar, { height: windH }]}>
                       <Text style={[styles.doneText, { color: color.ink }]}>{copy.reorderDone}</Text>
                     </GlassSurface>
                   </Pressable>
@@ -679,7 +681,7 @@ function HandoffStage({
 
 const styles = StyleSheet.create({
   handoffFill: { flex: 1 },
-  doneBar: { height: WIND_H, alignItems: 'center', justifyContent: 'center' },
+  doneBar: { alignItems: 'center', justifyContent: 'center' },
   doneText: { fontSize: 16, fontWeight: '600', letterSpacing: -0.1 },
   pagerFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
 

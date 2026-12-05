@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { Crown, Users } from 'lucide-react-native'
 import { paywall as paywallCopy, settingsCopy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'

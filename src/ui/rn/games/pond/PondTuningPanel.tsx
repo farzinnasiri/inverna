@@ -3,7 +3,8 @@
  * frame costs, so it can be tuned and measured on a real phone in bed.
  * Never shown in Beta or the App Store build.
  */
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { DEFAULT_TUNING, type PondTuning } from '@/core/games/pond/engine'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 

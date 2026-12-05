@@ -13,6 +13,7 @@ import Animated, {
   type EasingFunctionFactory,
   type SharedValue,
 } from 'react-native-reanimated'
+import { AnimatedText } from '@/ui/rn/Text'
 import { scheduleOnRN } from 'react-native-worklets'
 import type { Schedule } from '@/core/night'
 import type { SleepProfile } from '@/core/profile'
@@ -415,12 +416,12 @@ export function RecapBridge({
               >
                 <Drop i={i} come={comes[i]!} ring={rings[i]!} time={time} fromX={from[i]?.x ?? 0} fromY={from[i]?.y ?? 0} fade={false} />
               </View>
-              <Animated.Text style={[styles.lineText, n > 3 && styles.lineTextMany, { color: color.ink }, lineStyles[i]]}>
+              <AnimatedText style={[styles.lineText, n > 3 && styles.lineTextMany, { color: color.ink }, lineStyles[i]]}>
                 {line.text}
-              </Animated.Text>
+              </AnimatedText>
             </View>
           ))}
-          <Animated.Text style={[styles.closing, { color: color.ink2 }, closingStyle]}>{recap.closing}</Animated.Text>
+          <AnimatedText style={[styles.closing, { color: color.ink2 }, closingStyle]}>{recap.closing}</AnimatedText>
         </View>
       </View>
       <Animated.View style={[styles.footer, buttonStyle]}>
@@ -559,7 +560,7 @@ export function YourSoundBridge({
           </Animated.View>
         </View>
         {/* Under the glass: its name in the warm light, then whose it is, smaller. */}
-        <Animated.Text
+        <AnimatedText
           style={[styles.revealName, { color: '#FFE2B0' }, nameStyle]}
           accessibilityRole="header"
           numberOfLines={1}
@@ -567,9 +568,9 @@ export function YourSoundBridge({
           minimumFontScale={0.7}
         >
           {name}
-        </Animated.Text>
-        <Animated.Text style={[styles.revealMadeBy, { color: color.ink3 }, hintStyle]}>{copy.yourSound.madeBy}</Animated.Text>
-        <Animated.Text style={[styles.revealHint, { color: color.ink2 }, hintStyle]}>{hint}</Animated.Text>
+        </AnimatedText>
+        <AnimatedText style={[styles.revealMadeBy, { color: color.ink3 }, hintStyle]}>{copy.yourSound.madeBy}</AnimatedText>
+        <AnimatedText style={[styles.revealHint, { color: color.ink2 }, hintStyle]}>{hint}</AnimatedText>
       </View>
       <Animated.View style={[styles.footer, buttonStyle]}>
         <Button variant="primary" block onPress={onDone}>

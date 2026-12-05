@@ -1,19 +1,6 @@
 import { useCallback, Children, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import {
-  Animated,
-  Easing,
-  KeyboardAvoidingView,
-  PanResponder,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type LayoutChangeEvent,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native'
+import { Animated, Easing, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Reanimated, {
   Easing as REasing,
@@ -78,7 +65,7 @@ export function Button({
   // (a bare string inside the glass View crashes on native).
   const label = Children.map(children, (child) =>
     typeof child === 'string' || typeof child === 'number' ? (
-      <Text style={[textStyle, styles.btnTextWrap]} maxFontSizeMultiplier={2}>
+      <Text style={[textStyle, styles.btnTextWrap]}>
         {child}
       </Text>
     ) : (

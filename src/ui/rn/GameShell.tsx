@@ -1,5 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native'
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, {
   Easing,
   FadeIn,

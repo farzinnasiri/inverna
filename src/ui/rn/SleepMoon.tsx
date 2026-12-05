@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, { ReduceMotion, interpolate, useAnimatedStyle, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
 import { Moon } from 'lucide-react-native'
 import { nightKey } from '@/core/night'

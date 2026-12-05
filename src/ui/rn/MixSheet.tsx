@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
-import { PanResponder, Pressable, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native'
+import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { Text, TextInput } from '@/ui/rn/Text'
 import { UPGRADE_INK } from '@/ui/rn/Paywall'
 import Svg, { Path } from 'react-native-svg'
 import { ArrowDown, ArrowUp, ChevronLeft, Info, Lock, Pause, Play, RotateCcw } from 'lucide-react-native'

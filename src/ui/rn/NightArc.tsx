@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { AnimatedText, Text } from '@/ui/rn/Text'
 import { Flame, Lamp, Lightbulb, Moon, MoonStar, Sun, SunDim, Sunset, type LucideIcon } from 'lucide-react-native'
 import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg'
 import Animated, {
@@ -232,7 +233,7 @@ function Letter({
   style: object
 }) {
   const look = useAnimatedStyle(() => letterLook(arrive, leave, a.get(), l.get(), i, n))
-  return <Animated.Text style={[style, look]}>{ch === ' ' ? '\u00A0' : ch}</Animated.Text>
+  return <AnimatedText style={[style, look]}>{ch === ' ' ? '\u00A0' : ch}</AnimatedText>
 }
 
 /** A word a letter at a time, arriving and leaving its own way. */
@@ -804,7 +805,7 @@ export function NightArc({
                   : `${copy.intro.name} ${copy.night.is} ${current}`
             }
           >
-            <Animated.Text style={[styles.welcome, { color: color.ink2 }, welcomeStyle]}>{copy.night.welcome}</Animated.Text>
+            <AnimatedText style={[styles.welcome, { color: color.ink2 }, welcomeStyle]}>{copy.night.welcome}</AnimatedText>
             <View style={styles.lockup}>
               <InvernaMark
                 size={50}
@@ -818,13 +819,13 @@ export function NightArc({
                   to(brand, 1, 1000, 0, Easing.out(Easing.cubic))
                 }}
               />
-              <Animated.Text style={[styles.brandName, { color: color.ink }, brandNameStyle]}>{copy.intro.name}</Animated.Text>
+              <AnimatedText style={[styles.brandName, { color: color.ink }, brandNameStyle]}>{copy.intro.name}</AnimatedText>
             </View>
 
             {/* Each pair sits centred under Inverna; one "is" stays and slides, only the word after it changes.
                 "Let's Unplug" stands alone, centred. */}
             <View style={styles.wordLine}>
-              {measured ? <Animated.Text style={[styles.isWord, { color: color.ink3 }, isStyle]}>{copy.night.is}</Animated.Text> : null}
+              {measured ? <AnimatedText style={[styles.isWord, { color: color.ink3 }, isStyle]}>{copy.night.is}</AnimatedText> : null}
               {WORDS.map((b, beat) =>
                 b && (idx === beat || leavingIdx === beat) ? (
                   <View

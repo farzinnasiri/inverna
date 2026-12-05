@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Linking, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
 import Svg, { Circle, Defs, LinearGradient, Line, Path, Rect, Stop } from 'react-native-svg'
 import { Brain, ExternalLink, Moon, Waves } from 'lucide-react-native'

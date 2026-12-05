@@ -118,6 +118,13 @@ serif. Six strict classes:
   short tag above a name ("Tonight", a game's kind, "Made by you"); never a
   sentence or a button.
 
+**Text size.** Text follows the system size up to the first accessibility size
+(1.6×, `MAX_FONT_SCALE` in `src/ui/rn/Text.tsx`); always import `Text` and
+`TextInput` from there (lint enforces it). Layouts hold that size: heights are
+floors (`minHeight`), not fixed; labels wrap; names in a grid sized to the
+screen (Play's tiles, Sounds' cards) shrink to fit rather than end in "…".
+The time wheel's digits, already 28pt, stop at 1.25×.
+
 ## Copy rules
 
 1. One label per control — no hints under labels.

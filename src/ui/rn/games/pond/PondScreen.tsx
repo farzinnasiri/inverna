@@ -12,7 +12,8 @@
  * seal, season and two choices over the water.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { PanResponder, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native'
+import { PanResponder, Pressable, StyleSheet, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import Constants from 'expo-constants'
 import { SlidersHorizontal } from 'lucide-react-native'

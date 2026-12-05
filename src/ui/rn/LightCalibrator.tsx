@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, { FadeIn, FadeOut, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { X } from 'lucide-react-native'
 import { ADAPTIVE_NIGHT, BRIGHTNESS_STEPS, nearestStep, nightLevel, WARMTH_STEPS, withCalibration } from '@/core/night'

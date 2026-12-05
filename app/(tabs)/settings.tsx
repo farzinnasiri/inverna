@@ -1,6 +1,7 @@
 import Constants from 'expo-constants'
 import { useState } from 'react'
-import { Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '@/ui/rn/Text'
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated'
 import { router } from 'expo-router'
 import { ChevronDown, ChevronRight, ChevronUp, Crown, ExternalLink, LockOpen, Trash2 } from 'lucide-react-native'
@@ -226,7 +227,7 @@ export default function SettingsScreen() {
             >
               <View style={styles.rowText}>
                 <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.rangeLabel}</Text>
-                <Text style={[styles.bedValue, { color: color.accent }]} numberOfLines={1}>
+                <Text style={[styles.bedValue, { color: color.accent }]}>
                   {formatRange(schedule)}
                 </Text>
                 {/* Only once it has learned: the range alone says enough until then. */}
@@ -550,12 +551,15 @@ const styles = StyleSheet.create({
   card: {
     overflow: 'hidden',
   },
+  // A floor, not a fixed height: with large text a label wraps and the row grows.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    height: 54,
+    paddingVertical: 8,
+    minHeight: 54,
+    gap: 12,
   },
   rowDiv: {
     borderTopWidth: 1,
@@ -579,6 +583,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   rowLabel: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '500',
   },

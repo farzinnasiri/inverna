@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Animated,
-  Easing,
-  PanResponder,
-  StyleSheet,
-  Text,
-  View,
-  type LayoutChangeEvent,
-  type PanResponderGestureState,
-} from 'react-native'
+import { Animated, Easing, PanResponder, StyleSheet, View, type LayoutChangeEvent, type PanResponderGestureState } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { RotateCcw, Undo2 } from 'lucide-react-native'
 import {
   GRID_SIZE,

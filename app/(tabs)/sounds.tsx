@@ -1,14 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native'
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated from 'react-native-reanimated'
 import { useIsFocused } from 'expo-router'
 import { sceneFocus } from '@/ui/rn/backdrop/breath'
@@ -568,8 +560,11 @@ export default function SoundsScreen() {
                                     size={15}
                                     color={live || selected ? color.accent : color.ink2}
                                   />
+                                  {/* The grid is sized to the screen: with large text the name shrinks to fit rather than cut off. */}
                                   <Text
                                     numberOfLines={1}
+                                    adjustsFontSizeToFit
+                                    minimumFontScale={0.5}
                                     style={[styles.presetName, { color: live || selected ? color.ink : color.ink2 }]}
                                   >
                                     {item.name}
@@ -585,7 +580,7 @@ export default function SoundsScreen() {
                                   <PenLine size={12} strokeWidth={1.7} color={live || selected ? color.accent : color.ink3} />
                                 ) : null}
                               </View>
-                              <Text numberOfLines={1} style={[styles.presetHint, { color: color.ink3 }]}>
+                              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={[styles.presetHint, { color: color.ink3 }]}>
                                 {item.hint}
                               </Text>
                             </GlassSurface>
@@ -652,7 +647,7 @@ export default function SoundsScreen() {
             >
               <GlassSurface variant="card" radius={20} interactive style={styles.helpRow}>
                 <Compass size={17} strokeWidth={1.7} color={color.accent} />
-                <Text style={[styles.helpText, { color: color.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                <Text style={[styles.helpText, { color: color.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
                   {soundsHelp.link}
                 </Text>
               </GlassSurface>
@@ -677,7 +672,7 @@ export default function SoundsScreen() {
                 ) : (
                   <Lock size={15} strokeWidth={1.9} color={UPGRADE_INK} />
                 )}
-                <Text style={[styles.helpText, styles.createText, { color: color.ink }]} numberOfLines={1}>
+                <Text style={[styles.helpText, styles.createText, { color: color.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
                   {soundsHelp.create}
                 </Text>
               </GlassSurface>

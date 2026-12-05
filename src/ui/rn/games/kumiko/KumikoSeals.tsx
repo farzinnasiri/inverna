@@ -7,7 +7,8 @@
  * by the same camera and zoom as the canvas so they ride with the cloth.
  */
 import { memo, useEffect } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, {
   Easing,
   useAnimatedStyle,

@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { GripHorizontal, Lock, Pin, PinOff, Play } from 'lucide-react-native'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { describeBest, latestBest } from '@/core/highscores'

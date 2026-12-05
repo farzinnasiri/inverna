@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native'
+import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, {
   cancelAnimation,
   ReduceMotion,

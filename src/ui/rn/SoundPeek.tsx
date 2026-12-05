@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { Lock, PenLine, Pin, PinOff, SlidersHorizontal } from 'lucide-react-native'
 import type { SoundIconId } from '@/core/sound/catalog'
 import { play as playCopy, soundPeek as copy } from '@/ui/copy'

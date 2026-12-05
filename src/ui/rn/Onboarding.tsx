@@ -1,17 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import {
-  AccessibilityInfo,
-  AppState,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native'
+import { AccessibilityInfo, AppState, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import Animated, {
   Easing,
   FadeIn,

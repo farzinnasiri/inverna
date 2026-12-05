@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Linking, StyleSheet, Text, View } from 'react-native'
+import { Linking, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { BellRing } from 'lucide-react-native'
 import { feel } from '@/ui/feel'
 import { reminderOffer as copy } from '@/ui/copy'

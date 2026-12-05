@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { PanResponder, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
+import { PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { Moon } from 'lucide-react-native'
 import { formatBedtime12h, RIBBON_SPAN_MIN, ribbonBedtime } from '@/core/night'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '@/ui/rn/Text'
 import { Lock } from 'lucide-react-native'
 import { formatRange, giveOrTakeOf, GIVE_OR_TAKE_MIN, rangeAround, rangeCentre, type Schedule } from '@/core/night'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -98,7 +99,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   lockedRow: {
-    height: 40,
+    minHeight: 40,
+    paddingVertical: 8,
+    gap: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -110,6 +113,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   lockedLabel: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '500',
   },
