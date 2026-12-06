@@ -89,5 +89,5 @@ which `expo-notifications` asks for.
 ## Retired: Inverna Beta
 
 Until 2026-12-06 TestFlight used a separate App Store Connect app, Inverna Beta
-(`com.oooflabs.inverna.beta`, app 6839721993). No more builds go there; its
-testers move to Inverna's Night testers group once that has an approved build.
+(`com.oooflabs.inverna.beta`, app 6839721993). It was removed from App Store
+Connect that day.

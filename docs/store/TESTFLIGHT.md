@@ -23,13 +23,16 @@ asc testflight review submit --build-id <build> --confirm
 (`asc builds add-groups` refuses a build waiting for review; the raw API call
 `POST /v1/betaGroups/<group>/relationships/builds` accepts it.)
 
-Not set up on Inverna yet. Until it is, testers stay on the old separate
-**Inverna Beta** app (`com.oooflabs.inverna.beta`, app 6839721993, retired):
-its Night testers group has the public link
-https://testflight.apple.com/join/e1CG5HAK, and build 11 passed Beta App
-Review on 2026-12-05. No more builds go there. Once Inverna's Night testers
-group has an approved build, send testers its link; Inverna Beta keeps its own
-data, so they start fresh.
+Set up on Inverna on 2026-12-06: the en-US beta description, feedback email
+and links; the Beta App Review contact and notes below; the external group
+**Night testers** (`f0e39228-7d97-4c62-a227-1c4cb7538fa5`, feedback on,
+public link https://testflight.apple.com/join/BKW15sdC capped at 50 testers).
+Internal testers get every build with no review. Build 1 (1.0.0, commit
+`ac0afe7`) was added to Night testers and submitted for Beta App Review the
+same day.
+
+The old separate Inverna Beta app (`com.oooflabs.inverna.beta`, app
+6839721993) was removed from App Store Connect on 2026-12-06.
 
 Export compliance needs no answer per build: `ITSAppUsesNonExemptEncryption`
 is `false` in `app.config.ts`.
