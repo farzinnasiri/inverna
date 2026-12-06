@@ -420,7 +420,10 @@ jobs:
           // certificate. Otherwise replace it: the API cannot edit a profile's
           // device list, so regenerating means delete and create.
           const ids = (list) => list.map((x) => x.id).sort().join(',');
-          const existing = await all(`/v1/profiles?filter[name]=${encodeURIComponent(PROFILE_NAME)}&filter[profileType]=IOS_APP_ADHOC&limit=200`);
+          // filter[name] also matches longer names ("…inverna" finds "…inverna.beta"),
+          // so keep only this bundle id's own profile.
+          const existing = (await all(`/v1/profiles?filter[name]=${encodeURIComponent(PROFILE_NAME)}&filter[profileType]=IOS_APP_ADHOC&limit=200`))
+            .filter((p) => p.attributes.name === PROFILE_NAME);
           let profile = null;
           for (const candidate of existing) {
             const fresh = candidate.attributes.profileState === 'ACTIVE'
@@ -550,7 +553,10 @@ jobs:
 
           // Reuse ours while it's active, signed by this certificate and not about
           // to expire; otherwise replace it.
-          const existing = await all(`/v1/profiles?filter[name]=${encodeURIComponent(PROFILE_NAME)}&filter[profileType]=IOS_APP_STORE&limit=200`);
+          // filter[name] also matches longer names ("…inverna" finds "…inverna.beta"),
+          // so keep only this bundle id's own profile.
+          const existing = (await all(`/v1/profiles?filter[name]=${encodeURIComponent(PROFILE_NAME)}&filter[profileType]=IOS_APP_STORE&limit=200`))
+            .filter((p) => p.attributes.name === PROFILE_NAME);
           let profile = null;
           for (const candidate of existing) {
             const fresh = candidate.attributes.profileState === 'ACTIVE'
