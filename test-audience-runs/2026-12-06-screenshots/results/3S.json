@@ -1,0 +1,34 @@
+{
+  "id": "3S",
+  "model": "claude-sonnet-5-5",
+  "search_understood": "A rain/ocean/fire sleep-sounds app that also has some games in it. The name 'Inverna' means nothing to me, but 'Sleep Sounds & Games' tells me both things.",
+  "search_tap": "Probably yes, but not sure. I searched 'rain sounds sleep' and the middle screenshot shows 'Surf & glass chimes' and 'Piano & strings', which isn't what I typed. The first screenshot has a 'Theta rain' button, so rain is in there. Games in a sleep app seems odd, but it's not off-putting. I'd tap mostly to find out whether it's free and whether it does just plain rain.",
+  "search_first_eye": "The big white 'Sleep sounds and games for bed.' and the glowing orbs in screenshot 2. 'Can't sleep in silence?' is good for me because I do need noise. What didn't land: the name 'Inverna', the unexplained 'Theta rain', and the mix of piano, cello and chimes when I just want rain. The third screenshot (games) is the least relevant to my search.",
+  "slides": {
+    "1": "Clear headline, I get it right away. 'Theta rain: Rain & quiet chords' is a worry, since I want rain with no chords. A lock icon sits on 'Hearth & drift' and 'Create', so some things are paid. The phone text is tiny at phone size. The tilted Settle phone is just a dark mess.",
+    "2": "Pretty, but it says 'Surf & glass chimes' and 'Low fire & warm cello' and nothing about plain rain. The sound names (Nocturne, Lunar tide, Hearth & drift) are poetic and tell me nothing. 'Sleep sounds that play all night' is the line I care about, and it's small and grey. '+ 9 more' is vague.",
+    "3": "Games to play until sleepy. Honestly I don't play games in bed, and screens keep me awake. The screenshots are dark and arty, so I can't tell what Pond or Kumiko actually are. 'Lots of classic games' is filler, and I don't see a classic game in the shots.",
+    "4": "Composer with rain, waves, fire and wind plus brown, pink and white noise. This is what I'd actually use, because I could make a rain-only sound. 'Save as new' has a lock, so it's paid. The mixer is tiny and the 'Soft chords', 'Asleep' and 'δ' labels are confusing. The headline is at the bottom and easy to miss.",
+    "5": "Night light that warms and dims. The three screens look nearly identical, so I can't see the difference. 'Adaptive night light' is a vague feature. I already have Night Shift. It doesn't feel like a reason to download.",
+    "6": "Fade to black, and the sound keeps playing after the screen goes off. This one matters to me, because my YouTube setup dies when the screen locks. But the phones are dim and hard to read. I don't understand 'Lights out 12:03 AM' or '30 minutes until bed'. The word 'Free' on the phone shows up with locks on games, so I'm unsure what's free.",
+    "7": "The most important slide for me. No subscription, no ads, no account, works offline. It answers my 3am-ad fear straight away. 'Pay once, own it for life' is clear, but there's no price. The lower half of the image is empty trees and fog. Why is this so late in the set?",
+    "8": "A founder note: 'Made by one person who couldn't sleep.' It's nice and human, but it tells me nothing about the app. A solo developer might also mean the app gets abandoned. It looks like a closing slide that's mostly space."
+  },
+  "download": "Probably yes, if it's free to try, because I can test it against my YouTube rain video with no risk. Slide 7 (no ads, offline, pay once) is what would get me over the line. What would hold me back is not knowing whether the rain sound is just rain, and not knowing what's locked behind the pay-once price. I'd try it once and delete it if it plays piano or chords over the rain.",
+  "stopper": "Not being able to tell, from the screenshots, whether I can get plain, unadorned rain for free and how long it loops. The rain I see is 'Theta rain: Rain & quiet chords', and the mixer with pure rain looks like it has a lock icon on it. Also, the price is never shown.",
+  "weakest_slide": "3. It's about games, which isn't why I searched. The game screens are dark and arty, so I can't tell what the games are, and 'Lots of classic games' is vague. It also pushes 'Make a sleep sound that's yours' and 'No ads' further down the page.",
+  "strongest_slide": "7. 'No subscription / No ads / No account / Works offline / Data not collected' is plain and directly answers what put me off before (an ad blasting at 3am). It's readable at phone size, with no fiddly screenshots.",
+  "filler_or_unclear": [
+    "Theta rain",
+    "Lunar tide / Nocturne / Hearth & drift",
+    "Lots of classic games, made for bedtime.",
+    "Adaptive night light",
+    "A wind down that fades to black.",
+    "30 minutes until bed",
+    "Lights out 12:03 AM",
+    "Soft chords / δ Asleep",
+    "+ 9 more",
+    "Made by one person who couldn't sleep."
+  ],
+  "one_change": "Make a plain, real rain sound obvious and free in the first screenshots, with the words 'plain rain, loops all night, no ads', and move the 'No ads, no subscription, pay once' message up to slide 2 or 3. Lead with the thing I'd actually use."
+}

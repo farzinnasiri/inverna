@@ -1,0 +1,33 @@
+{
+  "id": "7S",
+  "model": "claude-sonnet-5-5",
+  "search_understood": "A sleep-sound app with some bedtime games bolted on. The title 'Sleep Sounds & Games' and the Health & Fitness category say wellness first and game second. It looks like a sound machine that has a few classic puzzle games inside it to wind you down.",
+  "search_tap": "Probably a tap, but a hesitant one. I searched 'cozy puzzle games', and this reads as a sleep app, not a puzzle game, so I'm not sure it's for me. The third screenshot has odd, minimal line-art puzzle boards (the Kumiko one especially) and that looks like someone cared about the games. That's the only reason I'd stop scrolling. If the first screenshot were all I saw, I'd skip it as another generic sleep-sounds app.",
+  "search_first_eye": "The glowing orb with the gold line was first, then the third screenshot's three phones with the koi pond and the Kumiko board. The big 'Sleep sounds and games for bed.' headline fits the sleep-app impression, not my search. 'Sleep Sounds & Games' is vague, with no hint of which games. The tiny phone UI in the first screenshot is unreadable at search size. The dark navy and gold look is the same as every other sleep app in the results.",
+  "slides": {
+    "1": "'Tired, but your head won't switch off?' then 'Sleep sounds and games for bed.' It's a clear pitch but a generic one. The Settle falling-blocks phone is cropped behind the main phone, so the game gets a third of the space. The sound-picker UI is crowded and the tile text is tiny.",
+    "2": "'Can't sleep in silence?' with three glowing orbs: Piano & strings, Surf & glass chimes, Low fire & warm cello. It's pretty and the orbs look hand-made, but it tells me nothing about how it works. It's mood art with product names ('Nocturne', 'Lunar tide', 'Hearth & drift') that don't help me. '+ 9 more' is tiny and grey.",
+    "3": "'Something to play until you're sleepy.' This is the one that matters to me. Pond with koi, Kumiko with the line-drawn kanji, and Hue with muted colour tiles are distinctive and not generic match-3. The Pond and Hue phones are cropped so I can't see how any of it plays. 'Lots of classic games' undersells what looks original, and 'classic' doesn't match what the screens show.",
+    "4": "'Make a sleep sound that's yours.' The Composer screen with its sliders and waveform looks like a real mixing tool. The four icon circles on the left are decoration and feel like filler. The phone UI is cut off at the bottom. 'Save as new' has a lock on it, so I've learned the best part is paywalled before I've even downloaded.",
+    "5": "'Phone too bright at night?' The three little Lanterns boards labelled Day, Evening and Bedtime are the only clear before and after. But the headline is at the bottom and the image comes first, so I have to work out what I'm looking at. 'ADAPTIVE NIGHT LIGHT' is a feature-sheet label. It's a nice idea, but it's a game screen, not a phone, so it's easy to misread.",
+    "6": "'A wind down that fades to black.' It shows the Play home screen with a '30 minutes until bed' countdown and nine games (Kumiko, Settle, Pond, Lanterns, Cascade, Chime, Ember, Rally, Thread), and then the dimmed phone. This is where I learn the real game list. The home screen text is very small. Some games have locks. 'Free' sits in the corner. The headline copy is nice but the left phone is cut off at the right edge ('Set...').",
+    "7": "'Start free. Pay once, own it for life.' with a list of No subscription, No ads, No account, Works offline, Data not collected. It's plain and I like it. But it's mostly empty space, with the chips on the right and a big gold swoosh crossing the picture for no reason. It never says what the one-time price buys. 'Own it for life' is a bit big for a solo app.",
+    "8": "'Made by one person who couldn't sleep.' This is the line that speaks to me as an indie dev, and it's the most human thing in the set. It's a closing card with no screenshot. It's honest, but it's too late and too small to move anyone, and it says nothing about what the app is. 'Inverna' is just floating text under the logo."
+  },
+  "download": "Maybe, but not tonight on the strength of these. The games look original enough that I'd try them, and no subscription, no ads, no account is what I'd want. But I still can't tell how any game plays, which ones are free, or whether this is a good puzzle game or a sleep app with a few simple games added. I'd probably bookmark it and check the reviews first.",
+  "stopper": "I never see a game being played and I can't tell what's free versus locked. Several games show locks, Composer's 'Save as new' has one, and 'Pay once' has no price. I came looking for puzzle games and it feels like the sound machine is the main product.",
+  "weakest_slide": "2. It's a lot of glowing orbs and renamed sounds ('Nocturne', 'Lunar tide', 'Hearth & drift') with no UI or reason to believe. It's the most 'AI sleep app' slide and it takes a slot a game screenshot could have had.",
+  "strongest_slide": "6. It's the only slide that shows the whole structure: the countdown, the game list and the screen fading to black. It tells me the games have names and a plan. Slide 3 is a close second for the art, but 6 explains the product.",
+  "filler_or_unclear": [
+    "Tired, but your head won't switch off?",
+    "Can't sleep in silence?",
+    "Lots of classic games, made for bedtime.",
+    "Sleep sounds that play all night.",
+    "ADAPTIVE NIGHT LIGHT",
+    "own it for life",
+    "Nocturne / Lunar tide / Hearth & drift (named moods that don't tell me what the sound is)",
+    "Help me pick a sound",
+    "+ 9 more"
+  ],
+  "one_change": "Give the games the main slot: one full-bleed screenshot per game, played mid-puzzle, with a one-line rule (for example 'Rotate the pipes to light every lantern'), and say in the title or subtitle that it's 'Cozy bedtime puzzle games'. As it stands it reads as a sleep app that has games."
+}

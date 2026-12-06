@@ -34,10 +34,8 @@ export const notifications = {
 }
 
 const extra = (Constants.expoConfig?.extra ?? {}) as { variant?: string; unlockProductId?: string }
-/** Inverna Dev skips StoreKit by default; Beta (TestFlight sandbox) and Production enforce real StoreKit 2. */
-export const skipPaywall = extra.variant === 'development' || Platform.OS === 'web'
-/** Dev and Web builds expose a local-only "Preview free tier" switch for testing locks & paywall without paying. Never enabled in Beta or Production. */
+/** Inverna Dev and Inverna Internal have no App Store product, so they skip StoreKit; Inverna (TestFlight sandbox and the App Store) enforces real StoreKit 2. */
+export const skipPaywall = extra.variant === 'development' || extra.variant === 'internal' || Platform.OS === 'web'
+/** Dev, Internal and Web builds expose a local-only "Preview free tier" switch for testing locks & paywall without paying. Never enabled in Inverna. */
 export const canPreviewFreeTier = skipPaywall
-/** Inverna Beta's paywall says, in StoreKit's terms, why a price didn't load. */
-export const showStoreDetail = extra.variant === 'beta'
 export const store: Store = createStore(extra.unlockProductId ?? 'com.oooflabs.inverna.unlock')

@@ -1,0 +1,30 @@
+{
+  "id": "4G",
+  "model": "gemini-4-neon",
+  "search_understood": "A dark-mode bedtime app that combines all-night ambient sleep sounds (rain, surf, fire, piano) with quiet puzzle games to play in bed until you get sleepy.",
+  "search_tap": "I would probably scroll right past it, or at most tap in just to jump straight to the In-App Purchases section. I searched specifically for sleep sounds without a subscription, and nothing in the title or these preview cards says whether it is free, a one-time purchase, or another pricey annual trap. The slick dark look and that teaser about extra sounds immediately remind me of the sleep apps I already paid for and cancelled.",
+  "search_first_eye": "The dark palette and 'Sleep sounds that play all night' caught my eye first because I want something that won't blind me in bed or cut off after a short timer. What didn't land was the total silence on pricing, the '+ 9 more' line that screams paywall, and the bedtime games I never asked for.",
+  "slides": {
+    "1": "Shows the main sound picker ('Theta rain', 'Nocturne', 'Lunar tide') alongside a falling-blocks game ('Settle'). Immediately makes me suspicious because 'Hearth & drift' and the 'Create' button both have little padlocks on them, with zero explanation of what it costs to unlock them.",
+    "2": "Highlights three sounds—'Piano & strings', 'Surf & glass chimes', and 'Low fire & warm cello'—plus '+ 9 more' and 'Sleep sounds that play all night.' Feels salesy to advertise 'Hearth & drift' as a headline orb here when slide 1 already showed it locked behind a padlock.",
+    "3": "Pitches 'Lots of classic games, made for bedtime' with three dark screens ('Pond', 'Kumiko', 'Hue'). The 'classic games' claim doesn't match the abstract glowing lines and Japanese characters on 'Kumiko', and the tiny UI details are hard to make out at phone size.",
+    "4": "Shows a 'Composer' screen to mix rain, waves, fire, wind, and brown/pink/white noise. Seeing a padlock right on the purple 'Save as new' button kills the appeal—it feels like a classic bait-and-switch—and 'δ Asleep' in the tiny waveform list makes no sense.",
+    "5": "Claims 'ADAPTIVE NIGHT LIGHT' warms and dims the app from Day to Evening to Bedtime. The three preview panels barely look different from each other at phone size, and my iPhone already has Night Shift and a brightness slider, so this feels like filler.",
+    "6": "Explains a bedtime wind-down timer that fades the screen to black while keeping audio playing ('Lights out 12:03 AM'). The second dimmed phone is almost illegible, and the first phone shows a 'Free' badge at the top left with padlocks covering six of the nine visible games.",
+    "7": "Finally says 'Start free. Pay once, own it for life.' along with 'No subscription', 'No ads', 'No account', 'Works offline', and 'Data not collected.' This is the exact thing I searched for, so burying it on slide 7 is baffling, and it still doesn't say what the one-time price is or what you actually get free.",
+    "8": "Just the logo and 'Inverna — Made by one person who couldn't sleep.' It feels human and less corporate than the big meditation apps, though it doesn't add any practical information at the end."
+  },
+  "download": "I would probably download it to test the free sounds tonight, but only after scrolling down the store page to check the actual one-time price in the In-App Purchases list. Finding the promise of no subscription, no ads, and no account gave me real relief, because I am exhausted by sleep apps that nag you into a recurring plan. Still, seeing padlocks on the custom mixer save button, the fireplace sound, and most of the games makes me wary that the free version might be too stripped down to use on its own.",
+  "stopper": "Not knowing the one-time price or how crippled the free tier is, especially after spotting padlocks on 'Hearth & drift', 'Create', 'Save as new', and most of the games across the screenshots.",
+  "weakest_slide": "5 — The 'Day / Evening / Bedtime' panels look almost identical at phone size, the abstract diagram doesn't explain what I'm looking at, and iOS already dims and warms my screen without needing a special feature.",
+  "strongest_slide": "7 — 'Start free. Pay once, own it for life.' plus the five plain-spoken pills ('No subscription', 'No ads', 'No account', 'Works offline', 'Data not collected') directly answers every catch I look for before downloading a sleep app.",
+  "filler_or_unclear": [
+    "δ Asleep",
+    "Theta rain",
+    "Deep delta",
+    "Lots of classic games, made for bedtime.",
+    "ADAPTIVE NIGHT LIGHT",
+    "Start free."
+  ],
+  "one_change": "Move slide 7 ('Pay once, own it for life' / 'No subscription, no ads, no account') into the first three screenshots so it shows up right in search results, and clearly state what is free versus what the one-time purchase unlocks."
+}

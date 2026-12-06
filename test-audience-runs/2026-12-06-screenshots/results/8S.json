@@ -1,0 +1,36 @@
+{
+  "id": "8S",
+  "model": "claude-sonnet-5-5",
+  "search_understood": "Something with sounds like rain and waves to help you sleep, and some games too. I'm not sure why games are in a sleep app. The name Inverna means nothing to me.",
+  "search_tap": "Probably yes, but only because 'Tired, but your head won't switch off?' is exactly me at 3am. It was the one line in the whole result that spoke to me. If the first picture had just been a rain sound I'd have scrolled on, because the games make me wonder if it's really a sleep app or a game app. I'd tap, but a bit wary.",
+  "search_first_eye": "The first picture's words 'Tired, but your head won't switch off?' and the big 'Sleep sounds and games for bed.' The glowing bubbles on the second picture are pretty. What didn't land: 'Games' next to 'sleep' (won't a game wake me up?), the name Inverna, and the phone pictures, which are too small to read at search size.",
+  "slides": {
+    "1": "Clear and speaks to me. Tells me it has sleep sounds and games. The first line is the best thing in the whole set. The phone screens are dark and busy, and I can't tell what 'Settle' is or what 'Create' and the little padlock mean.",
+    "2": "'Can't sleep in silence? Sleep sounds that play all night.' Easy to understand and I like 'all night'. The bubbles are lovely but the names are confusing: 'Nocturne', 'Lunar tide', 'Hearth & drift' are fancy words, and I'd rather just see 'Piano', 'Ocean', 'Fire'. '+ 9 more' is fine.",
+    "3": "'Something to play until you're sleepy.' I don't really want to play games at 3am; that sounds like it would keep me awake. 'Lots of classic games' but I can't tell which ones; the pictures look like abstract patterns and a fish pond, not anything I recognise like cards or crosswords. Confusing.",
+    "4": "'Make a sleep sound that's yours.' Mixing rain, fire and wind sounds nice, but the screen looks like a complicated studio with bars and squiggly lines. Too technical for me. I'd ask my daughter. Also a padlock on 'Save as new' makes me think it costs money.",
+    "5": "Three pictures of the same pattern getting a bit darker, and I can't tell what they are. 'Phone too bright at night? It warms and dims on its own' is a good idea and a real problem for me, but the pictures don't show it clearly. 'ADAPTIVE NIGHT LIGHT' is a technical label.",
+    "6": "'A wind down that fades to black. Your sound keeps playing after the screen goes off.' This is the one that matters to me: the sound stays on while the screen goes dark. The text is good but the two phones are small and hard to read, and the '30 minutes until bed' and 'Lights out 12:03 AM' bits confuse me. I wake at 3am, not before bed. Is there something for waking in the night?",
+    "7": "Very clear and reassuring: 'No subscription, No ads, No account, Data not collected.' I like it a lot. But 'Pay once, own it for life' makes me ask how much. And I saw padlocks on earlier slides, so what is free and what isn't? No price shown.",
+    "8": "A logo and 'Made by one person who couldn't sleep.' Sweet and honest, and makes me trust it a bit more. But it tells me nothing about the app, so it feels like an empty last page."
+  },
+  "download": "Maybe tonight, since it's free to start and the sleep sounds look nice. But I'm not sure it solves my actual problem, which is waking at 3am and not getting back to sleep. Nothing in the pictures says it helps with that, or what it costs after the free part. I'd likely download it if my daughter said it was good, but on my own I might scroll on.",
+  "stopper": "I can't tell what it will cost after 'Start free', and the games make me think it's partly a game app that might keep me awake. Nothing speaks to waking in the middle of the night.",
+  "weakest_slide": "5: three nearly identical dark pictures that mean nothing to me, and the idea (screen dimming) is the least important to why I'd want it. Close second is 3, the games, because they don't look like games I know.",
+  "strongest_slide": "6, because 'Your sound keeps playing after the screen goes off' is the practical promise I care about. Slide 7 is a close second for being so plain and reassuring.",
+  "filler_or_unclear": [
+    "Nocturne",
+    "Lunar tide",
+    "Hearth & drift",
+    "Theta rain",
+    "Deep delta",
+    "ADAPTIVE NIGHT LIGHT",
+    "Composer",
+    "Settle",
+    "Lots of classic games, made for bedtime",
+    "Own it for life",
+    "Data not collected",
+    "A wind down that fades to black"
+  ],
+  "one_change": "Show a plain, simple picture and line for waking in the night, like 'Wake at 3am? Tap once and the rain starts quietly', with simple sound names (Rain, Ocean, Fire) and the price stated plainly."
+}

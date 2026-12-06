@@ -1,0 +1,31 @@
+{
+  "id": "7G",
+  "model": "gemini-4-neon",
+  "search_understood": "A bedtime app that pairs ambient sleep soundscapes (like rain, piano, surf, and fire) with dark, low-stimulation puzzle games meant to help you wind down before sleep.",
+  "search_tap": "I would hesitate and then probably tap, mostly because the game boards peeking out of the third card look unexpectedly restrained and well-crafted. Everything else in the search preview—the corporate wavy-sphere icon, the Health & Fitness category, and the glowing orbs on a gold-ribbon backdrop—screams generic subscription sleep-sound template. Since I searched for calm games, I am curious enough to check whether the actual games are real or just an afterthought.",
+  "search_first_eye": "The continuous gold swoosh line and glowing purple-and-teal orbs caught my eye first, and not in a good way—they immediately read like an off-the-shelf App Store screenshot template paired with textbook AI pain-point copy ('Tired, but your head won't switch off?'). What actually landed was the quiet, dark-mode puzzle UI on the third card, while the generic white-on-navy icon and the decision to hide the games behind two sleep-sound panels completely missed what I searched for.",
+  "slides": {
+    "1": "Introduces the combo of sleep sounds ('Theta rain' and a preset list) and a falling-blocks game ('Settle') tucked behind it. The tilted-phone template, sparkle dust, and 'Tired, but your head won't switch off?' headline feel like AI-generated marketing, and leaving visible padlock icons on 'Hearth & drift' and 'Create' in the hero screenshot is sloppy.",
+    "2": "Lists three soundscapes ('Nocturne', 'Lunar tide', 'Hearth & drift') plus '+ 9 more' with zero actual app UI. The floating glowing spheres over vertical light streaks look like stock wellness art, waste prime search real estate, and just repeat the exact sound names already shown on slide 1.",
+    "3": "Shows three dark-mode puzzle games ('Pond', 'Kumiko', 'Hue') fanned out. The actual in-app craft—thin linework, muted palette, true black ground—finally shines here, though fanning and cropping the side phones cuts off the boards, leaves stray edge fragments ('4 left'), and pairs them with vague copy ('Lots of classic games, made for bedtime.').",
+    "4": "Shows the 'Composer' screen where you mix rain, waves, fire, wind, and colored noise with live waveforms. The mixer UI itself looks genuinely thoughtful, which makes the four giant redundant floating icons on the left feel even more template-y; the bright purple locked 'Save as new' button clashes with the warm palette, and 'δ Asleep' in the waveform list is unexplained jargon.",
+    "5": "Claims an 'ADAPTIVE NIGHT LIGHT' that warms and dims as bedtime nears, using three panels labeled 'Day', 'Evening', and 'Bedtime'. Visually it fails its own demo—all three panels are already near-black and look almost identical at phone size, so you can barely tell anything changed, and it does not explain how this differs from iOS Night Shift.",
+    "6": "Shows the Play home grid with a '30 minutes until bed' wind-down timer and a dimmed second phone to illustrate fading to black while sound keeps playing. Useful because it finally shows the game catalog, but the right phone is too dark to read, both phones show the exact same '30 minutes until bed' state instead of progression, and six visible padlock icons plus a 'Free' pill make the app feel heavily gated.",
+    "7": "Pitches 'Start free. Pay once, own it for life.' with five pills ('No subscription', 'No ads', 'No account', 'Works offline', 'Data not collected'). The business model is genuinely reassuring, but the visual execution is lazy—five generic badges floating off-center over a stock pine-forest silhouette that does not match the rest of the app's aesthetic.",
+    "8": "Closes on a huge version of the app icon over misty water with 'Inverna / Made by one person who couldn't sleep.' Pure vanity filler that wastes a slide, leans on an overused indie-maker cliché, and blows up the weakest visual asset in the whole listing."
+  },
+  "download": "I would probably download it tonight, cautiously, because the pay-once, no-ads, no-account promise removes my usual dread of getting trapped in a dark-pattern subscription flow, and the actual game UIs look genuinely calm and deliberate. I am still a bit wary because the screenshot wrapper looks like a generic wellness template and most of the games and the sound saver show padlocks without clarifying what is free. Still, late at night, a quiet offline puzzle app is low-friction enough to test for a few minutes.",
+  "stopper": "Seeing padlock icons all over the screenshots—on the sound presets, the Composer's 'Save as new' button, and most of the game grid—without knowing what is actually unlocked in the free tier, compounded by a generic wellness-template wrapper that undercuts the craft of the product inside.",
+  "weakest_slide": "Slide 2, because it occupies a critical search-preview slot yet shows zero real UI, looks like stock/AI glowing-orb wellness art, and redundantly repeats the same three sound names already readable on slide 1.",
+  "strongest_slide": "Slide 3, because despite the awkward phone fanning and cropped edges, it is the one frame where the actual visual restraint and craft of the games ('Kumiko' and 'Hue') come through and separate Inverna from generic sleep apps.",
+  "filler_or_unclear": [
+    "Tired, but your head won't switch off?",
+    "Can't sleep in silence?",
+    "Lots of classic games, made for bedtime.",
+    "δ Asleep",
+    "ADAPTIVE NIGHT LIGHT",
+    "Data not collected",
+    "Made by one person who couldn't sleep."
+  ],
+  "one_change": "Ditch the glowing-orb, gold-swoosh screenshot template—especially replacing slide 2 with clean, uncropped gameplay screenshots—and remove the padlock icons from the captured UI so the actual restrained craft of the app leads instead of looking like a gated wellness template."
+}

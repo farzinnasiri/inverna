@@ -1,0 +1,30 @@
+{
+  "id": "8G",
+  "model": "gemini-4-neon",
+  "search_understood": "A bedtime app that pairs ambient sleep sounds (mostly musical or nature mixes like rain, surf, fire, piano, and chimes) with calm dark-mode puzzle games to play in bed.",
+  "search_tap": "I would keep scrolling. I searched for white noise because my dorm is loud at night and I just want plain static or a fan to drown out people in the hall, not piano, glass chimes, or bedtime games. It also looks really polished and boutique, which usually means it hits you with a subscription wall the second you open it, and I am not paying for an app.",
+  "search_first_eye": "The big 'Can't sleep in silence?' headline and the three glowing bubbles in the middle screenshot caught my eye first, along with the sleek dark look. What didn't land was the games angle—I didn't ask for games—and the fact that none of the sounds shown are actually white noise, brown noise, or fan noise, just spa-like stuff like 'Piano & strings', 'Surf & glass chimes', and woo-woo names like 'Theta rain' and 'Deep delta'.",
+  "slides": {
+    "1": "Shows the main Sounds screen with 'Theta rain' selected and a Tetris-style game ('Settle') tucked behind it. Seeing little padlocks right away on 'Hearth & drift' and the 'Create' button is an immediate turnoff, and none of the visible presets look like plain noise for blocking dorm chatter.",
+    "2": "Tells me the sounds play all night, showing three big glowing orbs for 'Piano & strings', 'Surf & glass chimes', and 'Low fire & warm cello' plus '+ 9 more'. 'Can't sleep in silence?' misses my problem completely since my dorm is noisy, and '+ 9 more' feels vague when I just want to know if basic white or brown noise is in there.",
+    "3": "Shows three dark minimalist games ('Pond', 'Kumiko', 'Hue') pitched as 'Lots of classic games, made for bedtime.' Calling them classic games feels off since I don't recognize any of them, and at phone size the screens are so dark I can't tell how you're supposed to play 'Pond' or 'Kumiko'.",
+    "4": "Finally shows a sound mixer ('Composer') with actual sliders for rain, wind, and brown, pink, and white noise—the exact thing I searched for. Putting a padlock on 'Save as new' right in the top corner (matching the locked 'Create' button on slide 1) makes it look like the one feature I care about is paywalled, and 'δ Asleep' in the waveform list makes no sense.",
+    "5": "Pitches an 'ADAPTIVE NIGHT LIGHT' that warms and dims the app before bed using three panels labeled Day, Evening, and Bedtime. The three panels look almost identical at phone size, iPhones already have Night Shift and brightness control, and my screen is locked face-down when I sleep anyway.",
+    "6": "Shows a countdown ('30 minutes until bed') and a screen that fades to black while the sound keeps playing. Sound continuing with the screen off feels like table stakes, the right-hand phone is too dark to read, and the 'Free' pill plus padlocks on six of the nine games makes the free version look super restricted.",
+    "7": "Explains the business model: 'Start free. Pay once, own it for life' with pills for 'No subscription', 'No ads', 'No account', 'Works offline', and 'Data not collected'. No ads, no account, and offline use are genuinely appealing, though it still never tells me what is actually usable for free versus locked.",
+    "8": "Just the logo and 'Made by one person who couldn't sleep.' It feels human rather than corporate, but it's a whole slide that gives me zero new information about whether the app does what I need."
+  },
+  "download": "Probably not tonight—maybe only if the free white-noise apps above it in search blast me with ads. The 'No ads', 'No account', and 'Works offline' pills almost talked me into trying it because most free sleep apps are ad-riddled garbage. Still, I have never paid for an app, and seeing padlocks on 'Create', 'Save as new', and most of the grid makes me assume the actual white and brown noise mixer is locked behind the paywall, leaving me stuck with piano and chimes.",
+  "stopper": "The padlocks on 'Create' (slide 1) and 'Save as new' inside the white/brown/pink noise Composer (slide 4), without ever making clear whether plain white or brown noise is actually free.",
+  "weakest_slide": "5 — The Day, Evening, and Bedtime previews look almost identical at phone size, iOS already has Night Shift and auto-brightness, and if I'm playing white noise to sleep my phone screen is off anyway.",
+  "strongest_slide": "7 — 'No ads', 'No account', 'Works offline', and 'No subscription' in plain words is the only slide that made me seriously consider trying it, since almost every other sleep app is a subscription trap or full of ads.",
+  "filler_or_unclear": [
+    "Theta rain",
+    "Deep delta",
+    "δ Asleep",
+    "Lots of classic games, made for bedtime.",
+    "Can't sleep in silence?",
+    "Made by one person who couldn't sleep."
+  ],
+  "one_change": "Show clearly in the first two screenshots—with no padlock on it—that plain white noise, brown noise, and rain are free to play and mix all night, instead of leading with piano, chimes, and locked buttons."
+}

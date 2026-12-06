@@ -465,8 +465,7 @@ jobs:
           JS
 
       - name: Provision App Store profile
-        # One App Store profile per app (Inverna Beta and Inverna each have their
-        # own bundle id), fetched or created from App Store Connect at build
+        # One App Store profile per bundle id, fetched or created from App Store Connect at build
         # time like the ad-hoc one above. Without an API key, the
         # EAS_IOS_PROFILE secret is used as is, which fits only one bundle id.
         id: appstore

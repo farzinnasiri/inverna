@@ -1,10 +1,11 @@
-"""Make the Dev and Beta app icon ribbons & PNGs so Inverna, Inverna Beta
-(TestFlight), and Inverna Dev are unmistakably distinct on the Home Screen.
+"""Make the Dev and Internal app icon ribbons & PNGs so the three apps
+(Inverna Dev, Inverna Internal and Inverna) are easy to tell apart on the
+Home Screen.
 
 Outputs both:
 - iOS 26 Icon Composer layers (`ribbon-bg.png` + `ribbon-text.png`) inside
-  `assets/images/Inverna-Dev.icon/Assets/` and `assets/images/Inverna-Beta.icon/Assets/`
-- Matching flat PNG icons (`assets/images/icon-dev.png`, `assets/images/icon-beta.png`)
+  each `assets/images/Inverna-<Variant>.icon/Assets/`
+- Matching flat PNG icons (`assets/images/icon-<variant>.png`)
   for pre-iOS-26, Android, and web.
 
     node scripts/brand-assets.cjs
@@ -25,13 +26,13 @@ VARIANTS = {
         "line": (122, 174, 245, 165),
         "ink": (255, 255, 255),
     },
-    "beta": {
-        "bundle": "Inverna-Beta.icon",
-        "label": "BETA",
-        "bg": (40, 27, 15),        # Deep Espresso Amber (#281B0F)
-        "band": (214, 169, 79),    # Warm Antique Gold (#D6A94F)
-        "line": (255, 236, 190, 185),
-        "ink": (22, 16, 9),
+    "internal": {
+        "bundle": "Inverna-Internal.icon",
+        "label": "INTERNAL",
+        "bg": (15, 38, 32),        # Deep Pine (#0F2620)
+        "band": (61, 150, 120),    # Sage (#3D9678)
+        "line": (170, 225, 200, 175),
+        "ink": (255, 255, 255),
     },
 }
 

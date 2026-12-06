@@ -3,12 +3,12 @@
  * assets/brand/inverna-mark.svg (the mark, white, on a 256 grid).
  *
  *   node scripts/brand-assets.cjs
- *   uv run --with pillow python scripts/variant-icons.py   # then the Dev/Beta PNG bands
+ *   uv run --with pillow python scripts/variant-icons.py   # then the Dev/Internal PNG bands
  *
  * iOS uses Icon Composer bundles (assets/images/Inverna*.icon): one glass
  * layer (the mark) over a solid fill, which iOS 26 renders in every mode
- * itself: default, dark, clear (Liquid Glass) and tinted. Dev and Beta get
- * their own fill colour so the three apps are easy to tell apart.
+ * itself: default, dark, clear (Liquid Glass) and tinted. Dev and Internal
+ * get their own fill colour and band so the three apps are easy to tell apart.
  * The PNGs are for Android, the web, the splash screen and older iOS.
  */
 const fs = require('fs')
@@ -25,27 +25,27 @@ const D = svg.match(/ d="([^"]+)"/)[1]
 
 /** Background of the production app icon: rich Twilight Indigo (Proposal 1). */
 const INDIGO_BG = [22, 18, 52]
-/** Luminous warm champagne-brass mark for the production app icon. */
-const BRASS_MARK = [228, 198, 128]
-/** Variant palettes for side-by-side iOS installs (Dev, Beta/TestFlight, Production). */
+/** The mark is white on every icon. */
+const MARK_RGB = [255, 255, 255]
+/** Variant palettes for side-by-side iOS installs (Dev, Internal, Inverna). */
 const VARIANTS = {
   Inverna: {
     fill: [0.08627, 0.07059, 0.20392], // Twilight Indigo (#161234)
-    markRgb: BRASS_MARK,
+    markRgb: MARK_RGB,
     diameter: 620,
     yOffset: 0,
     ribbon: false,
   },
-  'Inverna-Beta': {
-    fill: [0.15686, 0.10588, 0.05882], // Deep Espresso Amber (#281B0F)
-    markRgb: [242, 216, 162], // Warm Cream-Gold (#F2D8A2)
+  'Inverna-Internal': {
+    fill: [0.05882, 0.14902, 0.12549], // Deep Pine (#0F2620)
+    markRgb: MARK_RGB,
     diameter: 540,
     yOffset: -58,
     ribbon: true,
   },
   'Inverna-Dev': {
     fill: [0.0549, 0.13333, 0.22745], // Deep Cobalt Steel (#0E223A)
-    markRgb: [232, 241, 250], // Crisp Silver-White (#E8F1FA)
+    markRgb: MARK_RGB,
     diameter: 540,
     yOffset: -58,
     ribbon: true,
@@ -63,7 +63,7 @@ CanvasKitInit({ locateFile: (f) => path.join(path.dirname(ck), f) }).then((CK) =
     return p
   }
   const white = makePaint([255, 255, 255])
-  const brass = makePaint(BRASS_MARK)
+  const markPaint = makePaint(MARK_RGB)
 
   const png = (file, size, diameter, bg, fg = white, yOffset = 0) => {
     const s = CK.MakeSurface(size, size)
@@ -80,22 +80,22 @@ CanvasKitInit({ locateFile: (f) => path.join(path.dirname(ck), f) }).then((CK) =
   }
 
   // App icon (Android, web, and older iOS): Twilight Indigo + Brass.
-  png('assets/images/icon.png', 1024, ICON_MARK, INDIGO_BG, brass)
+  png('assets/images/icon.png', 1024, ICON_MARK, INDIGO_BG, markPaint)
   // Android adaptive icon: the system adds the background and crops to its own shape,
   // so the mark sits inside the 66% safe zone.
-  png('assets/images/adaptive-icon.png', 1024, 560, null, brass)
+  png('assets/images/adaptive-icon.png', 1024, 560, null, markPaint)
   png('assets/images/monochrome-icon.png', 1024, 560, null, white)
   // Splash (and the launch veil that takes over from it): crisp white mark alone.
   png('assets/images/splash-mark.png', 1024, 1024, null, white)
   // Browser tab.
-  png('assets/images/favicon.png', 64, 46, INDIGO_BG, brass)
+  png('assets/images/favicon.png', 64, 46, INDIGO_BG, markPaint)
   // Web app (PWA) icons; the maskable 512 keeps the mark inside the 80% safe circle.
-  png('public/icon-192.png', 192, 116, INDIGO_BG, brass)
-  png('public/icon-512.png', 512, 310, INDIGO_BG, brass)
-  png('public/apple-touch-icon.png', 180, 109, INDIGO_BG, brass)
+  png('public/icon-192.png', 192, 116, INDIGO_BG, markPaint)
+  png('public/icon-512.png', 512, 310, INDIGO_BG, markPaint)
+  png('public/apple-touch-icon.png', 180, 109, INDIGO_BG, markPaint)
   fs.writeFileSync(
     path.join(ROOT, 'public/icon.svg'),
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="rgb(${INDIGO_BG.join(',')})"/><path transform="translate(101 101) scale(1.2109)" fill="rgb(${BRASS_MARK.join(',')})" d="${D}"/></svg>\n`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="rgb(${INDIGO_BG.join(',')})"/><path transform="translate(101 101) scale(1.2109)" fill="rgb(${MARK_RGB.join(',')})" d="${D}"/></svg>\n`,
   )
   console.log('wrote public/icon.svg')
 

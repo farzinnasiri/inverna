@@ -1,0 +1,32 @@
+{
+  "id": "5G",
+  "model": "gemini-4-neon",
+  "search_understood": "A sleep-sound app (rain, piano, surf, fire that play all night) bundled with some dark-mode bedtime puzzle games like a falling-blocks game, a koi pond, a line-connecting puzzle, and a color-tile grid.",
+  "search_tap": "I would probably keep scrolling. I searched for sudoku, and this looks like a sleep-sound and wellness app first—it sits under Health & Fitness and devotes most of its search preview to ambient sounds. None of the games shown look like sudoku or nonograms, and Health & Fitness sleep apps usually hit you with a pricey subscription wall the second you open them.",
+  "search_first_eye": "Caught my eye first: the pitch-black OLED look with warm gold accents and the headline 'Something to play until you're sleepy.' Didn't land: the entire middle screenshot spent on 'Can't sleep in silence?' sound bubbles, the unfamiliar abstract games shown under 'Lots of classic games', and no mention anywhere of being ad-free.",
+  "slides": {
+    "1": "Pitches the app as sleep sounds plus bedtime games, with a dark Tetris-like game ('Settle') tucked behind a foreground sounds screen. The tiny padlock icons on 'Hearth & drift' and 'Create' immediately make me brace for a paywall, and 'Theta rain' / 'Deep delta' sound a bit woo-woo.",
+    "2": "Lists ambient sound presets ('Piano & strings', 'Surf & glass chimes', 'Low fire & warm cello', '+ 9 more') inside floating glowing orbs. There is no real app UI here at all—it feels like filler that wastes prime space when I'm trying to see what games are in the app.",
+    "3": "Shows three games—'Pond', 'Kumiko', and 'Hue'—under the line 'Lots of classic games, made for bedtime.' They look calm and easy on the eyes, but none of them are recognizable classics and there is still no sudoku or nonogram in sight.",
+    "4": "Shows a 'Composer' mixer for layering rain, waves, fire, wind, and brown/pink/white noise. Looks clean enough if you care about sound mixing, though the locked purple 'Save as new' button stands out and the tiny 'δ Asleep' label on the waveform list is cryptic.",
+    "5": "Demonstrates an 'Adaptive Night Light' that warms and dims across 'Day', 'Evening', and 'Bedtime' panels of a pipe puzzle. At phone size all three panels already look dark and nearly identical, so the effect barely reads, and iOS already has Night Shift.",
+    "6": "Shows a wind-down countdown ('30 minutes until bed', 'Lights out 12:03 AM') that fades the screen to black while sound keeps playing. This is finally where I see the actual game grid—Kumiko, Settle, Pond, Lanterns, Ember, Cascade, Chime, Rally, Thread—and most of them have padlocks, the right phone is too dim to read, and I still don't know if sudoku or nonograms are on the hidden second page.",
+    "7": "Promises 'Start free. Pay once, own it for life.' with clear badges for 'No subscription', 'No ads', 'No account', 'Works offline', and 'Data not collected'. This is huge for someone sick of loud video ads in bed, though it's buried way too late, doesn't say the price, and wastes the bottom half on an empty pine-tree graphic.",
+    "8": "Just the white swirl logo, 'Inverna', and 'Made by one person who couldn't sleep.' Feels genuine and human rather than corporate, but gives me zero new information to help me decide."
+  },
+  "download": "Probably not tonight, even though the no-ads, pay-once promise near the end almost swayed me. Getting away from blinding white screens and loud video ads in bed is exactly what I want, and the dark look feels genuinely comfortable for late night. Still, I searched for sudoku and swiped through every single screenshot without seeing sudoku or nonograms anywhere—just abstract line puzzles, falling blocks, a koi pond, and a lot of sleep-sound features I don't need. I'm not going to download a whole sleep app just to gamble on what's hiding on the next page of locked games.",
+  "stopper": "It never shows or confirms whether sudoku or nonograms are even in the app, while most of the visible games on the grid have padlocks on them.",
+  "weakest_slide": "Slide 2 ('Can't sleep in silence?') — it shows zero app interface, just three decorative orbs with poetic names, taking up a prime early slot that could have shown the actual games or the no-ads promise.",
+  "strongest_slide": "Slide 7 ('Start free. Pay once, own it for life.') — 'No subscription', 'No ads', 'No account', and 'Works offline' directly hit the exact frustration that makes me hate my current free puzzle app.",
+  "filler_or_unclear": [
+    "Lots of classic games, made for bedtime.",
+    "Can't sleep in silence?",
+    "Theta rain",
+    "Deep delta",
+    "δ Asleep",
+    "Nocturne",
+    "Lunar tide",
+    "Hearth & drift"
+  ],
+  "one_change": "Put 'No ads · No subscription' in the first three screenshots and clearly show the full game roster—including sudoku and nonograms if the app actually has them—instead of hiding the games behind a dimmed, mostly locked grid on slide 6."
+}

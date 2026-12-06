@@ -4,8 +4,8 @@ SHELL := /bin/bash
 PORT ?= 8081
 
 .PHONY: lint help install dev dev-portless expo-dev dev-client web start expo ios android check typecheck test build-web deploy doctor \
-	build-ios-dev build-ios-sim build-ios-preview build-ios-beta submit-beta build-ios-release submit-release \
-	build-ios-testflight submit-testflight submit-latest builds credentials site-dev deploy-site
+	build-ios-dev build-ios-sim build-ios-internal build-ios-release submit-release \
+	submit-latest builds credentials site-dev deploy-site
 
 help: ## List available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "make %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -41,7 +41,8 @@ android: ## Launch on Android Emulator
 
 # --- Cloud Builds via React Native Deploy (GitHub Actions) ----------------
 
-# Three apps, side by side (see docs/RELEASES.md): Inverna Dev, Inverna Beta, Inverna.
+# One App Store Connect app, four steps (see docs/RELEASES.md):
+# Inverna Dev -> Inverna Internal -> Inverna on TestFlight -> Inverna on the App Store.
 
 build-ios-dev: ## Cloud-build Inverna Dev, the dev client for your iPhone (com.oooflabs.inverna.dev)
 	rnd build --platform ios --profile development-device
@@ -49,24 +50,14 @@ build-ios-dev: ## Cloud-build Inverna Dev, the dev client for your iPhone (com.o
 build-ios-sim: ## Cloud-build Inverna Dev for the iOS Simulator
 	rnd build --platform ios --profile development
 
-build-ios-preview: ## Cloud-build an ad-hoc Inverna Beta to install without TestFlight
-	rnd build --platform ios --profile preview
+build-ios-internal: ## Cloud-build Inverna Internal, a release build for your iPhone (com.oooflabs.inverna.internal)
+	rnd build --platform ios --profile internal
 
-build-ios-beta: ## Cloud-build Inverna Beta for TestFlight (com.oooflabs.inverna.beta)
-	rnd build --platform ios --profile beta
-
-submit-beta: ## Upload one Inverna Beta build to TestFlight: make submit-beta BUILD=<id from make builds>
-	@$(MAKE) --no-print-directory submit-latest PROFILE=beta
-
-build-ios-release: ## Cloud-build Inverna for App Review and the App Store (com.oooflabs.inverna)
+build-ios-release: ## Cloud-build Inverna for TestFlight and the App Store (com.oooflabs.inverna)
 	rnd build --platform ios --profile production
 
-submit-release: ## Upload one Inverna build to App Store Connect: make submit-release BUILD=<id from make builds>
+submit-release: ## Upload one Inverna build to App Store Connect (TestFlight): make submit-release BUILD=<id from make builds>
 	@$(MAKE) --no-print-directory submit-latest PROFILE=production
-
-build-ios-testflight: build-ios-beta ## Alias: TestFlight builds are Inverna Beta now
-
-submit-testflight: submit-beta ## Alias: TestFlight uploads are Inverna Beta now
 
 # A named build, never "the latest": the newest finished build can be from
 # another branch or commit than the one meant for review.

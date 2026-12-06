@@ -1,0 +1,29 @@
+{
+  "id": "1C",
+  "model": "gpt-6.2-sol",
+  "search_understood": "A bedtime app with sleep sounds you can leave on and quiet little games to play until you get sleepy.",
+  "search_tap": "I’d tap it. I’m looking for something to do after I put the news down, and a little puzzle sounds easier than trying to meditate when my head’s still going.",
+  "search_first_eye": "The gold ‘for bed.’ caught my eye first. I liked ‘Tired, but your head won’t switch off?’ because that’s how I’d put it. I could see there were games on the third card, but I couldn’t tell what I’d be playing.",
+  "slides": {
+    "1": "I get that I can put on rain or play a blocks game. The opening question sounds like me, but I have to squint at the sound names and the padlocks make me wonder what I can actually use.",
+    "2": "‘Piano & strings’ and ‘Low fire & warm cello’ tell me what I’d hear. ‘Plays all night’ makes me look for a shutoff timer, especially with the kids asleep down the hall.",
+    "3": "This is the bit I came for, something to play instead of opening Instagram again. ‘Classic games’ made me expect something I’d recognise, but I can’t tell what I’m supposed to do on the middle screen.",
+    "4": "I can mix rain and fire, which sounds nice. The graph and all those sliders look like more fiddling than I want in bed, and the lock next to ‘Save as new’ makes me wonder if I’d lose the mix unless I paid.",
+    "5": "I like the idea of the screen warming and dimming by itself. The three panels look almost the same to me, and ‘Phone too bright at night?’ makes me wonder whether this changes the whole phone or just Inverna.",
+    "6": "‘Your sound keeps playing after the screen goes off’ answers something I actually care about. Seeing ‘30 minutes until bed’ when I’d already be in bed feels a little like being told when to turn in.",
+    "7": "‘No ads’ and ‘No account’ make me much more willing to try it tonight. ‘Start free’ still leaves me guessing whether there’s a whole game and a sound I can use before I pay.",
+    "8": "I get why someone who couldn’t sleep would make this. The huge logo takes up most of what I’m looking at, and by then I’m still wondering what I can try for free."
+  },
+  "download": "Yes, I’d download it tonight and try the blocks game with the sound low. ‘No account’ makes it feel like I can just open it and play. If I hit a payment screen before I could finish a game, I’d close it.",
+  "stopper": "I can see locks on several things I’d want to try, and I can’t tell what ‘Start free’ actually gives me.",
+  "weakest_slide": "4. The tiny waveform and all those sliders make putting on a bit of rain look like a job, and I can’t tell what the lock next to ‘Save as new’ means for the mix I’ve just made.",
+  "strongest_slide": "7. ‘No ads’ and ‘No account’ are the two lines that make me think I can try a game now without signing up or getting interrupted.",
+  "filler_or_unclear": [
+    "Lots of classic games, made for bedtime.",
+    "ADAPTIVE NIGHT LIGHT",
+    "Start free.",
+    "own it for life.",
+    "Theta rain"
+  ],
+  "one_change": "On the first screenshot, name a game and a sound I can use for free right away."
+}

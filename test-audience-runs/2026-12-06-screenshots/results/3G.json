@@ -1,0 +1,30 @@
+{
+  "id": "3G",
+  "model": "gemini-4-neon",
+  "search_understood": "A dark-mode bedtime app that bundles ambient sleep soundscapes (piano, strings, chimes, surf, fire, rain) with calm puzzle games to play in bed until you get sleepy.",
+  "search_tap": "I would probably keep scrolling. I searched for brown noise and there is zero mention of brown, white, or pink noise anywhere in the first three shots—just musical soundscapes with piano, chimes, and cello that I do not want playing all night. Seeing bedtime games taking up a third of the preview and no mention of being ad-free makes it look like another bloated wellness app that will nag me to subscribe at two in the morning.",
+  "search_first_eye": "The dark, low-glare look and the line 'Sleep sounds that play all night' on the middle shot caught my eye first. What did not land was the lack of any plain brown or white noise, artsy sound names like 'Theta rain' and 'Lunar tide', an entire third screenshot spent on puzzle games I was not looking for, and nothing telling me whether it has ads or pop-ups.",
+  "slides": {
+    "1": "Introduces the app as dark sleep sounds plus bedtime games, showing a Sounds screen and a Tetris-like game behind it. The little padlock icons on 'Hearth & drift' and 'Create' immediately put me on edge that features are locked behind upgrade prompts, and names like 'Theta rain' and 'Deep delta' tell me nothing about whether there is normal noise.",
+    "2": "Promises 'Sleep sounds that play all night' with three big glowing orbs for piano, chimes, and cello plus '+ 9 more'. Wastes a full slide on decorative orbs while still hiding whether plain brown or white noise even exists.",
+    "3": "Pitches 'Lots of classic games, made for bedtime' with three dark phones showing 'Pond', 'Kumiko', and 'Hue'. I am not here for games, none of these look like classic games I recognise, and the dark-on-dark boards on 'Pond' and 'Kumiko' are hard to make out at phone size.",
+    "4": "Finally shows a 'Composer' mixer with sliders for rain, waves, fire, wind, and brown, pink, or white noise—exactly what I searched for. The catch is the purple padlock on 'Save as new' right at the top, which makes me worry custom brown noise is paywalled, and the tiny 'δ Asleep' label in the waveform box makes no sense.",
+    "5": "Claims an 'Adaptive Night Light' that warms and dims the screen before bed using 'Day', 'Evening', and 'Bedtime' panels. The three panels barely look any different from each other because they are all already black, the pipe-puzzle graphic is unexplained, and my iPhone already has Night Shift.",
+    "6": "Shows a bedtime wind-down timer and says 'Your sound keeps playing after the screen goes off', which is genuinely useful. The dimmed right-hand phone is unreadable, and the 'Free' badge in the corner plus padlocks on almost every game tile screams freemium paywall.",
+    "7": "Lays out 'Start free. Pay once, own it for life.' with 'No subscription', 'No ads', 'No account', 'Works offline', and 'Data not collected'. This is the exact pitch that solves my late-night ad and pop-up problem, so burying it all the way at slide 7 feels like a huge mistake, and it still does not say what is free versus paid.",
+    "8": "Closes with the logo and 'Made by one person who couldn't sleep.' It is a nice indie touch that makes the no-ads promise feel a bit more believable, but as a final slide it adds no practical information."
+  },
+  "download": "Now that I have swiped all the way through, I would probably download it tonight to test it out. The promise of no ads, no subscription, offline playback, and a real brown noise mixer is pretty much what I want, and I do not mind paying once if it actually ends the upgrade pop-ups. What still makes me hesitate is seeing padlocks on the mixer buttons—if I open it in bed and get blocked from playing simple brown noise without paying first, I will uninstall it straight away.",
+  "stopper": "The padlocks on 'Create' (slide 1), 'Save as new' (slide 4), and most of the grid (slide 6) without any clarity on whether plain brown noise works in the free version or what the one-time unlock costs, which makes me worry I will still hit an upgrade wall at bedtime.",
+  "weakest_slide": "5 — The 'Day', 'Evening', and 'Bedtime' panels look almost identical because all three are already pitch black with faint lines, the puzzle graphic has no context, and iPhones already handle screen warming and dimming on their own.",
+  "strongest_slide": "7 — 'Start free. Pay once, own it for life.' with 'No subscription', 'No ads', 'No account', and 'Works offline' directly answers the exact frustration that sent me to the App Store tonight and is the only slide that made me actually want to try the app.",
+  "filler_or_unclear": [
+    "Theta rain",
+    "Deep delta",
+    "δ Asleep",
+    "Lots of classic games, made for bedtime.",
+    "Phone too bright at night? It warms and dims on its own as bedtime gets close.",
+    "Made by one person who couldn't sleep."
+  ],
+  "one_change": "Put the 'No ads / No subscription / Pay once' message and the brown, pink, and white noise mixer into the first three screenshots so they show up in search, and make it clear upfront that basic brown noise is not locked behind a paywall."
+}

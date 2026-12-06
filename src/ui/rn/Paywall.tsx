@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import { Check, ChevronUp, Clock, Crown, Gamepad2, Infinity as InfinityIcon, Lock, PenLine, Pin, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
-import { canPreviewFreeTier, showStoreDetail } from '@/platform'
+import { canPreviewFreeTier } from '@/platform'
 import { feel } from '@/ui/feel'
 import { paywall as copy } from '@/ui/copy'
 import { PRIVACY_URL } from '@/ui/links'
@@ -264,7 +264,6 @@ function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismis
   const loadingProduct = useUnlock((s) => s.loadingProduct)
   const familyShareable = useUnlock((s) => s.familyShareable)
   const unreachable = useUnlock((s) => s.unreachable)
-  const storeDetail = useUnlock((s) => s.storeDetail)
   const devPreviewFree = useUnlock((s) => s.devPreviewFree)
   const busy = useUnlock((s) => s.busy)
   const inDevPreview = canPreviewFreeTier && devPreviewFree
@@ -278,11 +277,6 @@ function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismis
           <Text accessibilityLiveRegion="polite" style={[styles.note, { color: color.ink2 }]}>
             {note ?? copy.unreachable}
           </Text>
-          {showUnavailable && showStoreDetail && storeDetail ? (
-            <Text selectable style={[styles.storeDetail, { color: color.ink3 }]}>
-              {storeDetail}
-            </Text>
-          ) : null}
           {showUnavailable ? (
             <Button variant="quiet" size="sm" onPress={purchase.retryPrice}>
               {copy.retry}
@@ -433,7 +427,6 @@ const styles = StyleSheet.create({
   familyText: { fontSize: 12.5 },
   statusWrap: { alignItems: 'center', gap: 4 },
   note: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
-  storeDetail: { fontSize: 11.5, lineHeight: 16, textAlign: 'center' },
   // Wraps onto more lines with large text instead of running off the screen.
   links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 8, rowGap: 4 },
   link: { fontSize: 13 },

@@ -1,19 +1,24 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config'
 
 /**
- * Three apps that install side by side, each with its own data:
+ * One App Store Connect app (Inverna) and three builds that install side by
+ * side, each with its own data. A change moves through four steps:
  *
- * - development: Inverna Dev. The dev client that loads live code from Metro.
- *   Installed straight from the build (ad hoc), never on App Store Connect.
- * - beta: Inverna Beta. TestFlight, internal testers then external ones after
- *   Apple's beta review. Its own App Store Connect app.
- * - production: Inverna. What goes to App Review and the App Store.
+ * 1. development: Inverna Dev. The dev client that loads live code from Metro.
+ * 2. internal: Inverna Internal. A release build of a commit you're happy
+ *    with, for your own phone. Neither is on App Store Connect, so neither has
+ *    a product to buy: both skip the paywall.
+ * 3. production, through TestFlight to the external testers (Night testers).
+ * 4. production, the same build, sent to App Review and the App Store.
+ *
+ * Steps 3 and 4 are one app ID, so on a phone TestFlight and the App Store
+ * version replace each other and share data.
  *
  * Builds pick one with APP_VARIANT (set per profile in eas.json). Unset means
  * production, so the web export and anything unconfigured get the real app.
  * See docs/RELEASES.md.
  */
-type Variant = 'development' | 'beta' | 'production'
+type Variant = 'development' | 'internal' | 'production'
 
 const VARIANTS: Record<
   Variant,
@@ -28,14 +33,13 @@ const VARIANTS: Record<
     buildNumber: '2',
     versionCode: 1,
   },
-  beta: {
-    name: 'Inverna Beta',
-    id: 'com.oooflabs.inverna.beta',
-    scheme: 'inverna-beta',
-    icon: './assets/images/icon-beta.png',
-    iosIcon: './assets/images/Inverna-Beta.icon',
-    // Each App Store Connect app counts its own builds: raise before every upload.
-    buildNumber: '11',
+  internal: {
+    name: 'Inverna Internal',
+    id: 'com.oooflabs.inverna.internal',
+    scheme: 'inverna-internal',
+    icon: './assets/images/icon-internal.png',
+    iosIcon: './assets/images/Inverna-Internal.icon',
+    buildNumber: '1',
     versionCode: 1,
   },
   production: {
@@ -50,7 +54,7 @@ const VARIANTS: Record<
 }
 
 const raw = process.env.APP_VARIANT ?? 'production'
-if (!(raw in VARIANTS)) throw new Error(`APP_VARIANT must be development, beta or production, not "${raw}"`)
+if (!(raw in VARIANTS)) throw new Error(`APP_VARIANT must be development, internal or production, not "${raw}"`)
 const variant = VARIANTS[raw as Variant]
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
@@ -101,7 +105,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     favicon: './assets/images/favicon.png',
   },
   extra: {
-    // Read at runtime (expo-constants): Dev skips the paywall; each app sells its own product.
+    // Read at runtime (expo-constants): Dev and Internal skip the paywall; Inverna sells the unlock.
     variant: raw,
     unlockProductId: `${variant.id}.unlock`,
   },

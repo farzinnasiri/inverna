@@ -1,0 +1,33 @@
+{
+  "id": "6G",
+  "model": "gemini-4-neon",
+  "search_understood": "A bedtime app that pairs ambient sleep sounds (rain, piano, fire, chimes) with calm dark-mode puzzle games to help you switch off your brain before sleep. From the search result alone, there is no sign that it has a night light at all.",
+  "search_tap": "I would keep scrolling without tapping it. I searched for a night light because I need a dim, warm screen glow during middle-of-the-night feeds so my phone stops blinding me awake, and nothing in the title, icon, or preview screenshots mentions a light at all. Seeing puzzle games and ambient cello music makes it look like an irrelevant result that just happened to match a keyword.",
+  "search_first_eye": "The dark, low-glare black screens and muted gold headlines ('for bed.', 'in silence?', 'until you're sleepy.') caught my eye first because they look genuinely easy on tired eyes. What didn't land is the entire pitch for my search: leading with 'Sleep Sounds & Games' and a generic white wave icon gives me zero reason to think it works as a night light.",
+  "slides": {
+    "1": "Introduces the app as sleep sounds plus bedtime games, showing a Tetris-like grid ('Settle') and a sound player ('Theta rain'). The tiny subtitle text inside the sound cards is cramped at phone size, and seeing padlock icons on 'Hearth & drift' and 'Create' immediately signals paywalls before I'm even sold.",
+    "2": "Highlights three all-night ambient sound mixes ('Nocturne', 'Lunar tide', 'Hearth & drift') as floating glowing orbs. Feels like filler because it doesn't show real app UI, and poetic names like 'Hearth & drift' don't tell me whether it has simple white or brown noise.",
+    "3": "Pitches dark-mode bedtime puzzles showing 'Pond', 'Kumiko', and 'Hue'. Calling them 'Lots of classic games' is confusing because 'Kumiko' (with Japanese characters and abstract lines) and 'Pond' don't look like recognizable classics, and the side phones are cropped awkwardly.",
+    "4": "Shows a custom sound 'Composer' where you mix rain, waves, fire, and wind with brown, pink, or white noise. This is genuinely useful for a nursery, though the locked 'Save as new' button is annoying to spotlight in a promo shot and 'δ Asleep' in the tiny waveform legend is unexplained jargon.",
+    "5": "Finally mentions 'ADAPTIVE NIGHT LIGHT' ('Phone too bright at night? It warms and dims on its own as bedtime gets close.'). Huge letdown: it's just an in-app screen dimmer for their own puzzles rather than a real bedside night light, and the three 'Day / Evening / Bedtime' panels look almost identical so the dimming effect barely registers.",
+    "6": "Shows a 'wind down that fades to black' with a 30-minute bedtime countdown while sound keeps playing. The darkened second phone is so dim it's hard to read, six of the nine visible games have lock icons, and a scheduled countdown doesn't fit unpredictable 3am baby feeds.",
+    "7": "Promises 'Start free. Pay once, own it for life.' with 'No subscription', 'No ads', 'No account', 'Works offline', and 'Data not collected'. Very reassuring compared to pricey subscription sleep apps, though it doesn't say what's free vs. paid and the pine-tree background feels a bit stock.",
+    "8": "Closes with the logo and 'Made by one person who couldn't sleep.' It feels honest and human rather than corporate, though it's basically an outro card that adds no practical reason to download."
+  },
+  "download": "No, I would not download it tonight. Even after swiping through the whole page, this is clearly a bedtime games and soundscapes app rather than an actual night light I can use during late-night feeds, and the dimming feature only dims this app itself rather than helping me see in a dark nursery or cutting glare across my phone. The one-time purchase with no subscription almost tempted me for the brown and white noise mixer, but most of the games and the save button are locked, and I am too tired to mess with a wind-down app when I just need a simple dim lamp.",
+  "stopper": "It isn't actually a night light—the 'Adaptive Night Light' on slide 5 just dims and warms the app's own puzzle screens, which doesn't help me light up a dark room at 3am or stop the rest of my phone from glaring in my face.",
+  "weakest_slide": "5 — It's the only slide that addresses my 'night light' search, yet the three 'Day / Evening / Bedtime' visual panels look virtually identical at phone size, and it reveals the feature is just an automatic in-app tint rather than an actual usable night light.",
+  "strongest_slide": "7 — 'Start free. Pay once, own it for life.' paired with 'No subscription', 'No ads', 'No account', and 'Works offline' is clean, instantly readable, and builds real trust when almost every other sleep app traps you in a yearly subscription.",
+  "filler_or_unclear": [
+    "Tired, but your head won't switch off?",
+    "Lots of classic games, made for bedtime.",
+    "Theta rain",
+    "Deep delta",
+    "δ Asleep",
+    "Hearth & drift",
+    "Lunar tide",
+    "ADAPTIVE NIGHT LIGHT",
+    "Make a sleep sound that's yours."
+  ],
+  "one_change": "Add a real, one-tap full-screen warm red/amber bedside night light with a simple brightness drag (that works alongside the white/brown noise mixer) and show it clearly in the first three screenshots instead of hiding a barely-visible in-app dimmer on slide 5."
+}

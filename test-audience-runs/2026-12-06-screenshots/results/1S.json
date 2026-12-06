@@ -1,0 +1,33 @@
+{
+  "id": "1S",
+  "model": "claude-sonnet-5-5",
+  "search_understood": "A sleep-sound app (rain, waves, soft music) that also has some bedtime games, with a dark, dim look. The name 'Inverna: Sleep Sounds & Games' says it plainly. I assume it plays sounds all night and the games are a distraction while I get drowsy.",
+  "search_tap": "Probably yes, but not with great confidence. 'Tired, but your head won't switch off?' is exactly my night, and the dark screens look easy on tired eyes. But I've downloaded about five sleep apps and most turned out to be a subscription trap, so I'd tap mostly to check the price. 'Games' makes me a little nervous: I'm trying to get off my phone, and a game is just a nicer version of Shorts.",
+  "search_first_eye": "The first screenshot's small line 'Tired, but your head won't switch off?' and the big white-and-gold 'Sleep sounds and games for bed.' Gold on dark reads well at thumbnail size. The glowing orbs on screenshot 2 look pretty but I couldn't tell what they were from the thumbnail. The phone mockups in 1 and 3 are tiny and the app UI text is unreadable. Nothing says free or paid, and the icon is just a white swirl with no clue what it is.",
+  "slides": {
+    "1": "Clear promise, and the 'head won't switch off' line is my life. The phone UI is busy with small text I can't read at phone size ('Tidal garden', 'Theta rain'), and 'Theta rain' and 'Help me pick a sound' with a lock on 'Create' make it look like some of it is gated. The Settle game next to it looks like Tetris, which is fine.",
+    "2": "Easy to understand: 'Sleep sounds that play all night.' That's the thing I need. But the orbs are vague, the names are odd ('Nocturne', 'Lunar tide', 'Hearth & drift') and I don't know what any of them sound like. '+ 9 more' is a small tease. Pretty, but no real screen shown, so I don't know what the app looks like.",
+    "3": "Shows games like a koi pond, a line puzzle and a colour grid. They look calm, not like Candy Crush, which is a relief. 'Lots of classic games' is vague: how many, which ones? Still the phones are cropped and dark, hard to tell what you actually do in them.",
+    "4": "The Composer: mix rain, waves, fire, wind with brown, pink, white noise. I like that I can make my own, but it looks like an audio-engineer screen with sliders and waveforms, more than I'd want to deal with at 23:00 after a 12 hour shift. 'Save as new' has a lock on it, so custom sounds seem to be paid. The headline sits at the very bottom, easy to miss.",
+    "5": "'Phone too bright at night?' I do get that. The three tiles for Day, Evening, Bedtime show hardly any difference, they look almost the same, so the proof is weak. It's the same maze picture three times, which doesn't tell me what the feature looks like on a real screen.",
+    "6": "'A wind down that fades to black. Your sound keeps playing after the screen goes off.' This is the most useful thing for me: put it on and the screen goes dark so I'm not tempted. The home screen showing '30 minutes until bed' and 'Lights out 12:03 AM' is good but small. The word 'Free' at the top left and lock icons on the games tell me parts are paid. 'Wind down' is slightly jargon-y.",
+    "7": "'Start free. Pay once, own it for life.' plus No subscription, No ads, No account. This is what actually makes me trust it, after being burned by subscriptions. But it's late in the order, and there's no price shown, so 'pay once' for how much? The big empty bottom half is wasted space. 'Own it for life' sounds a little salesy.",
+    "8": "'Made by one person who couldn't sleep.' Human and honest, I like that. But it tells me nothing about what the app does, and it's the last slide most people won't see. 'Inverna' appears with a big logo but no explanation of the name."
+  },
+  "download": "Probably yes, free tier at least, because the free start and no subscription are right what I look for and the wind down that goes to black matches my problem. I'd download it tonight just to try it, but I'd want to find out fast what's locked and what the one-time price is before I put any time in. If it asks me to sign up or looks like it's pushing the games, I'd delete it.",
+  "stopper": "Not knowing what's free and what costs money (lock icons, 'Free' tag, 'Save as new' locked, no price anywhere), and a worry that the games would keep me on the phone longer instead of getting me to sleep.",
+  "weakest_slide": "5, the night light slide: the three Day/Evening/Bedtime pictures look nearly identical so it doesn't prove anything, and it shows an abstract puzzle instead of a real screen. Slide 8 is also weak, as it says nothing about the product.",
+  "strongest_slide": "6 or 7. Slide 6 shows the thing that solves my problem (sound keeps going, screen fades to black, a 'minutes until bed' countdown). Slide 7 answers my biggest fear (subscriptions) in plain short lines.",
+  "filler_or_unclear": [
+    "Lots of classic games, made for bedtime.",
+    "Own it for life",
+    "A wind down that fades to black.",
+    "Theta rain",
+    "Lunar tide / Hearth & drift / Nocturne",
+    "Adaptive night light",
+    "+ 9 more",
+    "Help me pick a sound",
+    "Composer ... δ Asleep"
+  ],
+  "one_change": "Show the price and what's free right up front, e.g. on the search screenshots or slide 2, something like 'Free to start. One payment of $X unlocks everything. No subscription', and move the 'Start free, pay once' slide to second place."
+}

@@ -21,28 +21,22 @@
         "APP_VARIANT": "development"
       }
     },
-    "preview": {
+    "internal": {
       "distribution": "internal",
       "env": {
-        "APP_VARIANT": "beta"
+        "APP_VARIANT": "internal"
+      },
+      "ios": {
+        "buildConfiguration": "Release"
       }
     },
     "simulator": {
       "distribution": "internal",
       "env": {
-        "APP_VARIANT": "beta"
+        "APP_VARIANT": "production"
       },
       "ios": {
         "simulator": true,
-        "buildConfiguration": "Release"
-      }
-    },
-    "beta": {
-      "distribution": "store",
-      "env": {
-        "APP_VARIANT": "beta"
-      },
-      "ios": {
         "buildConfiguration": "Release"
       }
     },
@@ -57,16 +51,6 @@
     }
   },
   "submit": {
-    "beta": {
-      "ios": {
-        "bundleIdentifier": "com.oooflabs.inverna.beta",
-        "ascAppId": "6839721993",
-        "appleTeamId": "LFJY887CD3",
-        "ascApiKeyPath": "$HOME/.config/oooflabs/apple/AuthKey_Q6F666S4RG.p8",
-        "ascApiKeyId": "Q6F666S4RG",
-        "ascApiKeyIssuerId": "f282a20b-2313-4ca7-b771-69e0ea111692"
-      }
-    },
     "production": {
       "ios": {
         "bundleIdentifier": "com.oooflabs.inverna",

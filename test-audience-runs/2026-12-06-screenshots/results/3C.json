@@ -1,0 +1,29 @@
+{
+  "id": "3C",
+  "model": "gpt-6.2-sol",
+  "search_understood": "A bedtime app with quiet puzzles and soundscapes you can leave playing all night. The examples look more like ambient music and effects than plain white noise.",
+  "search_tap": "I’d keep scrolling. My Spotify playlist already plays all night, and I still hear where the track starts over. Nothing here tells me Inverna would fix that.",
+  "search_first_eye": "The gold “for bed.” caught my eye first. I could read “Can’t sleep in silence?” easily, but the tiny labels on the tilted phone didn’t tell me whether there was a basic noise option.",
+  "slides": {
+    "1": "Sleep sounds and a falling-block game in the same app. I can make out “Theta rain,” but the little descriptions on the tilted phone are hard to read.",
+    "2": "The sounds can play all night. Piano, chimes and cello make me think I’d be listening for the same notes to come around again. The big glowing circles take up a lot of room.",
+    "3": "There are dark puzzles I can play in bed. “Lots of classic games” made me expect something I’d recognize right away, but I can’t tell what I’d do on the middle screen.",
+    "4": "I can set the levels for rain, fire and different colors of noise. I’d leave just the white noise on. The little lock on “Save as new” makes me wonder if I can keep a mix for free.",
+    "5": "The display gets dimmer and warmer toward bedtime. I can see the lines going amber, but “Phone too bright at night?” made me wonder if it changes my whole phone or just this app.",
+    "6": "The sound keeps going when the screen goes off. That’s exactly how I’d use it. I can barely read the right-hand phone, and I can’t tell when the sound itself will stop.",
+    "7": "There’s a free tier and a one-time purchase. “Works offline” matters to me, but I still don’t know whether plain white noise is free.",
+    "8": "One person built it because they couldn’t sleep. The big logo and the line about the maker feel like an end card. I’m still waiting to find out what the noise actually sounds like."
+  },
+  "download": "I’d stick with Spotify tonight. The mixer is tempting, especially if I can turn everything off except the white noise. I still can’t tell whether that noise is generated live or whether I’ll hear a recording come back around.",
+  "stopper": "I can’t tell whether the white noise has a loop point I’ll hear once I’m lying there.",
+  "weakest_slide": "8. The logo and the maker’s story take up a whole slide without giving me another reason to try it tonight.",
+  "strongest_slide": "4. It actually says “white noise” and shows separate levels, so I can picture stripping the mix down to the sound I came looking for.",
+  "filler_or_unclear": [
+    "Lots of classic games, made for bedtime.",
+    "that’s yours.",
+    "Save as new",
+    "Phone too bright at night?",
+    "Made by one person who couldn’t sleep."
+  ],
+  "one_change": "If the white noise is generated live, put “White noise generated live, with no loop” on the sound screenshot I see in search."
+}

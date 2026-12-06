@@ -1,0 +1,29 @@
+{
+  "id": "4C",
+  "model": "gpt-6.2-sol",
+  "search_understood": "It looks like a bedtime app with sounds you can leave on overnight and simple games to play until you feel sleepy.",
+  "search_tap": "I’d keep scrolling. I searched for insomnia because I’m lying awake with work still running through my head. Rain sounds might help, but adding games makes me wonder if I’d just spend longer on the phone.",
+  "search_first_eye": "The gold ‘for bed.’ caught my eye first. I got the idea from ‘Can’t sleep in silence?’ but the little sound names and the dark game screens were too small to tell me much.",
+  "slides": {
+    "1": "The falling blocks and rain menu tell me I can play or listen. The little padlocks next to ‘Hearth & drift’ and ‘Create’ make me wonder how much of this screen I can actually use.",
+    "2": "I get that the sounds can play all night. ‘Surf & glass chimes’ tells me what I’d hear. ‘Lunar tide’ and the glowing balls feel like the sort of thing every sleep app puts on the cover.",
+    "3": "I see a fish pond, a tile grid and a dark puzzle called Kumiko. The puzzle in the middle is so dim I can hardly see its lines, and ‘made for bedtime’ leaves me guessing what’s different about playing it.",
+    "4": "I can mix rain, fire and other noises. I know what rain sounds like, but ‘brown’ and ‘pink’ tell me nothing, and all those little sliders look like work at bedtime.",
+    "5": "The same puzzle looks a little warmer in each panel. ‘It warms and dims on its own’ leaves me guessing whether that’s my whole phone or just this app.",
+    "6": "‘Your sound keeps playing after the screen goes off’ is the first thing I’d actually use. The right phone is almost black already, and I have to look hard to find the ‘Lights out’ setting on the left.",
+    "7": "‘No subscription’ and ‘No account’ are useful and easy to read. ‘Start free’ still leaves me wondering whether I can play a plain rain sound with the screen locked without buying anything.",
+    "8": "Someone who had trouble sleeping built it. I can relate to that, but the giant logo and the line about the maker feel like an ad ending when I still want to know what I can use for free."
+  },
+  "download": "I’d pass tonight. I could see myself putting on rain and locking the phone, especially if there’s no account to make. With those padlocks and ‘Start free,’ I can’t tell whether I’d get that far without hitting a purchase screen.",
+  "stopper": "I can’t tell whether playing a basic rain sound with the phone locked is part of the free version.",
+  "weakest_slide": "3. ‘Lots of classic games’ over three cropped screens, with the darkest and least recognizable puzzle in the middle. It pushes the part that makes me hesitate and gives me no idea how I’d play.",
+  "strongest_slide": "6. ‘Your sound keeps playing after the screen goes off’ answers what I wanted to know. I could put the phone face down and stop looking at it.",
+  "filler_or_unclear": [
+    "made for bedtime",
+    "that’s yours.",
+    "Adaptive night light",
+    "own it for life.",
+    "Lunar tide"
+  ],
+  "one_change": "Put ‘Play rain with your phone locked, free’ on the first screenshot if that’s what I can actually do."
+}

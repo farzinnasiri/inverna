@@ -1,0 +1,140 @@
+{
+ "anchor_sets": {
+  "plain": [
+   "I would definitely not tap on this app.",
+   "I probably would not tap on this app.",
+   "I might or might not tap on this app, I'm not sure.",
+   "I would probably tap on this app.",
+   "I would definitely tap on this app."
+  ],
+  "conversational": [
+   "No, I'd scroll right past it.",
+   "I doubt it, I'd keep scrolling.",
+   "Maybe, I could go either way.",
+   "Yes, I'd likely tap to look at it.",
+   "Yes, I'd tap it straight away."
+  ]
+ },
+ "responses": [
+  {
+   "variant": "sol",
+   "segment": "evening scroller",
+   "text": "I\u2019d tap it. I\u2019m looking for something to do after I put the news down, and a little puzzle sounds easier than trying to meditate when my head\u2019s still going."
+  },
+  {
+   "variant": "gemini",
+   "segment": "evening scroller",
+   "text": "I would probably tap it just to see what the games actually are, since most results for stopping late-night scrolling are either strict screen-time blockers I just bypass or generic meditation apps. Giving my thumb something quiet to play until I get sleepy feels like a much more realistic replacement for TikTok. I would still be skeptical going in because the dark gold-and-navy spa aesthetic feels a little older than my usual apps and looks like it might hit me with a subscription wall right away."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "evening scroller",
+   "text": "Probably yes, but not with great confidence. 'Tired, but your head won't switch off?' is exactly my night, and the dark screens look easy on tired eyes. But I've downloaded about five sleep apps and most turned out to be a subscription trap, so I'd tap mostly to check the price. 'Games' makes me a little nervous: I'm trying to get off my phone, and a game is just a nicer version of Shorts."
+  },
+  {
+   "variant": "sol",
+   "segment": "racing mind",
+   "text": "I\u2019d tap. When I get that late burst of energy I want something to actually do, and the games look like they might keep me occupied long enough to get sleepy. I\u2019d want to see what the games are, because I lose interest fast if it\u2019s the same puzzle over and over."
+  },
+  {
+   "variant": "gemini",
+   "segment": "racing mind",
+   "text": "Yes, I would tap it to check out the full page. 'Can't sleep in silence?' and 'Tired, but your head won't switch off?' describe my exact problem late at night, and pairing all-night sounds with quiet games instead of guided meditation voices is a huge relief after quitting Calm and Headspace. I am a bit skeptical that the sounds might just be cheesy spa music instead of steady noise, so I'd tap in to see the rest of the sound list and check for a subscription trap."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "racing mind",
+   "text": "Probably yes, I'd tap. That first screenshot line about your head not switching off is my actual night, and it looks calmer and less 'wellness-cult' than the meditation apps next to it. I'm unsure about the games part, since games sound like they'd wake me up, but I'd want to see the page before deciding."
+  },
+  {
+   "variant": "sol",
+   "segment": "sound regular",
+   "text": "I\u2019d keep scrolling. My Spotify playlist already plays all night, and I still hear where the track starts over. Nothing here tells me Inverna would fix that."
+  },
+  {
+   "variant": "gemini",
+   "segment": "sound regular",
+   "text": "I would probably keep scrolling. I searched for brown noise and there is zero mention of brown, white, or pink noise anywhere in the first three shots\u2014just musical soundscapes with piano, chimes, and cello that I do not want playing all night. Seeing bedtime games taking up a third of the preview and no mention of being ad-free makes it look like another bloated wellness app that will nag me to subscribe at two in the morning."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "sound regular",
+   "text": "Probably yes, but not sure. I searched 'rain sounds sleep' and the middle screenshot shows 'Surf & glass chimes' and 'Piano & strings', which isn't what I typed. The first screenshot has a 'Theta rain' button, so rain is in there. Games in a sleep app seems odd, but it's not off-putting. I'd tap mostly to find out whether it's free and whether it does just plain rain."
+  },
+  {
+   "variant": "sol",
+   "segment": "skeptic",
+   "text": "I\u2019d keep scrolling. I searched for insomnia because I\u2019m lying awake with work still running through my head. Rain sounds might help, but adding games makes me wonder if I\u2019d just spend longer on the phone."
+  },
+  {
+   "variant": "gemini",
+   "segment": "skeptic",
+   "text": "I would probably scroll right past it, or at most tap in just to jump straight to the In-App Purchases section. I searched specifically for sleep sounds without a subscription, and nothing in the title or these preview cards says whether it is free, a one-time purchase, or another pricey annual trap. The slick dark look and that teaser about extra sounds immediately remind me of the sleep apps I already paid for and cancelled."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "skeptic",
+   "text": "Probably yes, but only to check the privacy label and the price. I searched 'offline white noise' and nothing in these three shots says offline or white noise. 'Tired, but your head won't switch off?' is the wellness-style line I distrust. It's a decent-looking dark app, so I'd spend ten seconds on the page to see whether it needs a login or a subscription."
+  },
+  {
+   "variant": "sol",
+   "segment": "puzzle player",
+   "text": "I\u2019d keep scrolling. I was looking for a puzzle I can play without internet, and I can\u2019t tell whether these games work offline or whether there\u2019s a crossword or solitaire in there. The sleep sounds look like the main attraction."
+  },
+  {
+   "variant": "gemini",
+   "segment": "puzzle player",
+   "text": "I would probably keep scrolling. I searched for sudoku, and this looks like a sleep-sound and wellness app first\u2014it sits under Health & Fitness and devotes most of its search preview to ambient sounds. None of the games shown look like sudoku or nonograms, and Health & Fitness sleep apps usually hit you with a pricey subscription wall the second you open them."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "puzzle player",
+   "text": "Probably tap, since I searched 'relaxing games' and it says 'Games' right in the title, and the third screenshot says 'Something to play until you're sleepy.' But I'd tap with low expectations: it looks like a sleep app first. If it's just a couple of quiet puzzles, not the match-3 'one more round' stuff I play, it's not what I'm hunting for. It looks nicer than most of the results, so it earns a tap."
+  },
+  {
+   "variant": "sol",
+   "segment": "light/glare",
+   "text": "I\u2019d keep scrolling. I\u2019m coming home from work and trying to sleep while the rest of the street is waking up, so I\u2019m looking for something that can cover that noise. The games take up a lot of the listing, and \u201cCan\u2019t sleep in silence?\u201d sounds like it\u2019s for someone with the opposite problem to mine."
+  },
+  {
+   "variant": "gemini",
+   "segment": "light/glare",
+   "text": "I would keep scrolling without tapping it. I searched for a night light because I need a dim, warm screen glow during middle-of-the-night feeds so my phone stops blinding me awake, and nothing in the title, icon, or preview screenshots mentions a light at all. Seeing puzzle games and ambient cello music makes it look like an irrelevant result that just happened to match a keyword."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "light/glare",
+   "text": "Probably yes, but only because I searched 'dark screen sleep' and every thumbnail is dark, so it doesn't stand out from the other sleep apps. 'Games' in the title gives me pause: I'm trying to get my partner to stop complaining about my phone, and games sound like more screen time. Nothing in the three search screenshots says the screen is dim or warm, so I'd tap to check, but I'm not convinced yet."
+  },
+  {
+   "variant": "sol",
+   "segment": "design-savvy",
+   "text": "I\u2019d tap. I was looking for something to put on while I fall asleep, and the idea of playing a dark little puzzle first is different enough to make me curious. I\u2019d want to see which games are actually in there."
+  },
+  {
+   "variant": "gemini",
+   "segment": "design-savvy",
+   "text": "I would hesitate and then probably tap, mostly because the game boards peeking out of the third card look unexpectedly restrained and well-crafted. Everything else in the search preview\u2014the corporate wavy-sphere icon, the Health & Fitness category, and the glowing orbs on a gold-ribbon backdrop\u2014screams generic subscription sleep-sound template. Since I searched for calm games, I am curious enough to check whether the actual games are real or just an afterthought."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "design-savvy",
+   "text": "Probably a tap, but a hesitant one. I searched 'cozy puzzle games', and this reads as a sleep app, not a puzzle game, so I'm not sure it's for me. The third screenshot has odd, minimal line-art puzzle boards (the Kumiko one especially) and that looks like someone cared about the games. That's the only reason I'd stop scrolling. If the first screenshot were all I saw, I'd skip it as another generic sleep-sounds app."
+  },
+  {
+   "variant": "sol",
+   "segment": "outside core",
+   "text": "I\u2019d tap it. \u201cSleep sounds that play all night\u201d is what I want when the hotel hallway is still noisy after I\u2019ve gone to bed. I\u2019d check the page for offline playback before downloading."
+  },
+  {
+   "variant": "gemini",
+   "segment": "outside core",
+   "text": "I would keep scrolling. I searched for white noise because my dorm is loud at night and I just want plain static or a fan to drown out people in the hall, not piano, glass chimes, or bedtime games. It also looks really polished and boutique, which usually means it hits you with a subscription wall the second you open it, and I am not paying for an app."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "outside core",
+   "text": "Probably yes, but only because 'Tired, but your head won't switch off?' is exactly me at 3am. It was the one line in the whole result that spoke to me. If the first picture had just been a rain sound I'd have scrolled on, because the games make me wonder if it's really a sleep app or a game app. I'd tap, but a bit wary."
+  }
+ ]
+}

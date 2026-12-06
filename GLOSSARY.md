@@ -100,5 +100,5 @@ here, and a new idea gets a row here first.
 | Term | What it is |
 |---|---|
 | **Inverna** | The App Store app (`com.oooflabs.inverna`). |
-| **Inverna Beta** | The TestFlight app (`com.oooflabs.inverna.beta`). |
+| **Inverna Internal** | The release build for your own phone (`com.oooflabs.inverna.internal`), ad hoc. |
 | **Inverna Dev** | The development build that loads code from Metro (`com.oooflabs.inverna.dev`). |

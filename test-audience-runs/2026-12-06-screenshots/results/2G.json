@@ -1,0 +1,30 @@
+{
+  "id": "2G",
+  "model": "gemini-4-neon",
+  "search_understood": "An iPhone sleep app that combines all-night ambient soundscapes (no obvious guided meditation or talking) with dark-mode puzzle games meant to keep your hands busy in bed until you get sleepy.",
+  "search_tap": "Yes, I would tap it to check out the full page. 'Can't sleep in silence?' and 'Tired, but your head won't switch off?' describe my exact problem late at night, and pairing all-night sounds with quiet games instead of guided meditation voices is a huge relief after quitting Calm and Headspace. I am a bit skeptical that the sounds might just be cheesy spa music instead of steady noise, so I'd tap in to see the rest of the sound list and check for a subscription trap.",
+  "search_first_eye": "The yellow 'Can't sleep in silence?' headline on the middle screenshot caught my eye first, followed by the dark falling-blocks grid peeking out on the left screenshot. What didn't land: the three featured sounds on the second screenshot ('Piano & strings', 'Surf & glass chimes', 'Low fire & warm cello') feel too musical and spa-like for an ADHD brain that needs steady noise, and the three game previews on the right screenshot are too dark and cramped to tell what 'classic games' they actually are.",
+  "slides": {
+    "1": "Pitches the core combo of sleep sounds and bedtime games with a genuinely dark OLED-friendly UI that won't blind me in bed. My QA eye immediately spots the padlock icons on 'Hearth & drift' and 'Create', and 'Theta rain' / 'Deep delta' sound a bit like brainwave buzzwords.",
+    "2": "Promises sounds that play all night, which matters because timers that cut off wake me up. However, showcasing 'Piano & strings', 'Surf & glass chimes', and 'Low fire & warm cello' makes me worry the library is mostly melodies that will keep my brain tracking notes, and the three giant floating orbs waste space instead of showing the full list.",
+    "3": "Shows three muted bedtime games ('Pond', 'Kumiko', 'Hue') to occupy your mind until you're drowsy. Calling them 'Lots of classic games' feels misleading when none of these three are recognizable classics at phone size, and 'Pond' and 'Kumiko' are so dark I can't tell how they play.",
+    "4": "Reveals a real 'Composer' mixer with sliders for Rain, Waves, Fire, Wind, plus Brown, Pink, and White noise—which is the exact wall-of-sound setup I want. The padlock on 'Save as new' is a letdown since it looks like custom mixes are paywalled, and 'δ Asleep' at the bottom of the waveform list isn't explained.",
+    "5": "Claims an 'Adaptive night light' that warms and dims the screen toward bedtime. The three panels labeled 'Day', 'Evening', and 'Bedtime' look nearly identical in brightness and color, so the visual doesn't prove the feature, and iOS already has Night Shift.",
+    "6": "Shows a wind-down countdown that fades to black while audio keeps playing after the screen turns off, which is a must-have. Both phones still show the exact same '9:41' and '30 minutes until bed' so the fade looks like a faked dim overlay, and padlocks on six of the nine games make the 'Free' badge feel pretty stingy.",
+    "7": "Clearly lays out the business model: 'Start free. Pay once, own it for life' with no subscription, no ads, no account, offline support, and no data collected. It's a big trust builder after Calm and Headspace, though not mentioning the actual price or what's unlocked for free leaves me guessing.",
+    "8": "Closes with the logo and 'Made by one person who couldn't sleep.' It feels human rather than corporate, but using a whole final slide for an indie sign-off doesn't tell me anything new about how the app works."
+  },
+  "download": "Yes, I would download it tonight to test it out, mostly because there is no account signup, no subscription, and no sign of anyone talking at me. Seeing a real sound mixer with brown noise and rain alongside audio that keeps playing when the screen goes off hits what I actually need to fall asleep. The only thing holding me back is all the padlocks on the mixer and games without knowing what's free or what the one-time unlock costs, so I'd be ready to uninstall fast if plain brown noise is locked.",
+  "stopper": "The padlocks on 'Create', 'Save as new', 'Hearth & drift', and most of the game grid without any hint of the one-time price or whether steady brown/pink noise is available in the free tier.",
+  "weakest_slide": "5 — The 'Day', 'Evening', and 'Bedtime' comparison panels look almost identical at phone size, so it fails to demonstrate its own feature, and iPhone already has Night Shift built in.",
+  "strongest_slide": "4 — Showing actual sliders for Brown, Pink, and White noise mixed with Rain, Waves, Fire, and Wind is the moment the app stops looking like a generic chime/piano spa app and starts looking genuinely useful for ADHD sleep.",
+  "filler_or_unclear": [
+    "Theta rain",
+    "Deep delta",
+    "δ Asleep",
+    "Hearth & drift",
+    "Lots of classic games, made for bedtime.",
+    "Made by one person who couldn't sleep."
+  ],
+  "one_change": "Lead with the brown/pink/white noise mixer on slide 2 instead of piano and chimes, explicitly say 'no talking or guided meditations', and be upfront about what is free versus what the one-time unlock includes."
+}

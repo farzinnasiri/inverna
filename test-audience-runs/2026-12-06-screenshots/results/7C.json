@@ -1,0 +1,28 @@
+{
+  "id": "7C",
+  "model": "gpt-6.2-sol",
+  "search_understood": "A bedtime app with sounds you can leave playing all night and little games to play while you wait to feel sleepy.",
+  "search_tap": "I’d tap. I was looking for something to put on while I fall asleep, and the idea of playing a dark little puzzle first is different enough to make me curious. I’d want to see which games are actually in there.",
+  "search_first_eye": "The gold ‘for bed.’ caught my eye first. The dark blue phone looked like something I’d actually open in bed, but the tilted game screens were too small for me to tell what I’d be playing.",
+  "slides": {
+    "1": "I get sounds plus bedtime games. The front phone makes the sound picker look polished, but I have to squint at the little lock icons and the game is mostly behind it.",
+    "2": "Sounds can run all night, and ‘Surf & glass chimes’ gives me a sound I can actually imagine. The glowing balls look like buttons, so for a second I expect to be able to hear them.",
+    "3": "I see a koi pond, a loop puzzle and some color tiles. ‘Lots of classic games’ made me expect something I’d recognize right away, but I can’t tell what I’d do when I open Kumiko.",
+    "4": "I can mix rain, fire and different kinds of noise. The little squiggles look like a music production tool, and the lock on ‘Save as new’ makes me wonder if I can keep a mix without paying.",
+    "5": "The same puzzle gets warmer and darker toward bedtime. The Day and Evening panels look almost identical at this size, and ‘It warms and dims on its own’ leaves me wondering if that’s the app or the whole phone.",
+    "6": "The app fades while the sound keeps playing. That’s the first slide where I can picture using the games and sounds together, although the right phone is so dark I’d miss the little ‘Lights out’ timer without zooming.",
+    "7": "No subscription and no account both make me more likely to try it. ‘Start free’ is vague when I’ve already spotted locks on the mixer and the games.",
+    "8": "I like knowing it’s a solo project, but the huge logo and ‘Made by one person who couldn’t sleep’ feel like a splash screen I have to swipe past."
+  },
+  "download": "I’d download it tonight to try the surf and chimes and see if a puzzle gets me off my feed. If the first sound I want is locked, or I hit a pay screen before I can hear anything, I’d probably delete it before bed.",
+  "stopper": "Finding out the sounds I came for are locked once I open the app. ‘Start free’ doesn’t tell me which ones I can actually play.",
+  "weakest_slide": "8. I already know the name and icon by then, and the solo-maker line leaves the whole slide feeling like an end card.",
+  "strongest_slide": "6. The bright and dim views beside each other, plus ‘Your sound keeps playing after the screen goes off,’ show how I could play until I’m sleepy and leave the sound on.",
+  "filler_or_unclear": [
+    "Lots of classic games, made for bedtime.",
+    "that’s yours.",
+    "It warms and dims on its own as bedtime gets close.",
+    "Start free."
+  ],
+  "one_change": "On the all-night sounds slide, mark one named sound I can play all night for free."
+}

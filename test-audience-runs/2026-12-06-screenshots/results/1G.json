@@ -1,0 +1,31 @@
+{
+  "id": "1G",
+  "model": "gemini-4-neon",
+  "search_understood": "A dark-mode bedtime app that pairs ambient sleep sounds like rain, piano, chimes, and fireplace with quiet casual games like a Tetris-style block game and color-tile puzzles, meant to give you something calm to do in bed instead of scrolling.",
+  "search_tap": "I would probably tap it just to see what the games actually are, since most results for stopping late-night scrolling are either strict screen-time blockers I just bypass or generic meditation apps. Giving my thumb something quiet to play until I get sleepy feels like a much more realistic replacement for TikTok. I would still be skeptical going in because the dark gold-and-navy spa aesthetic feels a little older than my usual apps and looks like it might hit me with a subscription wall right away.",
+  "search_first_eye": "Caught my eye first: the third card's headline 'Something to play until you're sleepy.' and the muted Tetris-like blocks peeking out on the left phone of card one, because that actually speaks to wanting something to do with my hands at night. Didn't land: the middle card ('Can't sleep in silence?') is just three glowing bubbles that feel like generic sleep-app filler, the app icon is a plain white swirl that looks more like a banking or utility app than sleep or games, and the tiny labels inside the first phone ('Theta rain', 'Hearth & drift') are unreadable at search size.",
+  "slides": {
+    "1": "Introduces the app as 'Sleep sounds and games for bed' with two angled phones showing the Sounds screen in front and the block game 'Settle' half-hidden behind it. Putting the sound list in front buries the more unique game hook, and seeing little padlocks on 'Hearth & drift' and 'Create' right away makes me expect an aggressive paywall.",
+    "2": "Pitches 'Sleep sounds that play all night' using three floating glowing orbs for 'Piano & strings', 'Surf & glass chimes', and 'Low fire & warm cello' plus '+ 9 more'. Feels like pure visual filler with zero real app UI, and it just repeats the same sound names I already saw on the first slide.",
+    "3": "Shows three fanned-out phones with 'Pond', 'Kumiko', and 'Hue' under 'Something to play until you're sleepy. Lots of classic games, made for bedtime.' The dark, low-stimulation look actually appeals to me, but calling them 'classic games' is confusing when 'Kumiko' is cryptic line art with Japanese characters and I can't tell how 'Pond' or 'Kumiko' even play.",
+    "4": "Shows the 'Composer' screen for mixing rain, waves, fire, and wind with brown, pink, or white noise, which I actually like because I use brown noise to tune out. The top waveform panel with tiny labels like 'δ Asleep' looks overly technical and hard to read on a phone, and putting a locked purple 'Save as new' button front and center makes the feature feel paywalled.",
+    "5": "Claims 'ADAPTIVE NIGHT LIGHT' warms and dims the phone on its own before bed, showing three mini puzzle cards labeled 'Day', 'Evening', and 'Bedtime'. The three cards look almost identical at a glance—I had to squint to spot any color shift—and iPhones already have Night Shift, so this slide feels pointless.",
+    "6": "Shows the main 'Play' home screen with a '30 minutes until bed' countdown, 'Lights out 12:03 AM · Stop', and a faded-out second phone to show the screen dimming to black while audio keeps playing. The fade-to-black wind-down is a great anti-doomscrolling hook, but the right phone is too dark to read and the padlocks on six of the nine visible game tiles ('Lanterns', 'Ember', 'Cascade', 'Chime', 'Rally', 'Thread') make the 'Free' tier look really stingy.",
+    "7": "Lists 'No subscription', 'No ads', 'No account', 'Works offline', and 'Data not collected' under 'Start free. Pay once, own it for life.' Huge relief after seeing all those padlocks—no subscription and no account genuinely makes me way more likely to try it, though the dark-forest layout is plain and doesn't say what the one-time price actually is.",
+    "8": "Closes with the swirl icon, 'Inverna', and 'Made by one person who couldn't sleep.' It's a sweet, human indie sign-off that feels less corporate than Calm or Headspace, though with my short attention span I probably wouldn't swipe all the way to the eighth card."
+  },
+  "download": "I would actually download it tonight to try the free games and brown noise, mostly because slide seven promised no subscription, no ads, and no account, so it takes zero effort to test in bed. If I hadn't swiped all the way to the end, though, all the little lock icons on the earlier screenshots would have made me assume it was another pricey subscription trap and bounce. Even now, I'm giving it one night to see if the free games are actually fun enough to beat TikTok.",
+  "stopper": "All the visible padlock icons scattered across slides 1, 4, and 6—especially seeing six out of nine games locked on slide 6 and 'Save as new' locked on slide 4—make the free version look like a stripped-down demo before I even know what the one-time unlock costs.",
+  "weakest_slide": "Slide 5, because the 'Day', 'Evening', and 'Bedtime' comparison panels look virtually identical on a dark screen, so the 'ADAPTIVE NIGHT LIGHT' feature looks broken or barely noticeable—and iOS already has Night Shift anyway.",
+  "strongest_slide": "Slide 7, because 'Start free. Pay once, own it for life.' paired with 'No subscription', 'No ads', and 'No account' directly kills the biggest reason I close wellness apps in ten seconds, and it's the only slide that actually closed the deal for me.",
+  "filler_or_unclear": [
+    "Can't sleep in silence?",
+    "Lots of classic games, made for bedtime.",
+    "Theta rain",
+    "Deep delta",
+    "δ Asleep",
+    "Kumiko",
+    "ADAPTIVE NIGHT LIGHT"
+  ],
+  "one_change": "Cut the generic orb slide (slide 2) and move the 'No subscription / No account' proof and recognizable games like the Tetris-style 'Settle' and 'Ember' number merge—without padlocks plastered over them—into the first three screenshots so I see the anti-doomscrolling hook and zero-friction free start in my first ten seconds."
+}

@@ -1,0 +1,29 @@
+{
+  "id": "2C",
+  "model": "gpt-6.2-sol",
+  "search_understood": "It looks like an app with dark, quiet games I can play in bed and background sounds I can leave on when I put my phone down.",
+  "search_tap": "I’d tap. When I get that late burst of energy I want something to actually do, and the games look like they might keep me occupied long enough to get sleepy. I’d want to see what the games are, because I lose interest fast if it’s the same puzzle over and over.",
+  "search_first_eye": "‘Tired, but your head won’t switch off?’ got me first. I kept looking at the little maze and the tile grid, but they were too dark and tiny to tell what I’d be doing. The glowing sound bubbles looked nice and I skimmed right past their names.",
+  "slides": {
+    "1": "Sleep sounds and games in the same app. I recognize the falling blocks straight away, but most of the game is behind a giant rain control and I can barely read the little sound tiles.",
+    "2": "You can leave the sounds on all night. ‘Surf & glass chimes’ tells me what I’d hear. ‘Lunar tide’ sounds like a candle name, and the glowing balls take up most of the slide.",
+    "3": "This is the one I came for. I can see a koi pond, some kind of path puzzle and a tile grid, but the sides are cropped and I can’t tell what I’m supposed to do in Kumiko.",
+    "4": "I can mix my own rain, fire and noises with sliders. The little squiggles look like homework at this hour, and the padlock beside ‘Save as new’ makes me wonder if I can keep a mix for free.",
+    "5": "It gets warmer and darker toward bedtime. Day and Evening look almost identical to me, and ‘It warms and dims on its own’ makes me wonder if it means the app or the whole phone.",
+    "6": "There’s a countdown and the sound carries on when the screen goes off. I wanted to zoom in on the game picker behind the dim phone because it’s where I finally saw ‘Falling blocks’ and ‘Brick breaker’. Then I noticed all the little locks.",
+    "7": "There’s a free option, no ads and no subscription. ‘Start free’ next to ‘Pay once’ makes me wonder how much I can actually play before it asks me to pay.",
+    "8": "One person made it because they couldn’t sleep. Fair enough, but that’s a whole swipe of logo and fog when I still haven’t had a clear look at most of the games."
+  },
+  "download": "I’d download it tonight if I could get straight into the games. I can see myself playing falling blocks until I get bored and then switching to something else. If that first switch lands me on a paywall, I’m going right back to the search results.",
+  "stopper": "I can see locks on the game picker, but I can’t tell whether I’d have enough different things to play for free when the first one gets old.",
+  "weakest_slide": "8. It’s a giant logo and a line about the maker when I’m still trying to find out what I’d actually get to play.",
+  "strongest_slide": "3. ‘Something to play until you’re sleepy’ is exactly what I searched for, and I can see that the pond, paths and tiles would feel different to play.",
+  "filler_or_unclear": [
+    "Lunar tide",
+    "Lots of classic games, made for bedtime.",
+    "It warms and dims on its own as bedtime gets close.",
+    "Start free.",
+    "own it for life."
+  ],
+  "one_change": "Put a big, readable game picker on the games slide, with plain names like ‘Falling blocks’ and a clear mark on everything I can play for free tonight."
+}

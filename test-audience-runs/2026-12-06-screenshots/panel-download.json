@@ -1,0 +1,140 @@
+{
+ "anchor_sets": {
+  "plain": [
+   "I would definitely not download this app tonight.",
+   "I probably would not download this app tonight.",
+   "I might or might not download this app tonight, I'm not sure.",
+   "I would probably download this app tonight.",
+   "I would definitely download this app tonight."
+  ],
+  "conversational": [
+   "No, I'll pass, it's not for me.",
+   "I doubt it, I'll stick with what I have.",
+   "Maybe, I'm not convinced either way.",
+   "Yes, I'd likely download it and try it tonight.",
+   "Yes, I'm downloading it right now."
+  ]
+ },
+ "responses": [
+  {
+   "variant": "sol",
+   "segment": "evening scroller",
+   "text": "Yes, I\u2019d download it tonight and try the blocks game with the sound low. \u2018No account\u2019 makes it feel like I can just open it and play. If I hit a payment screen before I could finish a game, I\u2019d close it."
+  },
+  {
+   "variant": "gemini",
+   "segment": "evening scroller",
+   "text": "I would actually download it tonight to try the free games and brown noise, mostly because slide seven promised no subscription, no ads, and no account, so it takes zero effort to test in bed. If I hadn't swiped all the way to the end, though, all the little lock icons on the earlier screenshots would have made me assume it was another pricey subscription trap and bounce. Even now, I'm giving it one night to see if the free games are actually fun enough to beat TikTok."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "evening scroller",
+   "text": "Probably yes, free tier at least, because the free start and no subscription are right what I look for and the wind down that goes to black matches my problem. I'd download it tonight just to try it, but I'd want to find out fast what's locked and what the one-time price is before I put any time in. If it asks me to sign up or looks like it's pushing the games, I'd delete it."
+  },
+  {
+   "variant": "sol",
+   "segment": "racing mind",
+   "text": "I\u2019d download it tonight if I could get straight into the games. I can see myself playing falling blocks until I get bored and then switching to something else. If that first switch lands me on a paywall, I\u2019m going right back to the search results."
+  },
+  {
+   "variant": "gemini",
+   "segment": "racing mind",
+   "text": "Yes, I would download it tonight to test it out, mostly because there is no account signup, no subscription, and no sign of anyone talking at me. Seeing a real sound mixer with brown noise and rain alongside audio that keeps playing when the screen goes off hits what I actually need to fall asleep. The only thing holding me back is all the padlocks on the mixer and games without knowing what's free or what the one-time unlock costs, so I'd be ready to uninstall fast if plain brown noise is locked."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "racing mind",
+   "text": "Maybe, probably yes to try it since it's free to start and no subscription or ads, which I'd check first. But I fall asleep to podcasts, and nothing here shows me it would replace talking voices or quiet my looping thoughts, so I'm not convinced it would work on me. I'd likely download it and test one night, then delete if it just plays rain."
+  },
+  {
+   "variant": "sol",
+   "segment": "sound regular",
+   "text": "I\u2019d stick with Spotify tonight. The mixer is tempting, especially if I can turn everything off except the white noise. I still can\u2019t tell whether that noise is generated live or whether I\u2019ll hear a recording come back around."
+  },
+  {
+   "variant": "gemini",
+   "segment": "sound regular",
+   "text": "Now that I have swiped all the way through, I would probably download it tonight to test it out. The promise of no ads, no subscription, offline playback, and a real brown noise mixer is pretty much what I want, and I do not mind paying once if it actually ends the upgrade pop-ups. What still makes me hesitate is seeing padlocks on the mixer buttons\u2014if I open it in bed and get blocked from playing simple brown noise without paying first, I will uninstall it straight away."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "sound regular",
+   "text": "Probably yes, if it's free to try, because I can test it against my YouTube rain video with no risk. Slide 7 (no ads, offline, pay once) is what would get me over the line. What would hold me back is not knowing whether the rain sound is just rain, and not knowing what's locked behind the pay-once price. I'd try it once and delete it if it plays piano or chords over the rain."
+  },
+  {
+   "variant": "sol",
+   "segment": "skeptic",
+   "text": "I\u2019d pass tonight. I could see myself putting on rain and locking the phone, especially if there\u2019s no account to make. With those padlocks and \u2018Start free,\u2019 I can\u2019t tell whether I\u2019d get that far without hitting a purchase screen."
+  },
+  {
+   "variant": "gemini",
+   "segment": "skeptic",
+   "text": "I would probably download it to test the free sounds tonight, but only after scrolling down the store page to check the actual one-time price in the In-App Purchases list. Finding the promise of no subscription, no ads, and no account gave me real relief, because I am exhausted by sleep apps that nag you into a recurring plan. Still, seeing padlocks on the custom mixer save button, the fireplace sound, and most of the games makes me wary that the free version might be too stripped down to use on its own."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "skeptic",
+   "text": "Maybe tonight, to test it. The claims on slide 7 (offline, no account, data not collected) are what I need, and I'd check the App Privacy label to confirm 'Data Not Collected' rather than trust a screenshot. What would stop me is the lock icons: I can't tell what's free and what's paid, and the price isn't shown. If the free tier plays real white noise offline without a login, I'd install it."
+  },
+  {
+   "variant": "sol",
+   "segment": "puzzle player",
+   "text": "I\u2019d leave it for tonight and open my usual solitaire. I like that it works offline and has no ads, but I still can\u2019t tell whether there\u2019s a puzzle I\u2019d enjoy or whether I could read the board comfortably in bed."
+  },
+  {
+   "variant": "gemini",
+   "segment": "puzzle player",
+   "text": "Probably not tonight, even though the no-ads, pay-once promise near the end almost swayed me. Getting away from blinding white screens and loud video ads in bed is exactly what I want, and the dark look feels genuinely comfortable for late night. Still, I searched for sudoku and swiped through every single screenshot without seeing sudoku or nonograms anywhere\u2014just abstract line puzzles, falling blocks, a koi pond, and a lot of sleep-sound features I don't need. I'm not going to download a whole sleep app just to gamble on what's hiding on the next page of locked games."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "puzzle player",
+   "text": "Maybe, tonight, since it's free and it's no-ads/no-subscription, so there's nothing to lose. I'd probably try the sleep sound first and look for the games after. But I'm not convinced the games would hold me: nothing in these shots looks like something with the pull of a match-3. If they're calm puzzles I'd finish in ten minutes and be bored, and then it's just a rain app, which I could get anywhere."
+  },
+  {
+   "variant": "sol",
+   "segment": "light/glare",
+   "text": "I\u2019d probably pass this morning. The brown noise caught my interest, and I do want to turn the screen off and leave it alone. I\u2019d pick the app that tells me plainly it can keep a steady sound going until I wake up in the afternoon."
+  },
+  {
+   "variant": "gemini",
+   "segment": "light/glare",
+   "text": "No, I would not download it tonight. Even after swiping through the whole page, this is clearly a bedtime games and soundscapes app rather than an actual night light I can use during late-night feeds, and the dimming feature only dims this app itself rather than helping me see in a dark nursery or cutting glare across my phone. The one-time purchase with no subscription almost tempted me for the brown and white noise mixer, but most of the games and the save button are locked, and I am too tired to mess with a wind-down app when I just need a simple dim lamp."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "light/glare",
+   "text": "Maybe, I'd probably try it since it's free to start. The 'fades to black' and 'adaptive night light' slides are what would get me to install it, but I'd want to see the screen really dim before I trust it. What would stop me is not knowing how dim it gets and whether the games keep the screen lit in the dark while my partner is trying to sleep."
+  },
+  {
+   "variant": "sol",
+   "segment": "design-savvy",
+   "text": "I\u2019d download it tonight to try the surf and chimes and see if a puzzle gets me off my feed. If the first sound I want is locked, or I hit a pay screen before I can hear anything, I\u2019d probably delete it before bed."
+  },
+  {
+   "variant": "gemini",
+   "segment": "design-savvy",
+   "text": "I would probably download it tonight, cautiously, because the pay-once, no-ads, no-account promise removes my usual dread of getting trapped in a dark-pattern subscription flow, and the actual game UIs look genuinely calm and deliberate. I am still a bit wary because the screenshot wrapper looks like a generic wellness template and most of the games and the sound saver show padlocks without clarifying what is free. Still, late at night, a quiet offline puzzle app is low-friction enough to test for a few minutes."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "design-savvy",
+   "text": "Maybe, but not tonight on the strength of these. The games look original enough that I'd try them, and no subscription, no ads, no account is what I'd want. But I still can't tell how any game plays, which ones are free, or whether this is a good puzzle game or a sleep app with a few simple games added. I'd probably bookmark it and check the reviews first."
+  },
+  {
+   "variant": "sol",
+   "segment": "outside core",
+   "text": "Yes, I\u2019d download it tonight and try the rain before my next flight. Seeing \u201cWorks offline\u201d and that the sound keeps playing with the screen off makes it worth trying in the hotel. I\u2019d drop it if I had to pay before I could try a sound that runs all night."
+  },
+  {
+   "variant": "gemini",
+   "segment": "outside core",
+   "text": "Probably not tonight\u2014maybe only if the free white-noise apps above it in search blast me with ads. The 'No ads', 'No account', and 'Works offline' pills almost talked me into trying it because most free sleep apps are ad-riddled garbage. Still, I have never paid for an app, and seeing padlocks on 'Create', 'Save as new', and most of the grid makes me assume the actual white and brown noise mixer is locked behind the paywall, leaving me stuck with piano and chimes."
+  },
+  {
+   "variant": "sonnet",
+   "segment": "outside core",
+   "text": "Maybe tonight, since it's free to start and the sleep sounds look nice. But I'm not sure it solves my actual problem, which is waking at 3am and not getting back to sleep. Nothing in the pictures says it helps with that, or what it costs after the free part. I'd likely download it if my daughter said it was good, but on my own I might scroll on."
+  }
+ ]
+}

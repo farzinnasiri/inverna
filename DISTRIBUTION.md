@@ -81,7 +81,7 @@ Every field required for App Store submission (character limits verified; zero r
 
 | Field | Value | Notes / Limit |
 | :--- | :--- | :--- |
-| **App Name** | `Inverna: Sleep Games & Sounds` | **29 / 30 chars.** Leads with `Sleep Games` (open niche wedge where direct rivals have 1 and 56 ratings; *Loóna* doesn't use it in Title). |
+| **App Name** | `Inverna: Sleep Sounds & Games` | **29 / 30 chars.** Leads with sleep sounds, the main reason people open the app, and games second. Same keywords as before (`Sleep`, `Sounds`, `Games`); gives up the exact `Sleep Games` phrase. |
 | **Subtitle** | `Classic Puzzles & Brown Noise` | **29 / 30 chars.** Zero token overlap with Title and Keywords. Unlocks cross-field combos (`classic games`, `sleep puzzles`, `brown noise sleep`, `puzzles & sounds`). |
 | **Primary Category** | `Health & Fitness` | Same shelf as *Loóna*, *Dark Noise*, *Endel*, *Lunare*, *Sleepy Arcade*. *(Note: Apple Review may occasionally ask hybrid game apps to move to `Games`.)* |
 | **Secondary Category** | `Games` → `Puzzle` | Captures calm-puzzle browsers without fighting ad-heavy *Offline Games* (388k ratings) head-on. |

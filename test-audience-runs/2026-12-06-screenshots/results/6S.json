@@ -1,0 +1,31 @@
+{
+  "id": "6S",
+  "model": "claude-sonnet-5-5",
+  "search_understood": "A sleep app with rain/ocean/fire sound loops plus some games to play in bed. Dark, calm look. The name 'Inverna' tells me nothing, but 'Sleep Sounds & Games' does.",
+  "search_tap": "Probably yes, but only because I searched 'dark screen sleep' and every thumbnail is dark, so it doesn't stand out from the other sleep apps. 'Games' in the title gives me pause: I'm trying to get my partner to stop complaining about my phone, and games sound like more screen time. Nothing in the three search screenshots says the screen is dim or warm, so I'd tap to check, but I'm not convinced yet.",
+  "search_first_eye": "The big gold 'for bed.' and the glowing orbs in the middle shot. The first screenshot is a lot of text above two phones, and the phone UI is too small to read. Nothing in the first three mentions dimming or screen brightness, which is the thing I searched for. The games shot has dark phones, but I can't tell how bright they are in practice.",
+  "slides": {
+    "1": "'Sleep sounds and games for bed.' is clear and the phone UI is readable enough. Text is large. 'Tired, but your head won't switch off?' is a little generic. The game screen is half hidden behind the main phone.",
+    "2": "Nice looking orbs, but it only says sounds play all night. It's pretty and short on information. '+ 9 more' is in tiny grey text at the bottom and is easy to miss.",
+    "3": "Games: Pond, Kumiko, Hue. They look dark and calm, not flashy. 'Lots of classic games' doesn't match what I see: these look like odd abstract puzzles, not classics. The side phones are cropped.",
+    "4": "Composer: bar sliders for rain, waves, fire. Clear and kind of useful. The 'Save as new' button has a lock, which hints at paying. The waveform chart is too small to read.",
+    "5": "This is the one I care about. 'Phone too bright at night? It warms and dims on its own as bedtime gets close.' The Day/Evening/Bedtime panels show a puzzle going amber, but the three panels look almost identical to me, so the difference isn't convincing. It doesn't say how dim it gets or whether it's actually dim enough not to wake a partner.",
+    "6": "Good one: the screen visibly fades to dark and sound keeps playing. It answers my partner problem more directly than slide 5 does. The grey-on-dark small text is hard to read, and the 'Lights out 12:03 AM' pill is tiny.",
+    "7": "'Start free. Pay once, own it for life.' with five checkmark pills. I like no subscription and no ads. It doesn't say how much 'once' is, and 'own it for life' sounds a bit salesy. 'Data not collected' is fine.",
+    "8": "'Made by one person who couldn't sleep.' Warm and honest, but it tells me nothing about the app. It feels like filler for a last slide, and the logo is the main thing on it."
+  },
+  "download": "Maybe, I'd probably try it since it's free to start. The 'fades to black' and 'adaptive night light' slides are what would get me to install it, but I'd want to see the screen really dim before I trust it. What would stop me is not knowing how dim it gets and whether the games keep the screen lit in the dark while my partner is trying to sleep.",
+  "stopper": "No clear promise or proof that the screen goes truly dark or very dim (the thing my partner complains about). Dimming is buried on slide 5 and 6, and the search screenshots lead with sounds and games, which sounds like more phone time in bed.",
+  "weakest_slide": "8. It's a logo and a founder line with no information about the app. Slide 2 is close behind because it's pretty but says almost nothing.",
+  "strongest_slide": "6. 'A wind down that fades to black. Your sound keeps playing after the screen goes off.' The side by side phones show the screen going dark, and the benefit is clear in one sentence.",
+  "filler_or_unclear": [
+    "Tired, but your head won't switch off?",
+    "Lots of classic games, made for bedtime.",
+    "ADAPTIVE NIGHT LIGHT",
+    "own it for life",
+    "Made by one person who couldn't sleep.",
+    "Inverna (name means nothing to me)",
+    "+ 9 more"
+  ],
+  "one_change": "Put the dimming promise in the search screenshots: a slide in the first three that shows a very dim, warm screen in a dark bedroom, with a line like 'Dims so low it won't wake your partner'."
+}

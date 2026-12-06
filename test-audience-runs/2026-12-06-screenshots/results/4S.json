@@ -1,0 +1,35 @@
+{
+  "id": "4S",
+  "model": "claude-sonnet-5-5",
+  "search_understood": "A sleep-sound app with some games bolted on, filed under Health & Fitness. Title 'Inverna: Sleep Sounds & Games' and the first shot 'Sleep sounds and games for bed.' say it plays rain/ambient noise and offers bedtime games. Nothing in search says whether it works offline or what it collects.",
+  "search_tap": "Probably yes, but only to check the privacy label and the price. I searched 'offline white noise' and nothing in these three shots says offline or white noise. 'Tired, but your head won't switch off?' is the wellness-style line I distrust. It's a decent-looking dark app, so I'd spend ten seconds on the page to see whether it needs a login or a subscription.",
+  "search_first_eye": "The big white 'Sleep sounds and games for bed.' and the gold accent. The glowing orbs on shot 2 look pretty but don't tell me what the app does. 'Piano & strings', 'Surf & glass chimes' and 'Low fire & warm cello' sound like music, not plain white noise. 'Can't sleep in silence?' and 'Something to play until you're sleepy' are soft copy. The games in shot 3 are tiny and unreadable at search size. No price, no 'offline', no 'no ads' in the first three.",
+  "slides": {
+    "1": "Clear headline, and the sounds screen is easy to read: Theta rain, Tidal garden, volume, timer. 'Tired, but your head won't switch off?' is the wellness-style opener. Names like 'Theta rain' and 'Deep delta' sound pseudo-scientific; the UI also shows lock icons on some sounds and on Create, so there's a paywall I can't see yet. The back phone with falling blocks is cropped and hard to read.",
+    "2": "Pretty, but it is mostly decoration. Three glowing orbs, and the only information is three sound names plus '+ 9 more'. 'Sleep sounds that play all night' is a real promise, but nothing shows how (timer, background audio). The sub-names (Nocturne, Lunar tide, Hearth & drift) are fluff. Doesn't say white noise or offline here.",
+    "3": "Shows three game screens (Pond, Kumiko, Hue) but the three phones are cropped and hard to read. 'Lots of classic games' doesn't fit: Kumiko, Pond and Hue are not classics I recognise, and 'Lots' is vague. Doesn't tell me how many.",
+    "4": "The most useful slide for me: a real mixer with Rain, Waves, Fire, Wind, Brown, Pink, White. That's the white noise I searched for. The tiny text inside the phone is small, and 'Save as new' has a lock icon, so custom mixes are probably paid. 'Make a sleep sound that's yours.' is a bit salesy but the line under it is concrete.",
+    "5": "Three identical maze screens with different warmth is a weak demo. 'Adaptive night light' and 'warms and dims on its own as bedtime gets close' is fine, but it's hard to see the difference and it's unclear what it does to the phone: does it need permissions, location, or the clock? The label 'Day / Evening / Bedtime' is clear. Not a reason to buy.",
+    "6": "'A wind down that fades to black. Your sound keeps playing after the screen goes off.' That's useful: background audio plus a timer. The two-phone picture is confusing (one dimmed phone) and the text is too small. 'Free' and lock icons show a paid tier. 'Lights out 12:03 AM' is clear enough.",
+    "7": "The slide that moved me most. 'No subscription / No ads / No account / Works offline / Data not collected' answers every question I have. One-time purchase is welcome. The slide is mostly empty background, so the list could be bigger, and 'Pay once, own it for life' leaves out the price and what's locked. It also arrives on slide 7, too late; I'd have swiped away before seeing it.",
+    "8": "A logo and 'Made by one person who couldn't sleep.' It's a story, not information. It's nice and human, but it tells me nothing about the app and 'one person' also raises a support/abandonment question. Looks like filler as the last slide."
+  },
+  "download": "Maybe tonight, to test it. The claims on slide 7 (offline, no account, data not collected) are what I need, and I'd check the App Privacy label to confirm 'Data Not Collected' rather than trust a screenshot. What would stop me is the lock icons: I can't tell what's free and what's paid, and the price isn't shown. If the free tier plays real white noise offline without a login, I'd install it.",
+  "stopper": "Unclear what is free versus locked (lock icons on sounds, Create, Save as new, games) and no price anywhere; the privacy and offline claims are buried on slide 7, behind wellness-style copy.",
+  "weakest_slide": "8: logo and 'Made by one person who couldn't sleep.' It's a story with no product information, and it takes the last screenshot slot that could carry price or what's free.",
+  "strongest_slide": "7: 'No subscription / No ads / No account / Works offline / Data not collected' is concrete, checkable and answers my actual concerns. It should be much earlier.",
+  "filler_or_unclear": [
+    "Tired, but your head won't switch off?",
+    "Can't sleep in silence?",
+    "Something to play until you're sleepy.",
+    "Lots of classic games, made for bedtime.",
+    "Theta rain / Deep delta (sound to sound names that sound pseudo-scientific)",
+    "Nocturne / Lunar tide / Hearth & drift",
+    "Make a sleep sound that's yours.",
+    "Pay once, own it for life. (what do I own, what is locked, how much?)",
+    "ADAPTIVE NIGHT LIGHT (what does it adapt to?)",
+    "A wind down that fades to black.",
+    "Made by one person who couldn't sleep."
+  ],
+  "one_change": "Move the 'No subscription / No ads / No account / Works offline / Data not collected' panel to the first or second slide, with the actual price and what the free version includes, so it also shows in search results."
+}
