@@ -32,6 +32,9 @@ export const play = {
    * product (GLOSSARY.md); "Unplug" is for marketing only.
    */
   windDown: 'Get ready for bed',
+  /** The same bar in the daytime: a nap, not bedtime. */
+  takeANap: 'Take a nap',
+  takeANapHint: 'One breath, then the screen goes dark. Your sound plays on for half an hour.',
   /** The bar while getting ready: one tap is lights out now. */
   goingToSleep: 'I’m going to sleep',
   goingToSleepHint: 'Lights out now. Your sound plays on for half an hour.',
@@ -651,6 +654,13 @@ export const reminders: readonly { title: string; named?: string; body: string }
 /** Contextual Inverna Premium sheet & half-sheet teaser. */
 export const paywall = {
   badge: 'Inverna Premium',
+  /** Right after buying (or a code) from the paywall: the sheet turns into this. */
+  welcomeTitle: 'It’s all yours now',
+  welcomeBody: 'Thank you for buying Inverna. Everything is unlocked, and it’s yours to keep.',
+  /** Right after a restore from the paywall. */
+  welcomeBackTitle: 'Welcome back',
+  welcomeBackBody: 'Everything is unlocked again on this phone.',
+  welcomeDone: 'Let’s go',
   title: 'Unlock everything',
   peekTitle: 'Make every night yours',
   peekSub: 'Every game and sound, and your own brightness and warmth. Pay once, keep it for life.',
@@ -745,6 +755,11 @@ export const hintsCopy = {
   moon: {
     line: 'Tap the moon when you’re ready to sleep.',
     more: 'One slow breath, then lights out. Your sound plays on.',
+  },
+  /** A puzzle's Hint button, when they've tried a while without getting further. */
+  gameHint: {
+    line: 'Want a little help? Tap here for a hint.',
+    more: 'It shows you one move. Use it any time.',
   },
   dismiss: 'Close hint',
 }
@@ -843,6 +858,7 @@ export const walkthroughCopy = {
   no: 'Just play',
   again: 'Walk me through it',
   next: 'Next',
+  back: 'Previous step',
   done: 'Got it',
   skip: 'Skip',
   step: (i: number, n: number) => `${i}/${n}`,

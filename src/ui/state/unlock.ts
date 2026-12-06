@@ -38,6 +38,13 @@ interface UnlockState {
   devPreviewFree: boolean
   /** Guards against double-tapping Buy or Restore while a StoreKit sheet is in flight. */
   busy: 'buy' | 'restore' | 'redeem' | null
+  /**
+   * Premium just arrived from the paywall (bought, a code, or restored): the
+   * paywall stays open and turns into its welcome until they close it.
+   * Set in the same update as the unlock, so the sheet never sees one without the other.
+   */
+  welcome: 'bought' | 'restored' | null
+  clearWelcome: () => void
   check: () => Promise<void>
   buy: () => Promise<BuyResult>
   restore: () => Promise<boolean | null | 'cancelled'>
@@ -73,10 +80,13 @@ let ownershipRevision = 0
 let productRevision = 0
 
 export const useUnlock = create<UnlockState>()((set, get) => {
-  // Clears the shown price while asking, so an old storefront's currency never shows.
+  // Keeps the price on show while asking again: clearing it swapped Buy's
+  // label for a spinner and hid the Family Sharing line, so the paywall
+  // jumped down and up every time it opened or the app came back from
+  // Apple's purchase sheet. Apple's own sheet shows the price that's charged.
   async function loadProduct(ownershipUnknown: boolean) {
     const revision = ++productRevision
-    set({ loadingProduct: true, price: null, familyShareable: false })
+    set({ loadingProduct: true })
     const answer = await store.product()
     if (revision !== productRevision) return
     const product = 'displayPrice' in answer ? answer : null
@@ -99,6 +109,8 @@ export const useUnlock = create<UnlockState>()((set, get) => {
     familyShareable: false,
     devPreviewFree: initialPreviewFree(),
     busy: null,
+    welcome: null,
+    clearWelcome: () => set({ welcome: null }),
 
     check: async () => {
       // Read again at launch: this store can be created before the key-value store is in place.
@@ -122,7 +134,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
     buy: async () => {
       if (get().busy) return 'cancelled'
       if (canPreviewFreeTier && get().devPreviewFree) {
-        set({ ...previewFree(false), status: 'unlocked', unreachable: false, ownershipUnknown: false })
+        set({ ...previewFree(false), status: 'unlocked', unreachable: false, ownershipUnknown: false, welcome: 'bought' })
         return 'bought'
       }
       set({ busy: 'buy' })
@@ -130,7 +142,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
         const res = await store.buy()
         if (res === 'bought') {
           ownershipRevision++
-          set({ status: 'unlocked', unreachable: false, ownershipUnknown: false })
+          set({ status: 'unlocked', unreachable: false, ownershipUnknown: false, welcome: 'bought' })
         }
         return res
       } finally {
@@ -141,7 +153,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
     restore: async () => {
       if (get().busy) return null
       if (canPreviewFreeTier && get().devPreviewFree) {
-        set({ ...previewFree(false), status: 'unlocked', unreachable: false, ownershipUnknown: false })
+        set({ ...previewFree(false), status: 'unlocked', unreachable: false, ownershipUnknown: false, welcome: 'restored' })
         return true
       }
       set({ busy: 'restore' })
@@ -150,7 +162,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
         if (owned === 'cancelled') return owned
         if (owned !== null) ownershipRevision++
         if (owned === true) {
-          set({ status: 'unlocked', unreachable: false, ownershipUnknown: false })
+          set((s) => ({ status: 'unlocked', unreachable: false, ownershipUnknown: false, welcome: s.status === 'unlocked' ? s.welcome : 'restored' }))
         } else if (owned === false) {
           set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: false }))
         } else {
@@ -167,7 +179,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
       if (get().busy) return null
       // Dev and web can't reach the App Store: the preview stands in for a code that worked.
       if (canPreviewFreeTier && get().devPreviewFree) {
-        set({ ...previewFree(false), status: 'unlocked', unreachable: false, ownershipUnknown: false })
+        set({ ...previewFree(false), status: 'unlocked', unreachable: false, ownershipUnknown: false, welcome: 'bought' })
         return true
       }
       set({ busy: 'redeem' })
@@ -175,7 +187,7 @@ export const useUnlock = create<UnlockState>()((set, get) => {
         const owned = await store.redeemCode()
         if (owned === true) {
           ownershipRevision++
-          set({ status: 'unlocked', unreachable: false, ownershipUnknown: false })
+          set((s) => ({ status: 'unlocked', unreachable: false, ownershipUnknown: false, welcome: s.status === 'unlocked' ? s.welcome : 'bought' }))
         }
         return owned
       } finally {

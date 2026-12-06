@@ -23,8 +23,9 @@ import {
   isNineState,
 } from '@/core/games/nine/engine'
 import { radius } from '@/design/tokens'
+import { markHintUsed } from '@/ui/state/hints'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { Completion, GameShell, useGameShell, type GameScreenProps } from '@/ui/rn/GameShell'
+import { Completion, GameHintTarget, GameShell, useGameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GlassSurface } from '@/ui/rn/Glass'
 import { Board } from '@/ui/rn/games/Board'
 import { useCalm, useDifficulty, useFeedback, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
@@ -49,6 +50,13 @@ const NOTE_ROWS = [
   [7, 8, 9],
 ] as const
 
+
+/** How solved the board is, for the stuck hint: cells they've filled right. */
+function rightCells(state: NineState): number {
+  let n = 0
+  for (let i = 0; i < state.values.length; i++) if (!state.givens[i] && state.values[i] === state.solution[i]) n++
+  return n
+}
 
 function isValidSave(value: unknown): value is NineSave {
   if (!value || typeof value !== 'object') return false
@@ -236,6 +244,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
 
   const handleHint = useCallback(() => {
     if (paused || stateRef.current.solved) return
+    markHintUsed('gameHint')
     applyEdit(hintNine, 'place')
   }, [paused, applyEdit])
 
@@ -365,6 +374,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
       onRestart={handleRestart}
       onNewGame={handleNewGame}
       onExit={onExit}
+      progress={{ puzzle: `${state.puzzleNumber}:${state.seed}`, value: rightCells(state) }}
       controls={started && (
         <View style={[styles.controlsWrap, { gap: isCompact ? 4 : 6, maxWidth: contentWidth }]}>
           <View style={styles.keyRow}>
@@ -398,15 +408,17 @@ export function NineScreen({ onExit }: GameScreenProps) {
                 Notes
               </Text>
             </KeypadButton>
-            <KeypadButton
-              label="Hint"
-              minHeight={keyHeight}
-              disabled={paused || state.solved}
-              onPress={handleHint}
-            >
-              <Lightbulb size={15} strokeWidth={1.6} color={color.ink2} />
-              <Text style={[styles.actionBtnText, { color: color.ink2 }]}>Hint</Text>
-            </KeypadButton>
+            <GameHintTarget onPress={handleHint} enabled={!paused && !state.solved} style={styles.hintKey}>
+              <KeypadButton
+                label="Hint"
+                minHeight={keyHeight}
+                disabled={paused || state.solved}
+                onPress={handleHint}
+              >
+                <Lightbulb size={15} strokeWidth={1.6} color={color.ink2} />
+                <Text style={[styles.actionBtnText, { color: color.ink2 }]}>Hint</Text>
+              </KeypadButton>
+            </GameHintTarget>
           </View>
 
 <NewPuzzleButton disabled={isPaused} color={color.ink2} />
@@ -656,6 +668,11 @@ const styles = StyleSheet.create({
   key: {
     flex: 1,
     minWidth: 0,
+  },
+  hintKey: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
   },
   keySurface: {
     flex: 1,

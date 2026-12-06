@@ -39,6 +39,7 @@ import { holdPrompts } from '@/ui/rn/promptGate'
 import { WindDownBar, useWindH } from '@/ui/rn/play/WindDownBar'
 import { TimerSheet } from '@/ui/rn/TimerSheet'
 import { TonightSheet } from '@/ui/rn/TonightSheet'
+import { SleepSheet } from '@/ui/rn/SleepSheet'
 import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav } from '@/ui/state/nav'
@@ -46,7 +47,7 @@ import { useSession } from '@/ui/state/session'
 import { useCurrentSchedule, useSettings } from '@/ui/state/settings'
 import { resolveTimer, UNTIL_LIGHTS_OUT, useAmbientToggle, useSound } from '@/ui/state/sound'
 import { useIsUnlocked } from '@/ui/state/unlock'
-import { endWindDown, goToSleep, nextWindDownLength, startWindDown } from '@/ui/windDown'
+import { endWindDown, goToSleep, isSleepTime, nextWindDownLength, startWindDown, takeANap } from '@/ui/windDown'
 
 /** The wind-down's default once it's already bedtime or later, in minutes. */
 const LATE_WIND_DOWN = 15
@@ -86,6 +87,7 @@ export default function HomeScreen() {
   const [gridY, setGridY] = useState(0)
   const [viewportH, setViewportH] = useState(0)
   const [tonightOpen, setTonightOpen] = useState(false)
+  const [napOpen, setNapOpen] = useState(false)
   const [gameSheet, setGameSheet] = useState<{ id: GameId } | null>(null)
   const [gameSheetClosing, setGameSheetClosing] = useState(false)
   const pendingPin = useRef<{ id: GameId; reorder?: boolean } | null>(null)
@@ -575,10 +577,12 @@ export default function HomeScreen() {
                 ) : (
                   <WindDownBar
                     running={Boolean(session)}
+                    nap={!isSleepTime(now)}
                     minutes={windLength}
                     lightsOut={lightsOut ? clock12(lightsOut) : ''}
                     reduced={reduced}
                     onStart={() => startWindDown(windLength)}
+                    onNap={() => setNapOpen(true)}
                     onSleep={goToSleep}
                     onEnd={endWindDown}
                     onLength={changeWindLength}
@@ -590,6 +594,8 @@ export default function HomeScreen() {
         </View>
       </Animated.ScrollView>
       <IslandBreath breath={breath} />
+      {/* The daytime bar's nap: the same one breath as a game's moon, then Goodnight. */}
+      <SleepSheet open={napOpen} nap onClose={() => setNapOpen(false)} onSleep={takeANap} />
       <TonightSheet open={tonightOpen} onClose={() => setTonightOpen(false)} />
       <TimerSheet
         open={timerOpen}

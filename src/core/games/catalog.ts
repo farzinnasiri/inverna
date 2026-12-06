@@ -66,6 +66,7 @@ export const GAMES: readonly GameMeta[] = [
       'Turn pieces so their ends meet. A line with no loose ends lights up.',
       'Close everything in the panel and the next one slides in.',
       'The marks at the bottom count down to the room’s crest. Close it to finish the room.',
+      'Stuck? Tap the light bulb in the corner and it turns one piece for you.',
     ],
   },
   {
@@ -104,6 +105,7 @@ export const GAMES: readonly GameMeta[] = [
       'Tiles with a small diamond are already right. Use them as your guide.',
       'Tap a tile, then another, to swap them. You can also drag one onto another.',
       'Keep swapping until each row and column fades evenly from corner to corner.',
+      'Stuck? Tap Hint and it shows you two tiles to swap.',
     ],
   },
   {
@@ -161,6 +163,7 @@ export const GAMES: readonly GameMeta[] = [
       'Tap an empty square to select it.',
       'Tap a number below to place it. Each row, column and box needs 1 to 9 once.',
       'Not sure yet? Turn on Notes and jot down the options.',
+      'Stuck? Tap Hint and it fills in one square for you.',
     ],
   },
   {
@@ -180,6 +183,7 @@ export const GAMES: readonly GameMeta[] = [
       'The numbers by each row and column are the runs of filled squares in that line, in order.',
       'Drag across squares to fill them.',
       'Switch to Mark to cross out squares you’re sure are empty.',
+      'Stuck? Tap Hint and it fixes or fills one square for you.',
     ],
   },
   {
@@ -199,6 +203,7 @@ export const GAMES: readonly GameMeta[] = [
       'Tap a square. It flips, along with the four squares around it.',
       'Lit squares go dark, and dark ones light up.',
       'Keep going until the whole board is dark.',
+      'Stuck? Tap Hint and it shows you a square to tap.',
     ],
   },
   {
@@ -218,6 +223,7 @@ export const GAMES: readonly GameMeta[] = [
       'Light comes in from the lantern at the bottom.',
       'Tap a piece to turn it and lead the light to every lantern.',
       'When every lantern glows and no pipe is open, the light climbs to the next floor.',
+      'Stuck? Tap the light bulb and it turns one piece for you.',
     ],
   },
   {

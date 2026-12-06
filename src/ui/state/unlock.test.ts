@@ -30,6 +30,7 @@ beforeEach(() =>
     familyShareable: false,
     devPreviewFree: false,
     busy: null,
+    welcome: null,
   }),
 )
 
@@ -161,4 +162,39 @@ it('unlocks as soon as a redeemed code is owned, and stays locked when the sheet
   fake.owned = true
   expect(await useUnlock.getState().redeem()).toBe(true)
   expect(useUnlock.getState()).toMatchObject({ status: 'unlocked', busy: null })
+})
+
+// Clearing the price while asking again swapped Buy for a spinner and hid a
+// line, so the paywall jumped every time it opened or the app came back from
+// Apple's purchase sheet.
+it('keeps the price on show while it asks StoreKit again', async () => {
+  const { store } = await import('@/platform')
+  fake.owned = false
+  await useUnlock.getState().check()
+  let price!: (p: { displayPrice: string; familyShareable: boolean }) => void
+  const delayed = vi.spyOn(store, 'product').mockImplementationOnce(() => new Promise((resolve) => { price = resolve }))
+  try {
+    const checking = useUnlock.getState().check()
+    await vi.waitFor(() => expect(useUnlock.getState().loadingProduct).toBe(true))
+    expect(useUnlock.getState()).toMatchObject({ price: '$6.99', familyShareable: true })
+    price({ displayPrice: '$6.99', familyShareable: true })
+    await checking
+  } finally {
+    delayed.mockRestore()
+  }
+})
+
+// Without it the paywall closed the moment Apple said yes, and nothing in Inverna said thank you.
+it('welcomes a purchase made from the paywall, but not an unlock found on a routine check', async () => {
+  fake.owned = false
+  await useUnlock.getState().check()
+  fake.buyResult = 'bought'
+  expect(await useUnlock.getState().buy()).toBe('bought')
+  expect(useUnlock.getState()).toMatchObject({ status: 'unlocked', welcome: 'bought' })
+  useUnlock.getState().clearWelcome()
+
+  useUnlock.setState({ status: 'checking', welcome: null })
+  fake.owned = true
+  await useUnlock.getState().check()
+  expect(useUnlock.getState()).toMatchObject({ status: 'unlocked', welcome: null })
 })

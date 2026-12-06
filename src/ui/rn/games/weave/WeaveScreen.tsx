@@ -20,6 +20,7 @@ import {
   isWeaveState,
 } from '@/core/games/weave/engine'
 import { radius } from '@/design/tokens'
+import { markHintUsed } from '@/ui/state/hints'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GlassSurface } from '@/ui/rn/Glass'
@@ -51,6 +52,17 @@ const TOOL_OPTIONS = [
 const BOARD_INSET = 6
 const CLUE_GUTTER = 6
 const CLUE_GAP = 3
+
+/** How solved the board is, for the stuck hint: cells filled right, less cells filled wrong. */
+function rightCells(state: WeaveState): number {
+  let n = 0
+  for (let r = 0; r < state.rows; r++) {
+    for (let c = 0; c < state.cols; c++) {
+      if (state.grid[r]![c] === 1) n += state.solution[r]![c] === 1 ? 1 : -1
+    }
+  }
+  return n
+}
 
 function isValidSave(value: unknown): value is WeaveSave {
   if (!value || typeof value !== 'object') return false
@@ -238,6 +250,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
 
   const handleHint = useCallback(() => {
     if (pausedRef.current || stateRef.current.solved) return
+    markHintUsed('gameHint')
     const curr = stateRef.current
 
     // 1. Gently correct any wrongly filled cell or wrongly crossed-out solution cell.
@@ -487,6 +500,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
       onRestart={handleRestart}
       onNewGame={handleNext}
       onExit={onExit}
+      progress={{ puzzle: `${state.puzzleNumber}:${state.puzzleId}`, value: rightCells(state) }}
       controls={
         <View style={styles.controlsBar}>
           <GlassSurface variant="pill" radius={16} style={styles.toolSegment}>
@@ -531,6 +545,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
               label="Hint"
               onPress={handleHint}
               disabled={paused || state.solved}
+              hintTarget
             />
             <GameActionButton
               icon={<RotateCcw size={16} strokeWidth={1.6} color={color.ink2} />}

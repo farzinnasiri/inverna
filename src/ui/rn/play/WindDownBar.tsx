@@ -12,6 +12,8 @@ import { useHintTarget } from '@/ui/state/hints'
 export const WIND_H = 56
 /** The length pill at rest; while getting ready it closes into a round moon button. */
 const LENGTH_W = 80
+/** Between the bar and the length pill. */
+const GAP = 10
 
 /** The text size the bar is laid out for (the system size, up to Inverna's ceiling). */
 function useTextScale(): number {
@@ -42,26 +44,34 @@ const MORPH = { duration: 700, dampingRatio: 0.82, reduceMotion: ReduceMotion.Sy
  *   the countdown above shows how far along); the small one closes into a circle and the moon moves
  *   into it: "I'm going to sleep".
  *
+ * - Daytime (not while getting ready): "Take a nap" fills the bar and the
+ *   length folds away; a nap has no getting ready, so there's nothing to time.
+ *
  * The moon is always the way to sleep, and it's never under the thumb that
  * just started getting ready, so a double tap can't send anyone to sleep.
  * Plain glass in both: brass means selected or done, and this is neither.
  */
 export function WindDownBar({
   running,
+  nap,
   minutes,
   lightsOut,
   reduced,
   onStart,
+  onNap,
   onSleep,
   onEnd,
   onLength,
 }: {
   running: boolean
+  /** The daytime: "Take a nap" instead of "Get ready for bed" (only when not getting ready). */
+  nap: boolean
   minutes: number
   /** Lights out, as a clock ("11:00 PM"), while getting ready. */
   lightsOut: string
   reduced: boolean
   onStart: () => void
+  onNap: () => void
   onSleep: () => void
   onEnd: () => void
   onLength: () => void
@@ -73,28 +83,30 @@ export function WindDownBar({
   const lengthW = Math.round(LENGTH_W * scale)
   // The hint can light "Get ready for bed" (not while getting ready: then it's lights out and Stop).
   const mainRef = useRef<ComponentRef<typeof View>>(null)
-  useHintTarget('windDown', mainRef, onStart, !running)
+  const napping = nap && !running
+  useHintTarget('windDown', mainRef, onStart, !running && !napping)
 
-  const sideW = useSharedValue(running ? barH : lengthW)
+  const sideTo = running ? barH : napping ? 0 : lengthW
+  const sideW = useSharedValue(sideTo)
   useEffect(() => {
-    const to = running ? barH : lengthW
-    sideW.set(reduced ? to : withSpring(to, MORPH))
-  }, [running, reduced, sideW, barH, lengthW])
-  const sideStyle = useAnimatedStyle(() => ({ width: sideW.get() }))
+    sideW.set(reduced ? sideTo : withSpring(sideTo, MORPH))
+  }, [sideTo, reduced, sideW])
+  // The gap closes with the pill, so "Take a nap" ends where the length did.
+  const sideStyle = useAnimatedStyle(() => ({ width: sideW.get(), marginLeft: Math.min(GAP, sideW.get()) }))
 
   return (
     <View style={styles.windRow}>
       <View ref={mainRef} style={styles.windMain} collapsable={false}>
         {/* No scale on press: scaling iOS glass makes it resample and flicker. */}
         <Pressable
-          onPress={running ? onEnd : onStart}
+          onPress={running ? onEnd : napping ? onNap : onStart}
           accessibilityRole="button"
-          accessibilityLabel={running ? copy.lightsOutAt(lightsOut) : copy.windDownFor(minutes)}
-          accessibilityHint={running ? copy.endWindDownHint : copy.windDownHint}
+          accessibilityLabel={running ? copy.lightsOutAt(lightsOut) : napping ? copy.takeANap : copy.windDownFor(minutes)}
+          accessibilityHint={running ? copy.endWindDownHint : napping ? copy.takeANapHint : copy.windDownHint}
           style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1 })}
         >
           <GlassSurface variant="pill" radius={barH / 2} interactive style={[styles.windBar, { height: barH }]}>
-            <FadeSwap swapKey={running ? 'running' : 'ready'} reduced={reduced} style={styles.windContent}>
+            <FadeSwap swapKey={running ? 'running' : napping ? 'nap' : 'ready'} reduced={reduced} style={styles.windContent}>
               {running ? (
                 <>
                   <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={large ? 2 : 1}>
@@ -106,7 +118,7 @@ export function WindDownBar({
                 <>
                   {large ? null : <Moon size={17} strokeWidth={1.7} color={color.ink2} />}
                   <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={large ? 2 : 1}>
-                    {copy.windDown}
+                    {napping ? copy.takeANap : copy.windDown}
                   </Text>
                 </>
               )}
@@ -115,7 +127,7 @@ export function WindDownBar({
         </Pressable>
       </View>
 
-      <Animated.View style={sideStyle}>
+      <Animated.View style={[styles.sideClip, sideStyle]} pointerEvents={napping ? 'none' : 'auto'} accessibilityElementsHidden={napping} importantForAccessibility={napping ? 'no-hide-descendants' : 'auto'}>
         <Pressable
           onPress={running ? onSleep : onLength}
           accessibilityRole={running ? 'button' : 'adjustable'}
@@ -147,7 +159,9 @@ export function WindDownBar({
 const styles = StyleSheet.create({
   windRow: {
     flexDirection: 'row',
-    gap: 10,
+  },
+  sideClip: {
+    overflow: 'hidden',
   },
   windMain: {
     flex: 1,

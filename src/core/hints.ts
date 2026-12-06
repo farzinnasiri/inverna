@@ -1,15 +1,16 @@
 /**
- * Hints: the two controls that don't explain themselves, shown at the moment
+ * Hints: the controls that don't explain themselves, shown at the moment
  * they're useful, one lit and the rest of the screen dimmed. "Get ready for
- * bed" on Play in the evening, and a game's moon. Pure: no React, no I/O.
+ * bed" on Play in the evening, a game's moon, and a puzzle's Hint button when
+ * they seem stuck (core/stuck). Pure: no React, no I/O.
  *
  * A hint stops for good once they use the control. Otherwise it comes at most
  * once a night and on three nights in all: seen and passed by that often is
  * an answer, and asking again would nag.
  */
 
-export type HintId = 'windDown' | 'moon'
-export const HINT_IDS: readonly HintId[] = ['windDown', 'moon']
+export type HintId = 'windDown' | 'moon' | 'gameHint'
+export const HINT_IDS: readonly HintId[] = ['windDown', 'moon', 'gameHint']
 
 export interface HintState {
   /** nightKey()s of the nights it was shown, oldest first. */

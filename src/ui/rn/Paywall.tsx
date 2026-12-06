@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native'
+import Animated, { Easing, FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
 import { Text } from '@/ui/rn/Text'
 import { Check, ChevronUp, Clock, Crown, Gamepad2, Infinity as InfinityIcon, Lock, PenLine, Pin, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
 import { canPreviewFreeTier } from '@/platform'
@@ -66,11 +67,14 @@ export function UnlockFeatureStack({
   compact = false,
   plain = false,
   checked = false,
+  reveal = false,
 }: {
   compact?: boolean
   plain?: boolean
   /** Already theirs (the Premium sheet): a check on each line. */
   checked?: boolean
+  /** Just bought: the lines come in one after another, each with its check. */
+  reveal?: boolean
 }) {
   const { color } = useTokenColors()
   return (
@@ -79,8 +83,9 @@ export function UnlockFeatureStack({
         const title = copy.features[key]
         const { ink, bg, border } = plain ? { ink: color.ink2, bg: 'transparent', border: color.lineStrong } : tint
         return (
-          <View
+          <Animated.View
             key={key}
+            entering={reveal ? FadeInDown.delay(REVEAL_FROM_MS + idx * REVEAL_STEP_MS).duration(380).reduceMotion(ReduceMotion.System) : undefined}
             style={[
               styles.featureRow,
               idx > 0 ? [styles.featureDiv, { borderTopColor: color.line }] : null,
@@ -94,14 +99,73 @@ export function UnlockFeatureStack({
               {title}
             </Text>
             {checked ? (
-              <View style={styles.checkBadge} accessibilityLabel="Unlocked">
+              <Animated.View
+                entering={reveal ? FadeIn.delay(REVEAL_FROM_MS + idx * REVEAL_STEP_MS + 220).duration(260).reduceMotion(ReduceMotion.System) : undefined}
+                style={styles.checkBadge}
+                accessibilityLabel="Unlocked"
+              >
                 <Check size={13} strokeWidth={2.4} color={CHECK_INK} />
-              </View>
+              </Animated.View>
             ) : null}
-          </View>
+          </Animated.View>
         )
       })}
     </GlassSurface>
+  )
+}
+
+/** The welcome's feature lines: after the crown lands, one every so often. */
+const REVEAL_FROM_MS = 420
+const REVEAL_STEP_MS = 110
+
+/**
+ * The crown, landing: a glass disc that springs in, and one ring of indigo
+ * light that widens and fades behind it. Once, never on a loop.
+ */
+function CrownMoment() {
+  const scale = useSharedValue(0.6)
+  const ring = useSharedValue(0)
+  useEffect(() => {
+    scale.set(withSpring(1, { duration: 700, dampingRatio: 0.62, reduceMotion: ReduceMotion.System }))
+    ring.set(withDelay(160, withTiming(1, { duration: 1100, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System })))
+  }, [scale, ring])
+  const disc = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }))
+  const glow = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - ring.get()), transform: [{ scale: 1 + 0.9 * ring.get() }] }))
+  return (
+    <View style={styles.crownWrap} accessible={false}>
+      <Animated.View pointerEvents="none" style={[styles.crownRing, glow]} />
+      <Animated.View style={disc}>
+        <GlassSurface variant="pill" radius={CROWN / 2} tint={GLASS_TINT.upgrade} style={styles.crownDisc}>
+          <Crown size={30} strokeWidth={1.8} color={UPGRADE_INK} />
+        </GlassSurface>
+      </Animated.View>
+    </View>
+  )
+}
+const CROWN = 72
+
+/**
+ * What the paywall becomes once Premium arrives from it: thanks, and what's
+ * theirs now, each line checked as it comes in. It stays until they close it.
+ */
+function PaywallWelcome({ kind }: { kind: 'bought' | 'restored' }) {
+  const { color } = useTokenColors()
+  const title = kind === 'bought' ? copy.welcomeTitle : copy.welcomeBackTitle
+  const body = kind === 'bought' ? copy.welcomeBody : copy.welcomeBackBody
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(`${title}. ${body}`)
+  }, [title, body])
+  return (
+    <View style={styles.column}>
+      <CrownMoment />
+      <Animated.View entering={FadeIn.delay(200).duration(320).reduceMotion(ReduceMotion.System)} style={styles.welcomeHeader}>
+        <Text accessibilityRole="header" style={[styles.title, styles.centered, { color: color.ink }]}>
+          {title}
+        </Text>
+        <Text style={[styles.body, styles.centered, { color: color.ink2 }]}>{body}</Text>
+      </Animated.View>
+      <UnlockFeatureStack checked reveal />
+    </View>
   )
 }
 
@@ -284,7 +348,8 @@ function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismis
           ) : null}
         </View>
       ) : null}
-      <Button variant="upgrade" block disabled={busy !== null || loadingProduct || !price} onPress={() => void purchase.buy()}>
+      {/* Not disabled while the price is asked again: the button dimming each time read as a flicker. */}
+      <Button variant="upgrade" block disabled={busy !== null || !price} onPress={() => void purchase.buy()}>
         {busy === 'buy' || (loadingProduct && !price) ? <ActivityIndicator color="#FFFFFF" /> : copy.cta(price)}
       </Button>
       {!peek && familyShareable ? (
@@ -324,6 +389,8 @@ export function PaywallSheet() {
   const paywall = useNav((s) => s.paywall)
   const closePaywall = useNav((s) => s.closePaywall)
   const unlocked = useIsUnlocked()
+  const welcome = useUnlock((s) => s.welcome)
+  const busy = useUnlock((s) => s.busy)
   const [expanded, setExpanded] = useState(true)
   const purchase = usePurchase(paywall)
 
@@ -333,10 +400,18 @@ export function PaywallSheet() {
     }
   }, [paywall])
 
-  // Close cleanly the moment purchase or restore succeeds.
+  // Premium from this sheet (bought, a code, restored): it turns into the
+  // welcome and stays until they close it. Premium from anywhere else while
+  // it's open (Ask to Buy approved, another device) closes it. Not while a
+  // purchase is still in flight: StoreKit's update can unlock a moment
+  // before the purchase itself answers, and closing then lost the welcome.
   useEffect(() => {
-    if (unlocked && paywall) closePaywall()
-  }, [unlocked, paywall, closePaywall])
+    if (unlocked && paywall && !welcome && busy === null) closePaywall()
+  }, [unlocked, paywall, welcome, busy, closePaywall])
+  // A welcome nobody will see (the sheet is gone, or it came from Settings) is dropped.
+  useEffect(() => {
+    if (welcome && !paywall) useUnlock.getState().clearWelcome()
+  }, [welcome, paywall])
 
   const peek = Boolean(paywall?.peek) && !expanded
 
@@ -344,11 +419,28 @@ export function PaywallSheet() {
 
   // "Not now", a drag down or a tap outside.
   const dismiss = () => {
-    if (paywall?.reason === 'launch' && !useUnlock.getState().busy) {
+    if (paywall?.reason === 'launch' && !useUnlock.getState().busy && !useUnlock.getState().welcome) {
       const st = useSettings.getState()
       st.set({ launchPaywallDeclines: st.launchPaywallDeclines + 1 })
     }
     closePaywall()
+  }
+
+  if (welcome) {
+    return (
+      <Sheet
+        open={paywall !== null}
+        onClose={closePaywall}
+        label={welcome === 'bought' ? copy.welcomeTitle : copy.welcomeBackTitle}
+        footer={
+          <Button variant="upgrade" block onPress={closePaywall}>
+            {copy.welcomeDone}
+          </Button>
+        }
+      >
+        <PaywallWelcome kind={welcome} />
+      </Sheet>
+    )
   }
 
   return (
@@ -368,6 +460,18 @@ export function PaywallSheet() {
 const styles = StyleSheet.create({
   column: { width: '100%', gap: 14 },
   header: { gap: 6 },
+  welcomeHeader: { gap: 6, alignItems: 'center' },
+  centered: { textAlign: 'center' },
+  crownWrap: { alignSelf: 'center', width: CROWN, height: CROWN, marginTop: 4, alignItems: 'center', justifyContent: 'center' },
+  crownRing: {
+    position: 'absolute',
+    width: CROWN,
+    height: CROWN,
+    borderRadius: CROWN / 2,
+    borderWidth: 1.5,
+    borderColor: UPGRADE_INK,
+  },
+  crownDisc: { width: CROWN, height: CROWN, alignItems: 'center', justifyContent: 'center' },
   badge: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

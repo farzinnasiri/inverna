@@ -1,5 +1,5 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { PanResponder, Pressable, StyleSheet, View } from 'react-native'
+import { PanResponder, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { AnimatedText, Text } from '@/ui/rn/Text'
 import Animated, {
   Easing,
@@ -24,6 +24,7 @@ import { useSettings, type Difficulty } from '@/ui/state/settings'
 import { gameDoor as doorCopy, walkthroughCopy } from '@/ui/copy'
 import { goToSleep, isSleepTime, takeANap } from '@/ui/windDown'
 import { hintDue } from '@/core/hints'
+import { isStuck, notePause, noteProgress, noteTouch, STUCK_PACE, STUCK_START, type StuckPace } from '@/core/stuck'
 import { nightKey } from '@/core/night'
 import { markHintUsed, useHints, useHintTarget } from '@/ui/state/hints'
 import { useSession } from '@/ui/state/session'
@@ -85,6 +86,8 @@ const TOP_BAR_HEIGHT = 46
 const TELEMETRY_HEIGHT = 24
 /** Once the moon has opened to ask, the beat before its hint lights it. */
 const MOON_HINT_AFTER_MS = 1600
+/** Stuck: the beat after their touch before the Hint button is lit, so it doesn't land mid-move. */
+const STUCK_HINT_AFTER_MS = 1200
 
 const DIFFICULTIES: readonly { value: Difficulty; label: string }[] = [
   { value: 'easy', label: doorCopy.easy },
@@ -129,6 +132,7 @@ export function GameShell({
   controls,
   immersive,
   drowsiness,
+  progress,
   children,
 }: {
   gameId: GameId
@@ -163,6 +167,14 @@ export function GameShell({
    * read their player more closely than touch pace can (Kumiko). It feeds the sleep prompt.
    */
   drowsiness?: number
+  /**
+   * How solved the board is, for games with a Hint button: the board's id and
+   * a count that grows as it's solved (cells right, pieces lit). When they've
+   * tried a good while without a new best (core/stuck, at the game's own pace
+   * in STUCK_PACE and theirs on this board), the game's Hint
+   * button, registered as the 'gameHint' hint target, is lit once.
+   */
+  progress?: { puzzle: string; value: number }
   children: ReactNode
 }) {
   const { color } = useTokenColors()
@@ -358,6 +370,42 @@ export function GameShell({
     const t = setTimeout(() => useHints.getState().show('moon'), MOON_HINT_AFTER_MS)
     return () => clearTimeout(t)
   }, [askingQuietly])
+
+  // Stuck on a puzzle (core/stuck): its Hint button is lit, once a visit, on
+  // the nights core/hints allows, and never while the moon is asking.
+  const playingNow = appActive && ready && !paused && sheet === null && walkStep === null && !goodnight
+  const stuck = useRef(STUCK_START)
+  const stuckOffered = useRef(false)
+  const stuckTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const progressPuzzle = progress?.puzzle
+  const progressValue = progress?.value
+  useEffect(() => {
+    if (progressPuzzle === undefined || progressValue === undefined) return
+    stuck.current = noteProgress(stuck.current, progressPuzzle, progressValue)
+  }, [progressPuzzle, progressValue])
+  useEffect(() => {
+    if (!playingNow) stuck.current = notePause(stuck.current)
+  }, [playingNow])
+  useEffect(
+    () => () => {
+      if (stuckTimer.current) clearTimeout(stuckTimer.current)
+    },
+    [],
+  )
+  const stuckPace: StuckPace | undefined = (STUCK_PACE as Partial<Record<GameId, StuckPace>>)[gameId]
+  const onTouch = () => {
+    sleep.onTouch()
+    if (!progress || !stuckPace || !playingNow) return
+    stuck.current = noteTouch(stuck.current, Date.now())
+    if (stuckOffered.current || sleep.showing || !isStuck(stuck.current, stuckPace)) return
+    if (!useHints.getState().targets.gameHint || !hintDue(useSettings.getState().hints.gameHint, nightKey(new Date()))) return
+    stuckOffered.current = true
+    stuckTimer.current = setTimeout(() => {
+      // Still stuck: no new best in the beat since.
+      if (isStuck(stuck.current, stuckPace)) useHints.getState().show('gameHint')
+    }, STUCK_HINT_AFTER_MS)
+  }
+
   const [barWidth, setBarWidth] = useState(0)
   // From the moon's left edge to just before Sound & light: Back (44) and the gap, the two buttons on the right and theirs.
   const sleepWidth = barWidth - sideMargin * 2 - 44 - 8 - 96 - 8
@@ -389,7 +437,7 @@ export function GameShell({
       {/* Swipe in from the left edge to step out, the same as the back button (it saves first). */}
       <EdgeSwipeBack onBack={stepOut} style={styles.swipe}>
       {immersive ? (
-        <View onTouchStart={sleep.onTouch} style={[styles.immersive, { top: -padTop, bottom: -padBottom }]}>
+        <View onTouchStart={onTouch} style={[styles.immersive, { top: -padTop, bottom: -padBottom }]}>
           {immersive.backdrop({ top: padTop + TOP_BAR_HEIGHT + (showTelemetryRow ? TELEMETRY_HEIGHT : 0), bottom: padBottom })}
         </View>
       ) : null}
@@ -458,7 +506,7 @@ export function GameShell({
 
         <View
           pointerEvents={immersive ? 'box-none' : 'auto'}
-          onTouchStart={sleep.onTouch}
+          onTouchStart={onTouch}
           style={[styles.stage, { paddingHorizontal: sideMargin }]}
         >
           {children}
@@ -745,16 +793,19 @@ export function GameActionButton({
   label,
   active,
   disabled,
+  hintTarget,
   onPress,
 }: {
   icon?: ReactNode
   label: string
   active?: boolean
   disabled?: boolean
+  /** The game's Hint button: the one lit when they seem stuck (GameShell's `progress`). */
+  hintTarget?: boolean
   onPress: () => void
 }) {
   const { color } = useTokenColors()
-  return (
+  const button = (
     <Pressable
       disabled={disabled}
       onPress={onPress}
@@ -772,6 +823,27 @@ export function GameActionButton({
         <Text style={[styles.actionBtnText, { color: active ? color.accent : color.ink }]}>{label}</Text>
       </GlassSurface>
     </Pressable>
+  )
+  return hintTarget ? (
+    <GameHintTarget onPress={onPress} enabled={!disabled}>
+      {button}
+    </GameHintTarget>
+  ) : (
+    button
+  )
+}
+
+/**
+ * Wraps a game's Hint button so it can be lit when they seem stuck (the
+ * 'gameHint' hint, core/stuck). Tapping it while lit does what it always does.
+ */
+export function GameHintTarget({ onPress, enabled = true, style, children }: { onPress: () => void; enabled?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const ref = useRef<ComponentRef<typeof View>>(null)
+  useHintTarget('gameHint', ref, onPress, enabled)
+  return (
+    <View ref={ref} collapsable={false} style={style}>
+      {children}
+    </View>
   )
 }
 
@@ -844,7 +916,8 @@ const WALK_EASE = Easing.bezier(0.32, 0.72, 0, 1)
 /**
  * The first-time walkthrough, shaped like the app's sheets (same card, grab
  * bar, type sizes) but without the dimmed backdrop: the game stays playable
- * above it. Next steps through; Skip or a drag down on the grab bar ends it.
+ * above it. Next steps through and Back steps back to read one again; Skip
+ * or a drag down on the grab bar ends it.
  */
 function WalkthroughSheet({
   kicker,
@@ -904,6 +977,11 @@ function WalkthroughSheet({
           {steps[step]}
         </AnimatedText>
         <View style={styles.walkActions}>
+          {step > 0 ? (
+            <Button variant="quiet" onPress={() => onStep(step - 1)} accessibilityLabel={walkthroughCopy.back} style={styles.walkBack}>
+              <ChevronLeft size={20} strokeWidth={1.8} color={color.ink} />
+            </Button>
+          ) : null}
           <View style={styles.walkDots}>
             {steps.map((_, i) => (
               <View key={i} style={[styles.walkDot, { backgroundColor: i === step ? color.accent : 'rgba(255,255,255,0.18)' }]} />
@@ -1132,6 +1210,11 @@ const styles = StyleSheet.create({
   },
   walkNext: {
     minWidth: 112,
+  },
+  /** Round: the icon alone, so Back, Skip and Next fit on one line with large text. */
+  walkBack: {
+    width: 52,
+    paddingHorizontal: 0,
   },
   ruleText: {
     fontSize: 16,

@@ -748,6 +748,10 @@ export function Sheet({
   // Stays mounted through the exit so closing slides down instead of vanishing.
   const [mounted, setMounted] = useState(open)
   const sheetHeight = useRef(360)
+  // Resizes animate only once the opening slide has landed. Content that
+  // changed while it was still sliding up (the paywall's price arriving)
+  // ran a resize against the slide, and the sheet bobbed up and down.
+  const [settled, setSettled] = useState(false)
 
   // Closing shows what it showed as it closed. A sheet whose content changes
   // after that (its state reset for next time, a step's timer firing) would
@@ -795,11 +799,16 @@ export function Sheet({
       return
     }
     setMounted(true)
+    setSettled(false)
     dark.set(0)
     translateY.set(360)
     backdropOpacity.set(0)
     backdropOpacity.set(withTiming(1, { duration: 200 }))
-    translateY.set(withTiming(0, { duration: 300, easing: ease }))
+    translateY.set(
+      withTiming(0, { duration: 300, easing: ease }, (finished) => {
+        if (finished) scheduleOnRN(setSettled, true)
+      }),
+    )
     // `mounted` is read, not watched: re-running when it turns true would restart the opening slide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, translateY, backdropOpacity, finishClose, dark])
@@ -864,7 +873,7 @@ export function Sheet({
             bottom off the screen while it caught up. */}
         <Reanimated.View pointerEvents="box-none" style={[styles.sheetWrap, sheetStyle]}>
           <Reanimated.View
-            layout={open ? SHEET_RESIZE : undefined}
+            layout={open && settled ? SHEET_RESIZE : undefined}
             onLayout={(e: LayoutChangeEvent) => {
               sheetHeight.current = e.nativeEvent.layout.height
             }}

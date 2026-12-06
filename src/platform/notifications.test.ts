@@ -7,6 +7,7 @@ const centre = vi.hoisted(() => ({
   asked: 0,
   dismissed: 0,
   failCancelAll: false,
+  presented: [] as string[],
   scheduled: new Map<string, { date: Date; content: { title?: string; body?: string; sound?: unknown; data?: unknown } }>(),
 }))
 
@@ -26,6 +27,10 @@ vi.mock('expo-notifications', () => ({
   },
   dismissAllNotificationsAsync: async () => {
     centre.dismissed++
+  },
+  getPresentedNotificationsAsync: async () => centre.presented.map((identifier) => ({ request: { identifier } })),
+  dismissNotificationAsync: async (id: string) => {
+    centre.presented = centre.presented.filter((p) => p !== id)
   },
   scheduleNotificationAsync: async ({
     identifier,
@@ -51,6 +56,7 @@ beforeEach(() => {
   centre.asked = 0
   centre.dismissed = 0
   centre.failCancelAll = false
+  centre.presented = []
   centre.scheduled.clear()
 })
 
@@ -68,6 +74,13 @@ describe('reminders', () => {
     centre.status = 'undetermined'
     expect(await planReminders(schedule, MESSAGES)).toBe('denied')
     expect(centre.asked).toBe(0)
+  })
+
+  // Every night's reminder stayed in Notification Centre, so a week of them stacked up.
+  it("takes away reminders already delivered when it plans, and leaves other apps' alone", async () => {
+    centre.presented = ['inverna-winddown-2026-11-01', 'inverna-winddown-2026-10-31', 'someone-else']
+    await planReminders(schedule, MESSAGES, { now: new Date(2026, 10, 2, 12, 0) })
+    expect(centre.presented).toEqual(['someone-else'])
   })
 
   it('clearing removes every reminder', async () => {

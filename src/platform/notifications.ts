@@ -5,6 +5,8 @@ import { kv, NAMESPACE } from '@/core/storage'
 import { downloadBedtimeIcs } from './web/calendar'
 
 const ID_PREFIX = 'inverna-winddown-'
+/** All reminders share one thread, so iOS shows them as one stack, not a list. */
+const THREAD_ID = 'inverna-bedtime'
 const ERASE_PENDING = NAMESPACE + 'notification-erase-pending'
 /** Nights scheduled ahead; topped up every time the app opens. */
 const NIGHTS_AHEAD = 7
@@ -46,6 +48,12 @@ const localDay = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(),
  * notification, silent-mode and Focus settings stay in charge. Tapping one
  * opens Play.
  *
+ * Old reminders don't pile up: each plan (every time the app opens) takes
+ * away the ones already delivered. A reminder has done its job once Inverna is
+ * open, and last night's has nothing left to say. iOS can't swap a delivered
+ * notification for the next night's without the app running, so the ones that
+ * arrive while Inverna stays closed share a thread and show as one stack.
+ *
  * `ask`: request permission if not granted yet (only from a user action).
  */
 export function planReminders(
@@ -57,6 +65,8 @@ export function planReminders(
   return serially(async (isCurrent) => {
     try {
       if (!(await finishNotificationErase())) return 'failed'
+      if (!isCurrent()) return 'superseded'
+      await dismissDelivered()
       if (!isCurrent()) return 'superseded'
       let { status } = await Notifications.getPermissionsAsync()
       if (status !== 'granted' && ask) status = (await Notifications.requestPermissionsAsync()).status
@@ -76,7 +86,7 @@ export function planReminders(
         ids.add(identifier)
         await Notifications.scheduleNotificationAsync({
           identifier,
-          content: { title: msg.title, body: msg.body, sound: 'default', data: { reminder: true } },
+          content: { title: msg.title, body: msg.body, sound: 'default', data: { reminder: true }, threadIdentifier: THREAD_ID },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: start },
         })
       }
@@ -99,6 +109,20 @@ async function cancelOurs(): Promise<void> {
   )
   const failed = results.find((result) => result.status === 'rejected')
   if (failed) throw failed.reason
+}
+
+/** Take Inverna's reminders out of Notification Centre and the lock screen. Best effort: a failure here never stops a plan. */
+async function dismissDelivered(): Promise<void> {
+  try {
+    const shown = await Notifications.getPresentedNotificationsAsync()
+    await Promise.allSettled(
+      shown
+        .filter((n) => n.request.identifier.startsWith(ID_PREFIX))
+        .map((n) => Notifications.dismissNotificationAsync(n.request.identifier)),
+    )
+  } catch {
+    // Nothing to clear, or iOS wouldn't say: the next open tries again.
+  }
 }
 
 async function finishNotificationErase(): Promise<boolean> {
@@ -133,7 +157,11 @@ export function clearReminders({ delivered = false }: { delivered?: boolean } = 
   return serially(async () => {
     try {
       if (!(await finishNotificationErase())) return false
-      if (!delivered) await cancelOurs()
+      if (!delivered) {
+        await cancelOurs()
+        // Reminders turned off: the ones already delivered go too.
+        await dismissDelivered()
+      }
       return true
     } catch {
       return false

@@ -36,9 +36,10 @@ import { hexToRgb, rgbToHex } from '@/design/tokens'
 import { lanternsCopy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { IconButton } from '@/ui/rn/controls'
-import { GameShell, useStageBleed, type GameScreenProps } from '@/ui/rn/GameShell'
+import { GameHintTarget, GameShell, useStageBleed, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GlassSurface } from '@/ui/rn/Glass'
 import { useAppActive, useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
+import { markHintUsed } from '@/ui/state/hints'
 import { useSceneSound } from '@/ui/state/sound'
 import { RoomCaption, RoomLamp } from '../RoomLamp'
 import { LanternsTower } from './Lanterns'
@@ -187,6 +188,7 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
   const handleHint = useCallback(() => {
     const i = hintPiece(stateRef.current)
     if (i === null) return
+    markHintUsed('gameHint')
     handleTurn(i, true)
   }, [handleTurn])
 
@@ -351,6 +353,7 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
       hadSave={hadSave}
       score={state.floorsLit}
       commitScore
+      progress={{ puzzle: String(live.id), value: light.dist.filter((d) => d !== undefined).length }}
       paused={paused}
       onPauseChange={(p) => {
         setPaused(p)
@@ -418,11 +421,13 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
             </View>
             {!light.solved ? (
               <View style={styles.hintWrap}>
-                <GlassSurface variant="chrome" radius={22} style={styles.hintGlass}>
-                  <IconButton label={lanternsCopy.hint} onPress={handleHint} style={styles.hintBtn}>
-                    <Lightbulb size={18} strokeWidth={1.65} color={color.ink2} />
-                  </IconButton>
-                </GlassSurface>
+                <GameHintTarget onPress={handleHint}>
+                  <GlassSurface variant="chrome" radius={22} style={styles.hintGlass}>
+                    <IconButton label={lanternsCopy.hint} onPress={handleHint} style={styles.hintBtn}>
+                      <Lightbulb size={18} strokeWidth={1.65} color={color.ink2} />
+                    </IconButton>
+                  </GlassSurface>
+                </GameHintTarget>
               </View>
             ) : null}
           </>

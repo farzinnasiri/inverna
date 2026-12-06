@@ -26,6 +26,7 @@ import {
   isHueState,
 } from '@/core/games/hue/engine'
 import { radius } from '@/design/tokens'
+import { markHintUsed } from '@/ui/state/hints'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, NewGameAction, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
@@ -272,6 +273,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
     if (state.solved || paused) return
     const pair = findHintPair(state)
     if (!pair) return
+    markHintUsed('gameHint')
     clearHint()
     setHintIndices(pair)
     cue('tap', 0.45)
@@ -518,6 +520,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
       onRestart={handleRestart}
       onNewGame={handleNextPalette}
       onExit={onExit}
+      progress={{ puzzle: `${state.puzzleNumber}:${state.paletteId}`, value: settledStats.settled }}
       controls={
         <View style={styles.bar}>
           <GameControlBar>
@@ -527,6 +530,7 @@ export function HueScreen({ onExit }: GameScreenProps) {
               active={hintIndices !== null}
               onPress={handleHint}
               disabled={state.solved}
+              hintTarget
             />
             <GameActionButton
               label="Reset"

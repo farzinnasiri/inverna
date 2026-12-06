@@ -14,6 +14,7 @@ import Animated, {
 import { Lightbulb, Shuffle, Undo2 } from 'lucide-react-native'
 import { createDim, hint, litCount, nextPuzzle, press, restartPuzzle, type DimState, isDimState } from '@/core/games/dim/engine'
 import { radius } from '@/design/tokens'
+import { markHintUsed } from '@/ui/state/hints'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, NewGameAction, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
@@ -249,6 +250,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
 
   const doHint = useCallback(() => {
     if (pausedRef.current || stateRef.current.solved) return
+    markHintUsed('gameHint')
     setHintIndex(hint(stateRef.current))
     cue('tap', 0.4)
     haptic('tick')
@@ -307,6 +309,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
       onRestart={doRestart}
       onNewGame={doNewBoard}
       onExit={onExit}
+      progress={{ puzzle: `${state.puzzleNumber}:${state.initialLights.join('')}`, value: -litCount(state.lights) }}
       controls={
         <GameControlBar>
           <GameActionButton
@@ -320,6 +323,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
             label="Hint"
             active={hintIndex !== null}
             disabled={paused || state.solved}
+            hintTarget
             onPress={doHint}
           />
           <NewGameAction icon={<Shuffle size={16} strokeWidth={1.6} color={color.ink2} />} label="New" disabled={paused} />
