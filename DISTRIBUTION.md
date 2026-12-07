@@ -42,6 +42,42 @@ What this means for positioning:
 - Don't chase people who already put the phone down; there's nothing for Inverna to replace.
 - Next step: TestFlight with 5–8 real scrollers and racing minds over three nights. Synthetic users can't tell us whether the sound and the wind-down actually help.
 
+### 1b. Their inner voice at night (2026-12-07)
+
+What someone in the best-fit segment says to themselves on a bad night. These lines were written by putting ourselves in their place, and Farzin agreed they sound right. Real users haven't confirmed them yet. Use them as the source for headlines, screenshots and posts: say the problem the way they would say it, then answer it.
+
+**Around 10 PM, still on the couch**
+- "Tonight I'm going to bed early. For real this time."
+- "One more episode. One more round."
+
+**In bed, phone in hand**
+- "I'm so tired. Why am I still awake?"
+- "My head won't stop. I keep going over today."
+- "If I put the phone down, I'll just lie here thinking."
+- "I need something for my hands that won't wake me up more."
+- "Scrolling is making it worse. I know it is."
+- "Ugh, this screen is so bright."
+
+**Losing track of time**
+- "Five more minutes."
+- "How is it 1 AM already?"
+- "If I fall asleep right now I'll get six hours. Five and a half."
+- "I always say I'll stop at 11."
+
+**Too tired to manage anything**
+- "I can't be bothered to set a timer."
+- "Where's that rain video? Oh great, an ad. Now I'm awake."
+- "I can hear the noise loop starting over."
+- "I don't want another app telling me I slept badly. I just want to fall asleep."
+
+**Next morning**
+- "Why do I do this every night?"
+
+What these say:
+- **They know they should stop, but they can't tell when.** "How is it 1 AM already?" and "I always say I'll stop at 11" are the real problem.
+- **They're too tired to run their own bedtime.** Timers, settings and hunting for a video are one more chore.
+- **They don't want to be judged or tracked.** They want help, not a report.
+
 ---
 
 ## 2. The 7 Core Differentiating Pillars
