@@ -158,6 +158,17 @@ describe('Play hero copy & promptGate', () => {
     expect(heroFor({ evening: eveningState(sched, asleep), now: asleep, name: '', sleptTonight: true, movedTonight: false, bedtimeDefault: false }).big).toBe('Rest well')
     expect(heroFor({ evening: eveningState(sched, early), now: early, name: '', sleptTonight: false, movedTonight: false, bedtimeDefault: true }).sub).toContain('for now')
     expect(heroFor({ evening: eveningState(sched, early), now: early, name: '', sleptTonight: false, movedTonight: true, bedtimeDefault: false }).sub).toMatch(/tonight/i)
+
+    // Getting ready counts down to the dark (not to bed): what it's doing, then when, then a minute's warning.
+    const startedAt = asleep.getTime()
+    const ready = { startedAt, endsAt: startedAt + 15 * 60_000, dimming: true, slowing: true }
+    const at = (min: number) => {
+      const now = new Date(startedAt + min * 60_000)
+      return heroFor({ evening: eveningState(sched, now), now, name: '', sleptTonight: false, movedTonight: false, bedtimeDefault: false, ready })
+    }
+    expect(at(0)).toMatchObject({ big: '15', sub: 'Dimming the screen and slowing the sound' })
+    expect(at(5)).toMatchObject({ big: '10', sub: 'The screen goes dark at 11:45 PM' })
+    expect(at(14.5)).toMatchObject({ big: '1', sub: 'The screen goes dark in a minute' })
   })
 
   it('releases holdHeroPhrase after Onboarding unmounts and cancels stale timers on re-entry', () => {

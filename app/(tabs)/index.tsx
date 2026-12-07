@@ -13,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler'
 import { useIsFocused, useRouter } from 'expo-router'
-import { allowedTimer, canPlayGame } from '@/core/access'
+import { allowedTimer, canPlayGame, canUseManualLight } from '@/core/access'
 import { PAGE_COLUMNS, PAGE_ROWS, PIN_LIMIT, type PageSlot } from '@/core/games/arrange'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { eveningState } from '@/core/evening'
@@ -79,6 +79,8 @@ export default function HomeScreen() {
   const setSettings = useSettings((s) => s.set)
 
   const session = useSession((s) => s.session)
+  const adaptiveLight = useSettings((s) => s.adaptiveLight)
+  const soundPlaying = useSound((s) => s.playing)
   const { color } = useTokenColors()
 
   const [now, setNow] = useState(() => new Date())
@@ -131,6 +133,14 @@ export default function HomeScreen() {
     sleptTonight,
     movedTonight: overrideActive(tonightBedtime, now) && !session,
     bedtimeDefault,
+    ready: session
+      ? {
+          startedAt: session.startedAt,
+          endsAt: sessionEnd(session),
+          dimming: adaptiveLight || !canUseManualLight(unlocked),
+          slowing: soundPlaying,
+        }
+      : null,
   })
 
   // The sound timer, opened from the button beside the sound.

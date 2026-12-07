@@ -673,6 +673,10 @@ export function Toggle({
 
 /* --- Sheet (uniform continuous border — zero iOS corner clip notch) ------ */
 
+const CLOSE_MS = 220
+/** When the sheet now sliding away will be gone; the next one waits for it. */
+let sheetClosingUntil = 0
+
 const SHEET_RESIZE = LinearTransition.duration(260).easing(REasing.bezier(0.32, 0.72, 0, 1)).reduceMotion(ReduceMotion.System)
 
 /**
@@ -727,14 +731,15 @@ export function Sheet({
   const visible = open && (keepOverCurtain || !curtainUp)
   // A half sheet grows with the text size (58% of the screen, up to 82% at the
   // largest), so its words still show above its buttons instead of one line of them.
-  const { fontScale } = useWindowDimensions()
+  const { fontScale, height: screenH } = useWindowDimensions()
   const grow = (Math.min(MAX_FONT_SCALE, Math.max(1, fontScale)) - 1) / (MAX_FONT_SCALE - 1)
   const compactMax = `${Math.round(58 + 24 * grow)}%` as const
   // While open, the moving scene behind it rests (it's dimmed under the sheet anyway).
   useCoverScreen(visible)
   const [scrollLocked, setScrollLocked] = useState(false)
   // Reanimated, like the rest of the app (RN's Animated warned "onAnimatedValueUpdate with no listeners").
-  const translateY = useSharedValue(360)
+  // Starts below the screen, so even a tall sheet slides in from off the bottom edge.
+  const translateY = useSharedValue(screenH)
   const backdropOpacity = useSharedValue(0)
   // Stays mounted through the exit so closing slides down instead of vanishing.
   const [mounted, setMounted] = useState(visible)
@@ -754,7 +759,25 @@ export function Sheet({
 
   const onDismissRef = useRef(onDismiss)
   onDismissRef.current = onDismiss
-  const finishClose = useCallback(() => {
+  const visibleRef = useRef(visible)
+  visibleRef.current = visible
+  // Each open or close is one cycle. A close finishes only for its own cycle,
+  // and only once: the slide's end and the back-up timer both try, and a
+  // reopen in between makes both stale.
+  const cycle = useRef(0)
+  // Gone with its screen: a close already on its way to finishing does nothing.
+  useEffect(
+    () => () => {
+      cycle.current++
+    },
+    [],
+  )
+  /** The card is up or on its way up (not before the first rise, nor after it's gone). */
+  const onScreen = useRef(false)
+  const finishClose = useCallback((c: number) => {
+    if (c !== cycle.current || visibleRef.current) return
+    cycle.current++
+    onScreen.current = false
     setMounted(false)
     onDismissRef.current?.()
   }, [])
@@ -770,33 +793,54 @@ export function Sheet({
 
   useEffect(() => {
     const ease = REasing.bezier(0.32, 0.72, 0, 1)
+    const c = ++cycle.current
     if (!visible) {
       if (!mounted) return
       // Already black, over black: nothing left to see go.
       if (darkening) {
-        finishClose()
+        finishClose(c)
         return
       }
+      sheetClosingUntil = Date.now() + CLOSE_MS
       backdropOpacity.set(withTiming(0, { duration: 200 }))
       translateY.set(
-        withTiming(sheetHeight.current + 24, { duration: 220, easing: ease }, (finished) => {
-          if (finished) scheduleOnRN(finishClose)
+        withTiming(sheetHeight.current + 24, { duration: CLOSE_MS, easing: ease }, (finished) => {
+          if (finished) scheduleOnRN(finishClose, c)
         }),
       )
-      return
+      // The slide can be cut short (it used to be, by a drag on the handle),
+      // and a card left on screen with touches off blocked the app. It goes regardless.
+      const backup = setTimeout(() => finishClose(c), CLOSE_MS + 200)
+      return () => clearTimeout(backup)
     }
     setMounted(true)
     setSettled(false)
-    dark.set(0)
-    translateY.set(360)
-    backdropOpacity.set(0)
-    backdropOpacity.set(withTiming(1, { duration: 200 }))
-    translateY.set(
-      withTiming(0, { duration: 300, easing: ease }, (finished) => {
-        if (finished) scheduleOnRN(setSettled, true)
-      }),
-    )
-    // `mounted` is read, not watched: re-running when it turns true would restart the opening slide.
+    // Reopened while still sliding away: it turns back from where it is.
+    const turningBack = onScreen.current
+    onScreen.current = true
+    if (!turningBack) {
+      dark.set(0)
+      translateY.set(screenH)
+      backdropOpacity.set(0)
+    }
+    const rise = () => {
+      backdropOpacity.set(withTiming(1, { duration: 200 }))
+      translateY.set(
+        withTiming(0, { duration: 300, easing: ease }, (finished) => {
+          if (finished) scheduleOnRN(setSettled, true)
+        }),
+      )
+    }
+    // One sheet at a time: when another is still sliding away (Timer handing
+    // over to Premium), this one rises once it has gone.
+    const wait = sheetClosingUntil - Date.now()
+    if (wait <= 0 || turningBack) {
+      rise()
+      return
+    }
+    const later = setTimeout(rise, wait)
+    return () => clearTimeout(later)
+    // `mounted` and the screen height are read, not watched: re-running when they change would restart the slide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, translateY, backdropOpacity, finishClose, dark])
 
@@ -811,11 +855,16 @@ export function Sheet({
     PanResponder.create({
       // The grab area is only for dragging, so it takes the touch at once
       // and doesn't give it up (NAT-06: on device the drag never started).
-      onStartShouldSetPanResponder: () => true,
+      // A closing sheet can't be grabbed: a drag that moved it stopped its
+      // slide away, and the card stayed on screen with touches off.
+      onStartShouldSetPanResponder: () => visibleRef.current,
       onMoveShouldSetPanResponder: (_, g) =>
-        (g.dy > 6 || (Boolean(onDragUpRef.current) && g.dy < -6)) && Math.abs(g.dy) > Math.abs(g.dx),
+        visibleRef.current &&
+        (g.dy > 6 || (Boolean(onDragUpRef.current) && g.dy < -6)) &&
+        Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => {
+        if (!visibleRef.current) return
         if (g.dy < 0 && onDragUpRef.current) {
           translateY.set(Math.max(-36, g.dy * 0.38))
         } else {
@@ -823,6 +872,7 @@ export function Sheet({
         }
       },
       onPanResponderRelease: (_, g) => {
+        if (!visibleRef.current) return
         if (onDragUpRef.current && (g.dy < -36 || g.vy < -0.45)) {
           translateY.set(withSpring(0, { duration: 280, dampingRatio: 0.92 }))
           onDragUpRef.current()
@@ -833,6 +883,7 @@ export function Sheet({
         }
       },
       onPanResponderTerminate: () => {
+        if (!visibleRef.current) return
         translateY.set(withSpring(0, { duration: 260, dampingRatio: 1 }))
       },
     }),
@@ -843,13 +894,15 @@ export function Sheet({
 
   if (!mounted && !visible) return null
 
+  // Back or Escape on a sheet that's already going does nothing (it used to run onClose again).
+
   return (
-    <Layer visible={mounted} onRequestClose={onClose} label={label}>
+    <Layer visible={mounted} onRequestClose={() => visibleRef.current && onClose()} label={label}>
       {/* Rises with the keyboard, so a field in the sheet is never hidden under it. */}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.sheetRoot}
-        pointerEvents={open ? 'auto' : 'none'}
+        pointerEvents={visible ? 'auto' : 'none'}
       >
         <Reanimated.View style={[styles.sheetBackdrop, backdropStyle]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close sheet" />
@@ -862,7 +915,7 @@ export function Sheet({
             bottom off the screen while it caught up. */}
         <Reanimated.View pointerEvents="box-none" style={[styles.sheetWrap, sheetStyle]}>
           <Reanimated.View
-            layout={open && settled ? SHEET_RESIZE : undefined}
+            layout={visible && settled ? SHEET_RESIZE : undefined}
             onLayout={(e: LayoutChangeEvent) => {
               sheetHeight.current = e.nativeEvent.layout.height
             }}

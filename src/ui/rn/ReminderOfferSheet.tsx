@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import { BellRing } from 'lucide-react-native'
@@ -8,7 +8,6 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav } from '@/ui/state/nav'
 import { useSettings } from '@/ui/state/settings'
 import { Button, Sheet } from './controls'
-import { useTimers } from './hooks'
 import { planRemindersNow } from './reminders'
 
 /**
@@ -26,16 +25,27 @@ export function ReminderOfferSheet() {
 function ReminderOfferBody({ open, onDismiss }: { open: boolean; onDismiss: () => void }) {
   const { color } = useTokenColors()
   const setOpen = useNav((s) => s.setReminderOffer)
-  const [state, setState] = useState<'ask' | 'denied' | 'failed' | 'done'>('ask')
-  const timers = useTimers()
+  const [state, setState] = useState<'ask' | 'denied' | 'failed'>('ask')
+  const [busy, setBusy] = useState(false)
+  // An answer from iOS lands only on the showing it was asked from.
+  const showing = useRef(0)
+  // Set at once, so two taps in the same moment can't both ask.
+  const asking = useRef(false)
 
   useEffect(() => {
-    timers.clear()
+    showing.current++
+    asking.current = false
+    setBusy(false)
     if (open) setState('ask')
-  }, [open, timers])
+  }, [open])
+  useEffect(
+    () => () => {
+      showing.current++
+    },
+    [],
+  )
 
   const close = (declined: boolean) => {
-    timers.clear()
     if (declined && state === 'ask') {
       const st = useSettings.getState()
       st.set({ reminderOfferDeclines: st.reminderOfferDeclines + 1 })
@@ -44,17 +54,21 @@ function ReminderOfferBody({ open, onDismiss }: { open: boolean; onDismiss: () =
   }
 
   const accept = async () => {
+    if (asking.current) return
+    asking.current = true
+    setBusy(true)
     feel('commit')
+    const asked = showing.current
     // Stays on when iOS says no: allowing it in iPhone Settings later is enough.
     useSettings.getState().set({ reminders: true })
     const res = await planRemindersNow({ ask: true })
-    if (res === 'denied' || res === 'failed') {
-      setState(res)
-      return
-    }
-    setState('done')
-    timers.clear()
-    timers.later(() => setOpen(false), 1400)
+    if (asked !== showing.current) return
+    asking.current = false
+    setBusy(false)
+    // Set: nothing more to say, it just closes (a "done" line that closed
+    // itself a moment later was easy to tap into while it went).
+    if (res === 'denied' || res === 'failed') setState(res)
+    else setOpen(false)
   }
 
   return (
@@ -75,8 +89,6 @@ function ReminderOfferBody({ open, onDismiss }: { open: boolean; onDismiss: () =
             </Button>
           </View>
         </>
-      ) : state === 'done' ? (
-        <Text style={[styles.body, { color: color.ink2 }]}>{copy.done}</Text>
       ) : state === 'failed' ? (
         // It stays open to be read, so it needs a way out that looks like one.
         <>
@@ -91,7 +103,7 @@ function ReminderOfferBody({ open, onDismiss }: { open: boolean; onDismiss: () =
         <>
           <Text style={[styles.body, { color: color.ink2 }]}>{copy.body}</Text>
           <View style={styles.actions}>
-            <Button variant="primary" block onPress={() => void accept()}>
+            <Button variant="primary" block disabled={busy} onPress={() => void accept()}>
               {copy.yes}
             </Button>
             <Button variant="quiet" size="sm" block onPress={() => close(true)}>

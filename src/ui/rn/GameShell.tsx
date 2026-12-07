@@ -956,18 +956,23 @@ function WalkthroughSheet({
   const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.get() }] }))
   const onStepRef = useRef(onStep)
   onStepRef.current = onStep
+  // Once it's been swiped away, it can't be caught again: a second grab stopped
+  // its slide, and it stayed where the finger left it.
+  const leaving = useRef(false)
   const grab = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponder: () => !leaving.current,
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => dragY.set(Math.max(0, g.dy)),
       onPanResponderRelease: (_, g) => {
         if (g.dy > 60 || g.vy > 0.6) {
-          dragY.set(withTiming(320, { duration: 200, easing: WALK_EASE }, (done) => {
-            if (done) scheduleOnRN(onStepRef.current, null)
+          leaving.current = true
+          dragY.set(withTiming(320, { duration: 200, easing: WALK_EASE }, () => {
+            scheduleOnRN(onStepRef.current, null)
           }))
         } else dragY.set(withTiming(0, { duration: 220, easing: WALK_EASE }))
       },
+      onPanResponderTerminate: () => dragY.set(withTiming(0, { duration: 220, easing: WALK_EASE })),
     }),
   ).current
 

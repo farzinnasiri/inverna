@@ -44,9 +44,18 @@ export function hoursSlept(sleptAt: number, now: Date): number {
   return Math.round(((now.getTime() - sleptAt) / H) * 2) / 2
 }
 
-/** "Good morning" until noon, then "Good afternoon" (a late sleeper, or someone who works nights). */
-export function greetingPart(now: Date): 'morning' | 'afternoon' {
-  return now.getHours() < 12 ? 'morning' : 'afternoon'
+/** "Good morning" until noon, "Good afternoon" until 5 PM, then "Good evening" (a nap, a late sleeper, someone who works nights). */
+export function greetingPart(now: Date): 'morning' | 'afternoon' | 'evening' {
+  const h = now.getHours()
+  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'
+}
+
+/** Back this long after a nap began, the dark says welcome back and how long they rested. Sooner, they didn't nap: it still says have a good rest. */
+export const NAP_BACK_MIN = 10
+
+/** Minutes rested, to the nearest 5 (never 0). */
+export function minutesRested(startedAt: number, now: Date): number {
+  return Math.max(5, Math.round((now.getTime() - startedAt) / 300_000) * 5)
 }
 
 /** One of `n` lines, the same all day and a different one the next (not random: it doesn't change on a re-render). */

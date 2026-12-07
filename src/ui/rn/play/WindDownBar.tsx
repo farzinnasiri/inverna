@@ -40,9 +40,9 @@ const MORPH = { duration: 700, dampingRatio: 0.82, reduceMotion: ReduceMotion.Sy
  *
  * - Before: "Get ready for bed" (the moon on it), and beside it how long
  *   (tap to step 15, 30, 45, 60; remembered).
- * - Getting ready: the wide pill says when lights out is (tap it to stop;
- *   the countdown above shows how far along); the small one closes into a circle and the moon moves
- *   into it: "I'm going to sleep".
+ * - Getting ready: the wide pill says so (tap it to stop; the countdown
+ *   above says when the screen goes dark); the small one closes into a circle
+ *   and the moon moves into it: "I'm going to sleep".
  *
  * - Daytime (not while getting ready): "Take a nap" fills the bar and the
  *   length folds away; a nap has no getting ready, so there's nothing to time.
@@ -67,7 +67,7 @@ export function WindDownBar({
   /** The daytime: "Take a nap" instead of "Get ready for bed" (only when not getting ready). */
   nap: boolean
   minutes: number
-  /** Lights out, as a clock ("11:00 PM"), while getting ready. */
+  /** When the screen goes dark, as a clock ("11:00 PM"), while getting ready (read out). */
   lightsOut: string
   reduced: boolean
   onStart: () => void
@@ -81,7 +81,7 @@ export function WindDownBar({
   const barH = useWindH()
   const large = barH > WIND_H
   const lengthW = Math.round(LENGTH_W * scale)
-  // The hint can light "Get ready for bed" (not while getting ready: then it's lights out and Stop).
+  // The hint can light "Get ready for bed" (not while getting ready: then it's Getting ready · Stop).
   const mainRef = useRef<ComponentRef<typeof View>>(null)
   const napping = nap && !running
   useHintTarget('windDown', mainRef, onStart, !running && !napping)
@@ -101,7 +101,7 @@ export function WindDownBar({
         <Pressable
           onPress={running ? onEnd : napping ? onNap : onStart}
           accessibilityRole="button"
-          accessibilityLabel={running ? copy.lightsOutAt(lightsOut) : napping ? copy.takeANap : copy.windDownFor(minutes)}
+          accessibilityLabel={running ? copy.gettingReadyLabel(lightsOut) : napping ? copy.takeANap : copy.windDownFor(minutes)}
           accessibilityHint={running ? copy.endWindDownHint : napping ? copy.takeANapHint : copy.windDownHint}
           style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1 })}
         >
@@ -110,7 +110,7 @@ export function WindDownBar({
               {running ? (
                 <>
                   <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={large ? 2 : 1}>
-                    {copy.lightsOutAt(lightsOut)}
+                    {copy.gettingReady}
                   </Text>
                   <Text style={[styles.windStop, { color: color.ink3 }]}>· {copy.stopWindDown}</Text>
                 </>

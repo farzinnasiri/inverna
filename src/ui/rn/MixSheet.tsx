@@ -545,7 +545,6 @@ function MixSheetBody({
           {saved ? copy.save : copy.saveNew}
         </Button>
       </View>
-      {target.kind === 'new' ? <Text style={[styles.lede, { color: color.ink3 }]}>{copy.startsFrom(target.from)}</Text> : null}
 
       {/* The picture: a line for every sound, in its fader's colour, always in its place. */}
       <View style={styles.scopeCard}>
@@ -867,11 +866,6 @@ const styles = StyleSheet.create({
   },
   playGlyph: {
     marginLeft: 2,
-  },
-  lede: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: -10,
   },
   backBtn: {
     width: 32,

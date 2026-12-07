@@ -6,8 +6,8 @@ import { Text } from '@/ui/rn/Text'
 import Animated, { Easing, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { sessionDone, sessionEnd, sessionLevels } from '@/core/session'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { greetingPart, hoursSlept, lineOfTheDay } from '@/core/goodnight'
-import { goodnight as copy, morning as morningCopy } from '@/ui/copy'
+import { greetingPart, hoursSlept, lineOfTheDay, minutesRested, NAP_BACK_MIN } from '@/core/goodnight'
+import { goodnight as copy, morning as morningCopy, napBack } from '@/ui/copy'
 import { clock12 } from './play/hero'
 import { useCoverScreen } from './ambientClock'
 import { Button } from './controls'
@@ -199,6 +199,17 @@ function SessionCurtainBody({
 }) {
   const { color } = useTokenColors()
   const sleptAt = useSession((s) => s.sleptAt)
+  const nap = useSession((s) => s.nap)
+  const endedAt = useSession((s) => s.endedAt)
+  // Coming back to the app is when a nap's dark turns into welcome back.
+  const [, setBack] = useState(0)
+  useEffect(() => {
+    if (!nap) return
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setBack(Date.now())
+    })
+    return () => sub.remove()
+  }, [nap])
   const stopAt = useSound((s) => s.stopAt)
   const playing = useSound((s) => s.playing)
   const name = useSettings((s) => s.userName.trim())
@@ -231,6 +242,30 @@ function SessionCurtainBody({
     )
   }
 
+  const napNow = new Date()
+  if (ended && nap && endedAt !== null && napNow.getTime() - endedAt >= NAP_BACK_MIN * 60_000) {
+    const title = napBack.title(greetingPart(napNow), name)
+    return (
+      <Animated.View accessibilityViewIsModal style={[StyleSheet.absoluteFill, styles.curtain, curtainStyle]}>
+        <Pressable
+          disabled={lifting}
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          accessibilityHint={napBack.back}
+          onPress={onComeBack}
+          style={styles.tap}
+        >
+          <View style={styles.restWrap}>
+            <Text style={[styles.restTitle, { color: color.ink }]}>{title}</Text>
+            <Text style={[styles.restLine, { color: color.ink2 }]}>{napBack.rested(minutesRested(endedAt, napNow))}</Text>
+            <Text style={[styles.restHint, { color: color.ink4 }]}>{napBack.back}</Text>
+          </View>
+        </Pressable>
+      </Animated.View>
+    )
+  }
+
+  const title = nap ? copy.napTitleFor(name) : copy.titleFor(name)
   const soundLine = !playing ? null : stopAt ? copy.playsUntil(clock12(new Date(stopAt))) : copy.playsAllNight
   // The sound has faded and they're up in the night: the same sound again, for
   // the same half hour as lights out, and the screen stays dark. Not a lights
@@ -251,14 +286,14 @@ function SessionCurtainBody({
       <Pressable
         disabled={!ended || lifting}
         accessibilityRole="button"
-        accessibilityLabel={copy.titleFor(name)}
+        accessibilityLabel={title}
         accessibilityHint={copy.back}
         onPress={onComeBack}
         style={styles.tap}
       >
         {ended && (
           <Animated.View entering={reduced ? undefined : FadeIn.delay(GOODNIGHT_FADE_MS).duration(WORDS_FADE_MS)} style={styles.restWrap}>
-            <Text style={[styles.restTitle, { color: color.ink }]}>{copy.titleFor(name)}</Text>
+            <Text style={[styles.restTitle, { color: color.ink }]}>{title}</Text>
             <Text style={[styles.restLine, { color: color.ink2 }]}>{copy.lockNow}</Text>
             {soundLine ? (
               <Text style={[styles.restLine, { color: color.ink2 }]}>{soundLine}</Text>

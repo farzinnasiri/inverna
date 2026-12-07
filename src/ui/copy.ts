@@ -34,20 +34,29 @@ export const play = {
   windDown: 'Get ready for bed',
   /** The same bar in the daytime: a nap, not bedtime. */
   takeANap: 'Take a nap',
-  takeANapHint: 'One breath, then the screen goes dark. Your sound plays on for half an hour.',
-  /** The bar while getting ready: one tap is lights out now. */
+  takeANapHint: 'One breath, then the screen goes dark. Your sound keeps playing for half an hour.',
+  /** The moon beside the bar while getting ready: sleep now, without waiting for the end (no breath here). */
   goingToSleep: 'I’m going to sleep',
-  goingToSleepHint: 'Lights out now. Your sound plays on for half an hour.',
+  goingToSleepHint: 'The screen goes dark now. Your sound keeps playing for half an hour.',
   /** On the bar while getting ready: tapping it stops. */
   stopWindDown: 'Stop',
   endWindDownHint: 'Stops getting ready for bed',
   /** Read out on the Wind down bar: one tap starts it for this long. */
   windDownFor: (minutes: number) => `Get ready for bed in ${minutes === 60 ? 'an hour' : `${minutes} minutes`}`,
-  windDownHint: 'Starts now. The screen warms and dims, and your sound plays on a while after lights out.',
+  windDownHint: 'Starts now. The screen dims and the sound slows down, then the screen goes dark.',
   /** The length beside the bar; tapping it steps through 15, 30, 45 and 60 minutes. */
   windDownLength: 'How long to get ready',
-  /** The bar while a wind-down runs. */
-  lightsOutAt: (clock: string) => `Lights out ${clock}`,
+  /** The bar while a wind-down runs (tapping it stops); the time is in the countdown above. */
+  gettingReady: 'Getting ready',
+  gettingReadyLabel: (clock: string) => `Getting ready for bed. The screen goes dark at ${clock}.`,
+  /**
+   * Under the countdown while getting ready: first what it's doing, then when
+   * the screen goes dark, and a minute before, that it's about to.
+   */
+  readyDoing: (dimming: boolean, slowing: boolean) =>
+    dimming && slowing ? 'Dimming the screen and slowing the sound' : dimming ? 'Dimming the screen' : 'Slowing the sound',
+  darkAt: (clock: string) => `The screen goes dark at ${clock}`,
+  darkSoon: 'The screen goes dark in a minute',
   /** In the sound pill: when it fades (read out in full). */
   fadesAt: (clock: string) => `Fades out at ${clock}`,
   playsAllNight: 'Plays all night',
@@ -137,7 +146,6 @@ export const soundsHelp = {
 export const studioCopy = {
   titleEdit: 'Composer',
   titleNew: 'New sound',
-  startsFrom: (name: string) => `Starts from ${name}. Change anything, then save it as your own.`,
   silence: 'Silence. Raise a slider to begin.',
   rowChords: 'Chords',
   sounds: 'Sounds',
@@ -283,7 +291,7 @@ export const studioGuides: Record<'sounds' | 'chords' | 'pulse', StudioGuide> = 
         ],
       },
     ],
-    tip: 'While you get ready for bed, the pulse slows by itself as lights out gets closer.',
+    tip: 'While you get ready for bed, the pulse slows down by itself.',
   },
 }
 
@@ -424,8 +432,8 @@ export const soundTimer = {
   label: (summary: string) => `Sound timer, ${summary}`,
   sub: 'When the sound fades out, gently.',
   fadingAt: (clock: string) => `Fading out at ${clock}`,
-  /** While winding down: the wind-down decides, half an hour past lights out. */
-  windDown: (clock: string) => `While you get ready for bed, it plays on until ${clock}, half an hour after lights out.`,
+  /** While winding down: the wind-down decides, half an hour past the screen going dark. */
+  windDown: (clock: string) => `While you get ready for bed, it keeps playing until ${clock}, half an hour after the screen goes dark.`,
   endOfSleep: 'End of my sleep time',
   untilEnd: (clock: string) => `At the end of my sleep time, ${clock}`,
   after: (min: number) => (min === 60 ? 'After 1 hour' : `After ${min} minutes`),
@@ -535,7 +543,7 @@ export const scienceSheet = {
   sound: {
     kicker: 'Sound',
     title: 'A sound that slows down',
-    lead: 'As you get sleepy, brain activity slows from fast and busy to slow and even. Inverna’s sound has a soft pulse. When you get ready for bed, it slows down too, until lights out. Tap a band to see what it is.',
+    lead: 'As you get sleepy, brain activity slows from fast and busy to slow and even. Inverna’s sound has a soft pulse. When you get ready for bed, it slows down too, until you go to sleep. Tap a band to see what it is.',
     bands: [
       {
         key: 'beta',
@@ -559,7 +567,7 @@ export const scienceSheet = {
         name: 'Theta',
         hz: '4–8 Hz',
         state: 'Twilight drift, imagery loosening, pre-sleep hypnagogia.',
-        role: 'Where it settles as lights out gets close, and the brighter sounds soften.',
+        role: 'Where it settles as bedtime gets close, and the brighter sounds soften.',
       },
       {
         key: 'delta',
@@ -713,7 +721,6 @@ export const reminderOffer = {
   notNow: 'Not now',
   denied: 'Notifications are off for Inverna. You can turn them on in iPhone Settings.',
   openSettings: 'Open Settings',
-  done: 'You’ll hear from me an hour before bed.',
   failed: 'I couldn’t set it just now. You can turn it on in Settings.',
   okay: 'OK',
 }
@@ -736,11 +743,11 @@ export const nameOffer = {
 export const hintsCopy = {
   windDown: {
     line: 'Tap here as you get ready for bed.',
-    more: 'The screen and the sound slow down with you, then it’s lights out.',
+    more: 'The screen dims and the sound slows down, then the screen goes dark.',
   },
   moon: {
     line: 'Tap the moon when you’re ready to sleep.',
-    more: 'One slow breath, then lights out. Your sound plays on.',
+    more: 'One slow breath, then the screen goes dark. Your sound keeps playing.',
   },
   /** A puzzle's Hint button, when they've tried a while without getting further. */
   gameHint: {
@@ -750,10 +757,12 @@ export const hintsCopy = {
   dismiss: 'Close hint',
 }
 
-/** Goodnight: the black screen after lights out. */
+/** Goodnight: the black screen after going to sleep. */
 export const goodnight = {
   /** With their first name, when they gave one. */
   titleFor: (name: string) => (name ? `Goodnight, ${name}` : 'Goodnight'),
+  /** A nap's dark: it isn't night. */
+  napTitleFor: (name: string) => (name ? `Have a good rest, ${name}` : 'Have a good rest'),
   /** What to do now: the phone can go down, the sound doesn't need the screen. */
   lockNow: 'You can lock your phone now.',
   /** When the sound stops. Not its name: they chose it, they know. "Keep playing" says locking won't stop it. */
@@ -764,7 +773,7 @@ export const goodnight = {
   back: 'Tap anywhere to come back',
   /** A game's moon button: opens the sleep sheet. */
   goingToSleep: 'I’m going to sleep',
-  goingToSleepHint: 'One breath, then lights out. Your sound plays on for half an hour.',
+  goingToSleepHint: 'One breath, then the screen goes dark. Your sound keeps playing for half an hour.',
   /** The moon, opened over a game's name when they seem ready for sleep. One line, no more. */
   sleepPrompt: 'Sleepy? Let’s sleep.',
   /** The sleep sheet: in the evening and night, or a nap in the daytime. */
@@ -785,11 +794,27 @@ export const goodnight = {
  * are lights out to now, so they're "about", and never judged (no "only", no
  * "great"). One line of the day under them, the same all day.
  */
-export const morning = {
-  title: (part: 'morning' | 'afternoon', name: string) => {
-    const hello = part === 'morning' ? 'Good morning' : 'Good afternoon'
-    return name ? `${hello}, ${name}` : hello
+const hello = (part: 'morning' | 'afternoon' | 'evening', name: string) => {
+  const words = part === 'morning' ? 'Good morning' : part === 'afternoon' ? 'Good afternoon' : 'Good evening'
+  return name ? `${words}, ${name}` : words
+}
+
+/** Back from a nap: the nap's dark says hello and how long they rested. */
+export const napBack = {
+  title: hello,
+  rested: (minutes: number) => {
+    if (minutes < 55) return `You rested for about ${minutes} minutes.`
+    const hours = Math.round(minutes / 30) / 2
+    if (hours === 1) return 'You rested for about an hour.'
+    if (hours === 1.5) return 'You rested for about an hour and a half.'
+    const whole = Math.floor(hours)
+    return hours > whole ? `You rested for about ${whole} and a half hours.` : `You rested for about ${whole} hours.`
   },
+  back: 'Tap anywhere to continue',
+}
+
+export const morning = {
+  title: hello,
   slept: (hours: number) => {
     const whole = Math.floor(hours)
     const half = hours - whole >= 0.5

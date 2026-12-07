@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { greetingPart, hoursSlept, landingAfter, lineOfTheDay, morningDue } from '@/core/goodnight'
+import { greetingPart, hoursSlept, landingAfter, lineOfTheDay, minutesRested, morningDue } from '@/core/goodnight'
+import { goodnight, napBack } from '@/ui/copy'
 import { FADE_SECONDS, sessionDone, sessionLevels, sessionProgress, type Session } from '@/core/session'
 
 vi.mock('@/platform', () => ({ bootPlatform: () => {} }))
@@ -79,6 +80,20 @@ describe('wind-down session curve & Goodnight/Good morning lifecycle', () => {
     expect(hoursSlept(lightsOut, new Date('2026-12-05T06:20:00'))).toBe(7.5)
     expect(greetingPart(new Date('2026-12-05T11:59:00'))).toBe('morning')
     expect(greetingPart(new Date('2026-12-05T12:00:00'))).toBe('afternoon')
+    expect(greetingPart(new Date('2026-12-05T17:00:00'))).toBe('evening')
     expect(lineOfTheDay(new Date('2026-12-05T08:00:00'), 10)).toBe(lineOfTheDay(new Date('2026-12-05T14:00:00'), 10))
+  })
+})
+
+describe('a nap', () => {
+  it('says have a good rest, then how long they rested', () => {
+    expect(goodnight.napTitleFor('Ada')).toBe('Have a good rest, Ada')
+    expect(goodnight.napTitleFor('')).toBe('Have a good rest')
+    const at = t('2026-12-05T14:00:00')
+    expect(napBack.rested(minutesRested(at, new Date('2026-12-05T14:38:00')))).toBe('You rested for about 40 minutes.')
+    expect(napBack.rested(minutesRested(at, new Date('2026-12-05T15:05:00')))).toBe('You rested for about an hour.')
+    expect(napBack.rested(minutesRested(at, new Date('2026-12-05T15:31:00')))).toBe('You rested for about an hour and a half.')
+    expect(napBack.rested(minutesRested(at, new Date('2026-12-05T16:40:00')))).toBe('You rested for about 2 and a half hours.')
+    expect(napBack.title('evening', 'Ada')).toBe('Good evening, Ada')
   })
 })

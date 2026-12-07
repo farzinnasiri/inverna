@@ -16,6 +16,9 @@ function nearBedtimeFor(evening: EveningState, now: Date): boolean {
   return evening.kind === 'evening' && evening.windowStart !== null && evening.windowStart.getTime() - now.getTime() <= 90 * 60_000
 }
 
+/** Getting ready says what it's doing for this long, then when the screen goes dark. */
+const READY_DOING_MS = 2 * 60_000
+
 /** "43" (minutes, said in the line below), or "2h 10m". */
 function countdown(mins: number): { num: string; unit: string } {
   if (mins < 60) return { num: String(Math.max(1, mins)), unit: 'min' }
@@ -31,6 +34,7 @@ export function heroFor({
   sleptTonight,
   movedTonight,
   bedtimeDefault,
+  ready = null,
 }: {
   evening: EveningState
   now: Date
@@ -41,7 +45,24 @@ export function heroFor({
   movedTonight: boolean
   /** Their bedtime is still the one onboarding assumed. */
   bedtimeDefault: boolean
+  /**
+   * Getting ready for bed: when it began and when the screen goes dark, and
+   * what's changing meanwhile. The countdown is to the dark, not to their
+   * bedtime, which getting ready doesn't move.
+   */
+  ready?: { startedAt: number; endsAt: number; dimming: boolean; slowing: boolean } | null
 }): Hero {
+  if (ready) {
+    const left = Math.max(1, Math.ceil((ready.endsAt - now.getTime()) / 60_000))
+    const d = countdown(left)
+    const sub =
+      left <= 1
+        ? copy.darkSoon
+        : now.getTime() - ready.startedAt < READY_DOING_MS && (ready.dimming || ready.slowing)
+          ? copy.readyDoing(ready.dimming, ready.slowing)
+          : copy.darkAt(clock12(new Date(ready.endsAt)))
+    return { big: d.num, unit: d.unit, sub }
+  }
   const bedLabel = evening.bedtime ? clock12(evening.bedtime) : ''
   /** A bedtime in the daytime (after a night shift): no "tonight". */
   const dayBed = evening.bedtime !== null && evening.bedtime.getHours() >= 6 && evening.bedtime.getHours() < 18

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native'
 import Animated, { Easing, FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
 import { Text } from '@/ui/rn/Text'
@@ -205,10 +205,17 @@ function usePurchase(context: PaywallContext | null) {
   const busy = useUnlock((s) => s.busy)
   const loadingProduct = useUnlock((s) => s.loadingProduct)
   const [note, setNote] = useState<string | null>(null)
+  // A note about a purchase belongs to the showing it was started from: an
+  // answer that comes back after the sheet closed (or opened again) says nothing.
+  const showing = useRef(0)
+  const noteFor = (asked: number, text: string) => {
+    if (asked === showing.current) setNote(text)
+  }
 
   // Asked again each time the sheet opens (a fresh price, and ownership); never on close.
   const open = context !== null
   useEffect(() => {
+    showing.current++
     setNote(null)
     if (open) void useUnlock.getState().check()
   }, [open, context?.reason, context?.label])
@@ -223,26 +230,29 @@ function usePurchase(context: PaywallContext | null) {
     if (busy) return
     feel('commit')
     setNote(null)
+    const asked = showing.current
     const res = await useUnlock.getState().buy()
-    if (res === 'pending') setNote(copy.pending)
-    else if (res === 'failed') setNote(copy.failed)
+    if (res === 'pending') noteFor(asked, copy.pending)
+    else if (res === 'failed') noteFor(asked, copy.failed)
   }
 
   const restore = async () => {
     if (busy) return
     setNote(null)
+    const asked = showing.current
     const owned = await useUnlock.getState().restore()
     // Closing Apple's sign-in says nothing, as with Buy.
-    if (owned === null) setNote(copy.restoreUnreachable)
-    else if (!owned) setNote(copy.nothingToRestore)
+    if (owned === null) noteFor(asked, copy.restoreUnreachable)
+    else if (!owned) noteFor(asked, copy.nothingToRestore)
   }
 
   // Closing Apple's sheet without a code says nothing: there's nothing to report.
   const redeem = async () => {
     if (busy) return
     setNote(null)
+    const asked = showing.current
     const owned = await useUnlock.getState().redeem()
-    if (owned === null) setNote(copy.restoreUnreachable)
+    if (owned === null) noteFor(asked, copy.restoreUnreachable)
   }
 
   return { note, retryPrice, buy, restore, redeem }
