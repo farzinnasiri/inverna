@@ -158,7 +158,7 @@ function saveVolumeNow() {
   if (volumeToSave === null) return
   const volume = volumeToSave
   volumeToSave = null
-  if (useSettings.getState().volume !== volume) useSettings.getState().set({ volume })
+  if (useSettings.getState().volume !== volume) useSettings.setState({ volume })
 }
 function saveVolumeSoon(volume: number) {
   volumeToSave = volume
@@ -172,7 +172,6 @@ function buildDescentSnapshot(presetId: string | null, mix: Mix | null, now = ne
   const session = useSession.getState().session
   const preset = presetById(presetId ?? settings.sessionPreset ?? DEFAULT_PRESET_ID)
   return computeDescent({
-    schedule: currentSchedule(now),
     now,
     session,
     preset,
@@ -264,6 +263,27 @@ export const useSound = create<SoundState>()((set, get) => {
     set({ stopAt })
   })
 
+  // Moving bedtime (usual or tonight's) moves an "Until lights out" deadline too.
+  useSettings.subscribe((next, prev) => {
+    if (
+      next.schedule === prev.schedule &&
+      next.tonightBedtime === prev.tonightBedtime &&
+      next.unplugLightsOut === prev.unplugLightsOut
+    ) {
+      return
+    }
+    const st = get()
+    if (!st.playing && !st.interrupted) return
+    if (allowedTimer(st.timer, isAppUnlocked()) !== UNTIL_LIGHTS_OUT) return
+    const now = Date.now()
+    if (windDownEnd(now) !== null) return
+    const stopAt = deadlineFor(st.timer, now)
+    if (stopAt === st.stopAt) return
+    sound.setNowPlayingMeta?.(nowPlayingFor(st.presetId, st.mixMeta, stopAt))
+    if (st.playing) armDeadline(stopAt, now)
+    set({ stopAt })
+  })
+
   /** Whether what's loaded may play with the access they have now. */
   function mayPlayLoaded(unlocked = isAppUnlocked()): boolean {
     const { presetId, mixMeta } = get()
@@ -303,6 +323,23 @@ export const useSound = create<SoundState>()((set, get) => {
   // The engine starts at the saved volume, so a muted phone stays muted for
   // the first game sound after a relaunch too.
   sound.setMaster(useSettings.getState().volume, 0)
+
+  let lastSessionMaster: number | null = null
+  const descentEqual = (a: DescentSnapshot, b: DescentSnapshot) =>
+    a.progress === b.progress &&
+    a.phase === b.phase &&
+    a.modHz === b.modHz &&
+    a.amDepth === b.amDepth &&
+    a.binauralScale === b.binauralScale &&
+    a.breathHz === b.breathHz &&
+    a.breathDepth === b.breathDepth &&
+    a.masterCutoffHz === b.masterCutoffHz &&
+    a.padCutoffHz === b.padCutoffHz &&
+    a.cueBloomCutoffHz === b.cueBloomCutoffHz &&
+    a.spatialHz === b.spatialHz &&
+    a.cueDarkness === b.cueDarkness &&
+    a.depth === b.depth &&
+    a.autoActive === b.autoActive
 
   const tonight = currentTonight()
   const initialPreset = tonight.presetId ? presetById(tonight.presetId) : undefined
@@ -427,10 +464,12 @@ export const useSound = create<SoundState>()((set, get) => {
       sound.setMuffle?.(amount, rampSeconds)
     },
 
+    // Single owner for the sound timer: persists to settings and updates any live deadline.
     // The choice always sticks to what's loaded, so Play on the lock screen
     // (or the end of a call) uses it too. Only a sound that's playing, or
     // paused by a call, has a deadline to move.
     setTimer: (choice) => {
+      if (useSettings.getState().sleepTimer !== choice) useSettings.setState({ sleepTimer: choice })
       const st = get()
       if (!st.playing && !st.interrupted) {
         set({ timer: choice })
@@ -455,14 +494,26 @@ export const useSound = create<SoundState>()((set, get) => {
 
     syncSessionPlayback: (now) => {
       const { playing, stopAt, stop, volume } = get()
-      if (!playing) return
+      if (!playing) {
+        lastSessionMaster = null
+        return
+      }
       // Fallback if the audio clock couldn't deliver its expiry event.
       if (stopAt !== null && now >= stopAt) {
+        lastSessionMaster = null
         stop(now - stopAt > 1500 ? 0.05 : 2.5, { hideNotification: true })
         return
       }
       const { session, ended } = useSession.getState()
-      if (session && !ended) sound.setMaster(volume * sessionLevels(session, now).volume, 0.8)
+      if (session && !ended) {
+        const nextMaster = volume * sessionLevels(session, now).volume
+        if (lastSessionMaster === null || Math.abs(nextMaster - lastSessionMaster) > 1e-4) {
+          lastSessionMaster = nextMaster
+          sound.setMaster(nextMaster, 0.8)
+        }
+      } else {
+        lastSessionMaster = null
+      }
     },
 
     syncDescent: (now = new Date(), rampSeconds = 3.0) => {
@@ -473,7 +524,7 @@ export const useSound = create<SoundState>()((set, get) => {
       const next = buildDescentSnapshot(state.presetId ?? activePreset?.id ?? DEFAULT_PRESET_ID, state.mix, now)
 
       // Every 15 s from the root: when nothing moved, nothing re-renders or re-ramps.
-      if (key === state.harmonicKey && JSON.stringify(next) === JSON.stringify(state.descent)) return state.descent
+      if (key === state.harmonicKey && descentEqual(next, state.descent)) return state.descent
       sound.setHarmonicKey?.(key)
       sound.setDescent?.(next, rampSeconds)
 
@@ -482,6 +533,7 @@ export const useSound = create<SoundState>()((set, get) => {
     },
 
     stop: (fadeSeconds = 1.4, opts) => {
+      lastSessionMaster = null
       // A stopped tour preview leaves nothing on the lock screen to play again.
       sound.stop(fadeSeconds, get().preview ? { hideNotification: true } : opts)
       set({ playing: false, stopAt: null, interrupted: false })
@@ -593,18 +645,27 @@ export function playTonightsSound(timerMinutes: number): void {
   playNext(nextSound(st, sessionPreset, customSounds, isAppUnlocked()), timerMinutes)
 }
 
-/** Tonight's sound, for a screen to name or paint. */
-export function useTonightsSound(): TonightsSound {
-  const id = useSettings((s) => s.sessionPreset)
-  const sounds = useSettings((s) => s.customSounds)
-  return tonightsSound(id, sounds, useIsUnlocked())
-}
-
 /**
  * One-tap ambient sound control shared by Play, the game top bar and the game
  * Sound sheet: plays what played last (a preset, a saved sound by its name,
  * or Your mix), else tonight's sound; or fades it out.
  */
+/** Lightweight tab-bar selector: only re-renders when the Sounds tab glyph actually changes. */
+export function useAmbientIcon(): SoundIconId {
+  const presetId = useSound((s) => s.presetId)
+  const hasMix = useSound((s) => s.presetId === null && s.mix !== null && !isSilent(s.mix))
+  const mixMeta = useSound((s) => s.mixMeta)
+  const sessionPreset = useSettings((s) => s.sessionPreset)
+  const sounds = useSettings((s) => s.customSounds)
+  const unlocked = useIsUnlocked()
+  if (hasMix && (!mixMeta?.id || canUseSavedSound(mixMeta.id, sounds, unlocked))) {
+    return mixMeta?.icon ?? 'mix'
+  }
+  const next = tonightsSound(presetId ?? sessionPreset, sounds, unlocked)
+  if (next.saved) return next.saved.icon
+  return presetById(next.presetId)?.icon ?? 'rain'
+}
+
 export function useAmbientToggle(): { playing: boolean; name: string; icon: SoundIconId; toggle: () => void } {
   const playing = useSound((s) => s.playing)
   const presetId = useSound((s) => s.presetId)

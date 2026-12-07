@@ -835,7 +835,7 @@ function drawStrokes(canvas: SkCanvas, f: PondFrame, g: PondGfx): void {
   for (const st of f.strokes) {
     if (st.p <= 0 || st.pts.length < 4) continue
     const tint = tintOf(f, st.family)
-    const curve = partial(smooth(st.pts, st.closed, 8), ease(st.p))
+    const curve = st.p >= 1 ? st.pts : partial(st.pts, ease(st.p))
     const mix: RGB = [(tint[0] + f.brass[0]) / 2, (tint[1] + f.brass[1]) / 2, (tint[2] + f.brass[2]) / 2]
     const wide = 1 + 0.5 * f.reveal
     ribbon(canvas, g, curve, 12 * s * wide, 1, paint(g, g.fill, mix, (0.08 + 0.1 * f.reveal) * f.dim))

@@ -13,19 +13,20 @@ import Animated, {
 } from 'react-native-reanimated'
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler'
 import { useIsFocused, useRouter } from 'expo-router'
-import { canPlayGame } from '@/core/access'
+import { allowedTimer, canPlayGame } from '@/core/access'
 import { PAGE_COLUMNS, PAGE_ROWS, PIN_LIMIT, type PageSlot } from '@/core/games/arrange'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { eveningState } from '@/core/evening'
 import { nightKey, overrideActive } from '@/core/night'
 import { sessionEnd } from '@/core/session'
+import { clamp } from '@/core/math'
 import { feel } from '@/ui/feel'
 import { play as copy } from '@/ui/copy'
 import { FRAME_MAX_WIDTH, Sheet } from '@/ui/rn/controls'
 import { IslandBreath, useBreathInvite, useIslandBreath, WaveLift } from '@/ui/rn/IslandBreath'
-import { useOnboardingOverlay, type OverlayPhase } from '@/ui/rn/arrival'
+import { HANDOFF_EXHALE_DELAY_MS, useOnboardingOverlay, type OverlayPhase } from '@/ui/rn/arrival'
 import { feelMoment } from '@/ui/onboardingFeel'
-import { tabBarClearance, useReducedMotion, useResponsiveLayout } from '@/ui/rn/hooks'
+import { tabBarClearance, useDeferredSheet, useReducedMotion, useResponsiveLayout } from '@/ui/rn/hooks'
 import { EASE_OUT, Rise } from '@/ui/rn/motion'
 import { GamePeek } from '@/ui/rn/play/GamePeek'
 import { GameTile, TileFace, type Rect } from '@/ui/rn/play/GameTile'
@@ -40,19 +41,18 @@ import { WindDownBar, useWindH } from '@/ui/rn/play/WindDownBar'
 import { TimerSheet } from '@/ui/rn/TimerSheet'
 import { TonightSheet } from '@/ui/rn/TonightSheet'
 import { SleepSheet } from '@/ui/rn/SleepSheet'
-import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
+import { GLASS_TINT, GlassGroup, GlassSurface } from '@/ui/rn/Glass'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav } from '@/ui/state/nav'
 import { useSession } from '@/ui/state/session'
 import { useCurrentSchedule, useSettings } from '@/ui/state/settings'
-import { resolveTimer, UNTIL_LIGHTS_OUT, useAmbientToggle, useSound } from '@/ui/state/sound'
+import { resolveTimer, UNTIL_LIGHTS_OUT, useSound } from '@/ui/state/sound'
 import { useIsUnlocked } from '@/ui/state/unlock'
 import { endWindDown, goToSleep, isSleepTime, nextWindDownLength, startWindDown, takeANap } from '@/ui/windDown'
 
 /** The wind-down's default once it's already bedtime or later, in minutes. */
 const LATE_WIND_DOWN = 15
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const ARRIVE_DOCK = { distance: 16, scaleFrom: 0.98, duration: 680 } as const
 /** Under the pages: the dots. */
 const PAGER_FOOTER_H = 28
@@ -88,16 +88,14 @@ export default function HomeScreen() {
   const [viewportH, setViewportH] = useState(0)
   const [tonightOpen, setTonightOpen] = useState(false)
   const [napOpen, setNapOpen] = useState(false)
-  const [gameSheet, setGameSheet] = useState<{ id: GameId } | null>(null)
-  const [gameSheetClosing, setGameSheetClosing] = useState(false)
-  const pendingPin = useRef<{ id: GameId; reorder?: boolean } | null>(null)
+  const gamePeek = useDeferredSheet<{ id: GameId }>()
   /** Reordering the pins: they wiggle and drag, everything else waits (see GameTile). */
   const [reordering, setReordering] = useState(false)
+  const gameSheet = gamePeek.item
   const gameSheetMeta = gameSheet ? gameMeta(gameSheet.id) : null
   const [pageIdx, setPageIdx] = useState(0)
   const pagerOffset = useRef(0)
   const schedule = useCurrentSchedule(now)
-  const ambient = useAmbientToggle()
   const unlocked = useIsUnlocked()
   const paywallOpen = useNav((s) => s.paywall !== null)
 
@@ -140,8 +138,7 @@ export default function HomeScreen() {
   const overlayPhase = useOnboardingOverlay((s) => s.phase)
   const holdHeroPhrase = useOnboardingOverlay((s) => s.holdHeroPhrase)
   const handoffId = useOnboardingOverlay((s) => s.handoffId)
-  // Inverna Premium, the reminder and their name: one at a time, when Play is quiet (usePlayOffers).
-  usePlayOffers(now, timerOpen || tonightOpen || gameSheet !== null || overlayPhase !== 'idle' || holdHeroPhrase || reordering)
+  const offersBusy = napOpen || timerOpen || tonightOpen || gameSheet !== null || overlayPhase !== 'idle' || holdHeroPhrase || reordering
 
   const { placed, pageCount, livePins } = useGameOrder(now, unlocked)
   const [pinReturn, setPinReturn] = useState<{ tiles: typeof placed; pins: typeof livePins } | null>(null)
@@ -152,26 +149,8 @@ export default function HomeScreen() {
   const openGameSheet = (id: GameId) => {
     if (gameSheet !== null || pinReturn || reordering) return
     holdPrompts(1000)
-    setGameSheet({ id })
+    gamePeek.open({ id })
   }
-  const closeGameSheet = () => setGameSheetClosing(true)
-  /** Once the card has slid away: clear it, then apply the pin change it asked for. */
-  const finishGameSheet = useRef(() => {})
-  finishGameSheet.current = () => {
-    const pin = pendingPin.current
-    pendingPin.current = null
-    setGameSheet(null)
-    setGameSheetClosing(false)
-    if (pin?.reorder) startReorder()
-    else if (pin) togglePin(pin.id)
-  }
-  // If the sheet's end-of-slide signal ever goes missing, finish anyway, so
-  // holding a game keeps working (the slide itself takes about 220 ms).
-  useEffect(() => {
-    if (!gameSheetClosing) return
-    const id = setTimeout(() => finishGameSheet.current(), 700)
-    return () => clearTimeout(id)
-  }, [gameSheetClosing])
 
   const launchGame = (id: GameId) => {
     if (!canPlayGame(id, unlocked)) {
@@ -227,10 +206,6 @@ export default function HomeScreen() {
     setReordering(false)
   }
 
-  const stopAt = useSound((s) => s.stopAt)
-  const soundTimerChoice = useSound((s) => s.timer)
-  const sleepTimer = useSettings((s) => s.sleepTimer)
-
   // Sized to fit one screen: Wind down sits above the tab bar, the pages of
   // games take the height they want (up to a comfortable size), and the hero
   // takes whatever is left, its content centred so changing text never moves
@@ -282,7 +257,7 @@ export default function HomeScreen() {
     const t = setTimeout(() => {
       release(0.85, ARRIVAL_WAVE_SECONDS)
       stopFeel = feelMoment('exhale')
-    }, 260)
+    }, HANDOFF_EXHALE_DELAY_MS)
     return () => {
       clearTimeout(t)
       stopFeel()
@@ -506,6 +481,7 @@ export default function HomeScreen() {
                   nudgeStyle,
                 ]}
               >
+                <GlassGroup spacing={0} style={StyleSheet.absoluteFill}>
                 {gridW > 0
                   ? visibleTiles.map((p) => {
                       const game = gameMeta(p.id)
@@ -548,6 +524,7 @@ export default function HomeScreen() {
                       )
                     })
                   : null}
+                </GlassGroup>
               </Animated.View>
             </GestureScrollView>
             <HandoffStage phase={overlayPhase} delay={2100} reduced={reduced}>
@@ -593,26 +570,17 @@ export default function HomeScreen() {
           </HandoffStage>
         </View>
       </Animated.ScrollView>
+      <PlayOffersHost now={now} busy={offersBusy} />
       <IslandBreath breath={breath} />
       {/* The daytime bar's nap: the same one breath as a game's moon, then Goodnight. */}
       <SleepSheet open={napOpen} nap onClose={() => setNapOpen(false)} onSleep={takeANap} />
       <TonightSheet open={tonightOpen} onClose={() => setTonightOpen(false)} />
-      <TimerSheet
-        open={timerOpen}
-        onClose={() => setTimerOpen(false)}
-        value={ambient.playing ? soundTimerChoice : sleepTimer}
-        endClock={clock12(new Date(Date.now() + resolveTimer(UNTIL_LIGHTS_OUT) * 60_000))}
-        fadingAt={ambient.playing && stopAt ? clock12(new Date(stopAt)) : null}
-        onSelect={(m) => {
-          setSettings({ sleepTimer: m })
-          useSound.getState().setTimer(m)
-        }}
-      />
+      <PlayTimerSheet open={timerOpen} onClose={() => setTimerOpen(false)} unlocked={unlocked} />
 
       <Sheet
-        open={gameSheet !== null && !gameSheetClosing}
-        onClose={closeGameSheet}
-        onDismiss={() => finishGameSheet.current()}
+        open={gamePeek.isOpen}
+        onClose={() => gamePeek.close()}
+        onDismiss={gamePeek.finish}
         label={gameSheetMeta?.name ?? ''}
       >
         {gameSheet && gameSheetMeta && (
@@ -622,23 +590,46 @@ export default function HomeScreen() {
             pinned={sheetPinIndex >= 0}
             pinLocked={!unlocked}
             canReorder={livePins.length > 1}
-            onReorder={() => {
-              pendingPin.current = { id: gameSheet.id, reorder: true }
-              closeGameSheet()
-            }}
+            onReorder={() => gamePeek.close(startReorder)}
             pinsFull={livePins.length >= PIN_LIMIT}
             onPlay={() => {
-              closeGameSheet()
+              gamePeek.close()
               launchGame(gameSheet.id)
             }}
-            onPin={() => {
-              pendingPin.current = { id: gameSheet.id }
-              closeGameSheet()
-            }}
+            onPin={() => gamePeek.close(() => togglePin(gameSheet.id))}
           />
         )}
       </Sheet>
     </View>
+  )
+}
+
+/** Isolated leaf so `usePathname()` inside `usePlayOffers` never re-renders `HomeScreen`. */
+function PlayOffersHost({ now, busy }: { now: Date; busy: boolean }) {
+  usePlayOffers(now, busy)
+  return null
+}
+
+/** Subscribes to playback timer state only when Play's timer sheet is actually open. */
+function PlayTimerSheet({ open, onClose, unlocked }: { open: boolean; onClose: () => void; unlocked: boolean }) {
+  if (!open) return <TimerSheet open={false} onClose={onClose} value={UNTIL_LIGHTS_OUT} endClock="" fadingAt={null} onSelect={() => {}} />
+  return <PlayTimerSheetOpen onClose={onClose} unlocked={unlocked} />
+}
+
+function PlayTimerSheetOpen({ onClose, unlocked }: { onClose: () => void; unlocked: boolean }) {
+  const playing = useSound((s) => s.playing)
+  const stopAt = useSound((s) => s.stopAt)
+  const soundTimerChoice = useSound((s) => s.timer)
+  const sleepTimer = useSettings((s) => s.sleepTimer)
+  return (
+    <TimerSheet
+      open
+      onClose={onClose}
+      value={allowedTimer(playing ? soundTimerChoice : sleepTimer, unlocked)}
+      endClock={clock12(new Date(Date.now() + resolveTimer(UNTIL_LIGHTS_OUT) * 60_000))}
+      fadingAt={playing && stopAt ? clock12(new Date(stopAt)) : null}
+      onSelect={(m) => useSound.getState().setTimer(m)}
+    />
   )
 }
 

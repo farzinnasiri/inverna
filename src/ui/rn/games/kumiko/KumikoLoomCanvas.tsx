@@ -21,10 +21,10 @@ import {
   useSharedValue,
   withDelay,
   withSequence,
-  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated'
+import { skiaPathOf, useTurnSpring } from '../skiaTurn'
 import { cored, glows, latticeBleed, W, widthOf, type Look, type LoomPalette, type PlacedStrand } from './loomGeometry'
 
 export interface LivePiece {
@@ -77,21 +77,13 @@ export interface KumikoLoomProps {
 }
 
 const QUARTER = Math.PI / 2
-const pathCache = new Map<string, SkPath>()
-function pathOf(d: string): SkPath {
-  let p = pathCache.get(d)
-  if (!p) {
-    p = Skia.Path.MakeFromSVGString(d) ?? Skia.Path.Make()
-    pathCache.set(d, p)
-  }
-  return p
-}
 
 /** All of a panel's strands of one look as one path in loom pixels. */
 function combine(strands: readonly PlacedStrand[], cell: number): Map<Look, SkPath> {
   const builders = new Map<Look, ReturnType<typeof Skia.PathBuilder.Make>>()
+  const m = Skia.Matrix()
   for (const s of strands) {
-    const m = Skia.Matrix()
+    m.identity()
     m.translate(s.x, s.y)
     m.rotate(s.turns * QUARTER)
     m.scale(cell / 64, cell / 64)
@@ -100,7 +92,7 @@ function combine(strands: readonly PlacedStrand[], cell: number): Map<Look, SkPa
       b = Skia.PathBuilder.Make()
       builders.set(s.look, b)
     }
-    b.addPath(pathOf(s.d), m)
+    b.addPath(skiaPathOf(s.d), m)
   }
   return new Map([...builders].map(([look, b]) => [look, b.build()]))
 }
@@ -167,6 +159,17 @@ function Flash({ path, look, palette, delay, flashKey, reduced, scale = 1 }: { p
   return <Path path={path} style="stroke" strokeWidth={W.flash * scale} strokeCap="round" strokeJoin="round" color={palette.flash[look]} opacity={t} blendMode="lighten" />
 }
 
+function samePiece(a: LivePiece, b: LivePiece): boolean {
+  if (a === b) return true
+  if (a.x !== b.x || a.y !== b.y || a.turns !== b.turns || a.strands.length !== b.strands.length) return false
+  for (let i = 0; i < a.strands.length; i++) {
+    const sa = a.strands[i]!
+    const sb = b.strands[i]!
+    if (sa.d !== sb.d || sa.look !== sb.look || sa.flashDelay !== sb.flashDelay) return false
+  }
+  return true
+}
+
 const Piece = memo(function Piece({
   piece,
   cell,
@@ -182,24 +185,7 @@ const Piece = memo(function Piece({
   calmness: number
   reduced: boolean
 }) {
-  const angle = useSharedValue(piece.turns * 90)
-  const target = useRef(piece.turns * 90)
-  const prevTurns = useRef(piece.turns)
-  useEffect(() => {
-    const delta = (piece.turns - prevTurns.current + 4) % 4
-    if (delta === 0) return
-    prevTurns.current = piece.turns
-    target.current += delta * 90
-    if (reduced) {
-      angle.set(target.current)
-      return
-    }
-    // Stiff wooden spring: a 2–3° settle when alert, none when drowsy.
-    const stiffness = Math.round(290 - calmness * 115)
-    const damping = Math.round(18 + calmness * 16)
-    angle.set(withSpring(target.current, { stiffness, damping, mass: 0.72 }))
-  }, [piece.turns, calmness, reduced, angle])
-
+  const angle = useTurnSpring(piece.turns, calmness, reduced)
   const { x, y } = piece
   const s = cell / 64
   const transform = useDerivedValue(
@@ -209,7 +195,7 @@ const Piece = memo(function Piece({
   return (
     <Group transform={transform}>
       {piece.strands.map((st, i) => {
-        const path = pathOf(st.d)
+        const path = skiaPathOf(st.d)
         return (
           <Group key={i}>
             <Strokes path={path} look={st.look} palette={palette} scale={1} />
@@ -221,9 +207,16 @@ const Piece = memo(function Piece({
       })}
     </Group>
   )
-})
+}, (prev, next) =>
+  prev.cell === next.cell &&
+  prev.palette === next.palette &&
+  prev.calmness === next.calmness &&
+  prev.reduced === next.reduced &&
+  samePiece(prev.piece, next.piece) &&
+  (prev.flashKey === next.flashKey || next.piece.strands.every((s) => s.flashDelay === null)),
+)
 
-export default function KumikoLoomCanvas({
+export default memo(function KumikoLoomCanvas({
   width,
   height,
   cell,
@@ -271,7 +264,7 @@ export default function KumikoLoomCanvas({
       }
     })
   }, [lattice, gridX, width, cell])
-  const shojiPaths = useMemo(() => shoji.paths.map((d) => pathOf(d)), [shoji.paths])
+  const shojiPaths = useMemo(() => shoji.paths.map((d) => skiaPathOf(d)), [shoji.paths])
   const shojiOpacity = useSharedValue(0)
   useEffect(() => {
     const target = shoji.paths.length > 0 ? 0.11 : 0
@@ -310,4 +303,4 @@ export default function KumikoLoomCanvas({
       </Group>
     </Canvas>
   )
-}
+})

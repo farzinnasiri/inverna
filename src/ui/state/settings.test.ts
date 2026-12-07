@@ -1,60 +1,113 @@
-import { describe, expect, it, vi } from 'vitest'
-import { kv, NAMESPACE } from '@/core/storage'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { kv, NAMESPACE, STORAGE_KEYS } from '@/core/storage'
+import { SILENT_MIX, type Mix } from '@/core/sound/catalog'
 
 vi.mock('@/platform', () => ({ bootPlatform: () => {} }))
 
-const { useSettings } = await import('./settings')
+const { deleteCustomSound, saveCustomSound, useSettings } = await import('./settings')
+const { useHighScores } = await import('./highscores')
 
-/** Write a stored settings blob the way zustand's persist does, then load it. */
-async function hydrate(state: Record<string, unknown>, version: number) {
+const RAIN: Mix = { ...SILENT_MIX, layers: { rain: 0.5 } }
+
+async function hydrateSettings(state: Record<string, unknown>, version: number) {
   useSettings.setState(useSettings.getInitialState(), true)
-  kv().setItem(NAMESPACE + 'settings', JSON.stringify({ state, version }))
+  kv().setItem(NAMESPACE + STORAGE_KEYS.settings, JSON.stringify({ state, version }))
   await useSettings.persist.rehydrate()
   return useSettings.getState()
 }
 
-describe('settings: loading what was saved', () => {
-  it('loads a current save as it was', async () => {
-    const st = await hydrate({ onboarded: true, userName: 'Sam', volume: 0.4, sleepTimer: 45 }, 10)
-    expect(st).toMatchObject({ onboarded: true, userName: 'Sam', volume: 0.4, sleepTimer: 45 })
-  })
+beforeEach(() => {
+  useSettings.setState(useSettings.getInitialState(), true)
+  useHighScores.setState(useHighScores.getInitialState(), true)
+})
 
-  it('fills in anything the save is missing with the defaults', async () => {
-    const st = await hydrate({ onboarded: true }, 10)
-    expect(st.customSounds).toEqual([])
-    expect(st.adaptiveLight).toBe(true)
-  })
-
-  it('ignores removed legacy fields like autoDescent when loading old saves', async () => {
-    const st = await hydrate({ onboarded: true, userName: 'Sam', autoDescent: false }, 10)
-    expect(st).toMatchObject({ onboarded: true, userName: 'Sam' })
+describe('settings persistence & schema recovery', () => {
+  it('hydrates current saves, fills missing defaults, strips removed fields, and migrates v3 check-ins', async () => {
+    const st = await hydrateSettings({ onboarded: true, userName: 'Sam', volume: 0.4, autoDescent: false, lastLightsOut: '11 PM' }, 10)
+    expect(st).toMatchObject({ onboarded: true, userName: 'Sam', volume: 0.4, adaptiveLight: true, customSounds: [] })
     expect('autoDescent' in st).toBe(false)
+    expect('lastLightsOut' in st).toBe(false)
+
+    const v3 = await hydrateSettings({ tonightIntent: 'calm', lastCheckInDate: '2026-01-01' }, 3)
+    expect(v3).toMatchObject({ tonightIntent: null, checkInAnsweredNight: null })
   })
 
-  it('forgets check-in answers from before the questions changed (v3 → v4)', async () => {
-    const st = await hydrate({ tonightIntent: 'calm', lastCheckInDate: '2026-01-01' }, 3)
-    expect(st.tonightIntent).toBeNull()
-    expect(st.checkInAnsweredNight).toBeNull()
+  it('salvages compatible fields across previous and future versions, and recovers damaged fields & sounds individually', async () => {
+    const good = { id: 'mine-1', name: 'Rain', hint: '', icon: 'rain', createdAt: 1, mix: RAIN }
+    const bad = { ...good, id: 'mine-2', mix: { layers: { lava: 1 } } }
+
+    // Previous version (v9) and newer version (downgrade v12) both keep compatible fields.
+    expect(await hydrateSettings({ onboarded: true, userName: 'Sam', volume: 0.4, customSounds: [good] }, 9)).toMatchObject({
+      onboarded: true,
+      userName: 'Sam',
+      volume: 0.4,
+    })
+    expect(await hydrateSettings({ onboarded: true, userName: 'Ada', volume: 'loud', customSounds: [good, bad] }, 12)).toMatchObject({
+      onboarded: true,
+      userName: 'Ada',
+      volume: 0.85,
+    })
+    expect(useSettings.getState().customSounds.map((c) => c.id)).toEqual(['mine-1'])
   })
 
-  it('keeps compatible settings and saved sounds from the previous version', async () => {
-    const sound = { id: 'mine-1', name: 'Rain', hint: '', icon: 'rain', createdAt: 1, mix: { layers: { rain: 0.5 }, band: null, bandGain: 0.3, carrier: 140 } }
-    const schedule = { enabled: true, bedtime: '22:45', rangeMinutes: 60, leadMinutes: 60, days: [1, 2] }
-    const legacy = { onboarded: true, userName: 'Sam', volume: 0.4, customSounds: [sound], schedule }
-    expect(await hydrate(legacy, 9)).toMatchObject(legacy)
+  it('resets sleep learning only when bedtime or rangeMinutes moves, and learns from nightly signals', () => {
+    for (let day = 1; day <= 10; day++) {
+      useSettings.getState().recordSleep('lightsOut', new Date(2026, 10, day, 23, 30))
+    }
+    expect(useSettings.getState().sleepSignals).toHaveLength(10)
+    expect(useSettings.getState().rangeLearnedNights).toBe(10)
+
+    // Toggling enabled/days leaves learned signals intact; moving bedtime resets learning.
+    useSettings.getState().setSchedule({ enabled: false })
+    expect(useSettings.getState().sleepSignals).toHaveLength(10)
+    useSettings.getState().setSchedule({ bedtime: '22:00' })
+    expect(useSettings.getState()).toMatchObject({ sleepSignals: [], rangeLearnedNights: null, bedtimeDefault: false })
   })
 
-  it('a damaged field falls back to its default', async () => {
-    const st = await hydrate({ onboarded: true, volume: 'loud' }, 10)
-    expect(st.onboarded).toBe(true)
-    expect(st.volume).toBe(0.85)
-  })
+  it('enforces custom sound limits on save and cleans pins + sessionPreset atomically on delete', () => {
+    const first = saveCustomSound({ name: 'First', hint: '', icon: 'rain', mix: RAIN }, null, false)!
+    expect(first).not.toBeNull()
+    expect(saveCustomSound({ name: 'Second', hint: '', icon: 'rain', mix: RAIN }, null, false)).toBeNull()
 
-  it('drops a saved sound that is damaged but keeps the others', async () => {
-    const good = { id: 'mine-1', name: 'Rain', hint: '', icon: 'rain', createdAt: 1, mix: { layers: { rain: 0.5 }, band: null, bandGain: 0.3, carrier: 140 } }
-    const st = await hydrate({ customSounds: [good] }, 10)
-    expect(st.customSounds).toHaveLength(1)
-    const st2 = await hydrate({ customSounds: [good, { ...good, id: 'mine-2', mix: { layers: { lava: 1 } } }] }, 10)
-    expect(st2.customSounds.map((c) => c.id)).toEqual(['mine-1'])
+    // Editing the single free sound succeeds; onboarding sound slots at index 0.
+    const edited = saveCustomSound({ name: 'Edited', hint: '', icon: 'rain', mix: RAIN }, first.id, false)!
+    expect(edited.name).toBe('Edited')
+    useSettings.getState().set({ pinnedSounds: [first.id, 'theta-rain'], sessionPreset: first.id })
+
+    deleteCustomSound(first.id, { keepMix: true })
+    expect(useSettings.getState()).toMatchObject({
+      customSounds: [],
+      pinnedSounds: ['theta-rain'],
+      sessionPreset: null,
+      mix: RAIN,
+    })
+  })
+})
+
+describe('highscores persistence & variant cleanup', () => {
+  it('recovers valid entries individually when one stored record is damaged and clears all size variants', async () => {
+    kv().setItem(
+      NAMESPACE + STORAGE_KEYS.highscores,
+      JSON.stringify({
+        state: {
+          table: {
+            settle: { value: 42, updatedAt: 100 },
+            'drift:3x3': { value: 18, updatedAt: 100 },
+            'drift:4x4': { value: 60, updatedAt: 100 },
+            corrupt: { value: 'nope', updatedAt: 100 },
+          },
+        },
+        version: 3,
+      }),
+    )
+    await useHighScores.persist.rehydrate()
+    expect(useHighScores.getState().bestOf('settle')).toBe(42)
+    expect(useHighScores.getState().bestOf('drift', '3x3')).toBe(18)
+    expect('corrupt' in useHighScores.getState().table).toBe(false)
+
+    useHighScores.getState().clearGame('drift')
+    expect(useHighScores.getState().bestOf('drift', '3x3')).toBeNull()
+    expect(useHighScores.getState().bestOf('drift', '4x4')).toBeNull()
+    expect(useHighScores.getState().bestOf('settle')).toBe(42)
   })
 })

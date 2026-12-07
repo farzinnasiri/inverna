@@ -6,6 +6,7 @@
  * smoothly across the 4×4 hearth.
  */
 import { hasNumbers, isArrayOf, isBoolean, isIntIn, isRecord } from '../../decode'
+import { clamp01 } from '../../math'
 import { createRng } from '../../rng'
 
 export const GRID_SIZE = 4
@@ -59,11 +60,6 @@ export interface CreateKindleOptions {
   /** Required: the core never reads the clock (pass `Date.now() >>> 0` from the screen). */
   seed: number
   calm?: number
-}
-
-function clamp01(n: number): number {
-  if (!Number.isFinite(n)) return 0
-  return Math.min(1, Math.max(0, n))
 }
 
 /**

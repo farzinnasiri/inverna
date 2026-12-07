@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, {
@@ -18,8 +18,10 @@ import { Lock, Pin } from 'lucide-react-native'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { play as copy } from '@/ui/copy'
+import { useCovered } from '@/ui/rn/ambientClock'
 import { GameGlyph } from '@/ui/rn/GameGlyph'
 import { GlassSurface } from '@/ui/rn/Glass'
+import { useAppActive, useLatest } from '@/ui/rn/hooks'
 import { WaveLift } from '@/ui/rn/IslandBreath'
 import { Rise } from '@/ui/rn/motion'
 import { UPGRADE_INK } from '@/ui/rn/Paywall'
@@ -49,7 +51,7 @@ export type PinSlot = { x: number; y: number }
  * ends reordering. Reordering is a mode of its own so a touch only ever means
  * one thing (holding to drag inside a sideways pager fought the pager).
  */
-export function GameTile({
+export const GameTile = memo(function GameTile({
   rect,
   page,
   screenX,
@@ -125,11 +127,15 @@ export function GameTile({
     slot.set(pinIndex)
   }, [pinIndex, slot])
 
+  const appActive = useAppActive()
+  const covered = useCovered()
+  const cbRef = useLatest({ onPress, onPeek, onLift, onMoveTo, onDrop })
+
   // The wiggle says "these can move" (each pin a little out of step); the dim says "these can't".
   useEffect(() => {
     dim.set(withTiming(mode === 'dim' ? 1 : 0, { duration: 220, reduceMotion: ReduceMotion.System }))
     cancelAnimation(wiggle)
-    if (mode !== 'drag' || reduced) {
+    if (mode !== 'drag' || reduced || !appActive || covered) {
       wiggle.set(withTiming(0, { duration: 120 }))
       return
     }
@@ -143,70 +149,77 @@ export function GameTile({
         ),
       ),
     )
-  }, [mode, reduced, pinIndex, wiggle, dim])
+  }, [mode, reduced, appActive, covered, pinIndex, wiggle, dim])
 
-  const tap = Gesture.Tap()
-    .maxDuration(HOLD_MS + 250)
-    .onBegin(() => {
-      pressed.set(withTiming(1, { duration: 90 }))
-    })
-    .onFinalize(() => {
-      pressed.set(withTiming(0, { duration: 160 }))
-    })
-    .onEnd((_e, ok) => {
-      if (ok) scheduleOnRN(onPress)
-    })
+  const callPress = useCallback(() => cbRef.current.onPress(), [cbRef])
+  const callPeek = useCallback(() => cbRef.current.onPeek(), [cbRef])
+  const callLift = useCallback(() => cbRef.current.onLift?.(), [cbRef])
+  const callMoveTo = useCallback((i: number) => cbRef.current.onMoveTo?.(i), [cbRef])
+  const callDrop = useCallback(() => cbRef.current.onDrop?.(), [cbRef])
 
-  const slots = pinSlots.map((c) => ({ x: c.x, y: c.y }))
-  const drag = Gesture.Pan()
-    .minDistance(2)
-    .onStart(() => {
-      held.set(withSpring(1, TILE_SPRING))
-      dx.set(0)
-      dy.set(0)
-      if (onLift) scheduleOnRN(onLift)
-    })
-    .onUpdate((e) => {
-      dx.set(e.translationX)
-      dy.set(e.translationY)
-      // The pin spot nearest the tile's centre.
-      const cx = x.get() + w.get() / 2 + e.translationX
-      const cy = y.get() + h.get() / 2 + e.translationY
-      let best = slot.get()
-      let bestD = Infinity
-      for (let i = 0; i < slots.length; i++) {
-        const d = (slots[i]!.x - cx) ** 2 + (slots[i]!.y - cy) ** 2
-        if (d < bestD) {
-          bestD = d
-          best = i
-        }
-      }
-      if (best !== slot.get()) {
-        slot.set(best)
-        if (onMoveTo) scheduleOnRN(onMoveTo, best)
-      }
-    })
-    .onFinalize(() => {
-      if (held.get() === 0) return
-      // Land: from under the finger to its place.
-      x.set(x.get() + dx.get())
-      y.set(y.get() + dy.get())
-      dx.set(0)
-      dy.set(0)
-      held.set(withSpring(0, TILE_SPRING))
-      x.set(withSpring(homeX.get(), TILE_SPRING))
-      y.set(withSpring(homeY.get(), TILE_SPRING))
-      w.set(withSpring(homeW.get(), TILE_SPRING))
-      h.set(withSpring(homeH.get(), TILE_SPRING))
-      if (onDrop) scheduleOnRN(onDrop)
-    })
-
-  const hold = Gesture.LongPress()
-    .minDuration(HOLD_MS)
-    .onStart(() => {
-      scheduleOnRN(onPeek)
-    })
-  const gesture = mode === 'drag' ? drag : mode === 'dim' ? tap : Gesture.Exclusive(hold, tap)
+  const gesture = useMemo(() => {
+    const tap = Gesture.Tap()
+      .maxDuration(HOLD_MS + 250)
+      .onBegin(() => {
+        pressed.set(withTiming(1, { duration: 90 }))
+      })
+      .onFinalize(() => {
+        pressed.set(withTiming(0, { duration: 160 }))
+      })
+      .onEnd((_e, ok) => {
+        if (ok) scheduleOnRN(callPress)
+      })
+    if (mode === 'dim') return tap
+    if (mode === 'drag') {
+      const slots = pinSlots.map((c) => ({ x: c.x, y: c.y }))
+      return Gesture.Pan()
+        .minDistance(2)
+        .onStart(() => {
+          held.set(withSpring(1, TILE_SPRING))
+          dx.set(0)
+          dy.set(0)
+          scheduleOnRN(callLift)
+        })
+        .onUpdate((e) => {
+          dx.set(e.translationX)
+          dy.set(e.translationY)
+          const cx = x.get() + w.get() / 2 + e.translationX
+          const cy = y.get() + h.get() / 2 + e.translationY
+          let best = slot.get()
+          let bestD = Infinity
+          for (let i = 0; i < slots.length; i++) {
+            const d = (slots[i]!.x - cx) ** 2 + (slots[i]!.y - cy) ** 2
+            if (d < bestD) {
+              bestD = d
+              best = i
+            }
+          }
+          if (best !== slot.get()) {
+            slot.set(best)
+            scheduleOnRN(callMoveTo, best)
+          }
+        })
+        .onFinalize(() => {
+          if (held.get() === 0) return
+          x.set(x.get() + dx.get())
+          y.set(y.get() + dy.get())
+          dx.set(0)
+          dy.set(0)
+          held.set(withSpring(0, TILE_SPRING))
+          x.set(withSpring(homeX.get(), TILE_SPRING))
+          y.set(withSpring(homeY.get(), TILE_SPRING))
+          w.set(withSpring(homeW.get(), TILE_SPRING))
+          h.set(withSpring(homeH.get(), TILE_SPRING))
+          scheduleOnRN(callDrop)
+        })
+    }
+    const hold = Gesture.LongPress()
+      .minDuration(HOLD_MS)
+      .onStart(() => {
+        scheduleOnRN(callPeek)
+      })
+    return Gesture.Exclusive(hold, tap)
+  }, [mode, pinSlots, pressed, held, dx, dy, x, y, w, h, slot, homeX, homeY, homeW, homeH, callPress, callPeek, callLift, callMoveTo, callDrop])
 
   const style = useAnimatedStyle(() => {
     const lift = held.get()
@@ -259,9 +272,9 @@ export function GameTile({
       </Animated.View>
     </GestureDetector>
   )
-}
+})
 
-export function TileFace({
+export const TileFace = memo(function TileFace({
   id,
   rowH,
   locked,
@@ -307,7 +320,7 @@ export function TileFace({
       ) : null}
     </GlassSurface>
   )
-}
+})
 
 const styles = StyleSheet.create({
   tileWrap: {

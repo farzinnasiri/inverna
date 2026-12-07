@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { AnimatedText, Text } from '@/ui/rn/Text'
 import { Flame, Lamp, Lightbulb, Moon, MoonStar, Sun, SunDim, Sunset, type LucideIcon } from 'lucide-react-native'
-import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg'
+import Svg, { Ellipse } from 'react-native-svg'
 import Animated, {
   Easing,
   ReduceMotion,
@@ -22,11 +22,12 @@ import { profileIntent, soundOrder, type SleepProfile } from '@/core/profile'
 import type { CueName } from '@/core/sound/engine'
 import { onboarding as copy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
+import { HANDOFF_EXHALE_MS } from './arrival'
 import { useAmbientTime, useCovered } from './ambientClock'
 import { breathFrames, breathSignal } from './backdrop/breath'
 import { GameGlyph } from './GameGlyph'
-import { GlassLens } from './Glass'
-import { useAppActive } from './hooks'
+import { GlassLens, RadialGlow } from './Glass'
+import { useAppActive, useTimers } from './hooks'
 import { InvernaMark } from './InvernaMark'
 import { SoundGlyph } from './SoundGlyph'
 
@@ -76,11 +77,6 @@ const BEAT_MS = [4300, 2900, 3300, 3100] as const
 const CLIMAX_HOLD_MS = 1100
 /** How far the brand block glides upward into the rising light beam. */
 const CLIMAX_RISE = 72
-/**
- * From `onEnterPlay` to Play's exhale: Onboarding begins the handoff 820 ms in
- * (`finish`) and Play lets the breath out 260 ms after that (app/(tabs)/index.tsx).
- */
-const HANDOFF_EXHALE_MS = 1080
 /** The mark starts drawing once "Welcome to" is up. */
 const MARK_DELAY_MS = 1000
 
@@ -455,21 +451,11 @@ function RingThread({
   )
 }
 
+const GLOW_STOPS = [[0, 0.95], [0.22, 0.55], [0.5, 0.14], [1, 0]] as const
+
 /** Soft light: brightest in the middle, gone at the edge. */
-function Glow({ size, color, id }: { size: number; color: string; id: string }) {
-  return (
-    <Svg width={size} height={size}>
-      <Defs>
-        <RadialGradient id={id} cx="50%" cy="50%" r="50%">
-          <Stop offset="0" stopColor={color} stopOpacity="0.95" />
-          <Stop offset="0.22" stopColor={color} stopOpacity="0.55" />
-          <Stop offset="0.5" stopColor={color} stopOpacity="0.14" />
-          <Stop offset="1" stopColor={color} stopOpacity="0" />
-        </RadialGradient>
-      </Defs>
-      <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={`url(#${id})`} />
-    </Svg>
-  )
+function Glow({ size, color }: { size: number; color: string; id?: string }) {
+  return <RadialGlow size={size} color={color} stops={GLOW_STOPS} />
 }
 
 /**
@@ -567,22 +553,19 @@ export function NightArc({
   const climaxFiredRef = useRef(false)
   const soundSentRef = useRef(false)
   const beckoningRef = useRef(false)
-  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([])
+  const timers = useTimers()
 
   const props = useRef({ onStep, onCue, onSound, onEnterPlay })
   props.current = { onStep, onCue, onSound, onEnterPlay }
 
   useEffect(
     () => () => {
-      timersRef.current.forEach(clearTimeout)
       if (beckoningRef.current) breathFrames.set(false)
     },
     [],
   )
 
-  const later = (ms: number, fn: () => void) => {
-    timersRef.current.push(setTimeout(fn, ms))
-  }
+  const later = (ms: number, fn: () => void) => timers.later(fn, ms)
   const ease = (ms: number, curve = Easing.inOut(Easing.quad)) => ({ duration: ms, easing: curve, reduceMotion: ReduceMotion.System })
   const to = (sv: SharedValue<number>, v: number, ms: number, delay = 0, curve?: (t: number) => number) =>
     sv.set(reduced ? v : withDelay(delay, withTiming(v, ease(ms, curve))))
@@ -683,8 +666,7 @@ export function NightArc({
 
   const advanceNow = () => {
     if (idx >= CLIMAX) return
-    timersRef.current.forEach(clearTimeout)
-    timersRef.current = []
+    timers.clear()
     step(idx)
   }
 

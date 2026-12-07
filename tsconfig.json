@@ -16,13 +16,8 @@
   "include": [
     "app/**/*.ts",
     "app/**/*.tsx",
-    "src/core/**/*.ts",
-    "src/design/**/*.ts",
-    "src/platform/**/*.ts",
-    "src/ui/rn/**/*.ts",
-    "src/ui/rn/**/*.tsx",
-    "src/ui/hooks/useTokenColors.ts",
-    "src/ui/state/**/*.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
     "app.config.ts"
   ]
 }

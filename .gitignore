@@ -5,6 +5,7 @@ dev-dist
 .wrangler
 *.local
 .DS_Store
+.eslintcache
 /scratch
 # Copied from @shopify/react-native-skia on install (pnpm postinstall)
 public/canvaskit.wasm

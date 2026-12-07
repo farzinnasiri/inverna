@@ -56,11 +56,6 @@ const RULES: readonly { now: NowAnswer; days: readonly DayAnswer[]; intent: Nigh
   { now: 'relaxed', days: ['busy', 'stressful', 'exhausting', 'sad'], intent: 'melt', sounds: ['low-tide', 'adagio-dusk'] },
 ]
 
-/** True when a rule covers this pair (the fallback below is only a safety net). */
-export function hasRule(day: DayAnswer, now: NowAnswer): boolean {
-  return RULES.some((r) => r.now === now && r.days.includes(day))
-}
-
 export function planTonight(day: DayAnswer, now: NowAnswer): TonightPlan {
   const rule = RULES.find((r) => r.now === now && r.days.includes(day))
   return rule ? { intent: rule.intent, sounds: rule.sounds } : { intent: 'melt', sounds: ['theta-rain', 'low-tide'] }

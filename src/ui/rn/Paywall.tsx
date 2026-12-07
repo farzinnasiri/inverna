@@ -59,18 +59,11 @@ const TRUST_PILLS = [
   },
 ] as const
 
-/**
- * Visual feature stack shared by the Paywall sheet and Onboarding's final tier explainer.
- * `plain`: in the app's own ink and hairlines, no colours of its own (onboarding's last page).
- */
+/** Visual feature stack shared by the Paywall and Premium sheets. */
 export function UnlockFeatureStack({
-  compact = false,
-  plain = false,
   checked = false,
   reveal = false,
 }: {
-  compact?: boolean
-  plain?: boolean
   /** Already theirs (the Premium sheet): a check on each line. */
   checked?: boolean
   /** Just bought: the lines come in one after another, each with its check. */
@@ -78,38 +71,30 @@ export function UnlockFeatureStack({
 }) {
   const { color } = useTokenColors()
   return (
-    <GlassSurface variant="card" radius={20} style={[styles.card, compact ? styles.cardCompact : null]}>
-      {FEATURE_ITEMS.map(({ key, Icon, ...tint }, idx) => {
-        const title = copy.features[key]
-        const { ink, bg, border } = plain ? { ink: color.ink2, bg: 'transparent', border: color.lineStrong } : tint
-        return (
-          <Animated.View
-            key={key}
-            entering={reveal ? FadeInDown.delay(REVEAL_FROM_MS + idx * REVEAL_STEP_MS).duration(380).reduceMotion(ReduceMotion.System) : undefined}
-            style={[
-              styles.featureRow,
-              idx > 0 ? [styles.featureDiv, { borderTopColor: color.line }] : null,
-              compact ? styles.featureRowCompact : null,
-            ]}
-          >
-            <View style={[styles.iconBadge, compact ? styles.iconBadgeCompact : null, { backgroundColor: bg, borderColor: border }]}>
-              <Icon size={compact ? 15 : 17} strokeWidth={1.85} color={ink} />
-            </View>
-            <Text style={[styles.featureTitle, compact ? styles.featureTitleCompact : null, { color: color.ink }]} numberOfLines={2}>
-              {title}
-            </Text>
-            {checked ? (
-              <Animated.View
-                entering={reveal ? FadeIn.delay(REVEAL_FROM_MS + idx * REVEAL_STEP_MS + 220).duration(260).reduceMotion(ReduceMotion.System) : undefined}
-                style={styles.checkBadge}
-                accessibilityLabel="Unlocked"
-              >
-                <Check size={13} strokeWidth={2.4} color={CHECK_INK} />
-              </Animated.View>
-            ) : null}
-          </Animated.View>
-        )
-      })}
+    <GlassSurface variant="card" radius={20} style={styles.card}>
+      {FEATURE_ITEMS.map(({ key, Icon, ink, bg, border }, idx) => (
+        <Animated.View
+          key={key}
+          entering={reveal ? FadeInDown.delay(REVEAL_FROM_MS + idx * REVEAL_STEP_MS).duration(380).reduceMotion(ReduceMotion.System) : undefined}
+          style={[styles.featureRow, idx > 0 ? [styles.featureDiv, { borderTopColor: color.line }] : null]}
+        >
+          <View style={[styles.iconBadge, { backgroundColor: bg, borderColor: border }]}>
+            <Icon size={17} strokeWidth={1.85} color={ink} />
+          </View>
+          <Text style={[styles.featureTitle, { color: color.ink }]} numberOfLines={2}>
+            {copy.features[key]}
+          </Text>
+          {checked ? (
+            <Animated.View
+              entering={reveal ? FadeIn.delay(REVEAL_FROM_MS + idx * REVEAL_STEP_MS + 220).duration(260).reduceMotion(ReduceMotion.System) : undefined}
+              style={styles.checkBadge}
+              accessibilityLabel="Unlocked"
+            >
+              <Check size={13} strokeWidth={2.4} color={CHECK_INK} />
+            </Animated.View>
+          ) : null}
+        </Animated.View>
+      ))}
     </GlassSurface>
   )
 }
@@ -169,22 +154,18 @@ function PaywallWelcome({ kind }: { kind: 'bought' | 'restored' }) {
   )
 }
 
-/** Four compact ownership & privacy chips (zero wall of text). `plain`: ink and hairlines only. */
-export function TrustPillGrid({ plain = false }: { plain?: boolean }) {
-  const { color } = useTokenColors()
+/** Four compact ownership & privacy chips (zero wall of text). */
+export function TrustPillGrid() {
   return (
     <View style={styles.pillGrid}>
-      {TRUST_PILLS.map(({ key, Icon, ...tint }) => {
-        const { ink, bg, border } = plain ? { ink: color.ink2, bg: 'transparent', border: color.lineStrong } : tint
-        return (
+      {TRUST_PILLS.map(({ key, Icon, ink, bg, border }) => (
         <View key={key} style={[styles.trustPill, { backgroundColor: bg, borderColor: border }]}>
           <Icon size={13} strokeWidth={2} color={ink} />
           <Text style={[styles.trustPillText, { color: ink }]} numberOfLines={1}>
             {copy.pills[key]}
           </Text>
         </View>
-        )
-      })}
+      ))}
     </View>
   )
 }
@@ -269,6 +250,27 @@ function usePurchase(context: PaywallContext | null) {
 
 type Purchase = ReturnType<typeof usePurchase>
 
+/** Twilight Indigo pill badge ("Inverna Premium") shared by Paywall and Premium sheets. */
+export function PremiumBadge() {
+  return (
+    <GlassSurface variant="pill" radius={999} tint={GLASS_TINT.upgrade} style={styles.badge}>
+      <Crown size={13} strokeWidth={2} color={UPGRADE_INK} />
+      <Text style={[styles.badgeText, { color: UPGRADE_INK }]}>{copy.badge}</Text>
+    </GlassSurface>
+  )
+}
+
+/** Family Sharing footnote shared by Paywall and Premium sheets. */
+export function FamilySharingRow() {
+  const { color } = useTokenColors()
+  return (
+    <View style={styles.familyRow}>
+      <Users size={13} strokeWidth={1.8} color={UPGRADE_INK} />
+      <Text style={[styles.familyText, { color: color.ink3 }]}>{copy.familySharing}</Text>
+    </View>
+  )
+}
+
 function PaywallContent({
   context,
   peek,
@@ -287,10 +289,7 @@ function PaywallContent({
   return (
     <View style={styles.column}>
       <View style={styles.header}>
-        <GlassSurface variant="pill" radius={999} tint={GLASS_TINT.upgrade} style={styles.badge}>
-          <Crown size={13} strokeWidth={2} color={UPGRADE_INK} />
-          <Text style={[styles.badgeText, { color: UPGRADE_INK }]}>{copy.badge}</Text>
-        </GlassSurface>
+        <PremiumBadge />
         <Text accessibilityRole="header" style={[styles.title, { color: color.ink }]}>
           {title}
         </Text>
@@ -352,12 +351,7 @@ function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismis
       <Button variant="upgrade" block disabled={busy !== null || !price} onPress={() => void purchase.buy()}>
         {busy === 'buy' || (loadingProduct && !price) ? <ActivityIndicator color="#FFFFFF" /> : copy.cta(price)}
       </Button>
-      {!peek && familyShareable ? (
-        <View style={styles.familyRow}>
-          <Users size={13} strokeWidth={1.8} color={UPGRADE_INK} />
-          <Text style={[styles.familyText, { color: color.ink3 }]}>{copy.familySharing}</Text>
-        </View>
-      ) : null}
+      {!peek && familyShareable ? <FamilySharingRow /> : null}
       <Button variant="quiet" size="sm" block onPress={onDismiss}>
         {copy.notNow}
       </Button>
@@ -387,17 +381,36 @@ function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismis
  */
 export function PaywallSheet() {
   const paywall = useNav((s) => s.paywall)
+  const welcome = useUnlock((s) => s.welcome)
+  const [mounted, setMounted] = useState(paywall !== null)
+  if (paywall !== null && !mounted) setMounted(true)
+
+  // A welcome nobody will see (the sheet is gone, or it came from Settings) is dropped.
+  useEffect(() => {
+    if (welcome && !paywall) useUnlock.getState().clearWelcome()
+  }, [welcome, paywall])
+
+  if (!mounted) return null
+  return <PaywallSheetBody paywall={paywall} welcome={welcome} onDismiss={() => setMounted(false)} />
+}
+
+function PaywallSheetBody({
+  paywall,
+  welcome,
+  onDismiss,
+}: {
+  paywall: PaywallContext | null
+  welcome: 'bought' | 'restored' | null
+  onDismiss: () => void
+}) {
   const closePaywall = useNav((s) => s.closePaywall)
   const unlocked = useIsUnlocked()
-  const welcome = useUnlock((s) => s.welcome)
   const busy = useUnlock((s) => s.busy)
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, setExpanded] = useState(() => !paywall?.peek)
   const purchase = usePurchase(paywall)
 
   useEffect(() => {
-    if (paywall) {
-      setExpanded(!paywall.peek)
-    }
+    if (paywall) setExpanded(!paywall.peek)
   }, [paywall])
 
   // Premium from this sheet (bought, a code, restored): it turns into the
@@ -408,13 +421,8 @@ export function PaywallSheet() {
   useEffect(() => {
     if (unlocked && paywall && !welcome && busy === null) closePaywall()
   }, [unlocked, paywall, welcome, busy, closePaywall])
-  // A welcome nobody will see (the sheet is gone, or it came from Settings) is dropped.
-  useEffect(() => {
-    if (welcome && !paywall) useUnlock.getState().clearWelcome()
-  }, [welcome, paywall])
 
   const peek = Boolean(paywall?.peek) && !expanded
-
   const expand = () => setExpanded(true)
 
   // "Not now", a drag down or a tap outside.
@@ -431,6 +439,7 @@ export function PaywallSheet() {
       <Sheet
         open={paywall !== null}
         onClose={closePaywall}
+        onDismiss={onDismiss}
         label={welcome === 'bought' ? copy.welcomeTitle : copy.welcomeBackTitle}
         footer={
           <Button variant="upgrade" block onPress={closePaywall}>
@@ -447,6 +456,7 @@ export function PaywallSheet() {
     <Sheet
       open={paywall !== null}
       onClose={dismiss}
+      onDismiss={onDismiss}
       onDragUp={peek ? expand : undefined}
       compact={peek}
       label={copy.title}
@@ -485,9 +495,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 27, fontWeight: '600', letterSpacing: -0.6, lineHeight: 33 },
   body: { fontSize: 15, lineHeight: 21 },
   card: { paddingHorizontal: 14, paddingVertical: 4 },
-  cardCompact: { paddingHorizontal: 12, paddingVertical: 2 },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
-  featureRowCompact: { paddingVertical: 8, gap: 10 },
   featureDiv: { borderTopWidth: StyleSheet.hairlineWidth },
   iconBadge: {
     width: 36,
@@ -498,9 +506,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconBadgeCompact: { width: 32, height: 32, borderRadius: 10 },
   featureTitle: { flex: 1, fontSize: 15, fontWeight: '600', letterSpacing: -0.2 },
-  featureTitleCompact: { fontSize: 14 },
   checkBadge: {
     width: 24,
     height: 24,

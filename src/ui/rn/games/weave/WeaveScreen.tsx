@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import { ScreenReaderGrid, useScreenReader } from '@/ui/rn/games/ScreenReaderGrid'
-import Svg, { Path } from 'react-native-svg'
 import { Lightbulb, RotateCcw, Undo2 } from 'lucide-react-native'
 import {
   clearWeave,
@@ -26,7 +25,8 @@ import { Completion, GameActionButton, GameControlBar, GameShell, type GameScree
 import { GlassSurface } from '@/ui/rn/Glass'
 import { Board } from '@/ui/rn/games/Board'
 import { stoneLook, stoneView } from '@/ui/rn/games/material'
-import { useCalm, useFeedback, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
+import { isNumber, isRecord } from '@/core/decode'
+import { useCalm, useDelayedFlag, useFeedback, useGameSave, useKeys, useLatest, useResponsiveLayout, useStageSize, useTimers } from '@/ui/rn/hooks'
 
 interface WeaveSave {
   version: 1
@@ -65,9 +65,7 @@ function rightCells(state: WeaveState): number {
 }
 
 function isValidSave(value: unknown): value is WeaveSave {
-  if (!value || typeof value !== 'object') return false
-  const v = value as Partial<WeaveSave>
-  return v.version === 1 && isWeaveState(v.state)
+  return isRecord(value) && value.version === 1 && isNumber(value.completed) && isWeaveState(value.state)
 }
 
 /** Integer grid cells along segment from (r0, c0) to (r1, c1), excluding start. */
@@ -101,18 +99,77 @@ function walkCells(
   return out
 }
 
+/** Memoized nonogram cell: pure View hairline × marks (zero per-cell SVG mounts). */
+const WeaveCellView = memo(function WeaveCellView({
+  cell,
+  solved,
+  highlighted,
+  cellSize,
+  markSize,
+  isLastCol,
+  isLastRow,
+  isGuideRight,
+  isGuideBottom,
+  accent,
+  accentDim,
+  lineStrong,
+  ink4,
+  fillStyle,
+}: {
+  cell: WeaveCell
+  solved: boolean
+  highlighted: boolean
+  cellSize: number
+  markSize: number
+  isLastCol: boolean
+  isLastRow: boolean
+  isGuideRight: boolean
+  isGuideBottom: boolean
+  accent: string
+  accentDim: string
+  lineStrong: string
+  ink4: string
+  fillStyle: ReturnType<typeof stoneView>
+}) {
+  const barW = Math.max(8, Math.round(markSize * 0.72))
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.cell,
+        {
+          width: cellSize,
+          height: cellSize,
+          borderRightWidth: isLastCol ? 0 : isGuideRight ? 1.5 : 1,
+          borderBottomWidth: isLastRow ? 0 : isGuideBottom ? 1.5 : 1,
+          borderRightColor: isGuideRight ? accentDim : lineStrong,
+          borderBottomColor: isGuideBottom ? accentDim : lineStrong,
+        },
+      ]}
+    >
+      {cell === 1 ? <View style={[styles.cellFill, fillStyle]} /> : null}
+      {cell === 2 && !solved ? (
+        <View style={styles.markWrap}>
+          <View style={[styles.markBar, { width: barW, backgroundColor: ink4, transform: [{ rotate: '45deg' }] }]} />
+          <View style={[styles.markBar, { width: barW, backgroundColor: ink4, transform: [{ rotate: '-45deg' }] }]} />
+        </View>
+      ) : null}
+      {highlighted ? <View pointerEvents="none" style={[styles.cursorRing, { borderColor: accent }]} /> : null}
+    </View>
+  )
+})
+
 export function WeaveScreen({ onExit }: GameScreenProps) {
   const { color, pieces } = useTokenColors()
   const { isCompact, contentWidth } = useResponsiveLayout()
   const calm = useCalm('weave')
   const { cue, haptic } = useFeedback()
 
-  const [fallback] = useState<WeaveSave>(() => ({
-    version: 1,
-    state: createWeave({ seed: Date.now() >>> 0, calm }),
-    completed: 0,
-  }))
-  const [save, setSave, flushSave, hadSave] = useGameSave('weave', fallback, isValidSave)
+  const [save, setSave, flushSave, hadSave] = useGameSave(
+    'weave',
+    (): WeaveSave => ({ version: 1, state: createWeave({ seed: Date.now() >>> 0, calm }), completed: 0 }),
+    isValidSave,
+  )
   const state = save.state
 
   const [paused, setPaused] = useState(false)
@@ -120,25 +177,14 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
   const screenReader = useScreenReader()
   const [cursor, setCursor] = useState<{ row: number; col: number } | null>(null)
   const [hintCell, setHintCell] = useState<{ row: number; col: number } | null>(null)
-  const [showCompletion, setShowCompletion] = useState(state.solved)
-  const [stageDims, setStageDims] = useState({ width: 0, height: 0 })
+  const showCompletion = useDelayedFlag(state.solved, 520)
+  const [stageDims, handleStageLayout] = useStageSize()
 
   const dragRef = useRef<DragStroke | null>(null)
-  const stateRef = useRef<WeaveState>(state)
-  stateRef.current = state
-  const toolRef = useRef<WeaveTool>(tool)
-  toolRef.current = tool
-  const pausedRef = useRef(paused)
-  pausedRef.current = paused
-  const completionTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  useEffect(() => {
-    return () => {
-      if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-      if (hintTimerRef.current) clearTimeout(hintTimerRef.current)
-    }
-  }, [])
+  const stateRef = useLatest(state)
+  const toolRef = useLatest(tool)
+  const pausedRef = useLatest(paused)
+  const timers = useTimers()
 
   const rowSatisfied = useMemo(
     () => state.rowClues.map((clue, r) => isLineSatisfied(state.grid[r]!, clue)),
@@ -168,10 +214,6 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
     dragRef.current = null
     cue('chime', 0.9)
     haptic('complete')
-    if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    completionTimerRef.current = setTimeout(() => {
-      setShowCompletion(true)
-    }, 520)
   }, [cue, haptic])
 
   const paintCell = useCallback(
@@ -183,14 +225,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
       const didSolve = !curr.solved && next.solved
       stateRef.current = next
       // Mid-stroke cells wait: the stroke is written once, when it ends or solves.
-      setSave(
-        (prev) => ({
-          version: 1,
-          state: next,
-          completed: (isValidSave(prev) ? prev.completed : 0) + (didSolve ? 1 : 0),
-        }),
-        { defer: !didSolve },
-      )
+      setSave((prev) => ({ version: 1, state: next, completed: prev.completed + (didSolve ? 1 : 0) }), { defer: !didSolve })
 
       if (didSolve) {
         triggerSolved()
@@ -202,7 +237,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
         haptic('tick')
       }
     },
-    [setSave, triggerSolved, cue, haptic],
+    [setSave, triggerSolved, cue, haptic, stateRef],
   )
 
   const handleToggleAt = useCallback(
@@ -215,11 +250,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
       const didSolve = !curr.solved && next.solved
       const nextVal = next.grid[row]![col]!
       stateRef.current = next
-      setSave((prev) => ({
-        version: 1,
-        state: next,
-        completed: (isValidSave(prev) ? prev.completed : 0) + (didSolve ? 1 : 0),
-      }))
+      setSave((prev) => ({ version: 1, state: next, completed: prev.completed + (didSolve ? 1 : 0) }))
 
       if (didSolve) {
         triggerSolved()
@@ -231,7 +262,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
         haptic('tick')
       }
     },
-    [setSave, triggerSolved, cue, haptic],
+    [setSave, triggerSolved, cue, haptic, pausedRef, stateRef],
   )
 
   const handleUndo = useCallback(() => {
@@ -240,13 +271,9 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
     const next = undoWeave(curr)
     if (next === curr) return
     stateRef.current = next
-    setSave((prev) => ({
-      version: 1,
-      state: next,
-      completed: isValidSave(prev) ? prev.completed : 0,
-    }))
+    setSave((prev) => ({ version: 1, state: next, completed: prev.completed }))
     cue('undo', 0.65)
-  }, [setSave, cue])
+  }, [setSave, cue, pausedRef, stateRef])
 
   const handleHint = useCallback(() => {
     if (pausedRef.current || stateRef.current.solved) return
@@ -282,9 +309,9 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
 
     paintCell(target.row, target.col, target.value, true)
     setHintCell({ row: target.row, col: target.col })
-    if (hintTimerRef.current) clearTimeout(hintTimerRef.current)
-    hintTimerRef.current = setTimeout(() => setHintCell(null), 900)
-  }, [paintCell])
+    timers.clear()
+    timers.later(() => setHintCell(null), 900)
+  }, [paintCell, timers, pausedRef, stateRef])
 
   const handleClear = useCallback(() => {
     if (pausedRef.current || stateRef.current.solved) return
@@ -292,52 +319,31 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
     const next = clearWeave(curr)
     if (next === curr) return
     stateRef.current = next
-    setSave((prev) => ({
-      version: 1,
-      state: next,
-      completed: isValidSave(prev) ? prev.completed : 0,
-    }))
+    setSave((prev) => ({ version: 1, state: next, completed: prev.completed }))
     cue('undo', 0.7)
-  }, [setSave, cue])
+  }, [setSave, cue, pausedRef, stateRef])
 
   const handleRestart = useCallback(() => {
-    if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    if (hintTimerRef.current) clearTimeout(hintTimerRef.current)
+    timers.clear()
     dragRef.current = null
-    setShowCompletion(false)
     setCursor(null)
     setHintCell(null)
     const next = restartPuzzle(stateRef.current)
     stateRef.current = next
-    setSave((prev) => ({
-      version: 1,
-      state: next,
-      completed: isValidSave(prev) ? prev.completed : 0,
-    }))
+    setSave((prev) => ({ version: 1, state: next, completed: prev.completed }))
     cue('undo', 0.7)
-  }, [setSave, cue])
+  }, [setSave, cue, timers, stateRef])
 
   const handleNext = useCallback(() => {
-    if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    if (hintTimerRef.current) clearTimeout(hintTimerRef.current)
+    timers.clear()
     dragRef.current = null
-    setShowCompletion(false)
     setCursor(null)
     setHintCell(null)
     const next = nextPuzzle(stateRef.current, calm)
     stateRef.current = next
-    setSave((prev) => ({
-      version: 1,
-      state: next,
-      completed: isValidSave(prev) ? prev.completed : 0,
-    }))
+    setSave((prev) => ({ version: 1, state: next, completed: prev.completed }))
     cue('tap', 0.6)
-  }, [setSave, calm, cue])
-
-  const handleStageLayout = useCallback((e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout
-    setStageDims((prev) => prev.width === width && prev.height === height ? prev : { width, height })
-  }, [])
+  }, [setSave, calm, cue, timers, stateRef])
 
   const clueFontSize = isCompact ? 13 : 15
   const clueLineHeight = clueFontSize + 3
@@ -345,8 +351,8 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
   const clueW = Math.max(34, maxRowClueLen * (clueDigitWidth + CLUE_GAP) - CLUE_GAP)
   const clueH = Math.max(28, maxColClueLen * (clueLineHeight + CLUE_GAP) - CLUE_GAP)
   const boardChrome = 2 * (BOARD_INSET + 1) + CLUE_GUTTER + 2
-  const availW = Math.min(stageDims.width, contentWidth) - clueW - boardChrome
-  const availH = stageDims.height - clueH - boardChrome
+  const availW = Math.min(stageDims.w, contentWidth) - clueW - boardChrome
+  const availH = stageDims.h - clueH - boardChrome
   const cellSize = Math.floor(Math.min(availW / state.cols, availH / state.rows))
   const gridInnerW = cellSize * state.cols
   const gridInnerH = cellSize * state.rows
@@ -457,7 +463,7 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
         col: (prev.col + dCol + curr.cols) % curr.cols,
       }
     })
-  }, [])
+  }, [stateRef])
 
   useKeys(
     {
@@ -468,17 +474,11 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
       ' ': () => cursor && handleToggleAt(cursor.row, cursor.col, tool),
       Enter: () => cursor && handleToggleAt(cursor.row, cursor.col, tool),
       f: () => setTool('fill'),
-      F: () => setTool('fill'),
       x: () => setTool('mark'),
-      X: () => setTool('mark'),
       m: () => setTool('mark'),
-      M: () => setTool('mark'),
       h: handleHint,
-      H: handleHint,
       z: handleUndo,
-      Z: handleUndo,
       c: handleClear,
-      C: handleClear,
       Escape: () => setCursor(null),
     },
     !paused && !state.solved,
@@ -489,6 +489,10 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
   const guideRowIndex = state.rows >= 10 ? 4 : -1
   const guideColIndex = state.cols >= 10 ? 4 : -1
   const markSize = Math.max(10, Math.round(cellSize * 0.52))
+  const fillStyle = useMemo(
+    () => stoneView(state.solved ? stoneLook(pieces.ochre, 'lit', color.ink) : stoneLook(pieces.straw)),
+    [state.solved, pieces.ochre, pieces.straw, color.ink],
+  )
 
   return (
     <GameShell
@@ -641,60 +645,25 @@ export function WeaveScreen({ onExit }: GameScreenProps) {
               >
                 {state.grid.map((rowArr, r) => (
                   <View key={r} pointerEvents="none" style={styles.gridRow}>
-                    {rowArr.map((cell, c) => {
-                      const isCursor = cursor?.row === r && cursor?.col === c
-                      const isHinted = hintCell?.row === r && hintCell?.col === c
-                      const isGuideRight = c === guideColIndex
-                      const isGuideBottom = r === guideRowIndex
-
-                      return (
-                        <View
-                          key={`${r}-${c}`}
-                          pointerEvents="none"
-                          style={[
-                            styles.cell,
-                            {
-                              width: cellSize,
-                              height: cellSize,
-                              borderRightWidth:
-                                c === state.cols - 1 ? 0 : isGuideRight ? 1.5 : 1,
-                              borderBottomWidth:
-                                r === state.rows - 1 ? 0 : isGuideBottom ? 1.5 : 1,
-                              borderRightColor: isGuideRight ? color.accentDim : color.lineStrong,
-                              borderBottomColor: isGuideBottom ? color.accentDim : color.lineStrong,
-                            },
-                          ]}
-                        >
-                          {cell === 1 ? (
-                            <View
-                              style={[
-                                styles.cellFill,
-                                stoneView(state.solved ? stoneLook(pieces.ochre, 'lit', color.ink) : stoneLook(pieces.straw)),
-                              ]}
-                            />
-                          ) : null}
-
-                          {cell === 2 && !state.solved ? (
-                            <Svg width={markSize} height={markSize} viewBox="0 0 16 16">
-                              <Path
-                                d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5"
-                                stroke={color.ink4}
-                                strokeWidth={1.6}
-                                strokeLinecap="round"
-                                fill="none"
-                              />
-                            </Svg>
-                          ) : null}
-
-                          {isCursor || isHinted ? (
-                            <View
-                              pointerEvents="none"
-                              style={[styles.cursorRing, { borderColor: color.accent }]}
-                            />
-                          ) : null}
-                        </View>
-                      )
-                    })}
+                    {rowArr.map((cell, c) => (
+                      <WeaveCellView
+                        key={`${r}-${c}`}
+                        cell={cell}
+                        solved={state.solved}
+                        highlighted={(cursor?.row === r && cursor?.col === c) || (hintCell?.row === r && hintCell?.col === c)}
+                        cellSize={cellSize}
+                        markSize={markSize}
+                        isLastCol={c === state.cols - 1}
+                        isLastRow={r === state.rows - 1}
+                        isGuideRight={c === guideColIndex}
+                        isGuideBottom={r === guideRowIndex}
+                        accent={color.accent}
+                        accentDim={color.accentDim}
+                        lineStrong={color.lineStrong}
+                        ink4={color.ink4}
+                        fillStyle={fillStyle}
+                      />
+                    ))}
                   </View>
                 ))}
                 {/* VoiceOver: each square a button, with its row's and column's clues. */}
@@ -829,5 +798,14 @@ const styles = StyleSheet.create({
   toolLabel: {
     fontSize: 14,
     fontWeight: '500',
+  },
+  markWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markBar: {
+    position: 'absolute',
+    height: 1.6,
+    borderRadius: 1,
   },
 })

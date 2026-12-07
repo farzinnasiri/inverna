@@ -106,21 +106,18 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
   const offer = nextPlayOffer(
     {
       free,
+      onboarded: settings.onboarded,
+      onboardedNight: settings.onboardedNight,
       premium: { lastShownAt: settings.launchPaywallAt, declines: settings.launchPaywallDeclines },
       reminder: {
         reminders: settings.reminders || Platform.OS === 'web',
-        onboarded: settings.onboarded,
-        onboardedNight: settings.onboardedNight,
         lastOfferAt: settings.reminderOfferAt,
         declines: settings.reminderOfferDeclines,
       },
       name: {
         userName: settings.userName,
-        onboarded: settings.onboarded,
-        onboardedNight: settings.onboardedNight,
         lastOfferAt: settings.nameOfferAt,
         declines: settings.nameOfferDeclines,
-        reminderOfferAt: settings.reminderOfferAt,
       },
       triedSomething: settings.playedEver || cameBack,
       waitedOnPlay,

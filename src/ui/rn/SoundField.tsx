@@ -8,7 +8,7 @@ import type { Mix, SoundIconId } from '@/core/sound/catalog'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { GlassLens } from './Glass'
 import { useCovered } from './ambientClock'
-import { useAppActive, useReducedMotion } from './hooks'
+import { useAppActive, useLatest, useReducedMotion } from './hooks'
 import { LensLight } from './sound/LensLight'
 import { SoundGlyph } from './SoundGlyph'
 
@@ -64,7 +64,7 @@ export function SoundField({
   const focused = useIsFocused()
   const appActive = useAppActive()
   const covered = useCovered()
-  const onSwipeRef = useSharedRef(onSwipe)
+  const onSwipeRef = useLatest(onSwipe)
 
   const [panResponder] = useState(() =>
     PanResponder.create({
@@ -151,10 +151,3 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
 })
-
-/** Latest value in a ref without re-creating handlers. */
-function useSharedRef<T>(value: T): { current: T } {
-  const [ref] = useState(() => ({ current: value }))
-  ref.current = value
-  return ref
-}

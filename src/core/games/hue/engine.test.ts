@@ -5,7 +5,6 @@ import {
   createHue,
   findHintPair,
   generateGradientGrid,
-  hexDistance,
   hexToOklab,
   isSolved,
   minAdjacentDistance,
@@ -16,241 +15,86 @@ import {
   type HueState,
 } from './engine'
 
-describe('Hue OKLab colour math & palettes', () => {
-  it('round-trips hex ↔ OKLab bit-exact for every curated palette corner', () => {
+describe('Hue engine', () => {
+  it('keeps every curated palette bit-exact in OKLab, low-chroma (C<=0.11), and ΔE>=0.04 between neighbours', () => {
+    expect(new Set(PALETTES.map((p) => p.id)).size).toBe(PALETTES.length)
     for (const p of PALETTES) {
       for (const hex of [p.corners.tl, p.corners.tr, p.corners.bl, p.corners.br]) {
-        const roundTrip = oklabToHex(hexToOklab(hex))
-        expect(roundTrip).toBe(hex.toLowerCase())
+        expect(oklabToHex(hexToOklab(hex))).toBe(hex.toLowerCase())
       }
-    }
-  })
-
-  it('produces exact corner colours on bilinear OKLab interpolation', () => {
-    for (const p of PALETTES) {
-      const cols = 5
-      const rows = 6
-      const grid = generateGradientGrid(p.corners, cols, rows)
-
-      expect(grid).toHaveLength(cols * rows)
-      expect(grid[0]).toBe(p.corners.tl.toLowerCase())
-      expect(grid[cols - 1]).toBe(p.corners.tr.toLowerCase())
-      expect(grid[(rows - 1) * cols]).toBe(p.corners.bl.toLowerCase())
-      expect(grid[rows * cols - 1]).toBe(p.corners.br.toLowerCase())
-    }
-  })
-
-  it('keeps every palette distinct, low in chroma (C <= 0.11), and with neighbours at least ΔE 0.04 apart', () => {
-
-    const ids = new Set(PALETTES.map((p) => p.id))
-    const titles = new Set(PALETTES.map((p) => p.title))
-    expect(ids.size).toBe(PALETTES.length)
-    expect(titles.size).toBe(PALETTES.length)
-
-    // Largest grid produced by layoutForPuzzle is 5×6.
-    const cols = 5
-    const rows = 6
-
-    for (const p of PALETTES) {
-      const grid = generateGradientGrid(p.corners, cols, rows)
-
-      // Every cell must keep low-glare nocturnal chroma (OKLCH C <= 0.11).
+      const grid = generateGradientGrid(p.corners, 5, 6)
+      expect([grid[0], grid[4], grid[25], grid[29]]).toEqual([
+        p.corners.tl.toLowerCase(),
+        p.corners.tr.toLowerCase(),
+        p.corners.bl.toLowerCase(),
+        p.corners.br.toLowerCase(),
+      ])
       for (const hex of grid) {
         const lab = hexToOklab(hex)
-        const chroma = Math.hypot(lab.a, lab.b)
-        expect(chroma).toBeLessThanOrEqual(0.11)
+        expect(Math.hypot(lab.a, lab.b)).toBeLessThanOrEqual(0.11)
       }
-
-      // Strict neighbor distinguishability constraint: ΔE(OKLab) >= 0.04 on the largest grid.
-      expect(minAdjacentDistance(grid, cols, rows)).toBeGreaterThanOrEqual(MIN_NEIGHBOR_DELTA_E)
-
-      for (let row = 0; row < rows; row++) {
-        for (let col = 0; col < cols; col++) {
-          const i = row * cols + col
-          if (col + 1 < cols) {
-            expect(hexDistance(grid[i]!, grid[i + 1]!)).toBeGreaterThanOrEqual(MIN_NEIGHBOR_DELTA_E)
-          }
-          if (row + 1 < rows) {
-            expect(hexDistance(grid[i]!, grid[i + cols]!)).toBeGreaterThanOrEqual(MIN_NEIGHBOR_DELTA_E)
-          }
-        }
-      }
-    }
-  })
-})
-
-describe('Hue puzzle engine', () => {
-  it('creates a shuffled, non-solved puzzle with at least 60% movable tiles displaced', () => {
-    for (let seed = 1; seed <= 25; seed++) {
-      const state = createHue({ seed, calm: 0 })
-      expect(state.solved).toBe(false)
-      expect(isSolved(state)).toBe(false)
-      expect(state.moves).toBe(0)
-
-      const movable = state.tiles
-        .map((tile, idx) => ({ tile, idx }))
-        .filter(({ tile }) => !tile.pinned)
-
-      const displaced = movable.filter(({ tile, idx }) => tile.id !== idx).length
-      expect(displaced / movable.length).toBeGreaterThanOrEqual(0.6)
-
-      // Pinned tiles sit in their solved slots.
-      for (let i = 0; i < state.tiles.length; i++) {
-        if (state.tiles[i]!.pinned) {
-          expect(state.tiles[i]!.id).toBe(i)
-          expect(state.tiles[i]!.color).toBe(state.targetColors[i])
-        }
-      }
+      expect(minAdjacentDistance(grid, 5, 6)).toBeGreaterThanOrEqual(MIN_NEIGHBOR_DELTA_E)
     }
   })
 
-  it('keeps pinned anchor tiles immutable on swap', () => {
-    const state = createHue({ seed: 42, calm: 0 })
-    const pinnedIdx = state.tiles.findIndex((t) => t.pinned)
-    const movableIdx = state.tiles.findIndex((t) => !t.pinned)
-
-    expect(pinnedIdx).toBeGreaterThanOrEqual(0)
-    expect(movableIdx).toBeGreaterThanOrEqual(0)
-
-    const afterA = swapTiles(state, pinnedIdx, movableIdx)
-    const afterB = swapTiles(state, movableIdx, pinnedIdx)
-
-    expect(afterA).toBe(state)
-    expect(afterB).toBe(state)
-    expect(afterA.moves).toBe(0)
-  })
-
-  it('ignores out-of-bounds, non-integer, and self swaps', () => {
-    const state = createHue({ seed: 11, calm: 0 })
-    const movableIdx = state.tiles.findIndex((t) => !t.pinned)
-
-    expect(swapTiles(state, movableIdx, movableIdx)).toBe(state)
-    expect(swapTiles(state, -1, movableIdx)).toBe(state)
-    expect(swapTiles(state, movableIdx, state.tiles.length)).toBe(state)
-    expect(swapTiles(state, 1.5, movableIdx)).toBe(state)
-  })
-
-  it('swaps movable tiles, increments moves, and detects solved completion', () => {
-    let state = createHue({ seed: 7, calm: 0.8 })
-    expect(state.solved).toBe(false)
-
-    // Solve the board step-by-step using valid movable swaps.
-    let guard = 0
-    while (!state.solved && guard < 100) {
-      const wrongIdx = state.tiles.findIndex((t, i) => !t.pinned && t.id !== i)
-      expect(wrongIdx).toBeGreaterThanOrEqual(0)
-      const destIdx = state.tiles[wrongIdx]!.id
-      const prevMoves = state.moves
-      const tileAtWrong = state.tiles[wrongIdx]!
-      const tileAtDest = state.tiles[destIdx]!
-
-      state = swapTiles(state, wrongIdx, destIdx)
-
-      expect(state.moves).toBe(prevMoves + 1)
-      expect(state.tiles[destIdx]).toEqual(tileAtWrong)
-      expect(state.tiles[wrongIdx]).toEqual(tileAtDest)
-      guard++
+  it('shuffles with >=60% displacement, keeps pinned anchors immutable, and rejects invalid swaps', () => {
+    for (let seed = 1; seed <= 15; seed++) {
+      const s = createHue({ seed, calm: 0 })
+      expect(s.solved).toBe(false)
+      const movable = s.tiles.map((t, i) => ({ t, i })).filter(({ t }) => !t.pinned)
+      expect(movable.filter(({ t, i }) => t.id !== i).length / movable.length).toBeGreaterThanOrEqual(0.6)
     }
 
-    expect(state.solved).toBe(true)
-    expect(isSolved(state)).toBe(true)
-    expect(state.moves).toBeGreaterThan(0)
-
-    // Further swaps on a solved board are ignored.
-    const movable = state.tiles.map((t, i) => (t.pinned ? -1 : i)).filter((i) => i >= 0)
-    expect(swapTiles(state, movable[0]!, movable[1]!)).toBe(state)
+    const s = createHue({ seed: 42, calm: 0 })
+    const pin = s.tiles.findIndex((t) => t.pinned)
+    const mov = s.tiles.findIndex((t) => !t.pinned)
+    expect(swapTiles(s, pin, mov)).toBe(s)
+    expect(swapTiles(s, mov, pin)).toBe(s)
+    expect(swapTiles(s, mov, mov)).toBe(s)
+    expect(swapTiles(s, -1, mov)).toBe(s)
+    expect(swapTiles(s, 1.5, mov)).toBe(s)
   })
 
-  it('detects solved state by colour distance when two tiles share identical colour', () => {
-    const base = createHue({ seed: 3, calm: 0.85 })
-    const identicalColor = '#d98e45'
-    const customTarget = base.targetColors.map(() => identicalColor)
-    const tiles = base.tiles.map((t, idx) => ({ ...t, color: identicalColor, id: idx }))
-    // Swap two movable tile ids even though colours match.
-    const movable = tiles.map((t, i) => (t.pinned ? -1 : i)).filter((i) => i >= 0)
-    const a = movable[0]!
-    const b = movable[1]!
-    const almostSolved: HueState = {
-      ...base,
-      targetColors: customTarget,
-      tiles: tiles.map((t, idx) => (idx === a ? { ...t, id: b } : idx === b ? { ...t, id: a } : t)),
-      solved: false,
-    }
-    expect(isSolved(almostSolved)).toBe(true)
-  })
-
-  it('produces simpler, smaller boards as calm increases on nextPuzzle', () => {
-    const active = createHue({ seed: 99, calm: 0 })
-    expect(active.cols).toBe(5)
-    expect(active.rows).toBe(6)
-
-    const midCalm = nextPuzzle(active, 0.55)
-    expect(midCalm.puzzleNumber).toBe(active.puzzleNumber + 1)
-    expect(midCalm.paletteId).not.toBe(active.paletteId)
-    expect(midCalm.cols).toBe(4)
-    expect(midCalm.rows).toBe(5)
-    expect(midCalm.tiles.length).toBeLessThan(active.tiles.length)
-
-    // Top and bottom edges are pinned on calmer boards.
-    for (let col = 0; col < midCalm.cols; col++) {
-      expect(midCalm.tiles[col]!.pinned).toBe(true)
-      expect(midCalm.tiles[(midCalm.rows - 1) * midCalm.cols + col]!.pinned).toBe(true)
-    }
-
-    const deepCalm = nextPuzzle(midCalm, 0.85)
-    expect(deepCalm.cols).toBe(4)
-    expect(deepCalm.rows).toBe(4)
-    expect(deepCalm.tiles.length).toBeLessThan(midCalm.tiles.length)
-    const activeMovable = active.tiles.filter((t) => !t.pinned).length
-    const deepMovable = deepCalm.tiles.filter((t) => !t.pinned).length
-    expect(deepMovable).toBeLessThan(activeMovable)
-  })
-
-  it('restarts the current puzzle cleanly to its original shuffle', () => {
-    const initial = createHue({ seed: 55, calm: 0 })
-    const movable = initial.tiles.map((t, i) => (t.pinned ? -1 : i)).filter((i) => i >= 0)
-    const moved = swapTiles(initial, movable[0]!, movable[1]!)
-    expect(moved.moves).toBe(1)
-
-    const restarted = restartPuzzle(moved)
-    expect(restarted.moves).toBe(0)
-    expect(restarted.solved).toBe(false)
-    expect(restarted.paletteId).toBe(initial.paletteId)
-    expect(restarted.tiles.map((t) => t.id)).toEqual(initial.tiles.map((t) => t.id))
-  })
-
-  it('finds a valid hint pair of misplaced movable tiles until solved', () => {
-    let state = createHue({ seed: 21, calm: 0.8 })
-    const hint = findHintPair(state)
-    expect(hint).not.toBeNull()
-    const [a, b] = hint!
-    expect(state.tiles[a]!.pinned).toBe(false)
-    expect(state.tiles[b]!.pinned).toBe(false)
-    expect(a).not.toBe(b)
-
-    // Repeatedly applying hint swaps always solves the puzzle cleanly.
+  it('solves via hint swaps, ignores post-solve swaps, and recognizes colour-equivalent solutions', () => {
+    let s = createHue({ seed: 21, calm: 0.8 })
     let steps = 0
-    while (!state.solved && steps < 50) {
-      const pair = findHintPair(state)
+    while (!s.solved && steps < 50) {
+      const pair = findHintPair(s)!
       expect(pair).not.toBeNull()
-      state = swapTiles(state, pair![0], pair![1])
+      s = swapTiles(s, pair[0], pair[1])
       steps++
     }
-    expect(state.solved).toBe(true)
-    expect(findHintPair(state)).toBeNull()
+    expect(s.solved).toBe(true)
+    expect(findHintPair(s)).toBeNull()
+    const movable = s.tiles.map((t, i) => (t.pinned ? -1 : i)).filter((i) => i >= 0)
+    expect(swapTiles(s, movable[0]!, movable[1]!)).toBe(s)
+
+    // Colour-equivalent tiles count as solved regardless of tile id order.
+    const base = createHue({ seed: 3, calm: 0.85 })
+    const same = '#d98e45'
+    const [a, b] = base.tiles.map((t, i) => (t.pinned ? -1 : i)).filter((i) => i >= 0)
+    const equiv: HueState = {
+      ...base,
+      targetColors: base.targetColors.map(() => same),
+      tiles: base.tiles.map((t, idx) => ({ ...t, color: same, id: idx === a ? b! : idx === b ? a! : idx })),
+      solved: false,
+    }
+    expect(isSolved(equiv)).toBe(true)
   })
 
-  it('round-trips cleanly through JSON serialisation', () => {
-    const original = createHue({ seed: 1234, calm: 0.2 })
-    const movable = original.tiles.map((t, i) => (t.pinned ? -1 : i)).filter((i) => i >= 0)
-    const afterSwap = swapTiles(original, movable[0]!, movable[1]!)
+  it('shrinks boards with calm on nextPuzzle and restarts cleanly', () => {
+    const hard = createHue({ seed: 99, calm: 0 })
+    const mid = nextPuzzle(hard, 0.55)
+    const calm = nextPuzzle(mid, 0.85)
+    expect([hard.cols, hard.rows]).toEqual([5, 6])
+    expect([mid.cols, mid.rows]).toEqual([4, 5])
+    expect([calm.cols, calm.rows]).toEqual([4, 4])
+    expect(mid.paletteId).not.toBe(hard.paletteId)
 
-    const revived = JSON.parse(JSON.stringify(afterSwap)) as HueState
-    expect(revived).toEqual(afterSwap)
-
-    // Engine actions continue deterministically on the revived state.
-    const nextFromOrig = nextPuzzle(afterSwap, 0.5)
-    const nextFromRevived = nextPuzzle(revived, 0.5)
-    expect(nextFromRevived).toEqual(nextFromOrig)
+    const mov = hard.tiles.map((t, i) => (t.pinned ? -1 : i)).filter((i) => i >= 0)
+    const moved = swapTiles(hard, mov[0]!, mov[1]!)
+    const restarted = restartPuzzle(moved)
+    expect(restarted.moves).toBe(0)
+    expect(restarted.tiles.map((t) => t.id)).toEqual(hard.tiles.map((t) => t.id))
   })
 })

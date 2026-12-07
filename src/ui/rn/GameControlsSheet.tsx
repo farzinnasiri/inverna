@@ -10,10 +10,6 @@ import { SoundGlyph } from './SoundGlyph'
 
 export function GameControlsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { color } = useTokenColors()
-  const volume = useSound((s) => s.volume)
-  const setVolume = useSound((s) => s.setVolume)
-  const ambient = useAmbientToggle()
-
   return (
     <Sheet
       open={open}
@@ -26,55 +22,66 @@ export function GameControlsSheet({ open, onClose }: { open: boolean; onClose: (
         </Text>
       }
     >
-      <View style={styles.body}>
-        <GlassSurface variant="card" radius={18} accent={ambient.playing} style={styles.soundCard}>
-          <Pressable
-            onPress={ambient.toggle}
-            accessibilityRole="button"
-            accessibilityLabel={ambient.playing ? `Pause ${ambient.name}` : `Play ${ambient.name}`}
-            style={({ pressed }) => [styles.soundRow, { opacity: pressed ? 0.8 : 1 }]}
-          >
-            <View
-              style={[
-                styles.soundIconWrap,
-                {
-                  backgroundColor: ambient.playing ? color.accentWash : color.surface2,
-                  borderColor: ambient.playing ? 'rgba(194, 161, 95, 0.34)' : color.line,
-                },
-              ]}
-            >
-              <SoundGlyph icon={ambient.icon} size={17} color={ambient.playing ? color.accent : color.ink2} />
-            </View>
-            <View style={styles.soundMeta}>
-              <Text style={[styles.soundName, { color: color.ink }]} numberOfLines={1}>
-                {ambient.name}
-              </Text>
-              <Text style={[styles.soundState, { color: ambient.playing ? color.accent : color.ink3 }]}>
-                {ambient.playing ? 'Playing' : 'Paused'}
-              </Text>
-            </View>
-            <GlassSurface variant="pill" radius={19} accent={ambient.playing} style={styles.playBtn}>
-              {ambient.playing ? (
-                <Pause size={15} strokeWidth={2} color={color.accent} fill={color.accent} />
-              ) : (
-                <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} style={styles.playOffset} />
-              )}
-            </GlassSurface>
-          </Pressable>
-        </GlassSurface>
-
-        <PillSlider
-          title="Volume"
-          value={volume}
-          onChange={setVolume}
-          valueLabel={(v) => `${Math.round(v * 100)}%`}
-          left={<VolumeX size={16} color={color.ink3} />}
-          right={<Volume2 size={17} color={color.ink} />}
-        />
-
-        <LightControls inGame />
-      </View>
+      {open ? <GameControlsBody /> : null}
     </Sheet>
+  )
+}
+
+function GameControlsBody() {
+  const { color } = useTokenColors()
+  const volume = useSound((s) => s.volume)
+  const setVolume = useSound((s) => s.setVolume)
+  const ambient = useAmbientToggle()
+
+  return (
+    <View style={styles.body}>
+      <GlassSurface variant="card" radius={18} accent={ambient.playing} style={styles.soundCard}>
+        <Pressable
+          onPress={ambient.toggle}
+          accessibilityRole="button"
+          accessibilityLabel={ambient.playing ? `Pause ${ambient.name}` : `Play ${ambient.name}`}
+          style={({ pressed }) => [styles.soundRow, { opacity: pressed ? 0.8 : 1 }]}
+        >
+          <View
+            style={[
+              styles.soundIconWrap,
+              {
+                backgroundColor: ambient.playing ? color.accentWash : color.surface2,
+                borderColor: ambient.playing ? 'rgba(194, 161, 95, 0.34)' : color.line,
+              },
+            ]}
+          >
+            <SoundGlyph icon={ambient.icon} size={17} color={ambient.playing ? color.accent : color.ink2} />
+          </View>
+          <View style={styles.soundMeta}>
+            <Text style={[styles.soundName, { color: color.ink }]} numberOfLines={1}>
+              {ambient.name}
+            </Text>
+            <Text style={[styles.soundState, { color: ambient.playing ? color.accent : color.ink3 }]}>
+              {ambient.playing ? 'Playing' : 'Paused'}
+            </Text>
+          </View>
+          <GlassSurface variant="pill" radius={19} accent={ambient.playing} style={styles.playBtn}>
+            {ambient.playing ? (
+              <Pause size={15} strokeWidth={2} color={color.accent} fill={color.accent} />
+            ) : (
+              <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} style={styles.playOffset} />
+            )}
+          </GlassSurface>
+        </Pressable>
+      </GlassSurface>
+
+      <PillSlider
+        title="Volume"
+        value={volume}
+        onChange={setVolume}
+        valueLabel={(v) => `${Math.round(v * 100)}%`}
+        left={<VolumeX size={16} color={color.ink3} />}
+        right={<Volume2 size={17} color={color.ink} />}
+      />
+
+      <LightControls inGame />
+    </View>
   )
 }
 

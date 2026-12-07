@@ -1,3 +1,4 @@
+import { clamp01, smoothstep } from './math'
 import { ADAPTIVE_NIGHT } from './night'
 
 /**
@@ -10,8 +11,6 @@ import { ADAPTIVE_NIGHT } from './night'
 export interface Session {
   startedAt: number
   minutes: number
-  /** Sound preset playing for this session, or null for silence. */
-  presetId: string | null
 }
 
 export interface SessionLevels {
@@ -30,9 +29,6 @@ export interface SessionLevels {
 /** Seconds of the final fade-to-black. */
 export const FADE_SECONDS = 24
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
-const smooth = (t: number) => t * t * (3 - 2 * t)
-
 export function sessionElapsed(s: Session, now: number): number {
   return Math.max(0, (now - s.startedAt) / 1000)
 }
@@ -45,7 +41,7 @@ export function sessionLevels(s: Session, now: number): SessionLevels {
   const total = s.minutes * 60
   const elapsed = sessionElapsed(s, now)
   const p = clamp01(elapsed / total)
-  const t = smooth(p)
+  const t = smoothstep(p)
   const fadeStart = total - FADE_SECONDS
   return {
     warmth: 0.45 + 0.55 * t,
@@ -53,7 +49,7 @@ export function sessionLevels(s: Session, now: number): SessionLevels {
     dim: 0.05 + (ADAPTIVE_NIGHT.dim - 0.05) * t,
     volume: 1 - 0.6 * t,
     calm: clamp01(p * 1.15),
-    fade: elapsed <= fadeStart ? 0 : smooth(clamp01((elapsed - fadeStart) / FADE_SECONDS)),
+    fade: elapsed <= fadeStart ? 0 : smoothstep((elapsed - fadeStart) / FADE_SECONDS),
   }
 }
 

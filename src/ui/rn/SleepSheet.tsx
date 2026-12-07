@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { Moon } from 'lucide-react-native'
-import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { breath as breathCopy, goodnight as copy } from '@/ui/copy'
 import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Sheet } from './controls'
-import { GlassLens } from './Glass'
-import { useFeedback, useReducedMotion } from './hooks'
+import { GlassLens, RadialGlow } from './Glass'
+import { useFeedback, useLatest, useReducedMotion, useTimers } from './hooks'
 import { FadeSwap } from './motion'
 import { GOODNIGHT_FADE_MS } from './SessionCurtain'
 import { MOON_INK } from './SleepMoon'
@@ -44,46 +43,42 @@ type Phase = 'idle' | 'in' | 'hold' | 'ready' | 'nudge' | 'out'
  * Felt as they cause it: a tick each second in, a settle when the breath is
  * full, and the commit of lights out on letting go.
  */
-export function SleepSheet({
-  open,
-  nap,
-  onClose,
-  onSleep,
-}: {
+const MOON_GLOW_STOPS = [[0, 0.5], [0.45, 0.28], [0.8, 0.08], [1, 0]] as const
+
+interface SleepSheetProps {
   open: boolean
   /** Daytime: a nap, not tonight's lights out. */
   nap: boolean
   onClose: () => void
   /** The breath is let out: lights out (or the nap) now. */
   onSleep: () => void
-}) {
+}
+
+export function SleepSheet(props: SleepSheetProps) {
+  const [mounted, setMounted] = useState(props.open)
+  if (props.open && !mounted) setMounted(true)
+  if (!mounted) return null
+  return <SleepSheetBody {...props} onDismiss={() => setMounted(false)} />
+}
+
+function SleepSheetBody({ open, nap, onClose, onSleep, onDismiss }: SleepSheetProps & { onDismiss: () => void }) {
   const { color } = useTokenColors()
   const { cue } = useFeedback()
   const reduced = useReducedMotion()
   const [phase, setPhase] = useState<Phase>('idle')
   const fill = useSharedValue(0)
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
-  const clear = () => {
-    timers.current.forEach(clearTimeout)
-    timers.current = []
-  }
-  const later = (ms: number, fn: () => void) => {
-    timers.current.push(setTimeout(fn, ms))
-  }
-  const onSleepRef = useRef(onSleep)
-  onSleepRef.current = onSleep
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
+  const timers = useTimers()
+  const onSleepRef = useLatest(onSleep)
+  const onCloseRef = useLatest(onClose)
 
   // Each time it opens it starts from an empty moon. Closing keeps the look (it's
   // sliding away, mid out-breath) and only stops what was still to come.
   useEffect(() => {
-    clear()
+    timers.clear()
     if (!open) return
     setPhase('idle')
     fill.set(0)
-  }, [open, fill])
-  useEffect(() => clear, [])
+  }, [open, fill, timers])
 
   const ease = (to: number, ms: number) =>
     withTiming(to, { duration: ms, easing: Easing.inOut(Easing.sin), reduceMotion: ReduceMotion.Never })
@@ -92,29 +87,29 @@ export function SleepSheet({
     if (phase !== 'idle') return
     setPhase('in')
     fill.set(ease(1, IN_MS))
-    later(1000, () => feel('tick'))
-    later(2000, () => feel('tick'))
-    later(IN_MS, () => {
+    timers.later(() => feel('tick'), 1000)
+    timers.later(() => feel('tick'), 2000)
+    timers.later(() => {
       feel('settle')
       setPhase('hold')
-    })
-    later(IN_MS + HOLD_MS, () => setPhase('ready'))
-    later(IN_MS + HOLD_MS + NUDGE_AFTER_MS, () => setPhase('nudge'))
+    }, IN_MS)
+    timers.later(() => setPhase('ready'), IN_MS + HOLD_MS)
+    timers.later(() => setPhase('nudge'), IN_MS + HOLD_MS + NUDGE_AFTER_MS)
   }
 
   const breatheOut = () => {
-    clear()
+    timers.clear()
     setPhase('out')
     cue('exhale', 0.7)
     fill.set(ease(0, OUT_MS))
     onSleepRef.current()
-    later(CLOSE_AFTER_MS, () => onCloseRef.current())
+    timers.later(() => onCloseRef.current(), CLOSE_AFTER_MS)
   }
 
   const pressOut = () => {
     if (phase === 'in') {
       // Let go too soon: it empties, nothing else.
-      clear()
+      timers.clear()
       setPhase('idle')
       fill.set(ease(0, 500))
       return
@@ -147,8 +142,10 @@ export function SleepSheet({
     <Sheet
       open={open}
       onClose={phase === 'out' ? () => {} : onClose}
+      onDismiss={onDismiss}
       label={title}
       compact
+      keepOverCurtain
       darkenMs={phase === 'out' ? (reduced ? 200 : GOODNIGHT_FADE_MS) : null}
     >
       <View style={styles.body}>
@@ -188,17 +185,7 @@ export function SleepSheet({
         >
           <View style={styles.lens}>
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, light]}>
-              <Svg width={LENS} height={LENS}>
-                <Defs>
-                  <RadialGradient id="moonlight" cx="50%" cy="50%" rx="50%" ry="50%">
-                    <Stop offset="0" stopColor={MOON_GLOW} stopOpacity={0.5} />
-                    <Stop offset="0.45" stopColor={MOON_GLOW} stopOpacity={0.28} />
-                    <Stop offset="0.8" stopColor={MOON_GLOW} stopOpacity={0.08} />
-                    <Stop offset="1" stopColor={MOON_GLOW} stopOpacity={0} />
-                  </RadialGradient>
-                </Defs>
-                <Circle cx={LENS / 2} cy={LENS / 2} r={LENS / 2} fill="url(#moonlight)" />
-              </Svg>
+              <RadialGlow size={LENS} color={MOON_GLOW} stops={MOON_GLOW_STOPS} />
             </Animated.View>
             <GlassLens size={LENS}>
               <Moon size={34} strokeWidth={1.6} color={lit ? MOON_INK : color.ink} fill={lit ? MOON_INK : 'transparent'} />

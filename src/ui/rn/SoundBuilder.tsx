@@ -4,13 +4,13 @@ import { Text } from '@/ui/rn/Text'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg'
+import Svg, { Path } from 'react-native-svg'
 import { AudioLines, Minus, Music2, Piano, Plus } from 'lucide-react-native'
 import { NATURE, sameSound, type Level, type NatureId, type SimpleSound } from '@/core/sound/simpleSound'
 import { onboarding as copy } from '@/ui/copy'
 import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { GlassLens } from './Glass'
+import { GlassLens, RadialGlow } from './Glass'
 import { EASE_OUT } from './motion'
 import { SoundGlyph } from './SoundGlyph'
 
@@ -154,6 +154,8 @@ interface LensProps {
  * another lens's does), and nothing in it waits: the ring changes in the
  * same frame as the touch, the light a moment after.
  */
+const LENS_GLOW_STOPS = [[0, 0.8], [0.6, 0.5], [0.85, 0.3], [1, 0.18]] as const
+
 const Lens = memo(
   function Lens({ id, size, level, ink, label, index, reduced, demo = false, onSet, children }: LensProps) {
     const { color } = useTokenColors()
@@ -230,7 +232,6 @@ const Lens = memo(
     const demoEnd = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.2 * ghost.get() }] }))
 
     const on = level > 0
-    const glow = `lensGlow-${id}`
     const toggle = () => onSet(id, on ? 0 : lastOn.current)
     const down = () => level > 0 && onSet(id, (level - 1) as Level)
     const up = () => level < 3 && onSet(id, (level + 1) as Level)
@@ -278,17 +279,7 @@ const Lens = memo(
             >
               {/* A glow, brightest at the middle and still there at the rim, so the icon on it reads. */}
               <Animated.View pointerEvents="none" style={[styles.light, { width: size, height: size }, light]}>
-                <Svg width={size} height={size}>
-                  <Defs>
-                    <RadialGradient id={glow} cx="50%" cy="50%" r="50%">
-                      <Stop offset="0" stopColor={ink} stopOpacity="0.8" />
-                      <Stop offset="0.6" stopColor={ink} stopOpacity="0.5" />
-                      <Stop offset="0.85" stopColor={ink} stopOpacity="0.3" />
-                      <Stop offset="1" stopColor={ink} stopOpacity="0.18" />
-                    </RadialGradient>
-                  </Defs>
-                  <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={`url(#${glow})`} />
-                </Svg>
+                <RadialGlow size={size} color={ink} stops={LENS_GLOW_STOPS} />
               </Animated.View>
               <GlassLens size={size} bounce={ink}>
                 <View style={{ opacity: on ? 1 : 0.55 }}>{children}</View>

@@ -20,6 +20,7 @@
  */
 import { createRng, type Rng } from '../../rng'
 import { isArrayOf, isNumber, isRecord } from '../../decode'
+import { clamp01 } from '../../math'
 
 /** Ports: North=1, East=2, South=4, West=8 (local row 0 is the top). */
 const N = 1
@@ -77,8 +78,6 @@ export const LANDING_FLOORS = 5
 
 /** Which landing a floor is on (0 for the first five floors). */
 export const landingOf = (floorId: number) => Math.floor((Math.max(1, floorId) - 1) / LANDING_FLOORS)
-
-const clamp01 = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0))
 
 /** How hard the next floors are: the learned challenge, eased as the night winds down. */
 const effective = (state: Pick<LanternsState, 'challenge' | 'windDown'>) => clamp01(state.challenge * (1 - 0.6 * state.windDown))

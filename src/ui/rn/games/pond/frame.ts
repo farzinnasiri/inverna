@@ -4,9 +4,11 @@
  * for the still life (flora). Runs on the JS thread. Everything animated is
  * derived from the engine clock, so the whole pond has one clock.
  */
+import { hexToRgb as hexToByteRgb } from '@/core/color'
+import { clamp01 } from '@/core/math'
 import { createRng } from '@/core/rng'
 import { BLOOM_MS, CULPRIT_MS, pondParams, STROKE_DRAW_MS, type PondState, type PondTuning } from '@/core/games/pond/engine'
-import type { FloraFrame, PondFrame, RGB } from './draw'
+import { smooth, type FloraFrame, type PondFrame, type RGB } from './draw'
 
 /** Painting timeline after the last loop closes. */
 export const VEIL_DELAY_MS = 2_000
@@ -27,8 +29,8 @@ export interface PondColors {
 }
 
 /**
- * A finished stroke's points never move, so they're worked out once per
- * stroke and screen width instead of every frame.
+ * A finished stroke's smoothed curve and sleepers never move, so they're worked
+ * out once per pond and screen width instead of every frame.
  */
 const strokeCache = new WeakMap<object, { u: number; pts: number[] }>()
 function finishedStroke(family: object, u: number, make: () => number[]): number[] {
@@ -40,10 +42,8 @@ function finishedStroke(family: object, u: number, make: () => number[]): number
 }
 
 export function hexToRgb(hex: string): RGB {
-  const m = /^#?([0-9a-f]{6})/i.exec(hex.trim())
-  if (!m) return [1, 1, 1]
-  const n = parseInt(m[1]!, 16)
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
+  const [r, g, b] = hexToByteRgb(hex)
+  return [r / 255, g / 255, b / 255]
 }
 
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
@@ -60,8 +60,6 @@ export function pondColors(t: { accent: string; ink: string; sage: string; straw
   for (const v of [...brass, ...ivory, ...tints]) key = (key * 31 + Math.round(v * 255)) >>> 0
   return { brass, ivory, tints, key }
 }
-
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 
 /** When the painting is ready to name and sign. */
 export function paintingReadyAt(s: PondState): number | null {
@@ -97,8 +95,8 @@ export function buildFrame(
   const strokes = s.families
     .filter((f) => f.doneAt !== null && t >= f.doneAt)
     .map((f) => ({
-      // Keyed by the family's bud list: the state is copied each step, that array isn't.
-      pts: finishedStroke(f.buds, u, () => flat(f.buds.map((id) => s.buds.find((b) => b.id === id)!))),
+      // Keyed by the family's bud list: pre-smoothed once per stroke & screen width.
+      pts: finishedStroke(f.buds, u, () => smooth(flat(f.buds.map((id) => s.buds.find((b) => b.id === id)!)), f.closed, 8)),
       closed: f.closed,
       p: clamp01((t - f.doneAt!) / STROKE_DRAW_MS),
       family: f.id,
@@ -145,7 +143,7 @@ export function buildFrame(
     koiAlpha: s.restedAt === null ? 1 : 1 - clamp01((t - s.restedAt) / 6000),
     trail: flat(s.trail),
     buds,
-    sleepers: s.sleepers.flatMap((sl) => [sl.x * u, sl.y * u, sl.phase]),
+    sleepers: finishedStroke(s.sleepers, u, () => s.sleepers.flatMap((sl) => [sl.x * u, sl.y * u, sl.phase])),
     culprits: s.culprits.flatMap((c) => [c.x * u, c.y * u, Math.min(1, (t - c.at) / CULPRIT_MS)]),
     strokes,
     drawing: s.stroke ? flat(s.stroke.points) : [],

@@ -48,7 +48,6 @@ export const play = {
   windDownLength: 'How long to get ready',
   /** The bar while a wind-down runs. */
   lightsOutAt: (clock: string) => `Lights out ${clock}`,
-  end: 'End',
   /** In the sound pill: when it fades (read out in full). */
   fadesAt: (clock: string) => `Fades out at ${clock}`,
   playsAllNight: 'Plays all night',
@@ -103,8 +102,6 @@ export const play = {
 export const checkIn = {
   skip: 'Skip',
   back: 'Back',
-  mute: 'Mute onboarding sounds',
-  unmute: 'Play onboarding sounds',
   dayQuestion: 'How was your day?',
   day: {
     happy: 'Happy',
@@ -138,8 +135,6 @@ export const soundsHelp = {
 
 /** The Mix studio: make a sound, hear it, save it. Plain words; the details are in its guides. */
 export const studioCopy = {
-  /** The chip on Sounds that opens the Composer: never changes with what's picked. */
-  openChip: 'Fine-tune',
   titleEdit: 'Composer',
   titleNew: 'New sound',
   startsFrom: (name: string) => `Starts from ${name}. Change anything, then save it as your own.`,
@@ -178,7 +173,6 @@ export const studioCopy = {
   iconLabel: 'Icon',
   back: 'Back',
   deleteHold: 'Hold to delete this sound',
-  yours: 'Your sound',
   yourMix: 'Your mix',
   editHint: 'Touch and hold to fine-tune or pin',
 }
@@ -202,13 +196,13 @@ export interface GuideRow {
   use: string
 }
 
-export interface GuideSection {
+interface GuideSection {
   title?: string
   note?: string
   rows: GuideRow[]
 }
 
-export interface StudioGuide {
+interface StudioGuide {
   title: string
   intro: string
   sections: GuideSection[]
@@ -367,7 +361,6 @@ export const onboarding = {
     subtitle: 'Tap one to turn it on or off.\nUse − and + to set how loud.',
     /** Read out on a lens: how loud it is. */
     levels: ['Off', 'Low', 'Medium', 'High'] as const,
-    off: 'Off',
     nature: { rain: 'Rain', waves: 'Waves', fire: 'Fire', wind: 'Wind' },
     button: 'Sounds good',
   },
@@ -429,7 +422,6 @@ export const soundTimer = {
   title: 'Sound timer',
   /** The button beside the volume: says what it's set to. */
   label: (summary: string) => `Sound timer, ${summary}`,
-  chip: 'Sound timer',
   sub: 'When the sound fades out, gently.',
   fadingAt: (clock: string) => `Fading out at ${clock}`,
   /** While winding down: the wind-down decides, half an hour past lights out. */
@@ -487,7 +479,6 @@ export const settingsCopy = {
   unlockedBadge: 'Premium',
   unlockedTitle: 'All yours, for life',
   unlockedDone: 'Done',
-  unlockedNote: 'Thank you for supporting quiet, offline software',
   manualLightLocked: 'Adaptive light is free. Manual brightness & warmth are part of Inverna Premium.',
   devPreviewFree: 'Preview free tier',
   devPreviewFreeNote: 'Dev only — test locked games, sounds, custom mix limit & paywall without paying.',
@@ -503,7 +494,7 @@ export interface ScienceSource {
   url: string
 }
 
-export interface WaveBandInfo {
+interface WaveBandInfo {
   key: WaveBandKey
   symbol: string
   name: string
@@ -517,7 +508,6 @@ export const scienceSheet = {
   intro:
     'Three quiet things work together in the hour before bed: something easy to hold, a sound that slows down, and light that warms. Here’s the thinking behind each.',
   attention: {
-    key: 'attention' as SciencePillarKey,
     kicker: 'Attention',
     title: 'Working memory over empty silence',
     compare: {
@@ -543,7 +533,6 @@ export const scienceSheet = {
     ] satisfies readonly ScienceSource[],
   },
   sound: {
-    key: 'sound' as SciencePillarKey,
     kicker: 'Sound',
     title: 'A sound that slows down',
     lead: 'As you get sleepy, brain activity slows from fast and busy to slow and even. Inverna’s sound has a soft pulse. When you get ready for bed, it slows down too, until lights out. Tap a band to see what it is.',
@@ -602,7 +591,6 @@ export const scienceSheet = {
     ] satisfies readonly ScienceSource[],
   },
   light: {
-    key: 'light' as SciencePillarKey,
     kicker: 'Light',
     title: 'Less blue light after dark',
     spectrum: {
@@ -705,10 +693,8 @@ export const paywall = {
   familySharing: 'Includes Apple Family Sharing',
   devPreviewNote: 'Dev preview — tapping unlock simulates a purchase without charging.',
   cta: (price: string | null) => (price ? `Unlock forever · ${price}` : 'Unlock forever'),
-  loadingPrice: 'Loading price…',
   retry: 'Try again',
   notNow: 'Not now',
-  startFree: 'Start free',
   restore: 'Restore',
   redeem: 'Redeem code',
   privacy: 'Privacy',
@@ -766,7 +752,6 @@ export const hintsCopy = {
 
 /** Goodnight: the black screen after lights out. */
 export const goodnight = {
-  title: 'Goodnight',
   /** With their first name, when they gave one. */
   titleFor: (name: string) => (name ? `Goodnight, ${name}` : 'Goodnight'),
   /** What to do now: the phone can go down, the sound doesn't need the screen. */
@@ -822,8 +807,6 @@ export const morning = {
 }
 
 export const gameDoor = {
-  /** The sheet in a game with volume and the night light. */
-  soundAndLight: 'Sound and light',
   difficulty: 'Difficulty',
   easy: 'Easy',
   medium: 'Medium',
@@ -865,7 +848,7 @@ export const walkthroughCopy = {
 }
 
 /** Which sides a pipe or joint reaches, from its N=1 E=2 S=4 W=8 mask: "north and east". */
-export function sidesOf(mask: number): string {
+function sidesOf(mask: number): string {
   const sides = (['north', 'east', 'south', 'west'] as const).filter((_, i) => mask & (1 << i))
   if (sides.length === 0) return 'nothing'
   if (sides.length === 1) return sides[0]!

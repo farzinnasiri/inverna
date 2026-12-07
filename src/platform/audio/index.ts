@@ -8,7 +8,7 @@ import { createClassicalMotifController, type ClassicalMotifController } from '.
 import { createCueBloomBus, playHarmonicCue, type CueBloomBus } from './cues'
 import { createAmbientLayer, type AmbientLayer } from './layers'
 import { createAsymmetricBreathWave, createHarmonicPadController, type HarmonicPadController } from './pad'
-import { clamp, noteRamp, paramNow, rampParam, safeDisconnect, safeStop, setParam } from './params'
+import { cancelAutomation, clamp, noteRamp, paramNow, rampParam, safeDisconnect, safeStop, setParam } from './params'
 import type {
   AudioContextLike,
   AudioNodeLike,
@@ -122,8 +122,6 @@ export function createNeuroSoundEngine({
   let ambientLevel = 1
   /** 0..1: the sound heard as if from under water (onboarding's way in). */
   let muffle = 0
-  // Ramps on these two params are tracked here: the native `param.value` does
-  // not follow automation, so ramping "from param.value" would jump.
   let idleSuspendTimer: ReturnType<typeof setTimeout> | null = null
   let suspension: Promise<unknown> | null = null
   let activeKey: HarmonicKeyId = DEFAULT_HARMONIC_KEY
@@ -140,8 +138,6 @@ export function createNeuroSoundEngine({
   let descent: DescentSnapshot = {
     progress: 0.5,
     phase: 'drift',
-    phaseLabel: 'Drift',
-    bandLabel: 'Theta',
     modHz: 5.0,
     amDepth: 0.13,
     binauralScale: 0.6,
@@ -152,7 +148,6 @@ export function createNeuroSoundEngine({
     cueBloomCutoffHz: 1120,
     spatialHz: 0.068,
     cueDarkness: 0.5,
-    minutesToBed: null,
     depth: 'subtle',
     autoActive: false,
   }
@@ -510,11 +505,7 @@ export function createNeuroSoundEngine({
     const param = g.sleepFadeGain.gain
 
     try {
-      if (typeof param.cancelAndHoldAtTime === 'function') {
-        param.cancelAndHoldAtTime(now)
-      } else {
-        param.cancelScheduledValues(now)
-      }
+      cancelAutomation(param, now)
       const cur = paramNow(param, now)
       param.setValueAtTime(cur, now)
       if (cur < 0.999) {
@@ -599,11 +590,7 @@ export function createNeuroSoundEngine({
     try {
       const now = g.ctx.currentTime
       const curSleep = paramNow(g.sleepFadeGain.gain, now)
-      if (typeof g.sleepFadeGain.gain.cancelAndHoldAtTime === 'function') {
-        g.sleepFadeGain.gain.cancelAndHoldAtTime(now)
-      } else {
-        g.sleepFadeGain.gain.cancelScheduledValues(now)
-      }
+      cancelAutomation(g.sleepFadeGain.gain, now)
       g.sleepFadeGain.gain.setValueAtTime(curSleep, now)
       noteRamp(g.sleepFadeGain.gain, { from: curSleep, to: curSleep, t0: now, t1: now })
     } catch {
@@ -813,6 +800,13 @@ export function createNeuroSoundEngine({
     if (!edit) hooks?.onNowPlayingUpdate?.(nowPlayingMeta, 'playing')
   }
 
+  const subscribe = <T>(set: Set<T>, listener: T) => {
+    set.add(listener)
+    return () => {
+      set.delete(listener)
+    }
+  }
+
   return {
     prepare(mix: Mix) {
       // Well after launch, so the first screens stay smooth.
@@ -875,12 +869,7 @@ export function createNeuroSoundEngine({
       clearSleepFadeOnGraph(graph, 0.2)
     },
 
-    onExpired(listener) {
-      expiredListeners.add(listener)
-      return () => {
-        expiredListeners.delete(listener)
-      }
-    },
+    onExpired: (listener) => subscribe(expiredListeners, listener),
 
     stop(fadeSeconds = 1.5, opts?: { hideNotification?: boolean }) {
       stopAmbient(fadeSeconds, opts?.hideNotification ?? false)
@@ -967,26 +956,11 @@ export function createNeuroSoundEngine({
       nowPlayingMeta = null
     },
 
-    onInterruption(listener) {
-      interruptionListeners.add(listener)
-      return () => {
-        interruptionListeners.delete(listener)
-      }
-    },
+    onInterruption: (listener) => subscribe(interruptionListeners, listener),
 
-    onExternalPause(listener) {
-      externalPauseListeners.add(listener)
-      return () => {
-        externalPauseListeners.delete(listener)
-      }
-    },
+    onExternalPause: (listener) => subscribe(externalPauseListeners, listener),
 
-    onExternalPlay(listener) {
-      externalPlayListeners.add(listener)
-      return () => {
-        externalPlayListeners.delete(listener)
-      }
-    },
+    onExternalPlay: (listener) => subscribe(externalPlayListeners, listener),
 
     get isRunning() {
       return running

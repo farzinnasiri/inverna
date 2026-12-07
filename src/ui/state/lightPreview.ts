@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { clamp01 } from '@/core/math'
 
 /**
  * Onboarding's evening light arc, run through the real night light rather than
@@ -14,8 +15,6 @@ interface LightPreview {
   ownership: number
   set: (warmth: number, dim?: number, ownership?: number) => void
 }
-
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
 export const useLightPreview = create<LightPreview>()((set) => ({
   warmth: 0,

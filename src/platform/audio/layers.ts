@@ -1,6 +1,6 @@
 import type { LayerId } from '@/core/sound/catalog'
-import type { NoiseBufferBank } from './buffers'
-import { clamp, rampParam, safeDisconnect, safeStop, setParam } from './params'
+import type { NoiseBufferBank, NoiseKind } from './buffers'
+import { BUTTERWORTH_Q_DB, clamp, connectChain, rampParam, safeDisconnect, safeStopAll, setParam } from './params'
 import type {
   AudioBufferLike,
   AudioBufferSourceNodeLike,
@@ -31,13 +31,6 @@ const LAYER_SCALE: Record<LayerId, number> = {
   fire: 0.9,
   wind: 0.56,
 }
-
-/**
- * Web Audio & react-native-audio-api interpret BiquadFilterNode `Q` in dB for
- * `lowpass` and `highpass` (`g = 10^(Q/20)`), so true flat Butterworth (0.7071)
- * is `-3.01` dB (not `0.7`!).
- */
-const BUTTERWORTH_Q_DB = -3.01
 
 /**
  * Creates a seamlessly looping source with two critical `react-native-audio-api@1.0.1`
@@ -181,75 +174,30 @@ function makeLayerHandle(
   }
 }
 
-function createWhiteLayer(
-  ctx: AudioContextLike,
-  bank: NoiseBufferBank,
-  destination: AudioNodeLike,
-  compensateBufferRate: boolean,
-): AmbientLayer {
-  const output = ctx.createGain()
-  setParam(output.gain, 0)
-  const lowpass = createFilter(ctx, 'lowpass', 3800, BUTTERWORTH_Q_DB)
-  const src = createLoopingSource(ctx, bank.get('white'), 0, 1.0, compensateBufferRate)
+type FilterSpec = readonly [BiquadFilterType, number, number, number?]
 
-  src.connect(lowpass)
-  lowpass.connect(output)
-  output.connect(destination)
-
-  return makeLayerHandle(ctx, 'white', output, () => {
-    safeStop(src)
-    safeDisconnect(src)
-    safeDisconnect(lowpass)
-  })
+const SIMPLE_NOISE: Record<'white' | 'pink' | 'brown', { kind: NoiseKind; filters: readonly FilterSpec[] }> = {
+  white: { kind: 'white', filters: [['lowpass', 3800, BUTTERWORTH_Q_DB]] },
+  pink: { kind: 'pink', filters: [['lowshelf', 240, 0.7, 2.5], ['lowpass', 2600, BUTTERWORTH_Q_DB]] },
+  brown: { kind: 'brown', filters: [['highpass', 32, BUTTERWORTH_Q_DB], ['lowpass', 260, BUTTERWORTH_Q_DB]] },
 }
 
-function createPinkLayer(
+function createSimpleNoiseLayer(
   ctx: AudioContextLike,
   bank: NoiseBufferBank,
+  id: 'white' | 'pink' | 'brown',
   destination: AudioNodeLike,
   compensateBufferRate: boolean,
 ): AmbientLayer {
+  const spec = SIMPLE_NOISE[id]
   const output = ctx.createGain()
   setParam(output.gain, 0)
-  const warmth = createFilter(ctx, 'lowshelf', 240, 0.7, 2.5)
-  const lowpass = createFilter(ctx, 'lowpass', 2600, BUTTERWORTH_Q_DB)
-  const src = createLoopingSource(ctx, bank.get('pink'), 0, 1.0, compensateBufferRate)
-
-  src.connect(warmth)
-  warmth.connect(lowpass)
-  lowpass.connect(output)
-  output.connect(destination)
-
-  return makeLayerHandle(ctx, 'pink', output, () => {
-    safeStop(src)
-    safeDisconnect(src)
-    safeDisconnect(warmth)
-    safeDisconnect(lowpass)
-  })
-}
-
-function createBrownLayer(
-  ctx: AudioContextLike,
-  bank: NoiseBufferBank,
-  destination: AudioNodeLike,
-  compensateBufferRate: boolean,
-): AmbientLayer {
-  const output = ctx.createGain()
-  setParam(output.gain, 0)
-  const subClean = createFilter(ctx, 'highpass', 32, BUTTERWORTH_Q_DB)
-  const lowpass = createFilter(ctx, 'lowpass', 260, BUTTERWORTH_Q_DB)
-  const src = createLoopingSource(ctx, bank.get('brown'), 0, 1.0, compensateBufferRate)
-
-  src.connect(subClean)
-  subClean.connect(lowpass)
-  lowpass.connect(output)
-  output.connect(destination)
-
-  return makeLayerHandle(ctx, 'brown', output, () => {
-    safeStop(src)
-    safeDisconnect(src)
-    safeDisconnect(subClean)
-    safeDisconnect(lowpass)
+  const src = createLoopingSource(ctx, bank.get(spec.kind), 0, 1.0, compensateBufferRate)
+  const filters = spec.filters.map(([type, freq, q, gain]) => createFilter(ctx, type, freq, q, gain))
+  connectChain(src, ...filters, output, destination)
+  return makeLayerHandle(ctx, id, output, () => {
+    safeStopAll(src)
+    safeDisconnect(src, ...filters)
   })
 }
 
@@ -269,16 +217,12 @@ function createRainLayer(
   output.connect(destination)
 
   const rainBuffer = bank.get('rain-patter')
-
   const srcA = createLoopingSource(ctx, rainBuffer, 0, 1.0, compensateBufferRate)
   const srcB = createLoopingSource(ctx, rainBuffer, 3.47, 0.9173, compensateBufferRate)
-
   const gainA = ctx.createGain()
   const gainB = ctx.createGain()
-  // 0.56 +/- 0.20: total level moves 0.6 dB p-p (was ~5 dB), copy dominance swings 8.9 dB
   const drift = attachComplementaryDrift(ctx, gainA, gainB, 0.56, 0.2, 0.0229)
 
-  // Near drops: separate 17 s events-only loop, single copy
   const nearSrc = createLoopingSource(ctx, bank.get('rain-near'), 0, 1.0, compensateBufferRate)
   const nearGain = ctx.createGain()
   setParam(nearGain.gain, 0.95)
@@ -287,42 +231,17 @@ function createRainLayer(
   const body = createFilter(ctx, 'peaking', 1350, 0.8, 1.5)
   const airShelf = createFilter(ctx, 'highshelf', 7500, 0.7, -2.0)
 
-  srcA.connect(gainA)
-  srcB.connect(gainB)
-  nearSrc.connect(nearGain)
-  gainA.connect(hp)
-  gainB.connect(hp)
-  nearGain.connect(hp)
-  hp.connect(body)
-  body.connect(airShelf)
-  airShelf.connect(output)
+  connectChain(srcA, gainA, hp)
+  connectChain(srcB, gainB, hp)
+  connectChain(nearSrc, nearGain, hp, body, airShelf, output)
 
   return makeLayerHandle(ctx, 'rain', output, () => {
-    safeStop(srcA)
-    safeStop(srcB)
-    safeStop(nearSrc)
-    safeStop(drift.lfo)
-    safeDisconnect(srcA)
-    safeDisconnect(srcB)
-    safeDisconnect(nearSrc)
-    safeDisconnect(gainA)
-    safeDisconnect(gainB)
-    safeDisconnect(nearGain)
-    safeDisconnect(drift.lfo)
-    safeDisconnect(drift.modA)
-    safeDisconnect(drift.modB)
-    safeDisconnect(hp)
-    safeDisconnect(body)
-    safeDisconnect(airShelf)
+    safeStopAll(srcA, srcB, nearSrc, drift.lfo)
+    safeDisconnect(srcA, srcB, nearSrc, gainA, gainB, nearGain, drift.lfo, drift.modA, drift.modB, hp, body, airShelf)
   })
 }
 
-/**
- * Physically modeled nocturnal ocean coastline (Pass 2):
- * - Primary decoupled 3-band wave cycle at rate 0.87 (~7-8s breathing-paced ocean rhythm!)
- * - Softer secondary offshore wave train at incommensurate rate 0.783 (-9 dB, 150-1200 Hz)
- *   so natural wave sets beat organically over ~55-second arcs!
- */
+/** Physically modeled nocturnal ocean coastline (Pass 2). */
 function createWavesLayer(
   ctx: AudioContextLike,
   bank: NoiseBufferBank,
@@ -334,52 +253,26 @@ function createWavesLayer(
   output.connect(destination)
 
   const surfBuffer = bank.get('waves-surf')
-
   const mainSurf = createLoopingSource(ctx, surfBuffer, 0, 0.87, compensateBufferRate)
   const mainHp = createFilter(ctx, 'highpass', 120, BUTTERWORTH_Q_DB)
   const mainGain = ctx.createGain()
 
-  // Second wave train (20.7 s vs 23.0 s loops), slightly darker; the two trade dominance over a
-  // ~42 s cycle (0.55 +/- 0.35 -> 13.3 dB swing) so no wave pattern recurs at either loop period.
   const farSurf = createLoopingSource(ctx, surfBuffer, 5.7, 0.783, compensateBufferRate)
   const farHp = createFilter(ctx, 'highpass', 120, BUTTERWORTH_Q_DB)
   const farLp = createFilter(ctx, 'lowpass', 3600, BUTTERWORTH_Q_DB)
   const farGain = ctx.createGain()
   const drift = attachComplementaryDrift(ctx, mainGain, farGain, 0.55, 0.35, 0.024)
 
-  mainSurf.connect(mainHp)
-  mainHp.connect(mainGain)
-  mainGain.connect(output)
-
-  farSurf.connect(farHp)
-  farHp.connect(farLp)
-  farLp.connect(farGain)
-  farGain.connect(output)
+  connectChain(mainSurf, mainHp, mainGain, output)
+  connectChain(farSurf, farHp, farLp, farGain, output)
 
   return makeLayerHandle(ctx, 'waves', output, () => {
-    safeStop(mainSurf)
-    safeStop(farSurf)
-    safeStop(drift.lfo)
-    safeDisconnect(mainSurf)
-    safeDisconnect(mainHp)
-    safeDisconnect(mainGain)
-    safeDisconnect(farSurf)
-    safeDisconnect(farHp)
-    safeDisconnect(farLp)
-    safeDisconnect(farGain)
-    safeDisconnect(drift.lfo)
-    safeDisconnect(drift.modA)
-    safeDisconnect(drift.modB)
+    safeStopAll(mainSurf, farSurf, drift.lfo)
+    safeDisconnect(mainSurf, mainHp, mainGain, farSurf, farHp, farLp, farGain, drift.lfo, drift.modA, drift.modB)
   })
 }
 
-/**
- * Physically modeled cozy hearth fireplace (Pass 2):
- * - Dual incommensurate-rate loops (1.0 & 0.8909) with golden-ratio crossfades so crackle
- *   clusters never echo or repeat recognizably
- * - Clean 72Hz Butterworth HP, warm +2.5dB hearth body @ 280Hz, subtle -3.5dB @ 760Hz,
- *   and gentle -3.0dB air shelf @ 6.2kHz (eliminating harsh vinyl-click brightness!)
- */
+/** Physically modeled cozy hearth fireplace (Pass 2). */
 function createFireLayer(
   ctx: AudioContextLike,
   bank: NoiseBufferBank,
@@ -391,15 +284,12 @@ function createFireLayer(
   output.connect(destination)
 
   const crackleBuffer = bank.get('fire-crackle')
-
   const srcA = createLoopingSource(ctx, crackleBuffer, 0, 1.0, compensateBufferRate)
   const srcB = createLoopingSource(ctx, crackleBuffer, 4.73, 0.8909, compensateBufferRate)
-
   const gainA = ctx.createGain()
   const gainB = ctx.createGain()
   const drift = attachComplementaryDrift(ctx, gainA, gainB, 0.61, 0.22, 0.023)
 
-  // Flame bed: own 10 s @ 8 kHz loop; this one gain IS the flame/crackle balance
   const bedSrc = createLoopingSource(ctx, bank.get('fire-bed'), 0, 1.0, compensateBufferRate)
   const bedGain = ctx.createGain()
   setParam(bedGain.gain, 0.08)
@@ -407,40 +297,17 @@ function createFireLayer(
   const hp = createFilter(ctx, 'highpass', 100, BUTTERWORTH_Q_DB)
   const midDip = createFilter(ctx, 'peaking', 760, 0.9, -3.5)
 
-  srcA.connect(gainA)
-  srcB.connect(gainB)
-  bedSrc.connect(bedGain)
-  gainA.connect(hp)
-  gainB.connect(hp)
-  bedGain.connect(hp)
-  hp.connect(midDip)
-  midDip.connect(output)
+  connectChain(srcA, gainA, hp)
+  connectChain(srcB, gainB, hp)
+  connectChain(bedSrc, bedGain, hp, midDip, output)
 
   return makeLayerHandle(ctx, 'fire', output, () => {
-    safeStop(srcA)
-    safeStop(srcB)
-    safeStop(bedSrc)
-    safeStop(drift.lfo)
-    safeDisconnect(srcA)
-    safeDisconnect(srcB)
-    safeDisconnect(bedSrc)
-    safeDisconnect(gainA)
-    safeDisconnect(gainB)
-    safeDisconnect(bedGain)
-    safeDisconnect(drift.lfo)
-    safeDisconnect(drift.modA)
-    safeDisconnect(drift.modB)
-    safeDisconnect(hp)
-    safeDisconnect(midDip)
+    safeStopAll(srcA, srcB, bedSrc, drift.lfo)
+    safeDisconnect(srcA, srcB, bedSrc, gainA, gainB, bedGain, drift.lfo, drift.modA, drift.modB, hp, midDip)
   })
 }
 
-/**
- * Physically modeled twilight wind through pines (Pass 2):
- * - Dual incommensurate-rate loops (1.0 & 0.853) of the stochastic multi-scale gust buffer
- *   with slow golden-ratio crossfades -> organic, endlessly varying gusts over minutes!
- * - Tuned spectral contour: 42Hz HP, +3.0dB @ 185Hz body, -3.0dB @ 760Hz, smooth 1650Hz Butterworth LP
- */
+/** Physically modeled twilight wind through pines (Pass 2). */
 function createWindLayer(
   ctx: AudioContextLike,
   bank: NoiseBufferBank,
@@ -452,10 +319,8 @@ function createWindLayer(
   output.connect(destination)
 
   const windBuffer = bank.get('wind-gust')
-
   const srcA = createLoopingSource(ctx, windBuffer, 0, 1.0, compensateBufferRate)
   const srcB = createLoopingSource(ctx, windBuffer, 5.9, 0.853, compensateBufferRate)
-
   const gainA = ctx.createGain()
   const gainB = ctx.createGain()
   const driftA = attachSlowDriftMod(ctx, gainA, 0.64, 0.22, 0.019, 0)
@@ -466,32 +331,12 @@ function createWindLayer(
   const midTrim = createFilter(ctx, 'peaking', 1000, 0.9, -2.0)
   const airCeiling = createFilter(ctx, 'lowpass', 2500, BUTTERWORTH_Q_DB)
 
-  srcA.connect(gainA)
-  srcB.connect(gainB)
-  gainA.connect(hp)
-  gainB.connect(hp)
-  hp.connect(lowBody)
-  lowBody.connect(midTrim)
-  midTrim.connect(airCeiling)
-  airCeiling.connect(output)
+  connectChain(srcA, gainA, hp)
+  connectChain(srcB, gainB, hp, lowBody, midTrim, airCeiling, output)
 
   return makeLayerHandle(ctx, 'wind', output, () => {
-    safeStop(srcA)
-    safeStop(srcB)
-    safeStop(driftA.lfo)
-    safeStop(driftB.lfo)
-    safeDisconnect(srcA)
-    safeDisconnect(srcB)
-    safeDisconnect(gainA)
-    safeDisconnect(gainB)
-    safeDisconnect(driftA.lfo)
-    safeDisconnect(driftA.modGain)
-    safeDisconnect(driftB.lfo)
-    safeDisconnect(driftB.modGain)
-    safeDisconnect(hp)
-    safeDisconnect(lowBody)
-    safeDisconnect(midTrim)
-    safeDisconnect(airCeiling)
+    safeStopAll(srcA, srcB, driftA.lfo, driftB.lfo)
+    safeDisconnect(srcA, srcB, gainA, gainB, driftA.lfo, driftA.modGain, driftB.lfo, driftB.modGain, hp, lowBody, midTrim, airCeiling)
   })
 }
 
@@ -502,13 +347,10 @@ export function createAmbientLayer(
   destination: AudioNodeLike,
   compensateBufferRate = false,
 ): AmbientLayer {
+  if (id === 'white' || id === 'pink' || id === 'brown') {
+    return createSimpleNoiseLayer(ctx, bank, id, destination, compensateBufferRate)
+  }
   switch (id) {
-    case 'white':
-      return createWhiteLayer(ctx, bank, destination, compensateBufferRate)
-    case 'pink':
-      return createPinkLayer(ctx, bank, destination, compensateBufferRate)
-    case 'brown':
-      return createBrownLayer(ctx, bank, destination, compensateBufferRate)
     case 'rain':
       return createRainLayer(ctx, bank, destination, compensateBufferRate)
     case 'waves':

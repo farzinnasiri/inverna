@@ -17,7 +17,7 @@ import { presetById, type Mix, type SoundSceneId } from '@/core/sound/catalog'
 import { sceneSound, useSound, type MixMeta } from '@/ui/state/sound'
 import { useSettings } from '@/ui/state/settings'
 import { useIsUnlocked } from '@/ui/state/unlock'
-import { useAmbientTime, useCovered } from './ambientClock'
+import { swing, useAmbientTime, useCovered } from './ambientClock'
 import { SkiaBackdrop } from './backdrop/SkiaBackdrop'
 import { useAppActive, useReducedMotion } from './hooks'
 
@@ -354,11 +354,6 @@ function AmbientBackdropView({
   // on repeating animations, which would step it, and every glass surface over
   // it, at the display's full 120 Hz. Sleeping a sheet over it stops it too.
   const time = useAmbientTime(!reduced && !still && isFocused && appActive && !covered)
-  // Eased back-and-forth like the old repeating timings: 0..1..0 over `period` seconds.
-  const swing = (t: number, period: number) => {
-    'worklet'
-    return 0.5 - 0.5 * Math.cos((Math.PI * 2 * t) / period)
-  }
   const driftA = useDerivedValue(() => swing(time.get(), 30))
   const driftB = useDerivedValue(() => swing(time.get(), 38))
   const breath = useDerivedValue(() => swing(time.get(), 20))
@@ -415,23 +410,26 @@ function AmbientBackdropView({
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wrap]}>
       <View style={[StyleSheet.absoluteFill, dim < 1 ? { opacity: dim } : null]}>
-      {([0, 1] as const).map((i) => (
-        <Animated.View key={i} style={[StyleSheet.absoluteFill, i === 0 ? layer0Style : layer1Style]}>
-          <SceneAtmosphere
-            scene={layers.scenes[i]}
-            idPrefix={i === 0 ? 'invernaA' : 'invernaB'}
-            width={width}
-            height={height}
-            orbW={orbW}
-            orbH={orbH}
-            canopyStyle={canopyStyle}
-            midStyle={midStyle}
-            horizonStyle={horizonStyle}
-            causticUpperStyle={causticUpperStyle}
-            causticLowerStyle={causticLowerStyle}
-          />
-        </Animated.View>
-      ))}
+      {/* Mount only the visible atmosphere layer when idle; keep both only during a 1.6s family crossfade. */}
+      {([0, 1] as const).map((i) =>
+        layers.fading || i === layers.front ? (
+          <Animated.View key={i} style={[StyleSheet.absoluteFill, i === 0 ? layer0Style : layer1Style]}>
+            <SceneAtmosphere
+              scene={layers.scenes[i]}
+              idPrefix={i === 0 ? 'invernaA' : 'invernaB'}
+              width={width}
+              height={height}
+              orbW={orbW}
+              orbH={orbH}
+              canopyStyle={canopyStyle}
+              midStyle={midStyle}
+              horizonStyle={horizonStyle}
+              causticUpperStyle={causticUpperStyle}
+              causticLowerStyle={causticLowerStyle}
+            />
+          </Animated.View>
+        ) : null,
+      )}
       {still ? null : (
         <SkiaBackdrop
           backdrop={backdrop}

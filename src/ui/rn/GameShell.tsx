@@ -1,4 +1,4 @@
-import { createContext, Fragment, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { PanResponder, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { AnimatedText, Text } from '@/ui/rn/Text'
 import Animated, {
@@ -35,8 +35,8 @@ import { GameControlsSheet } from './GameControlsSheet'
 import { AmbientBackdrop } from './AmbientBackdrop'
 import { Button, FRAME_MAX_WIDTH, Segmented, Sheet, SHEET_BG } from './controls'
 import { GlassSurface } from './Glass'
-import { useAppActive, useBackgroundPause, useDifficulty, useHighScore, useReducedMotion, useResponsiveLayout } from './hooks'
-import { EdgeSwipeBack } from './motion'
+import { useAppActive, useBackgroundPause, useDifficulty, useHighScore, useKeys, useLatest, useReducedMotion, useResponsiveLayout } from './hooks'
+import { EASE_OUT, EdgeSwipeBack } from './motion'
 import { maybeAskForReview } from './reviewPrompt'
 
 export interface GameScreenProps {
@@ -79,7 +79,6 @@ export function useStageBleed(): { side: number; bottom: number } {
   return { side: sideMargin, bottom: shellPads(insets, isCompact).bottom }
 }
 
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 /** Height of the floating top bar (styles.top). */
 const TOP_BAR_HEIGHT = 46
 /** The stats row under the top bar (its `minHeight`). */
@@ -259,10 +258,7 @@ export function GameShell({
   const [walkStep, setWalkStep] = useState<number | null>(null)
   const startWalkthrough = () => {
     if (shellRef.current.sheet === 'door' || shellRef.current.returnTo === 'door') enter(false)
-    else {
-      setShell({ sheet: null, returnTo: 'play' })
-      onPauseChange(false)
-    }
+    else go({ type: 'enter' })
     setWalkStep(0)
   }
   /** From the door: carry on, or a fresh game (also when this is the first one and the difficulty moved). */
@@ -333,6 +329,13 @@ export function GameShell({
   }, [entryOpacity, entryScale, reducedMotion])
 
   const leaving = useRef(false)
+  const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      if (exitTimer.current !== null) clearTimeout(exitTimer.current)
+    },
+    [],
+  )
   const stepOut = () => {
     if (leaving.current) return
     leaving.current = true
@@ -342,7 +345,7 @@ export function GameShell({
     }
     entryOpacity.set(withTiming(0, { duration: 200, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
     entryScale.set(withTiming(1.05, { duration: 220, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
-    setTimeout(onExit, 190)
+    exitTimer.current = setTimeout(onExit, 190)
   }
 
   const frameAnimStyle = useAnimatedStyle(() => ({
@@ -421,8 +424,15 @@ export function GameShell({
   const { top: padTop, bottom: padBottom } = shellPads(insets, isCompact)
   const titleInset = sideMargin + 104
 
+  const openSheetRef = useLatest(openSheet)
+  const shellContext = useMemo(
+    () => ({ openNewGame: () => openSheetRef.current('new'), newBest: isNewBest }),
+    [isNewBest, openSheetRef],
+  )
+  useKeys({ p: () => onPauseChange(!paused) }, ready && !sheet && !goodnight)
+
   return (
-    <GameShellContext.Provider value={{ openNewGame: () => openSheet('new'), newBest: isNewBest }}>
+    <GameShellContext.Provider value={shellContext}>
     <View
       style={[
         styles.root,
@@ -550,36 +560,40 @@ export function GameShell({
 
       {/* Rules: the same three lines for every game. */}
       <Sheet open={helpOpen} onClose={closeSheet} label={`How to play ${meta.name}`}>
-        <Text style={[styles.kicker, { color: color.ink3 }]}>{meta.classic}</Text>
-        <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
+        {helpOpen ? (
+          <>
+            <Text style={[styles.kicker, { color: color.ink3 }]}>{meta.classic}</Text>
+            <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
 
-        <View style={styles.rules}>
-          {meta.howTo.map((text, i) => (
-            <Text key={i} style={[styles.ruleText, { color: i === 0 ? color.ink : color.ink2 }]}>
-              {text}
-            </Text>
-          ))}
-        </View>
+            <View style={styles.rules}>
+              {meta.howTo.map((text, i) => (
+                <Text key={i} style={[styles.ruleText, { color: i === 0 ? color.ink : color.ink2 }]}>
+                  {text}
+                </Text>
+              ))}
+            </View>
 
-        {showBestPill ? (
-          <Text style={[styles.bestLine, { color: color.ink3 }]}>
-            {spec.kind === 'record' ? 'Best · ' : ''}<Text style={{ color: color.accent }}>{formattedBest}</Text>
-          </Text>
+            {showBestPill ? (
+              <Text style={[styles.bestLine, { color: color.ink3 }]}>
+                {spec.kind === 'record' ? 'Best · ' : ''}<Text style={{ color: color.accent }}>{formattedBest}</Text>
+              </Text>
+            ) : null}
+
+            <View style={styles.sheetActions}>
+              <Button variant="primary" block onPress={closeSheet}>
+                Got it
+              </Button>
+              <Button variant="quiet" block onPress={startWalkthrough}>
+                {walkthroughCopy.again}
+              </Button>
+              {showBestPill && (
+                <Button variant="quiet" size="sm" block onPress={() => clearGameBest(gameId)}>
+                  Reset best
+                </Button>
+              )}
+            </View>
+          </>
         ) : null}
-
-        <View style={styles.sheetActions}>
-          <Button variant="primary" block onPress={closeSheet}>
-            Got it
-          </Button>
-          <Button variant="quiet" block onPress={startWalkthrough}>
-            {walkthroughCopy.again}
-          </Button>
-          {showBestPill && (
-            <Button variant="quiet" size="sm" block onPress={() => clearGameBest(gameId)}>
-              Reset best
-            </Button>
-          )}
-        </View>
       </Sheet>
 
       {/* The door: carry on or start fresh, nothing to choose. Difficulty comes
@@ -587,119 +601,131 @@ export function GameShell({
           away, in New game. The first time, only the one question (walk me
           through it, or just play). */}
       <Sheet open={doorOpen} onClose={() => enter(false)} label={meta.name}>
-        <Text style={[styles.kicker, { color: color.ink3 }]}>{meta.classic}</Text>
-        <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
-        <Text style={[styles.doorGoal, { color: color.ink2 }]}>{offerWalkthrough ? walkthroughCopy.ask : (readyHint ?? meta.line)}</Text>
-        <View style={styles.sheetActions}>
-          {offerWalkthrough ? (
-            <>
-              <Button variant="primary" block onPress={startWalkthrough}>
-                <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
-                <Text style={[styles.readyBtnText, { color: color.ink }]}>{walkthroughCopy.yes}</Text>
-              </Button>
-              <Button variant="quiet" block onPress={() => enter(false)}>
-                {walkthroughCopy.no}
-              </Button>
-            </>
-          ) : hadSave ? (
-            <>
-              <Button variant="primary" block onPress={() => enter(false)}>
-                <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
-                <Text style={[styles.readyBtnText, { color: color.ink }]}>{doorCopy.continue}</Text>
-              </Button>
-              <Button variant="quiet" block onPress={() => enter(true)}>
-                {doorCopy.newGame}
-              </Button>
-            </>
-          ) : (
-            <Button variant="primary" block onPress={() => enter(false)}>
-              <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
-              <Text style={[styles.readyBtnText, { color: color.ink }]}>{doorCopy.newGame}</Text>
-            </Button>
-          )}
-          {!offerWalkthrough ? (
-            <Button variant="quiet" size="sm" block onPress={() => openSheet('help')}>
-              How to play
-            </Button>
-          ) : null}
-        </View>
+        {doorOpen ? (
+          <>
+            <Text style={[styles.kicker, { color: color.ink3 }]}>{meta.classic}</Text>
+            <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
+            <Text style={[styles.doorGoal, { color: color.ink2 }]}>{offerWalkthrough ? walkthroughCopy.ask : (readyHint ?? meta.line)}</Text>
+            <View style={styles.sheetActions}>
+              {offerWalkthrough ? (
+                <>
+                  <Button variant="primary" block onPress={startWalkthrough}>
+                    <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
+                    <Text style={[styles.readyBtnText, { color: color.ink }]}>{walkthroughCopy.yes}</Text>
+                  </Button>
+                  <Button variant="quiet" block onPress={() => enter(false)}>
+                    {walkthroughCopy.no}
+                  </Button>
+                </>
+              ) : hadSave ? (
+                <>
+                  <Button variant="primary" block onPress={() => enter(false)}>
+                    <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
+                    <Text style={[styles.readyBtnText, { color: color.ink }]}>{doorCopy.continue}</Text>
+                  </Button>
+                  <Button variant="quiet" block onPress={() => enter(true)}>
+                    {doorCopy.newGame}
+                  </Button>
+                </>
+              ) : (
+                <Button variant="primary" block onPress={() => enter(false)}>
+                  <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
+                  <Text style={[styles.readyBtnText, { color: color.ink }]}>{doorCopy.newGame}</Text>
+                </Button>
+              )}
+              {!offerWalkthrough ? (
+                <Button variant="quiet" size="sm" block onPress={() => openSheet('help')}>
+                  How to play
+                </Button>
+              ) : null}
+            </View>
+          </>
+        ) : null}
       </Sheet>
 
       {/* New game, from the top bar or Pause: a fresh one (or this one again).
           Difficulty and modes sit folded under More options. */}
       <Sheet open={newOpen} onClose={closeSheet} label={`${doorCopy.newGame}, ${meta.name}`}>
-        <Text style={[styles.kicker, { color: color.ink3 }]}>{doorCopy.newGame}</Text>
-        <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
-        {hasOptions && optionsOpen ? (
+        {newOpen ? (
           <>
-            {meta.difficulty === 'shared' ? (
-              <View style={styles.doorPicker}>
-                <Segmented label={doorCopy.difficulty} options={DIFFICULTIES} value={shownDifficulty} onChange={setStaged} />
-              </View>
+            <Text style={[styles.kicker, { color: color.ink3 }]}>{doorCopy.newGame}</Text>
+            <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
+            {hasOptions && optionsOpen ? (
+              <>
+                {meta.difficulty === 'shared' ? (
+                  <View style={styles.doorPicker}>
+                    <Segmented label={doorCopy.difficulty} options={DIFFICULTIES} value={shownDifficulty} onChange={setStaged} />
+                  </View>
+                ) : null}
+                {readyExtra ? <View style={styles.doorPicker}>{readyExtra}</View> : null}
+              </>
             ) : null}
-            {readyExtra ? <View style={styles.doorPicker}>{readyExtra}</View> : null}
+            <View style={styles.sheetActions}>
+              <Button variant="primary" block onPress={() => startOver(false)}>
+                <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
+                <Text style={[styles.readyBtnText, { color: color.ink }]}>{doorCopy.start}</Text>
+              </Button>
+              {onNewGame && onRestart ? (
+                <Button variant="quiet" block onPress={() => startOver(true)}>
+                  {doorCopy.replay}
+                </Button>
+              ) : null}
+              <Button variant="quiet" size="sm" block onPress={closeSheet}>
+                {doorCopy.keepPlaying}
+              </Button>
+              {hasOptions && !optionsOpen ? (
+                <Button variant="quiet" size="sm" block onPress={() => setOptionsOpen(true)}>
+                  {readyExtra ? doorCopy.moreOptions : doorCopy.difficulty}
+                </Button>
+              ) : null}
+            </View>
           </>
         ) : null}
-        <View style={styles.sheetActions}>
-          <Button variant="primary" block onPress={() => startOver(false)}>
-            <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
-            <Text style={[styles.readyBtnText, { color: color.ink }]}>{doorCopy.start}</Text>
-          </Button>
-          {onNewGame && onRestart ? (
-            <Button variant="quiet" block onPress={() => startOver(true)}>
-              {doorCopy.replay}
-            </Button>
-          ) : null}
-          <Button variant="quiet" size="sm" block onPress={closeSheet}>
-            {doorCopy.keepPlaying}
-          </Button>
-          {hasOptions && !optionsOpen ? (
-            <Button variant="quiet" size="sm" block onPress={() => setOptionsOpen(true)}>
-              {readyExtra ? doorCopy.moreOptions : doorCopy.difficulty}
-            </Button>
-          ) : null}
-        </View>
       </Sheet>
 
       {/* Game menu: pauses play while open, with Resume, New game, How to play and Back to games. Sound & light has its own button in the top bar. */}
       {/* Not over Goodnight (sheets sit above it on iOS): the menu opens once they're back. */}
       <Sheet open={paused && !sheet && !goodnight} onClose={() => onPauseChange(false)} label={`${meta.name} menu`}>
-        <Text style={[styles.kicker, { color: color.ink3 }]}>{meta.classic}</Text>
-        <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
-        {showBestPill ? (
-          <Text style={[styles.bestLine, { color: color.ink3, marginTop: 4 }]}>
-            {spec.kind === 'record' ? 'Best · ' : ''}<Text style={{ color: color.accent }}>{formattedBest}</Text>
-          </Text>
-        ) : null}
-
-        <View style={styles.sheetActions}>
-          <Button variant="primary" block onPress={() => onPauseChange(false)}>
-            <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
-            <Text style={[styles.readyBtnText, { color: color.ink }]}>Resume</Text>
-          </Button>
-
-          <GlassSurface variant="card" radius={20} style={styles.menuCard}>
-            {newGame ? (
-              <MenuRow
-                label={doorCopy.newGame}
-                icon={<RotateCcw size={17} strokeWidth={1.7} color={color.ink2} />}
-                onPress={() => openSheet('new')}
-              />
+        {paused && !sheet && !goodnight ? (
+          <>
+            <Text style={[styles.kicker, { color: color.ink3 }]}>{meta.classic}</Text>
+            <Text style={[styles.sheetTitle, { color: color.ink }]}>{meta.name}</Text>
+            {showBestPill ? (
+              <Text style={[styles.bestLine, { color: color.ink3, marginTop: 4 }]}>
+                {spec.kind === 'record' ? 'Best · ' : ''}<Text style={{ color: color.accent }}>{formattedBest}</Text>
+              </Text>
             ) : null}
-            <MenuRow
-              label="How to play"
-              icon={<CircleHelp size={17} strokeWidth={1.7} color={color.ink2} />}
-              divider={Boolean(newGame)}
-              onPress={() => openSheet('help')}
-            />
-          </GlassSurface>
 
-          {/* A real button, in glass with its chevron: as plain text it read as a caption. */}
-          <Button variant="quiet" block onPress={stepOut}>
-            <ChevronLeft size={17} strokeWidth={1.9} color={color.ink} style={{ marginLeft: -4 }} />
-            <Text style={[styles.backBtnText, { color: color.ink }]}>Back to games</Text>
-          </Button>
-        </View>
+            <View style={styles.sheetActions}>
+              <Button variant="primary" block onPress={() => onPauseChange(false)}>
+                <Play size={15} strokeWidth={2} color={color.ink} fill={color.ink} />
+                <Text style={[styles.readyBtnText, { color: color.ink }]}>Resume</Text>
+              </Button>
+
+              <GlassSurface variant="card" radius={20} style={styles.menuCard}>
+                {newGame ? (
+                  <MenuRow
+                    label={doorCopy.newGame}
+                    icon={<RotateCcw size={17} strokeWidth={1.7} color={color.ink2} />}
+                    onPress={() => openSheet('new')}
+                  />
+                ) : null}
+                <MenuRow
+                  label="How to play"
+                  icon={<CircleHelp size={17} strokeWidth={1.7} color={color.ink2} />}
+                  divider={Boolean(newGame)}
+                  onPress={() => openSheet('help')}
+                />
+              </GlassSurface>
+
+              {/* A real button, in glass with its chevron: as plain text it read as a caption. */}
+              <Button variant="quiet" block onPress={stepOut}>
+                <ChevronLeft size={17} strokeWidth={1.9} color={color.ink} style={{ marginLeft: -4 }} />
+                <Text style={[styles.backBtnText, { color: color.ink }]}>Back to games</Text>
+              </Button>
+            </View>
+          </>
+        ) : null}
       </Sheet>
     </View>
     </GameShellContext.Provider>
@@ -737,13 +763,11 @@ function TopGlassButton({
 
 function MenuRow({
   label,
-  detail,
   icon,
   divider,
   onPress,
 }: {
   label: string
-  detail?: string
   icon: ReactNode
   divider?: boolean
   onPress: () => void
@@ -753,7 +777,7 @@ function MenuRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={detail ? `${label}, ${detail}` : label}
+      accessibilityLabel={label}
       style={({ pressed }) => [
         styles.menuRow,
         divider ? [styles.menuRowDiv, { borderTopColor: color.line }] : null,
@@ -762,11 +786,6 @@ function MenuRow({
     >
       {icon}
       <Text style={[styles.menuRowLabel, { color: color.ink }]}>{label}</Text>
-      {detail ? (
-        <Text style={[styles.menuRowDetail, { color: color.accent }]} numberOfLines={1}>
-          {detail}
-        </Text>
-      ) : null}
       <ChevronRight size={16} strokeWidth={1.65} color={color.ink3} />
     </Pressable>
   )
@@ -852,7 +871,6 @@ export function Completion({
   gameId,
   title = 'Solved',
   line,
-  isNewBest: newBest,
   actionLabel = 'Next',
   onAction,
   scoreVariant,
@@ -863,15 +881,13 @@ export function Completion({
   scoreVariant?: string
   title?: string
   line?: string
-  isNewBest?: boolean
   actionLabel?: string
   onAction: () => void
 }) {
   const { color } = useTokenColors()
-  // The shell knows when this round beat their record; a screen can still say so itself.
   const shell = useGameShell()
   // A running total (puzzles solved) rises every round; only a real record is celebrated.
-  const isNewBest = Boolean(newBest ?? shell.newBest) && gameId !== undefined && HIGH_SCORE_SPECS[gameId].kind === 'record'
+  const isNewBest = shell.newBest && gameId !== undefined && HIGH_SCORE_SPECS[gameId].kind === 'record'
   const best = useHighScores((s) => (gameId ? s.bestOf(gameId, scoreVariant) : null))
   // A solved round is a good moment to ask, now and then, for a rating.
   useEffect(() => {
@@ -1243,11 +1259,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontWeight: '500',
-  },
-  menuRowDetail: {
-    fontSize: 13,
-    fontWeight: '500',
-    maxWidth: 110,
   },
   sheetActions: {
     gap: 8,

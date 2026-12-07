@@ -32,7 +32,7 @@
  * starts there. With Reduce Motion the scene stays still and the words, sound
  * and haptics remain.
  */
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, {
@@ -56,7 +56,7 @@ import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { breathFrames, breathSignal, breathWave, breathWaveU, useWaveLift } from '@/ui/rn/backdrop/breath'
 import { useCovered } from '@/ui/rn/ambientClock'
-import { useResponsiveLayout } from '@/ui/rn/hooks'
+import { useResponsiveLayout, useTimers } from '@/ui/rn/hooks'
 import { useSettings } from '@/ui/state/settings'
 
 /** How far past the top (pt of scroll) is a full in-breath: about 150 pt of finger, with iOS's rubber band. */
@@ -142,7 +142,7 @@ export function useIslandBreath(
   const [stage, setStage] = useState<Stage>(null)
   const [count, setCount] = useState(holdSeconds)
   const ticker = useRef<ReturnType<typeof setInterval> | null>(null)
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const timers = useTimers()
   /** Which breath is current, so a late timer from the last one leaves this one alone. */
   const run = useRef(0)
 
@@ -150,13 +150,10 @@ export function useIslandBreath(
     if (ticker.current) clearInterval(ticker.current)
     ticker.current = null
   }
-  const later = (ms: number, fn: () => void) => {
-    timers.current.push(setTimeout(fn, ms))
-  }
+  const later = (ms: number, fn: () => void) => timers.later(fn, ms)
   useEffect(
     () => () => {
       stopTicker()
-      timers.current.forEach(clearTimeout)
       breathFrames.set(false)
     },
     [],
@@ -485,7 +482,6 @@ export function WaveLift({
   baseX,
   baseY,
   style,
-  layout,
   amount = 1,
   children,
 }: {
@@ -494,12 +490,11 @@ export function WaveLift({
   /** How much it lifts: 1 for a tile, less for something big. */
   amount?: number
   style?: StyleProp<ViewStyle>
-  layout?: ComponentProps<typeof Animated.View>['layout']
   children?: ReactNode
 }) {
   const lift = useWaveLift(baseX, baseY, amount)
   return (
-    <Animated.View layout={layout} onLayout={lift.onLayout} style={[style, lift.style]}>
+    <Animated.View onLayout={lift.onLayout} style={[style, lift.style]}>
       {children}
     </Animated.View>
   )

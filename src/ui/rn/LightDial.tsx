@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
@@ -104,55 +104,59 @@ export function LightDial({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const stepped = (next: number) => {
+  const stepped = useCallback((next: number) => {
     feel('tick')
     props.current.onChange(next)
-  }
-  const began = () => {
+  }, [])
+  const began = useCallback(() => {
     turning.current = true
-  }
-  const ended = () => {
+  }, [])
+  const ended = useCallback(() => {
     turning.current = false
-  }
+  }, [])
 
   const last = useSharedValue(0)
   const shown = useSharedValue(0)
-  const pan = Gesture.Pan()
-    .minDistance(0)
-    .onBegin((e) => {
-      'worklet'
-      const dx = e.x - c
-      const dy = e.y - c
-      if (Math.sqrt(dx * dx + dy * dy) > c + 8) return
-      holding.set(1)
-      last.set((Math.atan2(dy, dx) * 180) / Math.PI)
-      shown.set(Math.round(value.get()))
-      scheduleOnRN(began)
-    })
-    .onUpdate((e) => {
-      'worklet'
-      if (holding.get() === 0) return
-      const a = (Math.atan2(e.y - c, e.x - c) * 180) / Math.PI
-      let d = a - last.get()
-      if (d > 180) d -= 360
-      if (d < -180) d += 360
-      last.set(a)
-      const next = Math.min(STEPS - 1, Math.max(0, value.get() + d / PER_STEP))
-      value.set(next)
-      const s = Math.round(next)
-      if (s !== shown.get()) {
-        shown.set(s)
-        scheduleOnRN(stepped, s)
-      }
-    })
-    .onFinalize(() => {
-      'worklet'
-      if (holding.get() === 0) return
-      // Settles into its detent.
-      value.set(withSpring(Math.round(value.get()), { duration: 380, dampingRatio: 0.8 }))
-      holding.set(0)
-      scheduleOnRN(ended)
-    })
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .minDistance(0)
+        .onBegin((e) => {
+          'worklet'
+          const dx = e.x - c
+          const dy = e.y - c
+          if (Math.sqrt(dx * dx + dy * dy) > c + 8) return
+          holding.set(1)
+          last.set((Math.atan2(dy, dx) * 180) / Math.PI)
+          shown.set(Math.round(value.get()))
+          scheduleOnRN(began)
+        })
+        .onUpdate((e) => {
+          'worklet'
+          if (holding.get() === 0) return
+          const a = (Math.atan2(e.y - c, e.x - c) * 180) / Math.PI
+          let d = a - last.get()
+          if (d > 180) d -= 360
+          if (d < -180) d += 360
+          last.set(a)
+          const next = Math.min(STEPS - 1, Math.max(0, value.get() + d / PER_STEP))
+          value.set(next)
+          const s = Math.round(next)
+          if (s !== shown.get()) {
+            shown.set(s)
+            scheduleOnRN(stepped, s)
+          }
+        })
+        .onFinalize(() => {
+          'worklet'
+          if (holding.get() === 0) return
+          // Settles into its detent.
+          value.set(withSpring(Math.round(value.get()), { duration: 380, dampingRatio: 0.8 }))
+          holding.set(0)
+          scheduleOnRN(ended)
+        }),
+    [c, holding, last, shown, value, began, stepped, ended],
+  )
 
   const turnStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${angleOf(value.get())}deg` }] }))
   const markInk = useAnimatedStyle(() => ({

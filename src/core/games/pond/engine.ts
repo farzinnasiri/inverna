@@ -16,6 +16,7 @@
  */
 import { createRng } from '../../rng'
 import { hasNumbers, isRecord } from '../../decode'
+import { clamp, clamp01 } from '../../math'
 import { beautify } from './lasso'
 import { choosePicture, generatePicture, pictureById, PICTURE_BOX_HEIGHT, type Picture } from './pictures'
 
@@ -76,14 +77,6 @@ export interface PondParams {
   /** Idle cruising speed. */
   cruise: number
   closure: number
-}
-
-function clamp(v: number, min: number, max: number): number {
-  return v < min ? min : v > max ? max : v
-}
-
-function clamp01(v: number): number {
-  return clamp(v, 0, 1)
 }
 
 /** Later in the night: a longer breath, a gentler koi. */

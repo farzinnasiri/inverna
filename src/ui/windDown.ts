@@ -12,7 +12,7 @@
  * So there is one rule for the sound after lights out, not one per button.
  */
 import { markHintUsed } from '@/ui/state/hints'
-import { formatBedtime12h, formatHHMM, nightKey } from '@/core/night'
+import { formatHHMM, nightKey } from '@/core/night'
 import { eveningMinute } from '@/core/sleepRange'
 import { feel } from '@/ui/feel'
 import { useSession } from '@/ui/state/session'
@@ -43,7 +43,7 @@ export function startWindDown(minutes: number): void {
   useSettings.getState().set({
     unplugLightsOut: { night: nightKey(now), bedtime: formatHHMM(end.getHours(), end.getMinutes()) },
   })
-  useSession.getState().start(minutes, useSound.getState().presetId)
+  useSession.getState().start(minutes)
   const sound = useSound.getState()
   if (!sound.playing) {
     playTonightsSound(useSettings.getState().sleepTimer)
@@ -60,13 +60,28 @@ export function lightsOut(at: Date): void {
   const st = useSettings.getState()
   const hhmm = formatHHMM(at.getHours(), at.getMinutes())
   st.set({
-    lastLightsOut: formatBedtime12h(hhmm),
     lastLightsOutNight: nightKey(at),
     unplugLightsOut: { night: nightKey(at), bedtime: hhmm },
   })
   st.recordSleep('lightsOut', at)
   useSound.getState().lightsOut(at.getTime())
   useSession.getState().goodnight(at.getTime())
+}
+
+/**
+ * Goodnight lifted by a tap. If they came straight back (within ASLEEP_AFTER_MIN),
+ * tonight's lights out didn't stick, so Play returns to their evening instead of
+ * staying on "Goodnight".
+ */
+export function dismissGoodnight(now: Date = new Date()): void {
+  const quick = useSession.getState().dismiss()
+  if (!quick) return
+  const today = nightKey(now)
+  const st = useSettings.getState()
+  const patch: { lastLightsOutNight?: null; unplugLightsOut?: null } = {}
+  if (st.lastLightsOutNight === today) patch.lastLightsOutNight = null
+  if (st.unplugLightsOut?.night === today) patch.unplugLightsOut = null
+  if (Object.keys(patch).length > 0) st.set(patch)
 }
 
 /**

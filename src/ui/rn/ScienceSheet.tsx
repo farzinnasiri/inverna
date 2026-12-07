@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Linking, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
@@ -45,18 +45,11 @@ function buildPeriodicWave(width: number, height: number, cycles: number, amplit
   return d
 }
 
-export function PillarIcon({
-  pillar,
-  size = 18,
-  color,
-}: {
-  pillar: SciencePillarKey
-  size?: number
-  color: string
-}) {
-  if (pillar === 'attention') return <Brain size={size} strokeWidth={1.65} color={color} />
-  if (pillar === 'sound') return <Waves size={size} strokeWidth={1.65} color={color} />
-  return <Moon size={size} strokeWidth={1.65} color={color} />
+const PILLAR_ICONS = { attention: Brain, sound: Waves, light: Moon } as const
+
+export function PillarIcon({ pillar, size = 18, color }: { pillar: SciencePillarKey; size?: number; color: string }) {
+  const Icon = PILLAR_ICONS[pillar]
+  return <Icon size={size} strokeWidth={1.65} color={color} />
 }
 
 /** Animated comparison inside Pillar 1: restless rumination vs. steady visuospatial groove. */
@@ -341,73 +334,91 @@ function MechanismPoints({ points }: { points: readonly { label: string; text: s
   )
 }
 
+function PillarCard({
+  pillar,
+  kicker,
+  title,
+  lead,
+  visual,
+  points,
+  sources,
+}: {
+  pillar: SciencePillarKey
+  kicker: string
+  title: string
+  lead?: string
+  visual: ReactNode
+  points: readonly { label: string; text: string }[]
+  sources: readonly ScienceSource[]
+}) {
+  const { color } = useTokenColors()
+  return (
+    <GlassSurface variant="card" radius={18} style={styles.sectionCard}>
+      <View style={styles.sectionHead}>
+        <View style={[styles.iconBadge, { backgroundColor: color.accentWash }]}>
+          <PillarIcon pillar={pillar} size={16} color={color.accent} />
+        </View>
+        <View style={styles.sectionTitles}>
+          <Text style={[styles.sectionKicker, { color: color.accent }]}>{kicker}</Text>
+          <Text style={[styles.sectionTitle, { color: color.ink }]}>{title}</Text>
+        </View>
+      </View>
+      {lead ? <Text style={[styles.sectionLead, { color: color.ink2 }]}>{lead}</Text> : null}
+      {visual}
+      <MechanismPoints points={points} />
+      <SourceChips sources={sources} />
+    </GlassSurface>
+  )
+}
+
 /** Shared bottom sheet explaining the three-pillar system (used in Onboarding and Settings). */
 export function ScienceSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { color } = useTokenColors()
 
   return (
     <Sheet open={open} onClose={onClose} label={copy.title}>
-      <Text style={[styles.sheetTitle, { color: color.ink }]}>{copy.title}</Text>
-      <Text style={[styles.sheetIntro, { color: color.ink2 }]}>{copy.intro}</Text>
+      {open ? (
+        <>
+          <Text style={[styles.sheetTitle, { color: color.ink }]}>{copy.title}</Text>
+          <Text style={[styles.sheetIntro, { color: color.ink2 }]}>{copy.intro}</Text>
 
-      <View style={styles.sectionList}>
-        {/* Pillar 1: Attention & Cognitive Psychology */}
-        <GlassSurface variant="card" radius={18} style={styles.sectionCard}>
-          <View style={styles.sectionHead}>
-            <View style={[styles.iconBadge, { backgroundColor: color.accentWash }]}>
-              <PillarIcon pillar="attention" size={16} color={color.accent} />
-            </View>
-            <View style={styles.sectionTitles}>
-              <Text style={[styles.sectionKicker, { color: color.accent }]}>{copy.attention.kicker}</Text>
-              <Text style={[styles.sectionTitle, { color: color.ink }]}>{copy.attention.title}</Text>
-            </View>
+          <View style={styles.sectionList}>
+            <PillarCard
+              pillar="attention"
+              kicker={copy.attention.kicker}
+              title={copy.attention.title}
+              visual={<AttentionVisual active={open} />}
+              points={copy.attention.points}
+              sources={copy.attention.sources}
+            />
+            <PillarCard
+              pillar="sound"
+              kicker={copy.sound.kicker}
+              title={copy.sound.title}
+              lead={copy.sound.lead}
+              visual={<BrainwaveVisualizer active={open} />}
+              points={copy.sound.points}
+              sources={copy.sound.sources}
+            />
+            <PillarCard
+              pillar="light"
+              kicker={copy.light.kicker}
+              title={copy.light.title}
+              visual={<SpectrumVisual active={open} />}
+              points={copy.light.points}
+              sources={copy.light.sources}
+            />
           </View>
-          <AttentionVisual active={open} />
-          <MechanismPoints points={copy.attention.points} />
-          <SourceChips sources={copy.attention.sources} />
-        </GlassSurface>
 
-        {/* Pillar 2: Sound, Greek Wave Bands & Neuroacoustics */}
-        <GlassSurface variant="card" radius={18} style={styles.sectionCard}>
-          <View style={styles.sectionHead}>
-            <View style={[styles.iconBadge, { backgroundColor: color.accentWash }]}>
-              <PillarIcon pillar="sound" size={16} color={color.accent} />
-            </View>
-            <View style={styles.sectionTitles}>
-              <Text style={[styles.sectionKicker, { color: color.accent }]}>{copy.sound.kicker}</Text>
-              <Text style={[styles.sectionTitle, { color: color.ink }]}>{copy.sound.title}</Text>
-            </View>
+          <Text style={[styles.footnote, { color: color.ink3 }]}>{copy.footnote}</Text>
+
+          <View style={styles.sheetFooter}>
+            <Button variant="primary" block onPress={onClose}>
+              {copy.close}
+            </Button>
           </View>
-          <Text style={[styles.sectionLead, { color: color.ink2 }]}>{copy.sound.lead}</Text>
-          <BrainwaveVisualizer active={open} />
-          <MechanismPoints points={copy.sound.points} />
-          <SourceChips sources={copy.sound.sources} />
-        </GlassSurface>
-
-        {/* Pillar 3: Light & Circadian Optics */}
-        <GlassSurface variant="card" radius={18} style={styles.sectionCard}>
-          <View style={styles.sectionHead}>
-            <View style={[styles.iconBadge, { backgroundColor: color.accentWash }]}>
-              <PillarIcon pillar="light" size={16} color={color.accent} />
-            </View>
-            <View style={styles.sectionTitles}>
-              <Text style={[styles.sectionKicker, { color: color.accent }]}>{copy.light.kicker}</Text>
-              <Text style={[styles.sectionTitle, { color: color.ink }]}>{copy.light.title}</Text>
-            </View>
-          </View>
-          <SpectrumVisual active={open} />
-          <MechanismPoints points={copy.light.points} />
-          <SourceChips sources={copy.light.sources} />
-        </GlassSurface>
-      </View>
-
-      <Text style={[styles.footnote, { color: color.ink3 }]}>{copy.footnote}</Text>
-
-      <View style={styles.sheetFooter}>
-        <Button variant="primary" block onPress={onClose}>
-          {copy.close}
-        </Button>
-      </View>
+        </>
+      ) : null}
     </Sheet>
   )
 }

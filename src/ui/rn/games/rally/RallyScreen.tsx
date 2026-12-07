@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PanResponder, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
@@ -20,11 +20,11 @@ import {
 } from '@/core/games/rally/engine'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
-import { GlassSurface } from '@/ui/rn/Glass'
 import { Board } from '@/ui/rn/games/Board'
+import { PaddleRail } from '@/ui/rn/games/PaddleRail'
 import { LINE, stoneLook, stoneView } from '@/ui/rn/games/material'
 import { isNumber, isRecord } from '@/core/decode'
-import { useCalm, useDifficulty, useFeedback, useGameLoop, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
+import { useCalm, useDifficulty, useFeedback, useGameLoop, useGameSave, useKeys, useLatest, useResponsiveLayout } from '@/ui/rn/hooks'
 
 interface RallySave {
   state: RallyState | null
@@ -42,12 +42,24 @@ const DEFAULT_SAVE: RallySave = {
 }
 
 
+const CourtLines = memo(function CourtLines({ w, h, bg, ink4 }: { w: number; h: number; bg: string; ink4: string }) {
+  const midX = w * 0.5
+  const midY = h * 0.5
+  const circleR = Math.max(18, Math.min(w, h) * 0.085)
+  return (
+    <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} pointerEvents="none" style={styles.art}>
+      <Rect x={0} y={0} width={w} height={h} fill={bg} />
+      <Line x1={14} y1={midY} x2={Math.max(14, midX - circleR - 6)} y2={midY} stroke={ink4} strokeOpacity={0.4} strokeWidth={1} />
+      <Line x1={Math.min(w - 14, midX + circleR + 6)} y1={midY} x2={w - 14} y2={midY} stroke={ink4} strokeOpacity={0.4} strokeWidth={1} />
+      <Circle cx={midX} cy={midY} r={circleR} fill="none" stroke={ink4} strokeOpacity={0.45} strokeWidth={1} />
+      <Circle cx={midX} cy={midY} r={2} fill={ink4} fillOpacity={0.6} />
+    </Svg>
+  )
+})
+
 function motionFrame(state: RallyState) {
   return { x: state.ball.x, y: state.ball.y, player: state.playerX, ai: state.aiX }
 }
-
-/** VoiceOver's paddle: move it a tenth of the court each way, and launch. */
-const PADDLE_ACTIONS = [{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }] as const
 
 export function RallyScreen({ onExit }: GameScreenProps) {
   const { isCompact } = useResponsiveLayout()
@@ -81,27 +93,24 @@ export function RallyScreen({ onExit }: GameScreenProps) {
   const playing = started && !paused
   const [courtSize, setCourtSize] = useState({ w: 0, h: 0 })
   const frame = useSharedValue(motionFrame(initialStateRef.current))
+  const playerSV = useSharedValue(initialStateRef.current.playerX)
 
   const courtWidthRef = useRef(0)
   const railWidthRef = useRef(0)
   const [railWidth, setRailWidth] = useState(0)
-  const gestureRef = useRef<{
-    width: number
-    startX: number
-  } | null>(null)
+  const gestureRef = useRef<{ width: number; startX: number } | null>(null)
   const prevEventIdRef = useRef(stateRef.current.eventId)
   const keysHeldRef = useRef({ left: false, right: false })
 
-  const playingRef = useRef(playing)
-  playingRef.current = playing
-  const calmRef = useRef(calm)
-  calmRef.current = calm
-  const difficultyRef = useRef(difficulty)
-  difficultyRef.current = difficulty
+  const playingRef = useLatest(playing)
+  const calmRef = useLatest(calm)
+  const difficultyRef = useLatest(difficulty)
 
   const updateMotion = useCallback(() => {
-    frame.value = motionFrame(stateRef.current)
-  }, [frame])
+    const s = stateRef.current
+    frame.value = motionFrame(s)
+    playerSV.value = s.playerX
+  }, [frame, playerSV])
 
   const persist = useCallback(
     (next: RallyState) => {
@@ -162,7 +171,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
 
         updateMotion()
       },
-      [cue, haptic, persist, updateMotion, syncStats],
+      [cue, haptic, persist, updateMotion, syncStats, calmRef, playingRef],
     ),
     playing,
   )
@@ -212,7 +221,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
       }
       setPaused(nextPaused)
     },
-    [persist],
+    [persist, playingRef],
   )
 
   const handleRestart = useCallback(() => {
@@ -229,7 +238,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
     syncStats(fresh)
     persist(fresh)
     updateMotion()
-  }, [persist, updateMotion, syncStats])
+  }, [persist, updateMotion, syncStats, calmRef, difficultyRef, playingRef])
 
   const handleExit = useCallback(() => {
     persist(stateRef.current)
@@ -242,7 +251,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
     stateRef.current = serveNow(stateRef.current, calmRef.current)
     cue('tap', 0.4)
     updateMotion()
-  }, [cue, updateMotion])
+  }, [cue, updateMotion, calmRef, playingRef])
 
   const touchRef = useRef({ handleServeNow })
   touchRef.current = { handleServeNow }
@@ -280,7 +289,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
       courtResponder: makeResponder(courtWidthRef),
       railResponder: makeResponder(railWidthRef),
     }
-  }, [])
+  }, [playingRef])
 
   const holdLeft = useCallback(() => {
     keysHeldRef.current.left = true
@@ -296,26 +305,13 @@ export function RallyScreen({ onExit }: GameScreenProps) {
     {
       ArrowLeft: holdLeft,
       a: holdLeft,
-      A: holdLeft,
       ArrowRight: holdRight,
       d: holdRight,
-      D: holdRight,
       Space: handleServeNow,
       ' ': handleServeNow,
-      p: () => handlePauseChange(true),
-      P: () => handlePauseChange(true),
       Escape: () => handlePauseChange(true),
     },
     playing,
-    false,
-  )
-
-  useKeys(
-    {
-      p: () => handlePauseChange(false),
-      P: () => handlePauseChange(false),
-    },
-    paused,
     false,
   )
 
@@ -333,10 +329,6 @@ export function RallyScreen({ onExit }: GameScreenProps) {
 
   const s = stateRef.current
   const { w, h } = courtSize
-  const unit = Math.min(w, h)
-  const midX = w * 0.5
-  const midY = h * 0.5
-  const circleR = Math.max(18, unit * 0.085)
   const scoreSize = Math.round(Math.min(w * 0.28, h * 0.165))
 
   const paddleW = s.paddleWidth * w
@@ -356,9 +348,6 @@ export function RallyScreen({ onExit }: GameScreenProps) {
   }))
   const playerStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: frame.value.player * w - paddleW / 2 }],
-  }))
-  const railStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: Math.max(0, Math.min(railWidth - 24, frame.value.player * railWidth - 12)) }],
   }))
   const paddleShape = { width: paddleW, height: paddleH, borderRadius: paddleH / 2 }
   const aiPaddleShape = { width: aiPaddleW, height: paddleH, borderRadius: paddleH / 2 }
@@ -381,57 +370,24 @@ export function RallyScreen({ onExit }: GameScreenProps) {
         <Board radius={18} style={styles.courtFrame}>
           <View style={styles.court}>
             {w > 0 && h > 0 && (
-              <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} pointerEvents="none" style={styles.art}>
-                {/* 1. True-black obsidian court ground */}
-                <Rect x={0} y={0} width={w} height={h} fill={color.bg} />
-
-                {/* 2. Dashed hairline center line + center circle + pinpoint center dot */}
-                <Line
-                  x1={14}
-                  y1={midY}
-                  x2={Math.max(14, midX - circleR - 6)}
-                  y2={midY}
-                  stroke={color.ink4}
-                  strokeOpacity={0.4}
-                  strokeWidth={1}
-                />
-                <Line
-                  x1={Math.min(w - 14, midX + circleR + 6)}
-                  y1={midY}
-                  x2={w - 14}
-                  y2={midY}
-                  stroke={color.ink4}
-                  strokeOpacity={0.4}
-                  strokeWidth={1}
-                />
-                <Circle
-                  cx={midX}
-                  cy={midY}
-                  r={circleR}
-                  fill="none"
-                  stroke={color.ink4}
-                  strokeOpacity={0.45}
-                  strokeWidth={1}
-                />
-                <Circle cx={midX} cy={midY} r={2} fill={color.ink4} fillOpacity={0.6} />
-              </Svg>
-            )}
-            {w > 0 && h > 0 && (
-              <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                {[stats.aiScore, stats.playerScore].map((score, index) => (
-                  <Text key={index} style={[styles.courtScore, {
-                    color: color.ink4, top: h * (index === 0 ? 0.285 : 0.715) - scoreSize / 2,
-                    fontSize: scoreSize, lineHeight: scoreSize,
-                  }]}>{score}</Text>
-                ))}
-                <Animated.View style={[styles.moving, aiPaddleShape, { top: aiTop, borderWidth: LINE.form }, stoneView(stoneLook(pieces.clay)), aiStyle]} />
-                <Animated.View style={[styles.moving, styles.playerPaddle, paddleShape, { top: playerTop, borderWidth: LINE.form }, stoneView(stoneLook(pieces.bone, 'active')), playerStyle]}>
-                  <View style={{ width: notchW, height: notchH, borderRadius: notchH / 2, backgroundColor: color.accent }} />
-                </Animated.View>
-                <Animated.View style={[styles.moving, {
-                  width: ballR * 2, height: ballR * 2, borderRadius: ballR, backgroundColor: color.accent,
-                }, ballStyle]} />
-              </View>
+              <>
+                <CourtLines w={w} h={h} bg={color.bg} ink4={color.ink4} />
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                  {[stats.aiScore, stats.playerScore].map((score, index) => (
+                    <Text key={index} style={[styles.courtScore, {
+                      color: color.ink4, top: h * (index === 0 ? 0.285 : 0.715) - scoreSize / 2,
+                      fontSize: scoreSize, lineHeight: scoreSize,
+                    }]}>{score}</Text>
+                  ))}
+                  <Animated.View style={[styles.moving, aiPaddleShape, { top: aiTop, borderWidth: LINE.form }, stoneView(stoneLook(pieces.clay)), aiStyle]} />
+                  <Animated.View style={[styles.moving, styles.playerPaddle, paddleShape, { top: playerTop, borderWidth: LINE.form }, stoneView(stoneLook(pieces.bone, 'active')), playerStyle]}>
+                    <View style={{ width: notchW, height: notchH, borderRadius: notchH / 2, backgroundColor: color.accent }} />
+                  </Animated.View>
+                  <Animated.View style={[styles.moving, {
+                    width: ballR * 2, height: ballR * 2, borderRadius: ballR, backgroundColor: color.accent,
+                  }, ballStyle]} />
+                </View>
+              </>
             )}
             <View
               {...courtResponder.panHandlers}
@@ -442,41 +398,18 @@ export function RallyScreen({ onExit }: GameScreenProps) {
           </View>
         </Board>
 
-        <GlassSurface variant="chrome" radius={20} style={styles.rail}>
-          <View
-            pointerEvents="none"
-            style={[styles.railTrack, { backgroundColor: color.lineStrong }]}
-          />
-          {railWidth > 0 && (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.railMarker,
-                { backgroundColor: color.accent },
-                railStyle,
-              ]}
-            />
-          )}
-          <View
-            {...railResponder.panHandlers}
-            collapsable={false}
-            onLayout={handleRailLayout}
-            style={styles.hitSurface}
-            // VoiceOver: swipe up or down to move the paddle, double tap to serve.
-            accessible
-            accessibilityRole="adjustable"
-            accessibilityLabel="Paddle"
-            accessibilityHint="Swipe up or down to move it. Double tap to serve."
-            accessibilityActions={PADDLE_ACTIONS}
-            onAccessibilityAction={(e) => {
-              const step = e.nativeEvent.actionName === 'increment' ? 0.1 : e.nativeEvent.actionName === 'decrement' ? -0.1 : 0
-              if (step !== 0) {
-                stateRef.current = setPlayerX(stateRef.current, stateRef.current.playerX + step)
-                updateMotion()
-              } else if (e.nativeEvent.actionName === 'activate') handleServeNow()
-            }}
-          />
-        </GlassSurface>
+        <PaddleRail
+          railWidth={railWidth}
+          paddleX={playerSV}
+          panHandlers={railResponder.panHandlers}
+          onLayout={handleRailLayout}
+          accessibilityHint="Swipe up or down to move it. Double tap to serve."
+          onStep={(step) => {
+            stateRef.current = setPlayerX(stateRef.current, stateRef.current.playerX + step)
+            updateMotion()
+          }}
+          onActivate={handleServeNow}
+        />
       </View>
     </GameShell>
   )
@@ -516,23 +449,5 @@ const styles = StyleSheet.create({
   hitSurface: {
     ...StyleSheet.absoluteFill,
     ...Platform.select({ web: { touchAction: 'none' } }),
-  },
-  rail: {
-    height: 56,
-    justifyContent: 'center',
-  },
-  railTrack: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    height: 1,
-  },
-  railMarker: {
-    position: 'absolute',
-    left: 0,
-    width: 24,
-    height: 4,
-    borderRadius: 2,
-    opacity: 0.7,
   },
 })

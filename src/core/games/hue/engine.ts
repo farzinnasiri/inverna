@@ -1,19 +1,9 @@
+import { hexToOklab, hexToRgb, linearSrgbToOklab, linearToSrgb, oklabToHex, oklabToLinearSrgb, rgbToHex, srgbToLinear, type Oklab } from '../../color'
 import { hasNumbers, isArrayOf, isBoolean, isIntIn, isNumber, isRecord, isString } from '../../decode'
+import { clamp01 } from '../../math'
 import { createRng } from '../../rng'
 
-/* ==========================================================================
-   Hue — classic colour-harmony gradient tile puzzle (pure engine)
-
-   Zero DOM, zero React, zero Math.random. Plain JSON-serialisable state in,
-   plain state out. Gradients are interpolated in perceptual OKLab space so
-   mid-tones stay luminous and never turn muddy.
-   ========================================================================== */
-
-export interface Oklab {
-  L: number
-  a: number
-  b: number
-}
+export { hexToOklab, hexToRgb, linearSrgbToOklab, linearToSrgb, oklabToHex, oklabToLinearSrgb, rgbToHex, srgbToLinear, type Oklab }
 
 export interface PaletteCorners {
   tl: string
@@ -81,78 +71,28 @@ export interface BoardLayout {
  * Every palette satisfies a strict OKLab neighbor distance ΔE >= 0.04 on the
  * largest 5×6 board so every tile remains calmly distinguishable in low light.
  */
-export const PALETTES: readonly HuePalette[] = [
-  {
-    id: 'midnight-brass',
-    title: 'Midnight Brass',
-    corners: { tl: '#cbd0d8', tr: '#b89450', bl: '#375b79', br: '#3c1d24' },
-  },
-  {
-    id: 'pine-silver',
-    title: 'Pine & Silver',
-    corners: { tl: '#d3d9d6', tr: '#407562', bl: '#555080', br: '#192530' },
-  },
-  {
-    id: 'observatory',
-    title: 'Observatory',
-    corners: { tl: '#d6d3c9', tr: '#5c5682', bl: '#3e7064', br: '#2f2119' },
-  },
-  {
-    id: 'clockwork',
-    title: 'Clockwork',
-    corners: { tl: '#cfd5dc', tr: '#406687', bl: '#8a434b', br: '#1b1e26' },
-  },
-  {
-    id: 'verdigris-vault',
-    title: 'Verdigris Vault',
-    corners: { tl: '#cfd8d4', tr: '#367068', bl: '#7c5e3a', br: '#1f2833' },
-  },
-  {
-    id: 'oxblood-brass',
-    title: 'Oxblood & Brass',
-    corners: { tl: '#d5cfd2', tr: '#9c7e47', bl: '#813742', br: '#1e212a' },
-  },
-  {
-    id: 'astrolabe',
-    title: 'Astrolabe',
-    corners: { tl: '#d8d1c1', tr: '#a68549', bl: '#405c75', br: '#2b2436' },
-  },
-  {
-    id: 'fjord-iron',
-    title: 'Fjord & Iron',
-    corners: { tl: '#cdd5dc', tr: '#476e87', bl: '#345b4a', br: '#20232b' },
-  },
-  {
-    id: 'smoked-indigo',
-    title: 'Smoked Indigo',
-    corners: { tl: '#d1d0da', tr: '#5c5383', bl: '#7f5b3c', br: '#1c2630' },
-  },
-  {
-    id: 'antiquary',
-    title: 'Antiquary',
-    corners: { tl: '#d4cec4', tr: '#9b7e48', bl: '#376354', br: '#3d2229' },
-  },
-  {
-    id: 'harbor-bell',
-    title: 'Harbor Bell',
-    corners: { tl: '#ccd4d8', tr: '#365f7e', bl: '#88454c', br: '#182826' },
-  },
-  {
-    id: 'graphite-gold',
-    title: 'Graphite & Gold',
-    corners: { tl: '#d3d6dc', tr: '#b39051', bl: '#495365', br: '#1d222b' },
-  },
-  {
-    id: 'spruce-garnet',
-    title: 'Spruce & Garnet',
-    corners: { tl: '#cfd6d1', tr: '#3e705b', bl: '#7e3d45', br: '#212633' },
-  },
-  {
-    id: 'moonlit-foundry',
-    title: 'Moonlit Foundry',
-    corners: { tl: '#d5d8de', tr: '#646e83', bl: '#8e6d3f', br: '#212838' },
-  },
-] as const
+const RAW_PALETTES: readonly (readonly [string, string, string, string, string, string])[] = [
+  ['midnight-brass', 'Midnight Brass', '#cbd0d8', '#b89450', '#375b79', '#3c1d24'],
+  ['pine-silver', 'Pine & Silver', '#d3d9d6', '#407562', '#555080', '#192530'],
+  ['observatory', 'Observatory', '#d6d3c9', '#5c5682', '#3e7064', '#2f2119'],
+  ['clockwork', 'Clockwork', '#cfd5dc', '#406687', '#8a434b', '#1b1e26'],
+  ['verdigris-vault', 'Verdigris Vault', '#cfd8d4', '#367068', '#7c5e3a', '#1f2833'],
+  ['oxblood-brass', 'Oxblood & Brass', '#d5cfd2', '#9c7e47', '#813742', '#1e212a'],
+  ['astrolabe', 'Astrolabe', '#d8d1c1', '#a68549', '#405c75', '#2b2436'],
+  ['fjord-iron', 'Fjord & Iron', '#cdd5dc', '#476e87', '#345b4a', '#20232b'],
+  ['smoked-indigo', 'Smoked Indigo', '#d1d0da', '#5c5383', '#7f5b3c', '#1c2630'],
+  ['antiquary', 'Antiquary', '#d4cec4', '#9b7e48', '#376354', '#3d2229'],
+  ['harbor-bell', 'Harbor Bell', '#ccd4d8', '#365f7e', '#88454c', '#182826'],
+  ['graphite-gold', 'Graphite & Gold', '#d3d6dc', '#b39051', '#495365', '#1d222b'],
+  ['spruce-garnet', 'Spruce & Garnet', '#cfd6d1', '#3e705b', '#7e3d45', '#212633'],
+  ['moonlit-foundry', 'Moonlit Foundry', '#d5d8de', '#646e83', '#8e6d3f', '#212838'],
+]
+
+export const PALETTES: readonly HuePalette[] = RAW_PALETTES.map(([id, title, tl, tr, bl, br]) => ({
+  id,
+  title,
+  corners: { tl, tr, bl, br },
+}))
 
 /** Minimum perceptual OKLab ΔE between adjacent solved cells on any board. */
 export const MIN_NEIGHBOR_DELTA_E = 0.04
@@ -161,85 +101,6 @@ export const MIN_NEIGHBOR_DELTA_E = 0.04
 export const SOLVED_COLOR_EPSILON = 0.0015
 
 const MIN_DISPLACED_RATIO = 0.6
-
-const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v)
-
-/* -------------------------------------------------------------------------- */
-/*  OKLab colour math (Björn Ottosson, pure TS)                               */
-/* -------------------------------------------------------------------------- */
-
-export function hexToRgb(hex: string): [number, number, number] {
-  const clean = hex.trim().replace(/^#/, '')
-  const full =
-    clean.length === 3
-      ? `${clean[0]}${clean[0]}${clean[1]}${clean[1]}${clean[2]}${clean[2]}`
-      : clean
-  const n = Number.parseInt(full, 16)
-  if (!Number.isFinite(n) || full.length !== 6) {
-    throw new Error(`Invalid hex colour: ${hex}`)
-  }
-  return [((n >> 16) & 0xff) / 255, ((n >> 8) & 0xff) / 255, (n & 0xff) / 255]
-}
-
-export function rgbToHex(r: number, g: number, b: number): string {
-  const toByte = (c: number) =>
-    Math.round(clamp01(c) * 255)
-      .toString(16)
-      .padStart(2, '0')
-  return `#${toByte(r)}${toByte(g)}${toByte(b)}`
-}
-
-export function srgbToLinear(c: number): number {
-  const v = clamp01(c)
-  return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
-}
-
-export function linearToSrgb(c: number): number {
-  const v = clamp01(c)
-  return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055
-}
-
-export function linearSrgbToOklab(r: number, g: number, b: number): Oklab {
-  const l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
-  const m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
-  const s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
-
-  const l_ = Math.cbrt(l)
-  const m_ = Math.cbrt(m)
-  const s_ = Math.cbrt(s)
-
-  return {
-    L: 0.2104542553 * l_ + 0.793617785 * m_ - 0.0040720468 * s_,
-    a: 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_,
-    b: 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_,
-  }
-}
-
-export function oklabToLinearSrgb(lab: Oklab): [number, number, number] {
-  const l_ = lab.L + 0.3963377774 * lab.a + 0.2158037573 * lab.b
-  const m_ = lab.L - 0.1055613458 * lab.a - 0.0638541728 * lab.b
-  const s_ = lab.L - 0.0894841775 * lab.a - 1.291485548 * lab.b
-
-  const l = l_ * l_ * l_
-  const m = m_ * m_ * m_
-  const s = s_ * s_ * s_
-
-  return [
-    +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ]
-}
-
-export function hexToOklab(hex: string): Oklab {
-  const [r, g, b] = hexToRgb(hex)
-  return linearSrgbToOklab(srgbToLinear(r), srgbToLinear(g), srgbToLinear(b))
-}
-
-export function oklabToHex(lab: Oklab): string {
-  const [lr, lg, lb] = oklabToLinearSrgb(lab)
-  return rgbToHex(linearToSrgb(lr), linearToSrgb(lg), linearToSrgb(lb))
-}
 
 export function lerpOklab(c0: Oklab, c1: Oklab, t: number): Oklab {
   return {

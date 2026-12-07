@@ -7,7 +7,8 @@ import {
   recordScore,
   type HighScoreTable,
 } from '@/core/highscores'
-import { isNumber, isRecord, pickValid } from '@/core/decode'
+import { isNumber, isRecord } from '@/core/decode'
+import { STORAGE_KEYS } from '@/core/storage'
 import { kvStorage } from './storage'
 
 interface HighScoresState {
@@ -40,14 +41,20 @@ export const useHighScores = create<HighScoresState>()(
       clearAll: () => set({ table: EMPTY_HIGH_SCORES }),
     }),
     {
-      name: 'highscores',
+      name: STORAGE_KEYS.highscores,
       storage: kvStorage,
       version: 3,
-      // Records keep only well-formed entries; anything else is dropped.
-      merge: (saved, current) =>
-        pickValid(saved, current, {
-          table: (v) => isRecord(v) && Object.values(v).every((e) => isRecord(e) && isNumber(e.value) && isNumber(e.updatedAt)),
-        }),
+      // Keep every well-formed entry individually so one damaged record never wipes the rest.
+      merge: (saved, current) => {
+        if (!isRecord(saved) || !isRecord(saved.table)) return current
+        const table: HighScoreTable = {}
+        for (const [k, e] of Object.entries(saved.table)) {
+          if (isRecord(e) && isNumber(e.value) && isNumber(e.updatedAt)) {
+            table[k] = { value: e.value, updatedAt: e.updatedAt }
+          }
+        }
+        return { ...current, table }
+      },
     },
   ),
 )

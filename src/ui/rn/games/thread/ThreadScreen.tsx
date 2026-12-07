@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Svg, { Circle, G, Path, Polygon, Rect } from 'react-native-svg'
-import { RotateCcw as _RotateCcw, Undo2 as _Undo2 } from 'lucide-react-native'
-
-type LucideSvgIcon = ComponentType<{ size?: number; strokeWidth?: number; color?: string }>
-const RotateCcw = _RotateCcw as unknown as LucideSvgIcon
-const Undo2 = _Undo2 as unknown as LucideSvgIcon
+import { RotateCcw, Undo2 } from 'lucide-react-native'
+import { isNumber, isRecord } from '@/core/decode'
 import {
   PIECE_COLORS,
   boardFillPercent,
@@ -37,7 +34,7 @@ import { Completion, GameActionButton, GameControlBar, GameShell, type GameScree
 import { Board } from '@/ui/rn/games/Board'
 import { ScreenReaderGrid } from '@/ui/rn/games/ScreenReaderGrid'
 import { inUnits, LINE, stoneLook } from '@/ui/rn/games/material'
-import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
+import { useCalm, useDelayedFlag, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
 
 interface ThreadSave {
   version: 1
@@ -64,9 +61,7 @@ const BEZEL_INSET = BEZEL_PADDING + BEZEL_BORDER
 
 
 function isValidSave(value: unknown): value is ThreadSave {
-  if (!value || typeof value !== 'object') return false
-  const v = value as Partial<ThreadSave>
-  return v.version === 1 && isThreadState(v.state)
+  return isRecord(value) && value.version === 1 && isNumber(value.completed) && isThreadState(value.state)
 }
 
 function sanitizeLoadedState(s: ThreadState): ThreadState {
@@ -213,57 +208,35 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
   const reducedMotion = useReducedMotion()
   const { cue, haptic } = useFeedback()
 
-  const [fallback] = useState<ThreadSave>(() => ({
-    version: 1,
-    state: createThread({ seed: Date.now() >>> 0, calm }),
-    completed: 0,
-  }))
-  const [initialSave, setSave, , hadSave] = useGameSave('thread', fallback, isValidSave)
+  const [initialSave, setSave, , hadSave] = useGameSave(
+    'thread',
+    (): ThreadSave => ({ version: 1, state: createThread({ seed: Date.now() >>> 0, calm }), completed: 0 }),
+    isValidSave,
+  )
 
   const [state, setState] = useState<ThreadState>(() => sanitizeLoadedState(initialSave.state))
   const [paused, setPaused] = useState(false)
-  const [showCompletion, setShowCompletion] = useState(() => initialSave.state.solved)
+  const showCompletion = useDelayedFlag(state.solved, reducedMotion ? 200 : COMPLETION_DELAY_MS)
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 })
   const stageSizeRef = useRef(stageSize)
 
   const stateRef = useRef<ThreadState>(state)
   const pausedRef = useRef(paused)
   const strokeRef = useRef<Stroke | null>(null)
-  const completionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const gridSize = Math.max(0, Math.min(stageSize.width, stageSize.height) - BEZEL_INSET * 2)
   const gridSizeRef = useRef(gridSize)
   gridSizeRef.current = gridSize
 
-  useEffect(() => {
-    return () => {
-      if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    }
-  }, [])
-
   const persistState = useCallback(
     (next: ThreadState, justSolved = false) => {
-      setSave((prev) => ({
-        version: 1,
-        state: next,
-        completed: (isValidSave(prev) ? prev.completed : 0) + (justSolved ? 1 : 0),
-      }))
+      setSave((prev) => ({ version: 1, state: next, completed: prev.completed + (justSolved ? 1 : 0) }))
     },
     [setSave],
   )
 
-  const scheduleCompletion = useCallback(() => {
-    if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    completionTimerRef.current = setTimeout(() => {
-      setShowCompletion(true)
-      completionTimerRef.current = null
-    }, reducedMotion ? 200 : COMPLETION_DELAY_MS)
-  }, [reducedMotion])
-
   const persistRef = useRef(persistState)
   persistRef.current = persistState
-  const scheduleCompletionRef = useRef(scheduleCompletion)
-  scheduleCompletionRef.current = scheduleCompletion
   const cueRef = useRef(cue)
   cueRef.current = cue
   const hapticRef = useRef(haptic)
@@ -310,7 +283,6 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
           persistRef.current(next, true)
           cueRef.current('chime', 0.9)
           hapticRef.current('complete')
-          scheduleCompletionRef.current()
         } else if (pair && !isPairConnected(pair, prev.paths[active]) && isPairConnected(pair, next.paths[active])) {
           // A pair joined is a small clear, like the other games.
           cueRef.current('clear', 0.85)
@@ -359,7 +331,6 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
         if (justSolved) {
           cueRef.current('chime', 0.9)
           hapticRef.current('complete')
-          scheduleCompletionRef.current()
         }
       },
       onPanResponderTerminate: cancelStroke,
@@ -387,7 +358,6 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
       if (justSolved) {
         cue('chime', 0.9)
         haptic('complete')
-        scheduleCompletion()
       }
       return done
     }
@@ -440,12 +410,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
     const prev = stateRef.current
     const next = clearBoard(prev)
     if (next === prev) return
-    if (completionTimerRef.current) {
-      clearTimeout(completionTimerRef.current)
-      completionTimerRef.current = null
-    }
     strokeRef.current = null
-    setShowCompletion(false)
     stateRef.current = next
     setState(next)
     persistState(next)
@@ -455,12 +420,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
   /** Replay: the same puzzle from an empty board, with nothing to undo back into. */
   const handleReplay = useCallback(() => {
     const next = { ...clearBoard(stateRef.current), history: [] }
-    if (completionTimerRef.current) {
-      clearTimeout(completionTimerRef.current)
-      completionTimerRef.current = null
-    }
     strokeRef.current = null
-    setShowCompletion(false)
     stateRef.current = next
     setState(next)
     persistState(next)
@@ -473,12 +433,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
   }, [cancelStroke, cue])
 
   const handleNextPuzzle = useCallback(() => {
-    if (completionTimerRef.current) {
-      clearTimeout(completionTimerRef.current)
-      completionTimerRef.current = null
-    }
     strokeRef.current = null
-    setShowCompletion(false)
     const next = nextPuzzle(stateRef.current, calm)
     stateRef.current = next
     setState(next)
@@ -487,17 +442,7 @@ export function ThreadScreen({ onExit }: GameScreenProps) {
     haptic('tick')
   }, [calm, persistState, cue, haptic])
 
-  useKeys(
-    {
-      Escape: handleCancelActive,
-      z: handleUndo,
-      Z: handleUndo,
-      u: handleUndo,
-      U: handleUndo,
-    },
-    !paused && !state.solved,
-    false,
-  )
+  useKeys({ Escape: handleCancelActive, z: handleUndo, u: handleUndo }, !paused && !state.solved, false)
 
   /* --- Derived visual state ----------------------------------------------- */
 

@@ -1,4 +1,5 @@
 import { eveningState } from './evening'
+import { clamp01, median } from './math'
 import type { Schedule } from './night'
 import type { NowAnswer } from './tonight'
 
@@ -167,14 +168,4 @@ export function stepPrompt(s: SleepPrompt, e: PromptEvent): SleepPrompt {
 function inTheEvening(now: Date): boolean {
   const h = now.getHours()
   return h >= 18 || h < 6
-}
-
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v
-}
-
-function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b)
-  const mid = sorted.length >> 1
-  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
 }

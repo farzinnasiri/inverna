@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import { Shuffle, Undo2 } from 'lucide-react-native'
+import { isNumber, isRecord } from '@/core/decode'
 import {
   createDrift,
   inPlaceCount,
+  isDriftState,
   isSolvable,
   isSolved,
   moveDirection,
@@ -19,7 +21,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, NewGameAction, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
 import { stoneLook, stoneView } from '@/ui/rn/games/material'
-import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
+import { dirKeys, useCalm, useDelayedFlag, useFeedback, useGameSave, useKeys, useLatest, useReducedMotion } from '@/ui/rn/hooks'
 
 interface DriftUndoEntry {
   tiles: number[]
@@ -46,35 +48,17 @@ const COMPLETION_DELAY_MS = 460
 const MAX_UNDO = 24
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 
-/** A real tile permutation 0..n-1 that can still be solved. */
-function isBoard(tiles: unknown, size: 3 | 4): tiles is number[] {
-  const len = size * size
-  if (!Array.isArray(tiles) || tiles.length !== len) return false
-  const seen = new Set(tiles)
-  if (seen.size !== len) return false
-  for (let i = 0; i < len; i++) if (!seen.has(i)) return false
-  return isSolvable(tiles, size)
-}
-
 function isValidSave(value: unknown): value is DriftSave {
-  if (!value || typeof value !== 'object') return false
-  const v = value as Partial<DriftSave>
-  if (v.version !== 1 || typeof v.completed !== 'number' || !v.state) return false
-  const s = v.state
-  const sizeValid = s.size === 3 || s.size === 4
-  if (!sizeValid) return false
   return (
-    isBoard(s.tiles, s.size) &&
-    isBoard(s.initialTiles, s.size) &&
-    Array.isArray(v.undoStack) &&
-    typeof s.moves === 'number' &&
-    typeof s.puzzleNumber === 'number' &&
-    typeof s.solved === 'boolean' &&
-    typeof s.rngState === 'number'
+    isRecord(value) &&
+    value.version === 1 &&
+    isNumber(value.completed) &&
+    isDriftState(value.state) &&
+    Array.isArray(value.undoStack)
   )
 }
 
-function DriftPlateView({
+const DriftPlateView = memo(function DriftPlateView({
   tile,
   size,
   cellSize,
@@ -161,7 +145,7 @@ function DriftPlateView({
       </View>
     </Animated.View>
   )
-}
+})
 
 export function DriftScreen({ onExit }: GameScreenProps) {
   const { color } = useTokenColors()
@@ -169,41 +153,28 @@ export function DriftScreen({ onExit }: GameScreenProps) {
   const { cue, haptic } = useFeedback()
   const reduceMotion = useReducedMotion()
 
-  const [fallback] = useState<DriftSave>(() => ({
-    version: 1,
-    state: createDrift({ seed: Date.now() >>> 0, calm }),
-    completed: 0,
-    undoStack: [],
-  }))
-  const [save, setSave, , hadSave] = useGameSave('drift', fallback, isValidSave)
+  const [save, setSave, , hadSave] = useGameSave(
+    'drift',
+    (): DriftSave => ({ version: 1, state: createDrift({ seed: Date.now() >>> 0, calm }), completed: 0, undoStack: [] }),
+    isValidSave,
+  )
   const state = save.state
   const undoStack = useMemo(
     () =>
       save.undoStack.filter(
-        (u) => u && typeof u.moves === 'number' && isBoard(u.tiles, state.size),
+        (u) => u && isNumber(u.moves) && Array.isArray(u.tiles) && u.tiles.length === state.size * state.size && isSolvable(u.tiles, state.size),
       ),
     [save.undoStack, state.size],
   )
 
   const [paused, setPaused] = useState(false)
-  const [showCompletion, setShowCompletion] = useState(state.solved)
+  const showCompletion = useDelayedFlag(state.solved, COMPLETION_DELAY_MS)
   const [boardSize, setBoardSize] = useState(0)
 
-  const stateRef = useRef(state)
-  stateRef.current = state
-  const undoStackRef = useRef(undoStack)
-  undoStackRef.current = undoStack
-  const pausedRef = useRef(paused)
-  pausedRef.current = paused
-  const calmRef = useRef(calm)
-  calmRef.current = calm
-  const completionTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  useEffect(() => {
-    return () => {
-      if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    }
-  }, [])
+  const stateRef = useLatest(state)
+  const undoStackRef = useLatest(undoStack)
+  const pausedRef = useLatest(paused)
+  const calmRef = useLatest(calm)
 
   const applyTransition = useCallback(
     (next: DriftState) => {
@@ -220,23 +191,16 @@ export function DriftScreen({ onExit }: GameScreenProps) {
 
       stateRef.current = next
       undoStackRef.current = nextUndo
-      setSave((cur) => {
-        const valid = isValidSave(cur) ? cur : fallback
-        return {
-          version: 1,
-          state: next,
-          completed: next.solved && !prev.solved ? valid.completed + 1 : valid.completed,
-          undoStack: nextUndo,
-        }
-      })
+      setSave((cur) => ({
+        version: 1,
+        state: next,
+        completed: next.solved && !prev.solved ? cur.completed + 1 : cur.completed,
+        undoStack: nextUndo,
+      }))
 
       if (next.solved) {
         cue('chime', 0.95)
         haptic('complete')
-        if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-        completionTimerRef.current = setTimeout(() => {
-          setShowCompletion(true)
-        }, COMPLETION_DELAY_MS)
       } else if (nextPlaced > prevPlaced) {
         cue('place', 0.72)
         haptic('settle')
@@ -245,7 +209,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
         haptic('tick')
       }
     },
-    [cue, haptic, setSave, fallback],
+    [cue, haptic, setSave, stateRef, undoStackRef],
   )
 
   const doSlideIndex = useCallback(
@@ -253,7 +217,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
       if (pausedRef.current) return
       applyTransition(slideTile(stateRef.current, index))
     },
-    [applyTransition],
+    [applyTransition, pausedRef, stateRef],
   )
 
   const doMoveDir = useCallback(
@@ -261,7 +225,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
       if (pausedRef.current) return
       applyTransition(moveDirection(stateRef.current, dir))
     },
-    [applyTransition],
+    [applyTransition, pausedRef, stateRef],
   )
 
   const doUndo = useCallback(() => {
@@ -281,39 +245,19 @@ export function DriftScreen({ onExit }: GameScreenProps) {
 
     stateRef.current = restored
     undoStackRef.current = remaining
-    setSave((cur) => {
-      const valid = isValidSave(cur) ? cur : fallback
-      return {
-        version: 1,
-        state: restored,
-        completed: valid.completed,
-        undoStack: remaining,
-      }
-    })
+    setSave((cur) => ({ version: 1, state: restored, completed: cur.completed, undoStack: remaining }))
     cue('undo', 0.65)
-  }, [cue, setSave, fallback])
+  }, [cue, setSave, pausedRef, stateRef, undoStackRef])
 
   const doRestartCurrent = useCallback(() => {
-    if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    setShowCompletion(false)
     const restarted = restartPuzzle(stateRef.current)
     stateRef.current = restarted
     undoStackRef.current = []
-    setSave((cur) => {
-      const valid = isValidSave(cur) ? cur : fallback
-      return {
-        version: 1,
-        state: restarted,
-        completed: valid.completed,
-        undoStack: [],
-      }
-    })
+    setSave((cur) => ({ version: 1, state: restarted, completed: cur.completed, undoStack: [] }))
     cue('undo', 0.65)
-  }, [cue, setSave, fallback])
+  }, [cue, setSave, stateRef, undoStackRef])
 
   const doShuffle = useCallback(() => {
-    if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    setShowCompletion(false)
     const fresh = createDrift({
       seed: Date.now() >>> 0,
       calm: calmRef.current,
@@ -321,35 +265,17 @@ export function DriftScreen({ onExit }: GameScreenProps) {
     })
     stateRef.current = fresh
     undoStackRef.current = []
-    setSave((cur) => {
-      const valid = isValidSave(cur) ? cur : fallback
-      return {
-        version: 1,
-        state: fresh,
-        completed: valid.completed,
-        undoStack: [],
-      }
-    })
+    setSave((cur) => ({ version: 1, state: fresh, completed: cur.completed, undoStack: [] }))
     cue('tap', 0.55)
-  }, [cue, setSave, fallback])
+  }, [cue, setSave, calmRef, stateRef, undoStackRef])
 
   const doNextPuzzle = useCallback(() => {
-    if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    setShowCompletion(false)
     const next = nextPuzzle(stateRef.current, calmRef.current)
     stateRef.current = next
     undoStackRef.current = []
-    setSave((cur) => {
-      const valid = isValidSave(cur) ? cur : fallback
-      return {
-        version: 1,
-        state: next,
-        completed: valid.completed,
-        undoStack: [],
-      }
-    })
+    setSave((cur) => ({ version: 1, state: next, completed: cur.completed, undoStack: [] }))
     cue('tap', 0.55)
-  }, [cue, setSave, fallback])
+  }, [cue, setSave, calmRef, stateRef, undoStackRef])
 
   const handleStageLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout
@@ -360,8 +286,7 @@ export function DriftScreen({ onExit }: GameScreenProps) {
   const gap = Math.max(6, Math.min(8, Math.round(trackSize * 0.02)))
   const cellSize = (trackSize - gap * (state.size - 1)) / state.size
 
-  const doMoveDirRef = useRef(doMoveDir)
-  doMoveDirRef.current = doMoveDir
+  const doMoveDirRef = useLatest(doMoveDir)
 
   // The slide is decided when the finger lifts, from the whole swipe, so a
   // swipe that starts one way and settles another goes where it ended.
@@ -388,36 +313,8 @@ export function DriftScreen({ onExit }: GameScreenProps) {
   })
 
   useKeys(
-    {
-      ArrowUp: () => doMoveDir('up'),
-      w: () => doMoveDir('up'),
-      W: () => doMoveDir('up'),
-      ArrowDown: () => doMoveDir('down'),
-      s: () => doMoveDir('down'),
-      S: () => doMoveDir('down'),
-      ArrowLeft: () => doMoveDir('left'),
-      a: () => doMoveDir('left'),
-      A: () => doMoveDir('left'),
-      ArrowRight: () => doMoveDir('right'),
-      d: () => doMoveDir('right'),
-      D: () => doMoveDir('right'),
-      z: doUndo,
-      Z: doUndo,
-      Backspace: doUndo,
-      Escape: () => setPaused(true),
-      p: () => setPaused(true),
-      P: () => setPaused(true),
-    },
+    { ...dirKeys(doMoveDir), z: doUndo, Backspace: doUndo, Escape: () => setPaused(true) },
     !paused && !showCompletion,
-    false,
-  )
-
-  useKeys(
-    {
-      p: () => setPaused(false),
-      P: () => setPaused(false),
-    },
-    paused,
     false,
   )
 

@@ -8,6 +8,7 @@
  *
  * Pure TypeScript: no React, no stores, no wall clock.
  */
+import { clamp, clamp01 } from '../../math'
 import type { KumikoNightContext, PacingState, TapSample } from './types'
 
 const MAX_TAP_SAMPLES = 16
@@ -16,9 +17,6 @@ const MAX_HINT_SAMPLES = 8
 const HINT_WINDOW_MS = 90_000
 /** Minimum taps before trusting the player's personal opening cadence baseline. */
 const BASELINE_MIN_TAPS = 6
-
-const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v)
-const clamp01 = (v: number) => clamp(v, 0, 1)
 
 export const DEFAULT_NIGHT_CONTEXT: KumikoNightContext = {
   calm: 0.25,

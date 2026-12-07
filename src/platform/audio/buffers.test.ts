@@ -42,8 +42,10 @@ describe('noise buffers', () => {
     // Handed over, not kept: the memory is freed once the buffer has it.
     expect(isPrecomputed('rain-near')).toBe(false)
     expect(early.sampleRate).toBe(direct.sampleRate)
-    expect(early.getChannelData(0)).toEqual(direct.getChannelData(0))
-    expect(early.getChannelData(1)).toEqual(direct.getChannelData(1))
+    const sameSamples = (a: Float32Array, b: Float32Array) =>
+      Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.byteLength), Buffer.from(b.buffer, b.byteOffset, b.byteLength)) === 0
+    expect(sameSamples(early.getChannelData(0), direct.getChannelData(0))).toBe(true)
+    expect(sameSamples(early.getChannelData(1), direct.getChannelData(1))).toBe(true)
   })
 
   it("doesn't use precomputed samples made at a higher rate than the context runs", () => {

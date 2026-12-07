@@ -1,5 +1,5 @@
-import { BANDS, type BandId } from '@/core/sound/catalog'
-import { clamp, rampParam, safeDisconnect, safeStop, setParam } from './params'
+import { bandHz, type BandId } from '@/core/sound/catalog'
+import { clamp, rampParam, safeDisconnect, safeStop, safeStopAll, setParam } from './params'
 import type { AudioContextLike, AudioNodeLike, GainNodeLike, OscillatorNodeLike } from './types'
 
 /**
@@ -42,16 +42,13 @@ interface ActivePair {
   right: number
 }
 
-function bandHz(band: BandId): number {
-  return BANDS.find((b) => b.id === band)?.hz ?? 0
-}
-
 export function createBinauralController(
   ctx: AudioContextLike,
   destination: AudioNodeLike,
 ): BinauralController {
   let pair: ActivePair | null = null
   let stopTimer: ReturnType<typeof setTimeout> | null = null
+  const retiring = new Map<ActivePair, ReturnType<typeof setTimeout>>()
 
   const clearStopTimer = () => {
     if (stopTimer !== null) {
@@ -61,25 +58,22 @@ export function createBinauralController(
   }
 
   const retire = (p: ActivePair) => {
-    safeStop(p.leftOsc)
-    safeStop(p.rightOsc)
-    safeDisconnect(p.leftOsc)
-    safeDisconnect(p.rightOsc)
-    for (const node of p.nodes) safeDisconnect(node)
-    safeDisconnect(p.outputGain)
+    const t = retiring.get(p)
+    if (t !== undefined) {
+      clearTimeout(t)
+      retiring.delete(p)
+    }
+    safeStopAll(p.leftOsc, p.rightOsc)
+    safeDisconnect(p.leftOsc, p.rightOsc, ...p.nodes, p.outputGain)
   }
 
   const teardownNow = () => {
     clearStopTimer()
+    for (const p of [...retiring.keys()]) retire(p)
     if (!pair) return
     const current = pair
     pair = null
-    safeStop(current.leftOsc)
-    safeStop(current.rightOsc)
-    safeDisconnect(current.leftOsc)
-    safeDisconnect(current.rightOsc)
-    for (const node of current.nodes) safeDisconnect(node)
-    safeDisconnect(current.outputGain)
+    retire(current)
   }
 
   const createPair = (leftFreq: number, rightFreq: number): ActivePair => {
@@ -175,7 +169,10 @@ export function createBinauralController(
         // Stop on the audio clock too, in case iOS delays the timer while locked.
         safeStop(old.leftOsc, ctx.currentTime + out + 0.05)
         safeStop(old.rightOsc, ctx.currentTime + out + 0.05)
-        setTimeout(() => retire(old), Math.ceil(out * 1000) + 150)
+        retiring.set(
+          old,
+          setTimeout(() => retire(old), Math.ceil(out * 1000) + 150),
+        )
         pair = createPair(leftFreq, rightFreq)
         fadeIn = Math.max(gainFade, 3)
       } else {

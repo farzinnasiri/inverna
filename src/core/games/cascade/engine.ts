@@ -6,6 +6,7 @@
  * so physics are completely resolution-independent and Expo/Skia-ready.
  */
 import { hasNumbers, isArrayOf, isBoolean, isIntIn, isNullable, isOneOf, isRecord } from '../../decode'
+import { clamp01 } from '../../math'
 import { createRng, type Rng } from '../../rng'
 
 export type CascadeColor = 'clay' | 'ochre' | 'straw' | 'sage' | 'bone'
@@ -95,8 +96,6 @@ export interface CascadeConfig {
   rows: number
   colors: CascadeColor[]
 }
-
-const clamp01 = (v: number): number => Math.min(1, Math.max(0, v))
 
 /** Board dimensions and palette size soften smoothly as bedtime calm rises. */
 export function gridConfigForCalm(calm: number): CascadeConfig {

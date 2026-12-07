@@ -64,7 +64,7 @@ import {
 import { onMotifPhrase } from '@/platform/audio/motifEvents'
 import { useAmbientTime } from '../ambientClock'
 import { breathFrames, breathSignal, sceneFocus } from './breath'
-import { drawFrame, fieldUniforms, makeGfx, type Gfx, type GfxEnums } from './draw'
+import { drawFrame, emptyFieldUniforms, fieldUniforms, makeGfx, type Gfx, type GfxEnums } from './draw'
 import { FIELD_SKSL } from './fieldShader'
 
 export interface BackdropCanvasProps {
@@ -316,7 +316,7 @@ export default function BackdropCanvas({
   const uniforms = useDerivedValue(() => {
     tick.get()
     const rs = state.get()
-    if (!rs) return fieldUniforms(createSim(1, 1, target.get(), 1), fw, fh, 1e3, [0.5, 0.3])
+    if (!rs) return emptyFieldUniforms(fw, fh, target.get())
     return fieldUniforms(rs.sim, fw, fh, frontEdge(rs.sim), [0.5, (rs.sim.originY * rs.sim.H) / rs.sim.W])
   })
 

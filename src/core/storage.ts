@@ -14,6 +14,20 @@ export interface KeyValueStore {
 
 export const NAMESPACE = 'inverna:'
 
+/**
+ * Every key Inverna persists on-device (prefixed by `NAMESPACE`).
+ * Keep this list exact: "Erase all data" wipes every `inverna:*` key, and
+ * every persisted store or game save must appear here.
+ */
+export const STORAGE_KEYS = {
+  settings: 'settings',
+  session: 'session',
+  highscores: 'highscores',
+  devPreviewFree: 'devPreviewFree',
+  notificationErasePending: 'notification-erase-pending',
+  game: (id: string) => `game:${id}`,
+} as const
+
 function memoryStore(): KeyValueStore {
   const map = new Map<string, string>()
   return {

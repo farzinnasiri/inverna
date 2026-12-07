@@ -1,32 +1,15 @@
-import { hasNumbers, isArrayOf, isNullable, isNumber, isOneOf, isRecord } from '../../decode'
+import { hasNumbers, isNullable, isNumber, isOneOf, isRecord } from '../../decode'
+import { clamp, clamp01 } from '../../math'
 import { createRng, type Rng } from '../../rng'
 
 export type RallyDifficulty = 'easy' | 'medium' | 'hard'
-
 export type RallyEvent = 'paddle' | 'wall' | 'scorePlayer' | 'scoreAi' | null
-
-export type RallyRippleKind = 'paddle' | 'wall' | 'scorePlayer' | 'scoreAi'
-
-export interface Vec2 {
-  x: number
-  y: number
-}
 
 export interface BallState {
   x: number
   y: number
   vx: number
   vy: number
-}
-
-export interface RallyRipple {
-  id: number
-  x: number
-  y: number
-  ageMs: number
-  durationMs: number
-  maxRadius: number
-  kind: RallyRippleKind
 }
 
 export interface RallyState {
@@ -47,10 +30,6 @@ export interface RallyState {
   bestRally: number
   event: RallyEvent
   eventId: number
-  trail: Vec2[]
-  trailTimerMs: number
-  ripples: RallyRipple[]
-  nextRippleId: number
   timeMs: number
   rngState: number
 }
@@ -69,13 +48,10 @@ export const BASE_PADDLE_WIDTH = 0.21
 export const CALM_PADDLE_BONUS = 0.055
 /** The opponent's paddle never widens with calm: calm should only ever help you. */
 export const AI_PADDLE_WIDTH = BASE_PADDLE_WIDTH
-export const TRAIL_LENGTH = 7
-export const MAX_RIPPLES = 12
 export const INITIAL_SERVE_DELAY_MS = 900
 export const SERVE_DELAY_MS = 1050
 
 const MAX_SUBSTEP_MS = 8
-const TRAIL_SAMPLE_MS = 22
 const PLAYER_KEY_SPEED = 0.94
 const MAX_BOUNCE_ANGLE = (56 * Math.PI) / 180
 
@@ -126,14 +102,6 @@ const PROFILES: Record<RallyDifficulty, DifficultyProfile> = {
     aiReactY: 1,
     aiIdleFollow: 0.3,
   },
-}
-
-function clamp(v: number, min: number, max: number): number {
-  return v < min ? min : v > max ? max : v
-}
-
-function clamp01(v: number): number {
-  return clamp(v, 0, 1)
 }
 
 /** Calm speed multiplier: 1.0x at calm=0 down to 0.72x at calm=1. */
@@ -202,13 +170,6 @@ function eventPriority(ev: RallyEvent): number {
   return 0
 }
 
-function pushRipple(ripples: RallyRipple[], ripple: RallyRipple): void {
-  if (ripples.length >= MAX_RIPPLES) {
-    ripples.splice(0, ripples.length - MAX_RIPPLES + 1)
-  }
-  ripples.push(ripple)
-}
-
 export function createRally({ seed, difficulty = 'medium', calm = 0 }: CreateRallyOptions): RallyState {
   const rng = createRng(seed)
   const aiAimOffset = pickAiAimOffset(rng, difficulty)
@@ -230,10 +191,6 @@ export function createRally({ seed, difficulty = 'medium', calm = 0 }: CreateRal
     bestRally: 0,
     event: null,
     eventId: 0,
-    trail: [],
-    trailTimerMs: 0,
-    ripples: [],
-    nextRippleId: 1,
     timeMs: 0,
     rngState: rng.state(),
   }
@@ -267,45 +224,7 @@ export function serveNow(state: RallyState, calm = 0): RallyState {
   const rng = createRng(state.rngState)
   const ball = launchBall(rng, state.difficulty, calm, state.serveDir)
   const aiAimOffset = pickAiAimOffset(rng, state.difficulty)
-  return {
-    ...state,
-    ball,
-    serveDelayMs: 0,
-    aiAimOffset,
-    trail: [],
-    trailTimerMs: 0,
-    rngState: rng.state(),
-  }
-}
-
-/** Switches AI difficulty without interrupting a calm session. */
-export function setDifficulty(
-  state: RallyState,
-  difficulty: RallyDifficulty,
-  calm = 0,
-): RallyState {
-  if (state.difficulty === difficulty) return state
-  const rng = createRng(state.rngState)
-  const aiAimOffset = pickAiAimOffset(rng, difficulty)
-  let ball = state.ball
-  if (state.serveDelayMs <= 0) {
-    const mag = Math.hypot(ball.vx, ball.vy)
-    if (mag > 1e-6) {
-      const nextSpeed = targetBallSpeed(difficulty, state.rally, calm)
-      ball = {
-        ...ball,
-        vx: (ball.vx / mag) * nextSpeed,
-        vy: (ball.vy / mag) * nextSpeed,
-      }
-    }
-  }
-  return {
-    ...state,
-    difficulty,
-    aiAimOffset,
-    ball,
-    rngState: rng.state(),
-  }
+  return { ...state, ball, serveDelayMs: 0, aiAimOffset, rngState: rng.state() }
 }
 
 export function tickRally(state: RallyState, dtMs: number, calm: number): RallyState {
@@ -320,7 +239,8 @@ export function tickRally(state: RallyState, dtMs: number, calm: number): RallyS
   const aiCalmFactor = speedScale * (1 - 0.12 * c)
   const aiHalfW = AI_PADDLE_WIDTH * 0.5
 
-  const rng = createRng(state.rngState)
+  let rng: Rng | null = null
+  const getRng = () => (rng ??= createRng(state.rngState))
 
   let playerX = clamp(state.playerX, halfW, 1 - halfW)
   const playerTargetX = state.playerTargetX !== null ? clamp(state.playerTargetX, halfW, 1 - halfW) : null
@@ -344,10 +264,6 @@ export function tickRally(state: RallyState, dtMs: number, calm: number): RallyS
 
   let tickEvent: RallyEvent = null
   let eventId = state.eventId
-  const trail = state.trail.slice()
-  let trailTimerMs = state.trailTimerMs
-  let ripples = state.ripples.map((r) => ({ ...r }))
-  let nextRippleId = state.nextRippleId
   let timeMs = state.timeMs
 
   const emit = (ev: Exclude<RallyEvent, null>) => {
@@ -405,31 +321,17 @@ export function tickRally(state: RallyState, dtMs: number, calm: number): RallyS
       aiX = clamp(aiX + move, aiHalfW, 1 - aiHalfW)
     }
 
-    // 3. Age and expire impact ripples
-    if (ripples.length > 0) {
-      const alive: RallyRipple[] = []
-      for (const r of ripples) {
-        const nextAge = r.ageMs + stepMs
-        if (nextAge < r.durationMs) {
-          r.ageMs = nextAge
-          alive.push(r)
-        }
-      }
-      ripples = alive
-    }
-
-    // 4. Serve pause countdown or active ball physics
+    // 3. Serve pause countdown or active ball physics
     if (serveDelayMs > 0) {
       serveDelayMs = Math.max(0, serveDelayMs - stepMs)
       if (serveDelayMs === 0) {
-        const launched = launchBall(rng, state.difficulty, c, serveDir)
+        const r = getRng()
+        const launched = launchBall(r, state.difficulty, c, serveDir)
         bx = launched.x
         by = launched.y
         vx = launched.vx
         vy = launched.vy
-        aiAimOffset = pickAiAimOffset(rng, state.difficulty)
-        trail.length = 0
-        trailTimerMs = 0
+        aiAimOffset = pickAiAimOffset(r, state.difficulty)
       }
       continue
     }
@@ -448,36 +350,18 @@ export function tickRally(state: RallyState, dtMs: number, calm: number): RallyS
     bx += vx * dt
     by += vy * dt
 
-    // 5. Side wall reflections
+    // 4. Side wall reflections
     if (bx < BALL_RADIUS && vx < 0) {
       bx = clamp(BALL_RADIUS + (BALL_RADIUS - bx), BALL_RADIUS, 1 - BALL_RADIUS)
       vx = Math.abs(vx)
       emit('wall')
-      pushRipple(ripples, {
-        id: nextRippleId++,
-        x: BALL_RADIUS,
-        y: clamp(by, 0.04, 0.96),
-        ageMs: 0,
-        durationMs: 400,
-        maxRadius: 0.055,
-        kind: 'wall',
-      })
     } else if (bx > 1 - BALL_RADIUS && vx > 0) {
       bx = clamp(1 - BALL_RADIUS - (bx - (1 - BALL_RADIUS)), BALL_RADIUS, 1 - BALL_RADIUS)
       vx = -Math.abs(vx)
       emit('wall')
-      pushRipple(ripples, {
-        id: nextRippleId++,
-        x: 1 - BALL_RADIUS,
-        y: clamp(by, 0.04, 0.96),
-        ageMs: 0,
-        durationMs: 400,
-        maxRadius: 0.055,
-        kind: 'wall',
-      })
     }
 
-    // 6. Player paddle collision (bottom)
+    // 5. Player paddle collision (bottom)
     const playerTop = PLAYER_Y - PADDLE_HALF_HEIGHT
     const playerContactY = playerTop - BALL_RADIUS
     if (
@@ -499,22 +383,12 @@ export function tickRally(state: RallyState, dtMs: number, calm: number): RallyS
         vy = -Math.cos(angle) * nextSpeed
         bx = clamp(hitX, BALL_RADIUS, 1 - BALL_RADIUS)
         by = playerContactY - 0.0005
-        aiAimOffset = pickAiAimOffset(rng, state.difficulty)
+        aiAimOffset = pickAiAimOffset(getRng(), state.difficulty)
         emit('paddle')
-        pushRipple(ripples, {
-          id: nextRippleId++,
-          x: bx,
-          y: playerTop,
-          ageMs: 0,
-          durationMs: 540,
-          maxRadius: 0.088,
-          kind: 'paddle',
-        })
       }
     }
 
-    // 7. AI paddle collision (top)
-    const aiBottom = AI_Y + PADDLE_HALF_HEIGHT
+    // 6. AI paddle collision (top)
     if (
       vy < 0 &&
       prevBy >= aiContactY - 0.015 &&
@@ -535,71 +409,22 @@ export function tickRally(state: RallyState, dtMs: number, calm: number): RallyS
         bx = clamp(hitX, BALL_RADIUS, 1 - BALL_RADIUS)
         by = aiContactY + 0.0005
         emit('paddle')
-        pushRipple(ripples, {
-          id: nextRippleId++,
-          x: bx,
-          y: aiBottom,
-          ageMs: 0,
-          durationMs: 540,
-          maxRadius: 0.088,
-          kind: 'paddle',
-        })
       }
     }
 
-    // 8. Scoring checks
-    if (by < -BALL_RADIUS) {
-      playerScore += 1
+    // 7. Scoring checks
+    if (by < -BALL_RADIUS || by > 1 + BALL_RADIUS) {
+      const playerScored = by < -BALL_RADIUS
+      if (playerScored) playerScore += 1
+      else aiScore += 1
       rally = 0
-      emit('scorePlayer')
-      pushRipple(ripples, {
-        id: nextRippleId++,
-        x: clamp(bx, 0.1, 0.9),
-        y: 0.025,
-        ageMs: 0,
-        durationMs: 760,
-        maxRadius: 0.14,
-        kind: 'scorePlayer',
-      })
+      emit(playerScored ? 'scorePlayer' : 'scoreAi')
       bx = 0.5
       by = 0.5
       vx = 0
       vy = 0
       serveDelayMs = SERVE_DELAY_MS
-      serveDir = -1
-      trail.length = 0
-      trailTimerMs = 0
-    } else if (by > 1 + BALL_RADIUS) {
-      aiScore += 1
-      rally = 0
-      emit('scoreAi')
-      pushRipple(ripples, {
-        id: nextRippleId++,
-        x: clamp(bx, 0.1, 0.9),
-        y: 0.975,
-        ageMs: 0,
-        durationMs: 760,
-        maxRadius: 0.14,
-        kind: 'scoreAi',
-      })
-      bx = 0.5
-      by = 0.5
-      vx = 0
-      vy = 0
-      serveDelayMs = SERVE_DELAY_MS
-      serveDir = 1
-      trail.length = 0
-      trailTimerMs = 0
-    } else {
-      // 9. Sample tapering 7-point trail while ball is in flight
-      trailTimerMs += stepMs
-      if (trailTimerMs >= TRAIL_SAMPLE_MS) {
-        trailTimerMs -= TRAIL_SAMPLE_MS
-        trail.push({ x: bx, y: by })
-        if (trail.length > TRAIL_LENGTH) {
-          trail.splice(0, trail.length - TRAIL_LENGTH)
-        }
-      }
+      serveDir = playerScored ? -1 : 1
     }
   }
 
@@ -621,32 +446,23 @@ export function tickRally(state: RallyState, dtMs: number, calm: number): RallyS
     bestRally,
     event: tickEvent,
     eventId,
-    trail,
-    trailTimerMs,
-    ripples,
-    nextRippleId,
     timeMs,
-    rngState: rng.state(),
+    rngState: rng ? (rng as Rng).state() : state.rngState,
   }
 }
 
 const isKind = isOneOf(['paddle', 'wall', 'scorePlayer', 'scoreAi'] as const)
-const isVec = (v: unknown): v is Vec2 => isRecord(v) && hasNumbers(v, ['x', 'y'])
-const isRipple = (v: unknown): v is RallyRipple =>
-  isRecord(v) && isKind(v.kind) && hasNumbers(v, ['id', 'x', 'y', 'ageMs', 'durationMs', 'maxRadius'])
 
 /** A saved rally: the ball moving, paddles placed, numbers wherever the physics reads them. */
 export function isRallyState(v: unknown): v is RallyState {
   return (
     isRecord(v) &&
     isOneOf(['easy', 'medium', 'hard'] as const)(v.difficulty) &&
-    hasNumbers(v, ['playerX', 'playerDir', 'playerVel', 'aiX', 'aiAimOffset', 'paddleWidth', 'serveDelayMs', 'playerScore', 'aiScore', 'rally', 'bestRally', 'eventId', 'trailTimerMs', 'nextRippleId', 'timeMs', 'rngState']) &&
+    hasNumbers(v, ['playerX', 'playerDir', 'playerVel', 'aiX', 'aiAimOffset', 'paddleWidth', 'serveDelayMs', 'playerScore', 'aiScore', 'rally', 'bestRally', 'eventId', 'timeMs', 'rngState']) &&
     isNullable(isNumber)(v.playerTargetX) &&
     isRecord(v.ball) &&
     hasNumbers(v.ball, ['x', 'y', 'vx', 'vy']) &&
     isOneOf([1, -1] as const)(v.serveDir) &&
-    isNullable(isKind)(v.event) &&
-    isArrayOf(isVec)(v.trail) &&
-    isArrayOf(isRipple)(v.ripples)
+    isNullable(isKind)(v.event)
   )
 }

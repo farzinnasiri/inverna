@@ -1,20 +1,6 @@
-import { useEffect, useState } from 'react'
-import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native'
-
-/** Whether VoiceOver (or TalkBack) is on, kept up to date. */
-export function useScreenReader(): boolean {
-  const [on, setOn] = useState(false)
-  useEffect(() => {
-    let live = true
-    void AccessibilityInfo.isScreenReaderEnabled().then((v) => live && setOn(v))
-    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setOn)
-    return () => {
-      live = false
-      sub.remove()
-    }
-  }, [])
-  return on
-}
+import { Pressable, StyleSheet, View } from 'react-native'
+import { useScreenReader } from '@/ui/rn/hooks'
+export { useScreenReader }
 
 export interface ReaderCell {
   /** What VoiceOver reads: where it is and what's on it ("Row 2, column 3, sage stone"). */

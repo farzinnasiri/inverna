@@ -30,7 +30,7 @@ import { useAmbientTime, useCovered } from './ambientClock'
 import { breathSignal } from './backdrop/breath'
 import { Button } from './controls'
 import { GLASS_TINT, GlassSurface } from './Glass'
-import { useAppActive } from './hooks'
+import { useAppActive, useTimers } from './hooks'
 import { BREATH_AT, BREATH_OUT, useIslandBreath, type IslandBreathHandle } from './IslandBreath'
 import { launchVeilRemainingMs } from './LaunchVeil'
 import { EASE_OUT, FadeSwap } from './motion'
@@ -60,44 +60,12 @@ export const ENTER_DELAY_MS = 380
 const ONBOARDING_HOLD_SECONDS = 3
 type PlannedWord = { text: string; at: number; len: number }
 
-/**
- * Every line written at once, as one short paragraph: each line's pen starts
- * at its own beginning, and the longest line sets how long it takes.
- */
-function writeTogether(text: string) {
-  const rows: (PlannedWord[] | null)[] = []
-  let longest = 0
-  for (const line of text.split('\n')) {
-    if (line === '') {
-      rows.push(null)
-      continue
-    }
-    const words: PlannedWord[] = []
-    let c = 0
-    for (const w of line.split(' ')) {
-      words.push({ text: w, at: c, len: w.length })
-      c += w.length + 1
-    }
-    longest = Math.max(longest, line.length)
-    rows.push(words)
-  }
-  const end = longest + PEN_SOFT
-  const ms = (end / PEN_CPS) * 1000
-  return { rows, moves: [{ to: end, delay: 0, ms }], lineStartMs: rows.map(() => 0), doneMs: ms, end }
-}
-
-/**
- * Where the pen goes for a piece of copy: each line's words at their place
- * along the pen's path (in characters), and the pen's moves, a line at a time,
- * with a pause at a blank line. One line is fully inked before the pen starts
- * the next.
- */
 export function writePlan(text: string, { together = false }: { together?: boolean } = {}) {
-  if (together) return writeTogether(text)
   const rows: (PlannedWord[] | null)[] = []
   const moves: { to: number; delay: number; ms: number }[] = []
   const lineStartMs: number[] = []
   let pos = 0
+  let longest = 0
   let t = 0
   let pause = 0
   for (const line of text.split('\n')) {
@@ -107,20 +75,30 @@ export function writePlan(text: string, { together = false }: { together?: boole
       continue
     }
     const words: PlannedWord[] = []
-    let c = pos
+    let c = together ? 0 : pos
     for (const w of line.split(' ')) {
       words.push({ text: w, at: c, len: w.length })
       c += w.length + 1
     }
-    const delay = moves.length === 0 ? 0 : LINE_GAP_MS + pause
-    const ms = ((line.length + PEN_SOFT) / PEN_CPS) * 1000
-    t += delay
-    lineStartMs.push(t)
-    t += ms
-    pos += line.length + PEN_SOFT
-    moves.push({ to: pos, delay, ms })
     rows.push(words)
-    pause = 0
+    if (together) {
+      longest = Math.max(longest, line.length)
+      lineStartMs.push(0)
+    } else {
+      const delay = moves.length === 0 ? 0 : LINE_GAP_MS + pause
+      const ms = ((line.length + PEN_SOFT) / PEN_CPS) * 1000
+      t += delay
+      lineStartMs.push(t)
+      t += ms
+      pos += line.length + PEN_SOFT
+      moves.push({ to: pos, delay, ms })
+      pause = 0
+    }
+  }
+  if (together) {
+    const end = longest + PEN_SOFT
+    const ms = (end / PEN_CPS) * 1000
+    return { rows, moves: [{ to: end, delay: 0, ms }], lineStartMs, doneMs: ms, end }
   }
   return { rows, moves, lineStartMs, doneMs: t, end: pos }
 }
@@ -221,16 +199,8 @@ export function WelcomeArc({
   const arrived = useRef(whole)
   const stageMountedAt = useRef(Date.now())
 
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
-  const later = (ms: number, fn: () => void) => {
-    timers.current.push(setTimeout(fn, ms))
-  }
-  useEffect(
-    () => () => {
-      timers.current.forEach(clearTimeout)
-    },
-    [],
-  )
+  const timers = useTimers()
+  const later = (ms: number, fn: () => void) => timers.later(fn, ms)
 
   // Coming back to this page, or VoiceOver / Reduce Motion: show the lit rain scene with a clean Continue button.
   useEffect(() => {
@@ -492,7 +462,7 @@ function RainBreathStage({
   const covered = useCovered()
   const appActive = useAppActive()
   const { stage, count, hold, phase, drive } = breath
-  const time = useAmbientTime(!leaving && !covered && appActive && (stage === null || stage === 'invite'))
+  const time = useAmbientTime(!reduced && !leaving && !covered && appActive && (stage === null || stage === 'invite'))
   const moonY = useSharedValue(0)
   const dragging = useSharedValue(false)
   const detent = useSharedValue(0)

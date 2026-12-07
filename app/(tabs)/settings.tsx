@@ -1,5 +1,5 @@
 import Constants from 'expo-constants'
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { Text, TextInput } from '@/ui/rn/Text'
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated'
@@ -8,8 +8,7 @@ import { ChevronDown, ChevronRight, ChevronUp, Crown, ExternalLink, LockOpen, Tr
 import { canChangeGiveOrTake, canUseManualLight } from '@/core/access'
 import { formatRange } from '@/core/night'
 import { feel } from '@/ui/feel'
-import { clearAll } from '@/core/storage'
-import { canPreviewFreeTier, notifications } from '@/platform'
+import { canPreviewFreeTier } from '@/platform'
 import { about, paywall as paywallCopy, settingsCopy } from '@/ui/copy'
 import { planRemindersNow, useReminderPermission } from '@/ui/rn/reminders'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -26,11 +25,9 @@ import { LICENSE_GROUPS } from '@/ui/licenses.generated'
 import { MakerPortrait } from '@/ui/rn/portrait/MakerPortrait'
 import { PRIVACY_URL, SUPPORT_URL } from '@/ui/links'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
-import { useHighScores } from '@/ui/state/highscores'
-import { useHints } from '@/ui/state/hints'
+import { eraseAllData } from '@/ui/state/eraseAll'
 import { useNav } from '@/ui/state/nav'
 import { useOnboardingOverlay } from '@/ui/rn/arrival'
-import { useSession } from '@/ui/state/session'
 import { useSettings } from '@/ui/state/settings'
 import { useSound } from '@/ui/state/sound'
 import { useIsUnlocked, useUnlock } from '@/ui/state/unlock'
@@ -55,10 +52,23 @@ export default function SettingsScreen() {
   const [lightOpen, setLightOpen] = useState(false)
   const [reminderStatus, setReminderStatus] = useState<string | null>(null)
   const [confirmWipe, setConfirmWipe] = useState(false)
-  const [aboutOpen, setAboutOpen] = useState(false)
-  const [licensesOpen, setLicensesOpen] = useState(false)
-  const [scienceOpen, setScienceOpen] = useState(false)
-  const [premiumOpen, setPremiumOpen] = useState(false)
+  const [sheet, setSheet] = useState<'about' | 'licenses' | 'science' | 'premium' | null>(null)
+  const [nameDraft, setNameDraft] = useState(userName)
+  const nameTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const nameDraftRef = useRef(nameDraft)
+  nameDraftRef.current = nameDraft
+  useEffect(() => setNameDraft(userName), [userName])
+  const commitName = useCallback(
+    (val = nameDraftRef.current) => {
+      if (nameTimer.current) {
+        clearTimeout(nameTimer.current)
+        nameTimer.current = null
+      }
+      if (val !== useSettings.getState().userName) set({ userName: val })
+    },
+    [set],
+  )
+  useEffect(() => () => commitName(), [commitName])
 
   const unlocked = useIsUnlocked()
   const unlockPrice = useUnlock((s) => s.price)
@@ -85,7 +95,7 @@ export default function SettingsScreen() {
   // Dev only: the whole onboarding again, keeping everything they have.
   const replayOnboarding = () => {
     useSound.getState().stop(0.6)
-    useNav.setState({ checkIn: false, mixOpen: false, paywall: null })
+    useNav.setState(useNav.getInitialState())
     set({ onboarded: false })
     useOnboardingOverlay.getState().beginOnboarding()
     router.replace('/')
@@ -94,25 +104,15 @@ export default function SettingsScreen() {
   // Erase everything and start again from the first onboarding page.
   const eraseAll = async () => {
     feel('commit')
-    // Nothing of theirs stays on the lock screen or can be resumed from it.
-    useSound.getState().reset()
-    useSession.getState().reset()
-    useHighScores.getState().clearAll()
-    // Every sheet, offer and hint that was up or waiting goes too.
-    useNav.setState(useNav.getInitialState())
-    useHints.getState().dismiss()
-    // Scheduled ones and any still in Notification Centre (they can carry their name).
-    clearAll()
-    const cleanup = notifications.clearReminders({ delivered: true })
-    useSettings.setState(useSettings.getInitialState())
-    // Dev & Web only (a no-op in Beta and the App Store): start again on the
-    // free tier, so the locks and the paywall can be tried. The switch below
-    // unlocks it again.
-    useUnlock.getState().setDevPreviewFree(true)
+    if (nameTimer.current) {
+      clearTimeout(nameTimer.current)
+      nameTimer.current = null
+    }
     setConfirmWipe(false)
     setEditingBedtime(false)
-    await cleanup
-    useOnboardingOverlay.getState().beginOnboarding()
+    setLightOpen(false)
+    setSheet(null)
+    await eraseAllData()
     router.replace('/')
   }
 
@@ -149,7 +149,7 @@ export default function SettingsScreen() {
             <Text style={[styles.title, { color: color.ink }]}>Settings</Text>
             {unlocked ? (
               <Pressable
-                onPress={() => setPremiumOpen(true)}
+                onPress={() => setSheet('premium')}
                 accessibilityRole="button"
                 accessibilityLabel={paywallCopy.badge}
                 hitSlop={6}
@@ -175,8 +175,14 @@ export default function SettingsScreen() {
           {/* No title: the placeholder says what it is, and a name filled in speaks for itself. */}
           <GlassSurface variant="card" radius={18} style={styles.nameCard}>
               <TextInput
-                value={userName}
-                onChangeText={(v) => set({ userName: v.slice(0, 24) })}
+                value={nameDraft}
+                onChangeText={(v) => {
+                  const next = v.slice(0, 24)
+                  setNameDraft(next)
+                  if (nameTimer.current) clearTimeout(nameTimer.current)
+                  nameTimer.current = setTimeout(() => commitName(next), 400)
+                }}
+                onEndEditing={() => commitName()}
                 placeholder={settingsCopy.namePlaceholder}
                 placeholderTextColor={color.ink3}
                 autoCapitalize="words"
@@ -281,9 +287,7 @@ export default function SettingsScreen() {
 
           <GlassSurface variant="card" radius={22} style={styles.card}>
             <Pressable
-              onPress={() => {
-                setScienceOpen(true)
-              }}
+              onPress={() => setSheet('science')}
               accessibilityRole="button"
               accessibilityLabel={settingsCopy.howItWorks}
               style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
@@ -345,7 +349,7 @@ export default function SettingsScreen() {
               <Text style={[styles.privacyLinkText, { color: color.ink3 }]}>{settingsCopy.privacy}</Text>
             </Pressable>
             <Pressable
-              onPress={() => setLicensesOpen(true)}
+              onPress={() => setSheet('licenses')}
               accessibilityRole="button"
               accessibilityLabel={settingsCopy.licenses}
               hitSlop={8}
@@ -386,9 +390,7 @@ export default function SettingsScreen() {
 
           {/* A small note from the person who made it. */}
           <Pressable
-            onPress={() => {
-              setAboutOpen(true)
-            }}
+            onPress={() => setSheet('about')}
             accessibilityRole="button"
             style={({ pressed }) => [styles.credit, { opacity: pressed ? 0.6 : 1 }]}
           >
@@ -413,46 +415,54 @@ export default function SettingsScreen() {
       </Svg>
       </Animated.View>
 
-      <ScienceSheet open={scienceOpen} onClose={() => setScienceOpen(false)} />
-      <PremiumSheet open={premiumOpen} onClose={() => setPremiumOpen(false)} />
+      <ScienceSheet open={sheet === 'science'} onClose={() => setSheet(null)} />
+      <PremiumSheet open={sheet === 'premium'} onClose={() => setSheet(null)} />
 
       {/* The notices of the libraries Inverna is built with (scripts/licenses.mjs). */}
-      <Sheet open={licensesOpen} onClose={() => setLicensesOpen(false)} label={settingsCopy.licenses}>
-        <Text style={[styles.aboutTitle, { color: color.ink }]}>{settingsCopy.licenses}</Text>
-        <Text style={[styles.aboutLine, { color: color.ink2 }]}>{settingsCopy.licensesIntro}</Text>
-        {/* Each licence text once, after the libraries under it and their copyright lines. */}
-        {LICENSE_GROUPS.map((group) => (
-          <View key={group.packages[0]!.names[0]} style={styles.licenseBlock}>
-            <Text style={[styles.licenseName, { color: color.ink }]}>{group.license}</Text>
-            {group.packages.map((p) => (
-              <View key={p.names[0]} style={styles.licensePackage}>
-                <Text style={[styles.licensePackageName, { color: color.ink2 }]}>{p.names.join(', ')}</Text>
-                {p.copyright.map((line) => (
-                  <Text key={line} style={[styles.licenseText, { color: color.ink3 }]}>
-                    {line}
-                  </Text>
+      <Sheet open={sheet === 'licenses'} onClose={() => setSheet(null)} label={settingsCopy.licenses}>
+        {sheet === 'licenses' ? (
+          <>
+            <Text style={[styles.aboutTitle, { color: color.ink }]}>{settingsCopy.licenses}</Text>
+            <Text style={[styles.aboutLine, { color: color.ink2 }]}>{settingsCopy.licensesIntro}</Text>
+            {/* Each licence text once, after the libraries under it and their copyright lines. */}
+            {LICENSE_GROUPS.map((group) => (
+              <View key={group.packages[0]!.names[0]} style={styles.licenseBlock}>
+                <Text style={[styles.licenseName, { color: color.ink }]}>{group.license}</Text>
+                {group.packages.map((p) => (
+                  <View key={p.names[0]} style={styles.licensePackage}>
+                    <Text style={[styles.licensePackageName, { color: color.ink2 }]}>{p.names.join(', ')}</Text>
+                    {p.copyright.map((line) => (
+                      <Text key={line} style={[styles.licenseText, { color: color.ink3 }]}>
+                        {line}
+                      </Text>
+                    ))}
+                  </View>
                 ))}
+                <Text style={[styles.licenseText, styles.licenseBody, { color: color.ink3 }]}>{group.text}</Text>
               </View>
             ))}
-            <Text style={[styles.licenseText, styles.licenseBody, { color: color.ink3 }]}>{group.text}</Text>
-          </View>
-        ))}
+          </>
+        ) : null}
       </Sheet>
 
-      <Sheet open={aboutOpen} onClose={() => setAboutOpen(false)} label={about.title}>
-        {/* The note starts beside the portrait and carries on full width below it. */}
-        <View style={styles.aboutHead}>
-          <View style={styles.aboutHeadText}>
-            <Text style={[styles.aboutTitle, { color: color.ink }]}>{about.title}</Text>
-            <Text style={[styles.aboutLine, { color: color.ink2 }]}>{about.lines[0]}</Text>
-          </View>
-          <MakerPortrait style={styles.aboutPortrait} />
-        </View>
-        {about.lines.slice(1).map((line, i, rest) => (
-          <Text key={line} style={[styles.aboutLine, i === rest.length - 1 && styles.aboutLast, { color: color.ink2 }]}>
-            {line}
-          </Text>
-        ))}
+      <Sheet open={sheet === 'about'} onClose={() => setSheet(null)} label={about.title}>
+        {sheet === 'about' ? (
+          <>
+            {/* The note starts beside the portrait and carries on full width below it. */}
+            <View style={styles.aboutHead}>
+              <View style={styles.aboutHeadText}>
+                <Text style={[styles.aboutTitle, { color: color.ink }]}>{about.title}</Text>
+                <Text style={[styles.aboutLine, { color: color.ink2 }]}>{about.lines[0]}</Text>
+              </View>
+              <MakerPortrait style={styles.aboutPortrait} />
+            </View>
+            {about.lines.slice(1).map((line, i, rest) => (
+              <Text key={line} style={[styles.aboutLine, i === rest.length - 1 && styles.aboutLast, { color: color.ink2 }]}>
+                {line}
+              </Text>
+            ))}
+          </>
+        ) : null}
       </Sheet>
     </View>
   )

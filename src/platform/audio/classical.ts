@@ -1,8 +1,8 @@
 import type { ClassicalMotifStyle } from '@/core/sound/catalog'
 import { harmonicKeyMeta, type HarmonicKeyId } from '@/core/sound/harmonics'
 import { emitMotifPhrase } from './motifEvents'
-import { clamp, safeDisconnect, setParam } from './params'
-import type { AudioContextLike, AudioNodeLike, GainNodeLike, OscillatorNodeLike } from './types'
+import { clamp, playTonalVoice } from './params'
+import type { AudioContextLike, AudioNodeLike } from './types'
 
 /**
  * Generative Nocturnal Classical Voice (Nocturne / Adagio Dusk / Ink Reverie).
@@ -38,99 +38,25 @@ const REVERIE_PHRASES: readonly (readonly number[])[] = [
   [1, 3, 0],
 ]
 
-function triggerFeltPianoNote(
-  ctx: AudioContextLike,
-  destination: AudioNodeLike,
-  opts: {
-    freq: number
-    delay: number
-    attack: number
-    decay: number
-    gain: number
-    cutoff: number
-    overtone: number
-    pan: number
-  },
-): void {
-  const start = ctx.currentTime + opts.delay
-  const stopAt = start + opts.attack + opts.decay + 0.08
+interface FeltNoteOpts {
+  freq: number
+  delay: number
+  attack: number
+  decay: number
+  gain: number
+  cutoff: number
+  overtone: number
+  pan: number
+}
 
-  const lp = ctx.createBiquadFilter()
-  lp.type = 'lowpass'
-  setParam(lp.frequency, clamp(opts.cutoff, 320, 2600))
-  setParam(lp.Q, -3.01)
-
-  const env = ctx.createGain()
-  const peak = Math.max(0.0002, opts.gain)
-  setParam(env.gain, 0.0001)
-  env.gain.setValueAtTime(0.0001, start)
-  env.gain.linearRampToValueAtTime(peak, start + opts.attack)
-  env.gain.exponentialRampToValueAtTime(0.0001, start + opts.attack + opts.decay)
-
-  const osc1 = ctx.createOscillator()
-  osc1.type = 'sine'
-  osc1.frequency.setValueAtTime(opts.freq, start)
-  osc1.connect(lp)
-
-  let osc2: OscillatorNodeLike | null = null
-  let ovGain: GainNodeLike | null = null
-  if (opts.overtone > 0.005) {
-    osc2 = ctx.createOscillator()
-    osc2.type = 'triangle'
-    osc2.frequency.setValueAtTime(opts.freq * 2, start)
-    ovGain = ctx.createGain()
-    setParam(ovGain.gain, opts.overtone)
-    osc2.connect(ovGain)
-    ovGain.connect(lp)
-  }
-
-  let panner: AudioNodeLike | null = null
-  lp.connect(env)
-  if (typeof ctx.createStereoPanner === 'function') {
-    try {
-      const p = ctx.createStereoPanner()
-      setParam(p.pan, clamp(opts.pan, -0.65, 0.65))
-      env.connect(p)
-      p.connect(destination)
-      panner = p
-    } catch {
-      env.connect(destination)
-    }
-  } else {
-    env.connect(destination)
-  }
-
-  let cleaned = false
-  let fallbackTimer: ReturnType<typeof setTimeout> | null = null
-  const cleanup = () => {
-    if (cleaned) return
-    cleaned = true
-    if (fallbackTimer !== null) {
-      clearTimeout(fallbackTimer)
-      fallbackTimer = null
-    }
-    try {
-      osc1.onended = null
-    } catch {
-      /* ignore */
-    }
-    safeDisconnect(osc1)
-    safeDisconnect(osc2)
-    safeDisconnect(ovGain)
-    safeDisconnect(lp)
-    safeDisconnect(env)
-    safeDisconnect(panner)
-  }
-
-  osc1.onended = cleanup
-  fallbackTimer = setTimeout(cleanup, Math.ceil((opts.delay + opts.attack + opts.decay + 0.45) * 1000))
-
-  osc1.start(start)
-  osc1.stop(stopAt)
-  if (osc2) {
-    osc2.start(start)
-    osc2.stop(stopAt)
-  }
+function triggerFeltPianoNote(ctx: AudioContextLike, destination: AudioNodeLike, opts: FeltNoteOpts): void {
+  playTonalVoice(ctx, destination, {
+    ...opts,
+    maxCutoff: 2600,
+    panClamp: 0.65,
+    tailPad: 0.08,
+    cleanupPad: 0.45,
+  })
 }
 
 export function createClassicalMotifController(

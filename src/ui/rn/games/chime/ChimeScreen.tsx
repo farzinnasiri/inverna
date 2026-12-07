@@ -18,10 +18,10 @@ import type { ResolvedTokens } from '@/design/tokens'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { LINE, stoneLook } from '@/ui/rn/games/material'
 import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
-import { GlassSurface } from '@/ui/rn/Glass'
 import { Board } from '@/ui/rn/games/Board'
+import { PaddleRail } from '@/ui/rn/games/PaddleRail'
 import { isNumber, isRecord } from '@/core/decode'
-import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
+import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useLatest, useResponsiveLayout } from '@/ui/rn/hooks'
 
 interface ChimeSave {
   version: 1
@@ -125,15 +125,29 @@ const BrickWall = memo(function BrickWall({ bricks, w, h, pieces }: {
   prev.version === next.version && prev.w === next.w && prev.h === next.h && prev.pieces === next.pieces
 ))
 
+const CourtBackdrop = memo(function CourtBackdrop({ w, h, bg, ink4 }: { w: number; h: number; bg: string; ink4: string }) {
+  return (
+    <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} pointerEvents="none" style={styles.art}>
+      <Rect x={0} y={0} width={w} height={h} fill={bg} />
+      {[1, 2, 3, 4, 5].map((i) => {
+        const ty = (i / 6) * h
+        return (
+          <G key={i}>
+            <Rect x={4} y={ty} width={3} height={1} fill={ink4} fillOpacity={0.35} />
+            <Rect x={w - 7} y={ty} width={3} height={1} fill={ink4} fillOpacity={0.35} />
+          </G>
+        )
+      })}
+    </Svg>
+  )
+})
+
 function motionFrame(state: ChimeState) {
   return {
     x: state.ball.x, y: state.ball.y, paddle: state.paddleX,
     angle: state.ball.aimAngle, attached: state.ball.attached, solved: state.solved,
   }
 }
-
-/** VoiceOver's paddle: move it a tenth of the court each way, and launch. */
-const PADDLE_ACTIONS = [{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }] as const
 
 export function ChimeScreen({ onExit }: GameScreenProps) {
   const { isCompact } = useResponsiveLayout()
@@ -170,6 +184,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
   const [courtSize, setCourtSize] = useState({ w: 0, h: 0 })
   const [wallVersion, setWallVersion] = useState(0)
   const frame = useSharedValue(motionFrame(initialStateRef.current))
+  const paddleSV = useSharedValue(initialStateRef.current.paddleX)
   const saveDirty = useRef(false)
 
   const courtWidthRef = useRef(0)
@@ -182,16 +197,16 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
     wasAttached: boolean
   } | null>(null)
 
-  const playingRef = useRef(playing)
-  playingRef.current = playing
-  const calmRef = useRef(calm)
-  calmRef.current = calm
+  const playingRef = useLatest(playing)
+  const calmRef = useLatest(calm)
   // A calmer night widens the paddle: wake the loop to show it.
   useEffect(() => setResting(false), [calm])
 
   const updateMotion = useCallback(() => {
-    frame.value = motionFrame(stateRef.current)
-  }, [frame])
+    const s = stateRef.current
+    frame.value = motionFrame(s)
+    paddleSV.value = s.paddleX
+  }, [frame, paddleSV])
 
   const syncUiMeta = useCallback((next: ChimeState) => {
     const m = extractMeta(next)
@@ -267,12 +282,12 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
         }
 
         updateMotion()
-        if (next.solved && next.shards.length === 0 && next.rings.length === 0) {
+        if (next.solved) {
           if (saveDirty.current) persist(next)
           setSettled(true)
         }
       },
-      [cue, haptic, updateMotion, syncUiMeta, persist],
+      [cue, haptic, updateMotion, syncUiMeta, persist, calmRef, playingRef],
     ),
     running,
   )
@@ -289,7 +304,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
       haptic('settle')
       updateMotion()
     }
-  }, [cue, haptic, updateMotion])
+  }, [cue, haptic, updateMotion, calmRef, playingRef])
 
   const handleNextLevel = useCallback(() => {
     const next = nextLevel(stateRef.current, calmRef.current)
@@ -301,7 +316,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
     updateMotion()
     cue('tap', 0.5)
     persist(next, true)
-  }, [cue, persist, updateMotion, syncUiMeta])
+  }, [cue, persist, updateMotion, syncUiMeta, calmRef])
 
   // A cleared wall gives way to the next one after a breath; Chime never stops.
   useEffect(() => {
@@ -322,7 +337,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
     updateMotion()
     cue('undo', 0.5)
     persist(next, true)
-  }, [cue, persist, updateMotion, syncUiMeta])
+  }, [cue, persist, updateMotion, syncUiMeta, calmRef, playingRef])
 
   /** New game: the first wall, from no score (Restart replays the wall you're on). */
   const handleNewGame = useCallback(() => {
@@ -337,7 +352,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
     updateMotion()
     cue('undo', 0.5)
     persist(next, true)
-  }, [cue, persist, updateMotion, syncUiMeta])
+  }, [cue, persist, updateMotion, syncUiMeta, calmRef, playingRef])
 
   const handlePauseChange = useCallback(
     (nextPaused: boolean) => {
@@ -348,7 +363,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
       }
       setPaused(nextPaused)
     },
-    [persist],
+    [persist, playingRef],
   )
 
   const handleExit = useCallback(() => {
@@ -402,7 +417,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
       courtResponder: makeResponder(courtWidthRef, false),
       railResponder: makeResponder(railWidthRef, true),
     }
-  }, [])
+  }, [playingRef])
 
   const steerBy = useCallback(
     (dx: number) => {
@@ -413,7 +428,7 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
         updateMotion()
       }
     },
-    [updateMotion],
+    [updateMotion, playingRef],
   )
 
   // Web keyboard steering
@@ -421,35 +436,17 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
     {
       ArrowLeft: () => steerBy(-KEY_NUDGE_STEP),
       a: () => steerBy(-KEY_NUDGE_STEP),
-      A: () => steerBy(-KEY_NUDGE_STEP),
       ArrowRight: () => steerBy(KEY_NUDGE_STEP),
       d: () => steerBy(KEY_NUDGE_STEP),
-      D: () => steerBy(KEY_NUDGE_STEP),
     },
     playing,
     true,
   )
 
-  // Launch & pause keys
+  // Launch & Escape pause keys (P is owned by GameShell)
   useKeys(
-    {
-      Space: handleLaunch,
-      ' ': handleLaunch,
-      Enter: handleLaunch,
-      p: () => handlePauseChange(true),
-      P: () => handlePauseChange(true),
-      Escape: () => handlePauseChange(true),
-    },
+    { Space: handleLaunch, ' ': handleLaunch, Enter: handleLaunch, Escape: () => handlePauseChange(true) },
     playing,
-    false,
-  )
-
-  useKeys(
-    {
-      p: () => handlePauseChange(false),
-      P: () => handlePauseChange(false),
-    },
-    paused,
     false,
   )
 
@@ -491,9 +488,6 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
   const paddleStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: frame.value.paddle * w - pw / 2 }],
   }))
-  const railStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: Math.max(0, Math.min(railWidth - 24, frame.value.paddle * railWidth - 12)) }],
-  }))
 
   return (
     <GameShell
@@ -513,39 +507,25 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
         <Board radius={18} style={styles.courtFrame}>
           <View style={styles.court}>
             {w > 0 && h > 0 && (
-              <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} pointerEvents="none" style={styles.art}>
-                {/* 1. True #000000 obsidian ground */}
-                <Rect x={0} y={0} width={w} height={h} fill={color.bg} />
-
-                {/* Architectural calibration tick marks along side walls */}
-                {[1, 2, 3, 4, 5].map((i) => {
-                  const ty = (i / 6) * h
-                  return (
-                    <G key={`tk-${i}`}>
-                      <Rect x={4} y={ty} width={3} height={1} fill={color.ink4} fillOpacity={0.35} />
-                      <Rect x={w - 7} y={ty} width={3} height={1} fill={color.ink4} fillOpacity={0.35} />
-                    </G>
-                  )
-                })}
-              </Svg>
-            )}
-            {w > 0 && h > 0 && (
-              <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                <BrickWall version={wallVersion} bricks={s.bricks} w={w} h={h} pieces={pieces} />
-                <Animated.View style={[styles.moving, {
-                  width: aimLen, height: 1, transformOrigin: 'left center',
-                  borderTopWidth: 1, borderColor: color.ink4,
-                }, aimStyle]} />
-                <Animated.View style={[styles.moving, {
-                  width: pw, height: ph, borderRadius: ph / 2, top: py,
-                  backgroundColor: pieces.bone, alignItems: 'center', justifyContent: 'center',
-                }, paddleStyle]}>
-                  <View style={{ width: centerNotchW, height: centerNotchH, borderRadius: centerNotchH / 2, backgroundColor: color.accent }} />
-                </Animated.View>
-                <Animated.View style={[styles.moving, {
-                  width: ballR * 2, height: ballR * 2, borderRadius: ballR, backgroundColor: color.accent,
-                }, ballStyle]} />
-              </View>
+              <>
+                <CourtBackdrop w={w} h={h} bg={color.bg} ink4={color.ink4} />
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                  <BrickWall version={wallVersion} bricks={s.bricks} w={w} h={h} pieces={pieces} />
+                  <Animated.View style={[styles.moving, {
+                    width: aimLen, height: 1, transformOrigin: 'left center',
+                    borderTopWidth: 1, borderColor: color.ink4,
+                  }, aimStyle]} />
+                  <Animated.View style={[styles.moving, {
+                    width: pw, height: ph, borderRadius: ph / 2, top: py,
+                    backgroundColor: pieces.bone, alignItems: 'center', justifyContent: 'center',
+                  }, paddleStyle]}>
+                    <View style={{ width: centerNotchW, height: centerNotchH, borderRadius: centerNotchH / 2, backgroundColor: color.accent }} />
+                  </Animated.View>
+                  <Animated.View style={[styles.moving, {
+                    width: ballR * 2, height: ballR * 2, borderRadius: ballR, backgroundColor: color.accent,
+                  }, ballStyle]} />
+                </View>
+              </>
             )}
             <View
               {...courtResponder.panHandlers}
@@ -556,41 +536,18 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
           </View>
         </Board>
 
-        <GlassSurface variant="chrome" radius={20} style={styles.rail}>
-          <View
-            pointerEvents="none"
-            style={[styles.railTrack, { backgroundColor: color.lineStrong }]}
-          />
-          {railWidth > 0 && (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.railMarker,
-                { backgroundColor: color.accent },
-                railStyle,
-              ]}
-            />
-          )}
-          <View
-            {...railResponder.panHandlers}
-            collapsable={false}
-            onLayout={handleRailLayout}
-            style={styles.hitSurface}
-            // VoiceOver: swipe up or down to move the paddle, double tap to launch the ball.
-            accessible
-            accessibilityRole="adjustable"
-            accessibilityLabel="Paddle"
-            accessibilityHint="Swipe up or down to move it. Double tap to launch the ball."
-            accessibilityActions={PADDLE_ACTIONS}
-            onAccessibilityAction={(e) => {
-              const step = e.nativeEvent.actionName === 'increment' ? 0.1 : e.nativeEvent.actionName === 'decrement' ? -0.1 : 0
-              if (step !== 0) {
-                stateRef.current = setPaddleX(stateRef.current, stateRef.current.paddleX + step)
-                updateMotion()
-              } else if (e.nativeEvent.actionName === 'activate') handleLaunch()
-            }}
-          />
-        </GlassSurface>
+        <PaddleRail
+          railWidth={railWidth}
+          paddleX={paddleSV}
+          panHandlers={railResponder.panHandlers}
+          onLayout={handleRailLayout}
+          accessibilityHint="Swipe up or down to move it. Double tap to launch the ball."
+          onStep={(step) => {
+            stateRef.current = setPaddleX(stateRef.current, stateRef.current.paddleX + step)
+            updateMotion()
+          }}
+          onActivate={handleLaunch}
+        />
       </View>
 
     </GameShell>
@@ -621,23 +578,5 @@ const styles = StyleSheet.create({
   hitSurface: {
     ...StyleSheet.absoluteFill,
     ...Platform.select({ web: { touchAction: 'none' } }),
-  },
-  rail: {
-    height: 56,
-    justifyContent: 'center',
-  },
-  railTrack: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    height: 1,
-  },
-  railMarker: {
-    position: 'absolute',
-    left: 0,
-    width: 24,
-    height: 4,
-    borderRadius: 2,
-    opacity: 0.7,
   },
 })

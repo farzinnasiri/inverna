@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Platform, useWindowDimensions } from 'react-native'
+import { AccessibilityInfo, AppState, Platform, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import { useDeviceInsets } from '@/ui/rn/insets'
 import type { GameId } from '@/core/games/catalog'
 import { bestFor, formatScoreValue, isBetterScore } from '@/core/highscores'
-import { loadSaved, writeJSON } from '@/core/storage'
+import { loadSaved, STORAGE_KEYS, writeJSON } from '@/core/storage'
 import { sessionLevels } from '@/core/session'
 import type { CueName } from '@/core/sound/engine'
 import { haptics, sound } from '@/platform'
@@ -49,7 +49,7 @@ export function useGameSave<T extends object>(
   fallback: T | (() => T),
   isSave: (v: unknown) => v is T,
 ): [T, (next: T | ((prev: T) => T), opts?: { defer?: boolean }) => void, () => void, boolean] {
-  const key = `game:${id}`
+  const key = STORAGE_KEYS.game(id)
   const [[value, hadSave], setValue] = useState<[T, boolean]>(() => {
     const saved = loadSaved<T | null>(key, null, isSave)
     const initialValue = saved ?? (typeof fallback === 'function' ? (fallback as () => T)() : fallback)
@@ -206,44 +206,44 @@ export function useResponsiveLayout() {
   const { width, height } = useWindowDimensions()
   const insets = useDeviceInsets()
   const usableHeight = Math.max(480, height - insets.top - insets.bottom)
-  const isCompactHeight = usableHeight < 690
   const isCompactWidth = width < 385
-  const isLarge = width >= 420 && usableHeight >= 800
   const sideMargin = isCompactWidth ? 14 : 18
-  const frameWidth = Math.min(440, width)
-  const contentWidth = Math.max(280, frameWidth - sideMargin * 2)
 
   return {
     width,
     height,
     insets,
-    usableHeight,
-    isCompact: isCompactHeight || isCompactWidth,
-    isCompactHeight,
-    isCompactWidth,
-    isLarge,
+    isCompact: usableHeight < 690 || isCompactWidth,
+    isLarge: width >= 420 && usableHeight >= 800,
     sideMargin,
-    frameWidth,
-    contentWidth,
+    contentWidth: Math.max(280, Math.min(440, width) - sideMargin * 2),
   }
 }
 
-/** Cross-platform reduced-motion preference. */
-export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false)
+function useAccessibilityFlag(
+  check: () => Promise<boolean>,
+  event: 'reduceMotionChanged' | 'screenReaderChanged',
+): boolean {
+  const [on, setOn] = useState(false)
   useEffect(() => {
-    let mounted = true
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .then((v) => mounted && setReduced(v))
+    let live = true
+    void check()
+      .then((v) => live && setOn(v))
       .catch(() => {})
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced)
+    const sub = AccessibilityInfo.addEventListener(event, setOn)
     return () => {
-      mounted = false
+      live = false
       sub.remove()
     }
-  }, [])
-  return reduced
+  }, [check, event])
+  return on
 }
+
+/** Cross-platform reduced-motion preference. */
+export const useReducedMotion = () => useAccessibilityFlag(AccessibilityInfo.isReduceMotionEnabled, 'reduceMotionChanged')
+
+/** Live VoiceOver / TalkBack state, subscribed to system changes. */
+export const useScreenReader = () => useAccessibilityFlag(AccessibilityInfo.isScreenReaderEnabled, 'screenReaderChanged')
 
 /**
  * True while the app is in front. Locked (including the Always-On screen) or
@@ -287,7 +287,7 @@ export function useBackgroundPause(onBackground: () => void): void {
   }, [])
 }
 
-/** Desktop keyboard listener on Web (no-op on iOS/Android). */
+/** Desktop keyboard listener on Web (no-op on iOS/Android). Single-letter keys match case-insensitively. */
 export function useKeys(map: Record<string, () => void>, active: boolean, repeat = false): void {
   const m = useRef(map)
   m.current = map
@@ -295,7 +295,7 @@ export function useKeys(map: Record<string, () => void>, active: boolean, repeat
     if (!active || Platform.OS !== 'web' || typeof window === 'undefined') return
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat && !repeat) return
-      const fn = m.current[e.key] ?? m.current[e.code]
+      const fn = m.current[e.key] ?? (e.key.length === 1 ? m.current[e.key.toLowerCase()] : undefined) ?? m.current[e.code]
       if (fn) {
         e.preventDefault()
         fn()
@@ -304,4 +304,105 @@ export function useKeys(map: Record<string, () => void>, active: boolean, repeat
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [active, repeat])
+}
+
+/** Arrow + WASD bindings for `useKeys` (letters match case-insensitively). */
+export function dirKeys(onDir: (dir: 'up' | 'down' | 'left' | 'right') => void): Record<string, () => void> {
+  const up = () => onDir('up')
+  const down = () => onDir('down')
+  const left = () => onDir('left')
+  const right = () => onDir('right')
+  return { ArrowUp: up, w: up, ArrowDown: down, s: down, ArrowLeft: left, a: left, ArrowRight: right, d: right }
+}
+
+/** Keeps a ref synced to the latest value so memoized gestures/callbacks read fresh state without re-creating. */
+export function useLatest<T>(value: T): { current: T } {
+  const ref = useRef(value)
+  ref.current = value
+  return ref
+}
+
+/** Measured `{ w, h }` of a game stage container + stable `onLayout` handler. */
+export function useStageSize() {
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  const onLayout = useCallback((e: LayoutChangeEvent) => {
+    const { width: w, height: h } = e.nativeEvent.layout
+    setSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
+  }, [])
+  return [size, onLayout] as const
+}
+
+/**
+ * Sheet that defers a follow-up action until its exit slide finishes (with a
+ * 700ms safety fallback if the dismiss animation callback never fires).
+ */
+export function useDeferredSheet<T>() {
+  const [item, setItem] = useState<T | null>(null)
+  const [closing, setClosing] = useState(false)
+  const pending = useRef<(() => void) | null>(null)
+
+  const open = useCallback((next: T) => {
+    setClosing(false)
+    setItem(next)
+  }, [])
+
+  const close = useCallback((then?: () => void) => {
+    pending.current = then ?? null
+    setClosing(true)
+  }, [])
+
+  const finish = useCallback(() => {
+    const then = pending.current
+    pending.current = null
+    setItem(null)
+    setClosing(false)
+    then?.()
+  }, [])
+
+  useEffect(() => {
+    if (!closing) return
+    const id = setTimeout(finish, 700)
+    return () => clearTimeout(id)
+  }, [closing, finish])
+
+  return { item, isOpen: item !== null && !closing, open, close, finish }
+}
+
+/**
+ * Managed setTimeout bag: schedules callbacks and cancels every pending timer
+ * on `clear()` or unmount. Replaces hand-rolled `timers.current` arrays.
+ */
+export function useTimers(): { later: (fn: () => void, ms: number) => void; clear: () => void } {
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const clear = useCallback(() => {
+    for (const id of timers.current) clearTimeout(id)
+    timers.current = []
+  }, [])
+  const later = useCallback((fn: () => void, ms: number) => {
+    const id = setTimeout(() => {
+      timers.current = timers.current.filter((t) => t !== id)
+      fn()
+    }, ms)
+    timers.current.push(id)
+  }, [])
+  useEffect(() => clear, [clear])
+  return useRef({ later, clear }).current
+}
+
+/**
+ * Turns true `delayMs` after `active` becomes true, and resets to false
+ * immediately when `active` becomes false. Used by puzzle screens to pause
+ * briefly on the solved board before showing `Completion`.
+ */
+export function useDelayedFlag(active: boolean, delayMs: number): boolean {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (!active) {
+      setShown(false)
+      return
+    }
+    const id = setTimeout(() => setShown(true), delayMs)
+    return () => clearTimeout(id)
+  }, [active, delayMs])
+  return shown
 }

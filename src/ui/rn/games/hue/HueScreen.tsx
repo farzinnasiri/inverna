@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
   Easing,
@@ -10,11 +10,8 @@ import {
 } from 'react-native'
 import { colourInWords, ScreenReaderGrid } from '../ScreenReaderGrid'
 import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
-import {
-  RotateCcw as _RotateCcw,
-  Shuffle as _Shuffle,
-  Lightbulb as _Lightbulb,
-} from 'lucide-react-native'
+import { RotateCcw, Shuffle, Lightbulb } from 'lucide-react-native'
+import { isNumber, isRecord } from '@/core/decode'
 import {
   tileMatchesSlot,
   createHue,
@@ -30,13 +27,8 @@ import { markHintUsed } from '@/ui/state/hints'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, NewGameAction, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
-import { useCalm, useDifficulty, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
+import { useCalm, useDelayedFlag, useDifficulty, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
 import type { Difficulty } from '@/ui/state/settings'
-
-type LucideSvgIcon = ComponentType<{ size?: number; strokeWidth?: number; color?: string }>
-const RotateCcw = _RotateCcw as unknown as LucideSvgIcon
-const Shuffle = _Shuffle as unknown as LucideSvgIcon
-const Lightbulb = _Lightbulb as unknown as LucideSvgIcon
 
 /** The calm each difficulty starts from; it picks Hue's board family (see layoutForPuzzle). */
 const DIFFICULTY_CALM: Record<Difficulty, number> = {
@@ -90,12 +82,7 @@ const BEZEL_INSET = BEZEL_PADDING + BEZEL_BORDER
 
 
 function isValidSave(value: unknown): value is HueSave {
-  if (!value || typeof value !== 'object') return false
-  const v = value as Partial<HueSave>
-  return (
-    v.version === 3 &&
-    isHueState(v.state)
-  )
+  return isRecord(value) && value.version === 3 && isNumber(value.completed) && isHueState(value.state)
 }
 
 export function HueScreen({ onExit }: GameScreenProps) {
@@ -104,19 +91,22 @@ export function HueScreen({ onExit }: GameScreenProps) {
   const { cue, haptic } = useFeedback()
   const difficulty = useDifficulty('hue')
 
-  const [fallback] = useState<HueSave>(() => ({
-    version: 3,
-    state: createHue({ seed: Date.now() >>> 0, calm: DIFFICULTY_CALM[difficulty] }),
-    completed: 0,
-  }))
-  const [save, setSave, , hadSave] = useGameSave('hue', fallback, isValidSave)
+  const [save, setSave, , hadSave] = useGameSave(
+    'hue',
+    (): HueSave => ({
+      version: 3,
+      state: createHue({ seed: Date.now() >>> 0, calm: DIFFICULTY_CALM[difficulty] }),
+      completed: 0,
+    }),
+    isValidSave,
+  )
   const state = save.state
 
   const [paused, setPaused] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null)
   const [hintIndices, setHintIndices] = useState<[number, number] | null>(null)
-  const [showCompletion, setShowCompletion] = useState(state.solved)
+  const showCompletion = useDelayedFlag(state.solved, reducedMotion ? 180 : 520)
   const [dragRender, setDragRender] = useState<DragRender | null>(null)
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 })
   const stageSizeRef = useRef(stageSize)
@@ -125,7 +115,6 @@ export function HueScreen({ onExit }: GameScreenProps) {
   const hintAnimRef = useRef<Animated.CompositeAnimation | null>(null)
   const dragRef = useRef<DragSession | null>(null)
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const completionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // UI-thread Reanimated drag offset (zero ghosting / stale offset trace)
   const dragX = useSharedValue(0)
@@ -172,7 +161,6 @@ export function HueScreen({ onExit }: GameScreenProps) {
   useEffect(() => {
     return () => {
       if (hintTimerRef.current) clearTimeout(hintTimerRef.current)
-      if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
       hintAnimRef.current?.stop()
     }
   }, [])
@@ -219,23 +207,18 @@ export function HueScreen({ onExit }: GameScreenProps) {
       setSave((prev) => ({
         version: 3,
         state: next,
-        completed: (isValidSave(prev) ? prev.completed : 0) + (next.solved ? 1 : 0),
+        completed: prev.completed + (next.solved ? 1 : 0),
       }))
 
       if (next.solved) {
         cue('chime', 0.9)
         haptic('complete')
-        const delayMs = reducedMotion ? 180 : 520
-        if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-        completionTimerRef.current = setTimeout(() => {
-          setShowCompletion(true)
-        }, delayMs)
       } else {
         cue('place', 0.85)
         haptic('settle')
       }
     },
-    [clearHint, selectTile, setSave, cue, haptic, reducedMotion],
+    [clearHint, selectTile, setSave, cue, haptic],
   )
 
   const handleTileSelect = useCallback(
@@ -308,41 +291,23 @@ export function HueScreen({ onExit }: GameScreenProps) {
   }, [state, paused, clearHint, cue, haptic, reducedMotion, hintPulse])
 
   const handleRestart = useCallback(() => {
-    if (completionTimerRef.current) {
-      clearTimeout(completionTimerRef.current)
-      completionTimerRef.current = null
-    }
     clearHint()
     cancelDrag()
     selectTile(null)
-    setShowCompletion(false)
     const next = restartPuzzle(stateRef.current)
     stateRef.current = next
-    setSave((prev) => ({
-      version: 3,
-      state: next,
-      completed: isValidSave(prev) ? prev.completed : 0,
-    }))
+    setSave((prev) => ({ version: 3, state: next, completed: prev.completed }))
     cue('undo', 0.7)
   }, [cancelDrag, clearHint, selectTile, setSave, cue])
 
   const handleNextPalette = useCallback(() => {
-    if (completionTimerRef.current) {
-      clearTimeout(completionTimerRef.current)
-      completionTimerRef.current = null
-    }
     clearHint()
     cancelDrag()
     selectTile(null)
     setFocusedIndex(null)
-    setShowCompletion(false)
     const next = nextPuzzle(stateRef.current, tierCalm(difficultyRef.current, sessionCalmRef.current))
     stateRef.current = next
-    setSave((prev) => ({
-      version: 3,
-      state: next,
-      completed: isValidSave(prev) ? prev.completed : 0,
-    }))
+    setSave((prev) => ({ version: 3, state: next, completed: prev.completed }))
     cue('tap', 0.6)
   }, [cancelDrag, clearHint, selectTile, setSave, cue])
 
@@ -468,7 +433,6 @@ export function HueScreen({ onExit }: GameScreenProps) {
         selectTile(null)
       },
       h: handleHint,
-      H: handleHint,
     },
     !paused && !state.solved,
     false,

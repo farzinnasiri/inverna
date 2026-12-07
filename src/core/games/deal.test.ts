@@ -8,14 +8,14 @@ import { createKindle } from './kindle/engine'
 import { createKumiko } from './kumiko/engine'
 import { createLanterns } from './lanterns/engine'
 import { createNine } from './nine/engine'
+import { createPond } from './pond/engine'
+import { createRally } from './rally/engine'
 import { createSettle } from './settle/engine'
 import { createThread } from './thread/engine'
 import { createWeave } from './weave/engine'
 
 /**
- * Every game deals from its seed alone: the same seed gives the same board
- * (saves, restarts and tests rely on it), and another seed gives another.
- * One table here instead of a copy of this check in each game's tests.
+ * Every game (all 14) deals deterministically from its seed alone.
  */
 const DEALS: [string, (seed: number) => unknown][] = [
   ['cascade', (seed) => createCascade({ seed, calm: 0.2 })],
@@ -27,13 +27,15 @@ const DEALS: [string, (seed: number) => unknown][] = [
   ['kumiko', (seed) => createKumiko({ seed, calm: 0.2 })],
   ['lanterns', (seed) => createLanterns({ seed, windDown: 0.2 })],
   ['nine', (seed) => createNine({ seed, calm: 0.2 })],
+  ['pond', (seed) => createPond({ seed, calm: 0.2, aspect: 1.6 })],
+  ['rally', (seed) => createRally({ seed, calm: 0.2 })],
   ['settle', (seed) => createSettle({ seed, calm: 0.2 })],
   ['thread', (seed) => createThread({ seed, calm: 0.2 })],
   ['weave', (seed) => createWeave({ seed, calm: 0.2 })],
 ]
 
-describe('dealing from a seed', () => {
-  it('in every game, the same seed deals the same board and another seed another', () => {
+describe('dealing from a seed (all 14 games)', () => {
+  it('same seed deals identical board and another seed deals another', () => {
     for (const [game, deal] of DEALS) {
       expect(deal(12345), game).toEqual(deal(12345))
       expect(deal(12345), game).not.toEqual(deal(54321))

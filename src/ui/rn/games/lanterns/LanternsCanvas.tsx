@@ -12,17 +12,10 @@
  *   colour drawn with "lighten", so where pipes meet nothing doubles, beads
  *   or seams.
  */
-import { memo, useEffect, useMemo, useRef } from 'react'
-import { Canvas, Circle, Group, Path, Skia, type SkPath } from '@shopify/react-native-skia'
-import {
-  Easing,
-  useDerivedValue,
-  useSharedValue,
-  withDelay,
-  withSpring,
-  withTiming,
-  type SharedValue,
-} from 'react-native-reanimated'
+import { memo, useEffect, useMemo } from 'react'
+import { Canvas, Circle, Group, Path, Skia } from '@shopify/react-native-skia'
+import { Easing, useDerivedValue, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated'
+import { skiaPathOf, useTurnSpring } from '../skiaTurn'
 import { piecePaths } from './lanternGeometry'
 
 /** The colours of one landing's light. */
@@ -79,16 +72,6 @@ export interface LanternsCanvasProps {
   reduced: boolean
 }
 
-const cache = new Map<string, SkPath>()
-function pathOf(d: string): SkPath {
-  let p = cache.get(d)
-  if (!p) {
-    p = Skia.Path.MakeFromSVGString(d) ?? Skia.Path.Make()
-    cache.set(d, p)
-  }
-  return p
-}
-
 const LINE = 3.4
 const HALO = 9
 const CORE = 1.2
@@ -110,25 +93,11 @@ const Piece = memo(function Piece({
 }: Omit<ActivePiece, 'key'> & { look: LanternLook; cell: number; stepMs: number; calmness: number; reduced: boolean }) {
   const enterLocal = enter === null ? -1 : (enter - turns + 4) % 4
   const paths = useMemo(() => piecePaths(base, enterLocal), [base, enterLocal])
-  const inPath = pathOf(paths.in)
-  const outPaths = paths.out.map(pathOf)
+  const inPath = skiaPathOf(paths.in)
+  const outPaths = paths.out.map(skiaPathOf)
   const lit = enter !== null
 
-  // Turning: a stiff spring, softer when sleepy.
-  const angle = useSharedValue(turns * 90)
-  const target = useRef(turns * 90)
-  const prev = useRef(turns)
-  useEffect(() => {
-    const delta = (turns - prev.current + 4) % 4
-    if (delta === 0) return
-    prev.current = turns
-    target.current += delta * 90
-    angle.set(
-      reduced
-        ? target.current
-        : withSpring(target.current, { stiffness: Math.round(290 - calmness * 115), damping: Math.round(18 + calmness * 16), mass: 0.72 }),
-    )
-  }, [turns, calmness, reduced, angle])
+  const angle = useTurnSpring(turns, calmness, reduced)
 
   // Light: 0 dark, 1 at the middle, 2 out through every pipe. A lantern: `ignite` fills it, `ring` leaves it.
   const flow = useSharedValue(lit ? 2 : 0)
@@ -212,14 +181,15 @@ const Floor = memo(function Floor({ floor, cell }: { floor: StaticFloor; cell: n
   const { pipes, lanterns } = useMemo(() => {
     const b = Skia.PathBuilder.Make()
     const lamps: { x: number; y: number }[] = []
+    const m = Skia.Matrix()
     for (const p of floor.pieces) {
       const paths = piecePaths(p.base, -1)
-      const m = Skia.Matrix()
+      m.identity()
       m.translate(p.x, p.y)
       m.rotate((p.turns * Math.PI) / 2)
       m.scale(cell / 64, cell / 64)
-      b.addPath(pathOf(paths.in), m)
-      for (const d of paths.out) b.addPath(pathOf(d), m)
+      b.addPath(skiaPathOf(paths.in), m)
+      for (const d of paths.out) b.addPath(skiaPathOf(d), m)
       if (paths.lantern) lamps.push({ x: p.x, y: p.y })
     }
     return { pipes: b.build(), lanterns: lamps }
@@ -257,7 +227,7 @@ const Floor = memo(function Floor({ floor, cell }: { floor: StaticFloor; cell: n
 })
 
 /** A source lantern between floors: the light the floor above starts from. */
-function Socket({ socket, r, line }: { socket: TowerSocket; r: number; line: number }) {
+const Socket = memo(function Socket({ socket, r, line }: { socket: TowerSocket; r: number; line: number }) {
   const on = useSharedValue(socket.lit ? 1 : 0)
   useEffect(() => {
     on.set(withTiming(socket.lit ? 1 : 0, { duration: 700, easing: Easing.out(Easing.cubic) }))
@@ -272,9 +242,9 @@ function Socket({ socket, r, line }: { socket: TowerSocket; r: number; line: num
       <Circle cx={socket.x} cy={socket.y} r={r * 0.42} color={look.core} opacity={on} blendMode="lighten" />
     </Group>
   )
-}
+})
 
-export default function LanternsCanvas({
+export default memo(function LanternsCanvas({
   width,
   height,
   cell,
@@ -305,4 +275,4 @@ export default function LanternsCanvas({
       </Group>
     </Canvas>
   )
-}
+})

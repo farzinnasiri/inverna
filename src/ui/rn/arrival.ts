@@ -2,6 +2,25 @@ import { create } from 'zustand'
 import { useSettings } from '@/ui/state/settings'
 
 /**
+ * Shared onboarding-to-Play handoff timings (single source of truth across
+ * `Onboarding.tsx`, `NightArc.tsx`, and `app/(tabs)/index.tsx`).
+ */
+export const HANDOFF_START_MS = 820
+export const HANDOFF_EXHALE_DELAY_MS = 260
+export const HANDOFF_EXHALE_MS = HANDOFF_START_MS + HANDOFF_EXHALE_DELAY_MS
+
+/** Shared top-bar step-dot geometry (single source of truth across `Onboarding.tsx` and `OnboardingBridges.tsx`). */
+export const STEP_DOT = {
+  width: 6,
+  pillWidth: 18,
+  height: 5,
+  gap: 6,
+  ink: 'rgba(255,255,255,0.26)',
+  topPad: 6,
+  barHeight: 44,
+} as const
+
+/**
  * Coordinates Onboarding as a live layer over Play so the last words of
  * onboarding ("See you tonight") sit in the exact position of Play's hero
  * and never move while Play builds itself around them.
@@ -36,6 +55,14 @@ interface OnboardingOverlayState {
   finishHandoff: (releasePhraseAfterMs?: number) => void
 }
 
+let releaseTimer: ReturnType<typeof setTimeout> | null = null
+function clearReleaseTimer() {
+  if (releaseTimer !== null) {
+    clearTimeout(releaseTimer)
+    releaseTimer = null
+  }
+}
+
 export const useOnboardingOverlay = create<OnboardingOverlayState>()((set) => ({
   phase: useSettings.getState().onboarded ? 'idle' : 'active',
   heroY: null,
@@ -44,15 +71,26 @@ export const useOnboardingOverlay = create<OnboardingOverlayState>()((set) => ({
   handoffId: 0,
   setHeroSlot: (heroY, heroFontSize) =>
     set((s) => (s.heroY !== null && Math.abs(s.heroY - heroY) < 0.5 && s.heroFontSize === heroFontSize ? s : { heroY, heroFontSize })),
-  beginOnboarding: () => set({ phase: 'active', holdHeroPhrase: false }),
-  beginHandoff: (holdHeroPhrase) =>
+  beginOnboarding: () => {
+    clearReleaseTimer()
+    set({ phase: 'active', holdHeroPhrase: false })
+  },
+  beginHandoff: (holdHeroPhrase) => {
+    clearReleaseTimer()
     set((s) => ({
       phase: 'handoff',
       holdHeroPhrase,
       handoffId: s.handoffId + 1,
-    })),
+    }))
+  },
   finishHandoff: (releasePhraseAfterMs) => {
+    clearReleaseTimer()
     set({ phase: 'idle' })
-    if (releasePhraseAfterMs !== undefined) setTimeout(() => set({ holdHeroPhrase: false }), releasePhraseAfterMs)
+    if (releasePhraseAfterMs !== undefined) {
+      releaseTimer = setTimeout(() => {
+        releaseTimer = null
+        set({ holdHeroPhrase: false })
+      }, releasePhraseAfterMs)
+    }
   },
 }))

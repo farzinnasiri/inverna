@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
-import { GripHorizontal, Lock, Pin, PinOff, Play } from 'lucide-react-native'
+import { GripHorizontal, Lock, Play } from 'lucide-react-native'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { describeBest, latestBest } from '@/core/highscores'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -8,7 +8,7 @@ import { play as copy } from '@/ui/copy'
 import { Button } from '@/ui/rn/controls'
 import { GameGlyph } from '@/ui/rn/GameGlyph'
 import { GlassSurface } from '@/ui/rn/Glass'
-import { UPGRADE_INK } from '@/ui/rn/Paywall'
+import { PinButton } from '@/ui/rn/SoundPeek'
 import { useHighScores } from '@/ui/state/highscores'
 import { useSettings } from '@/ui/state/settings'
 
@@ -46,7 +46,6 @@ export function GamePeek({
   const table = useHighScores((s) => s.table)
   const bestValue = id !== 'pond' && id !== 'kumiko' ? latestBest(table, id) : null
   const facts = [bestValue !== null ? describeBest(id, bestValue) : null, plays > 0 ? copy.peekPlays(plays) : copy.peekNew].filter((f): f is string => Boolean(f))
-  const canPin = !locked && (pinned || pinLocked || !pinsFull)
 
   return (
     <View style={styles.peek}>
@@ -84,18 +83,7 @@ export function GamePeek({
           </Text>
         </Button>
         {!locked ? (
-          <Button variant="quiet" block onPress={onPin} disabled={!canPin}>
-            {pinned ? (
-              <PinOff size={15} strokeWidth={1.8} color={color.ink} />
-            ) : pinLocked ? (
-              <Lock size={14} strokeWidth={1.9} color={UPGRADE_INK} />
-            ) : (
-              <Pin size={15} strokeWidth={1.8} color={canPin ? color.ink : color.ink3} />
-            )}
-            <Text style={[styles.peekPin, { color: canPin ? color.ink : color.ink3 }]}>
-              {pinned ? copy.unpin : pinsFull && !pinLocked ? copy.pinsFull : copy.pin}
-            </Text>
-          </Button>
+          <PinButton pinned={pinned} pinLocked={pinLocked} pinsFull={pinsFull} label={copy.pin} onPress={onPin} />
         ) : null}
         {pinned && canReorder ? (
           <Button variant="quiet" size="sm" block onPress={onReorder}>
@@ -176,9 +164,5 @@ const styles = StyleSheet.create({
   peekPlay: {
     fontSize: 16,
     fontWeight: '600',
-  },
-  peekPin: {
-    fontSize: 15,
-    fontWeight: '500',
   },
 })

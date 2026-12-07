@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { placeGames, playOrder } from '@/core/games/arrange'
 import { nightKey } from '@/core/night'
 import { profileIntent } from '@/core/profile'
+import { useEraseEpoch } from '@/ui/state/eraseAll'
 import { useSettings } from '@/ui/state/settings'
 
 /**
@@ -16,9 +17,10 @@ export function useGameOrder(now: Date, unlocked: boolean) {
   const profile = useSettings((s) => s.profile)
   const intent = profile ? profileIntent(profile) : null
   const night = nightKey(now)
-  // Read once a night, not watched (see above).
+  const eraseEpoch = useEraseEpoch((s) => s.epoch)
+  // Read once a night, not watched (see above); re-read immediately after Erase all data.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const plays = useMemo(() => useSettings.getState().plays, [night])
+  const plays = useMemo(() => useSettings.getState().plays, [night, eraseEpoch])
   const { placed, pageCount, livePins } = useMemo(() => {
     const { order, pins } = playOrder(plays, pinned, unlocked, intent)
     const placed = placeGames(order)

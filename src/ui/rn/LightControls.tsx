@@ -1,11 +1,13 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import { Flame, Lock, Moon, Snowflake, Sun } from 'lucide-react-native'
 import { canUseManualLight } from '@/core/access'
-import { brightnessForDim } from '@/core/night'
+import { brightnessForDim, manualFilter } from '@/core/night'
 import { settingsCopy } from '@/ui/copy'
 import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
+import { useLightPreview } from '@/ui/state/lightPreview'
 import { useNav } from '@/ui/state/nav'
 import { useSettings } from '@/ui/state/settings'
 import { useIsUnlocked } from '@/ui/state/unlock'
@@ -28,19 +30,55 @@ export function LightControls({ inGame = false }: { inGame?: boolean } = {}) {
   const shownWarmth = effectiveAdaptive ? base.warmth : warmth
   const shownBrightness = effectiveAdaptive ? brightnessForDim(base.dim) : brightness
 
+  // Live preview + debounced settings commit so dragging sliders never triggers 11Hz SQLite JSON writes.
+  const [draft, setDraft] = useState<{ brightness?: number; warmth?: number } | null>(null)
+  const pendingRef = useRef<{ brightness?: number; warmth?: number } | null>(null)
+  const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const flushDraft = useCallback(() => {
+    if (flushTimerRef.current) {
+      clearTimeout(flushTimerRef.current)
+      flushTimerRef.current = null
+    }
+    const patch = pendingRef.current
+    if (!patch) return
+    pendingRef.current = null
+    set(patch)
+    useLightPreview.getState().set(0, 0, 0)
+    setDraft(null)
+  }, [set])
+
+  useEffect(() => flushDraft, [flushDraft])
+
+  const previewManual = (patch: { brightness?: number; warmth?: number }) => {
+    const next = { ...pendingRef.current, ...patch }
+    pendingRef.current = next
+    setDraft(next)
+    const b = next.brightness ?? brightness
+    const w = next.warmth ?? warmth
+    const f = manualFilter(w, b)
+    useLightPreview.getState().set(f.warmth, f.dim, 1)
+    if (flushTimerRef.current) clearTimeout(flushTimerRef.current)
+    flushTimerRef.current = setTimeout(flushDraft, 320)
+  }
+
+  const liveBrightness = draft?.brightness ?? shownBrightness
+  const liveWarmth = draft?.warmth ?? shownWarmth
+
   const setAdaptive = (on: boolean) => {
     if (!on && !manualAllowed) {
       useNav.getState().openPaywall('manual-light')
       return
     }
+    flushDraft()
     set(on ? { adaptiveLight: true } : { adaptiveLight: false, warmth: base.warmth, brightness: brightnessForDim(base.dim) })
   }
 
   const brightnessSlider = (
     <PillSlider
       title={settingsCopy.brightness}
-      value={shownBrightness}
-      onChange={(b) => set({ brightness: b })}
+      value={liveBrightness}
+      onChange={(b) => previewManual({ brightness: b })}
       valueLabel={settingsCopy.brightnessStage}
       disabled={effectiveAdaptive}
       fillColors={['rgba(255, 255, 255, 0.04)', 'rgba(255, 255, 255, 0.30)']}
@@ -98,8 +136,8 @@ export function LightControls({ inGame = false }: { inGame?: boolean } = {}) {
             {brightnessSlider}
             <PillSlider
               title={settingsCopy.warmth}
-              value={shownWarmth}
-              onChange={(w) => set({ warmth: w })}
+              value={liveWarmth}
+              onChange={(w) => previewManual({ warmth: w })}
               valueLabel={settingsCopy.warmthStage}
               disabled={effectiveAdaptive}
               fillColors={['rgba(150, 185, 255, 0.16)', 'rgba(255, 140, 50, 0.48)']}

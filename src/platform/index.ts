@@ -8,7 +8,7 @@ import { deviceStorage } from './storage'
 import { deviceHaptics, type HapticsAdapter } from './haptics'
 import { deviceCoreHaptics, type CoreHapticsAdapter } from './coreHaptics'
 import { createPlatformSoundEngine } from './sound'
-import { clearReminders, downloadReminderCalendar, onReminderOpened, planReminders, reminderPermission } from './notifications'
+import { clearReminders, onReminderOpened, planReminders, reminderPermission } from './notifications'
 import { Platform } from 'react-native'
 import Constants from 'expo-constants'
 import { createStore } from './store'
@@ -30,7 +30,6 @@ export const notifications = {
   reminderPermission,
   clearReminders,
   onReminderOpened,
-  downloadReminderCalendar,
 }
 
 const extra = (Constants.expoConfig?.extra ?? {}) as { variant?: string; unlockProductId?: string }

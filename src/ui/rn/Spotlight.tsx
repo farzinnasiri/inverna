@@ -6,8 +6,10 @@ import Svg, { Path } from 'react-native-svg'
 import { hintsCopy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { recordHintShown, useHints } from '@/ui/state/hints'
+import { useCovered } from './ambientClock'
 import { useReducedMotion, useResponsiveLayout } from './hooks'
 import { EASE_OUT } from './motion'
+import { promptsHeld } from './promptGate'
 
 /** Room around the lit control, and how dark the rest of the screen goes. */
 const PAD = 8
@@ -40,6 +42,7 @@ function rounded({ x, y, w, h }: Rect, r: number): string {
 export function Spotlight() {
   const active = useHints((s) => s.active)
   const target = useHints((s) => (s.active ? s.targets[s.active] : undefined))
+  const covered = useCovered()
   const { color } = useTokenColors()
   const { width, height, sideMargin } = useResponsiveLayout()
   const reduced = useReducedMotion()
@@ -52,7 +55,13 @@ export function Spotlight() {
     veil.set(0)
     words.set(0)
     if (!active || !target) return
+    if (covered || promptsHeld()) {
+      useHints.getState().dismiss()
+      return
+    }
+    let cancelled = false
     target.ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
+      if (cancelled) return
       // Not on screen (scrolled away, not laid out): nothing to light, and it doesn't count as shown.
       if (w <= 0 || h <= 0 || y < 0 || y + h > height) {
         useHints.getState().dismiss()
@@ -65,7 +74,10 @@ export function Spotlight() {
       words.set(withDelay(reduced ? 0 : 500, withTiming(1, ease(800))))
       AccessibilityInfo.announceForAccessibility(`${hintsCopy[active].line} ${hintsCopy[active].more}`)
     })
-  }, [active, target, veil, words, reduced, height])
+    return () => {
+      cancelled = true
+    }
+  }, [active, target, covered, veil, words, reduced, height])
 
   const veilStyle = useAnimatedStyle(() => ({ opacity: veil.get() }))
   const wordStyle = useAnimatedStyle(() => ({ opacity: words.get(), transform: [{ translateY: (1 - words.get()) * 6 }] }))

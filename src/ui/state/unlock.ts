@@ -1,8 +1,10 @@
 import { create } from 'zustand'
 import { isBoolean } from '@/core/decode'
-import { loadSaved, writeJSON } from '@/core/storage'
-import { canPreviewFreeTier, skipPaywall, store } from '@/platform'
+import { loadSaved, STORAGE_KEYS, writeJSON } from '@/core/storage'
+import { bootPlatform, canPreviewFreeTier, skipPaywall, store } from '@/platform'
 import type { BuyResult } from '@/platform/store.types'
+
+bootPlatform()
 
 export type UnlockStatus = 'checking' | 'locked' | 'unlocked'
 
@@ -54,7 +56,7 @@ interface UnlockState {
 }
 
 /** Dev & Web only: the "Preview free tier" switch, kept across launches so Dev after Erase all data stays a free user. */
-const PREVIEW_FREE_KEY = 'devPreviewFree'
+const PREVIEW_FREE_KEY = STORAGE_KEYS.devPreviewFree
 
 function initialPreviewFree(): boolean {
   if (!canPreviewFreeTier) return false

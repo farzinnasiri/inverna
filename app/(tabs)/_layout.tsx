@@ -5,7 +5,7 @@ import type { SoundIconId } from '@/core/sound/catalog'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { AmbientBackdrop } from '@/ui/rn/AmbientBackdrop'
 import { useOnboardingOverlay } from '@/ui/rn/arrival'
-import { useAmbientToggle } from '@/ui/state/sound'
+import { useAmbientIcon } from '@/ui/state/sound'
 import { useUnlock } from '@/ui/state/unlock'
 
 /**
@@ -61,7 +61,7 @@ export default function TabsLayout() {
   const { color } = useTokenColors()
   const checking = useUnlock((s) => s.status === 'checking')
   const overlayPhase = useOnboardingOverlay((s) => s.phase)
-  const ambient = useAmbientToggle()
+  const ambientIcon = useAmbientIcon()
   // StoreKit usually answers in a moment; give it that (black, under the launch
   // veil), so a buyer doesn't see locks flash. If it's slow, open as free and
   // unlock in place when it answers: there's nothing to hold back.
@@ -95,7 +95,7 @@ export default function TabsLayout() {
 
         <NativeTabs.Trigger name="sounds" contentStyle={CLEAR_CONTENT} disableAutomaticContentInsets>
           <NativeTabs.Trigger.Label>Sounds</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon src={SOUND_TAB_ICON[ambient.icon]} renderingMode="template" />
+          <NativeTabs.Trigger.Icon src={SOUND_TAB_ICON[ambientIcon]} renderingMode="template" />
         </NativeTabs.Trigger>
 
         <NativeTabs.Trigger name="settings" contentStyle={CLEAR_CONTENT} disableAutomaticContentInsets>

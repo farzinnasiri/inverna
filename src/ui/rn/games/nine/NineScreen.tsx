@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import { Eraser, Lightbulb, Pencil, Undo2 } from 'lucide-react-native'
@@ -28,13 +28,144 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameHintTarget, GameShell, useGameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GlassSurface } from '@/ui/rn/Glass'
 import { Board } from '@/ui/rn/games/Board'
-import { useCalm, useDifficulty, useFeedback, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
+import { isNumber, isRecord } from '@/core/decode'
+import { useCalm, useDelayedFlag, useDifficulty, useFeedback, useGameSave, useKeys, useResponsiveLayout } from '@/ui/rn/hooks'
 
 interface NineSave {
   version: 1
   state: NineState
   completed: number
 }
+
+/** Memoized Sudoku cell so tapping one square doesn't re-render all 81 cells and 729 notes. */
+const NineCell = memo(function NineCell({
+  idx,
+  row,
+  col,
+  val,
+  isGiven,
+  isSelected,
+  isPeerCell,
+  isMatchingDigit,
+  hasConflict,
+  notes,
+  highlightedNote,
+  cellSize,
+  digitFontSize,
+  noteFontSize,
+  onSelect,
+}: {
+  idx: number
+  row: number
+  col: number
+  val: number
+  isGiven: boolean
+  isSelected: boolean
+  isPeerCell: boolean
+  isMatchingDigit: boolean
+  hasConflict: boolean
+  notes: readonly number[]
+  highlightedNote: number
+  cellSize: number
+  digitFontSize: number
+  noteFontSize: number
+  onSelect: (idx: number) => void
+}) {
+  const { color, pieces } = useTokenColors()
+  const isBoxRight = col === 2 || col === 5
+  const isBoxBottom = row === 2 || row === 5
+  const inner = radius.md - 1
+  const corner = {
+    borderTopLeftRadius: row === 0 && col === 0 ? inner : 0,
+    borderTopRightRadius: row === 0 && col === 8 ? inner : 0,
+    borderBottomLeftRadius: row === 8 && col === 0 ? inner : 0,
+    borderBottomRightRadius: row === 8 && col === 8 ? inner : 0,
+  }
+  const cellBg = isSelected
+    ? color.surface3
+    : isMatchingDigit
+      ? color.accentWash
+      : isPeerCell
+        ? color.line
+        : 'transparent'
+
+  return (
+    <Pressable
+      onPress={() => onSelect(idx)}
+      accessibilityRole="button"
+      accessibilityLabel={`Row ${row + 1}, column ${col + 1}${
+        val
+          ? `, ${val}${isGiven ? ' given' : ''}`
+          : notes.length > 0
+            ? `, pencilled ${notes.join(', ')}`
+            : ', empty'
+      }${hasConflict ? ', conflict' : ''}`}
+      accessibilityState={{ selected: isSelected }}
+      style={[
+        styles.cell,
+        corner,
+        {
+          width: cellSize,
+          height: cellSize,
+          backgroundColor: cellBg,
+          borderRightWidth: col === 8 ? 0 : isBoxRight ? 1.5 : 1,
+          borderBottomWidth: row === 8 ? 0 : isBoxBottom ? 1.5 : 1,
+          borderRightColor: isBoxRight ? color.ink4 : color.lineStrong,
+          borderBottomColor: isBoxBottom ? color.ink4 : color.lineStrong,
+        },
+      ]}
+    >
+      {val !== 0 ? (
+        <Text
+          allowFontScaling={false}
+          style={[
+            styles.cellDigit,
+            {
+              fontSize: digitFontSize,
+              fontWeight: isGiven ? '600' : '400',
+              color: isGiven ? color.ink : color.accent,
+            },
+          ]}
+        >
+          {val}
+        </Text>
+      ) : notes.length > 0 ? (
+        <View pointerEvents="none" style={styles.notesGrid}>
+          {NOTE_ROWS.map((noteRow, nr) => (
+            <View key={nr} style={styles.notesRow}>
+              {noteRow.map((n) => {
+                const present = notes.includes(n)
+                const match = present && highlightedNote === n
+                return (
+                  <View key={n} style={styles.noteSlot}>
+                    {present ? (
+                      <Text
+                        allowFontScaling={false}
+                        style={[
+                          styles.noteText,
+                          {
+                            fontSize: noteFontSize,
+                            lineHeight: noteFontSize + 1,
+                            color: match ? color.accent : color.ink3,
+                            fontWeight: match ? '600' : '500',
+                          },
+                        ]}
+                      >
+                        {n}
+                      </Text>
+                    ) : null}
+                  </View>
+                )
+              })}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {hasConflict ? <View pointerEvents="none" style={[styles.conflictDot, { backgroundColor: pieces.sage }]} /> : null}
+      {isSelected ? <View pointerEvents="none" style={[styles.selectedRing, corner, { borderColor: color.accent }]} /> : null}
+    </Pressable>
+  )
+})
 
 const KEYPAD_ROWS = [[1, 2, 3], [4, 5, 6], [7, 8, 9]] as const
 function selectEmpty(state: NineState): NineState {
@@ -59,9 +190,7 @@ function rightCells(state: NineState): number {
 }
 
 function isValidSave(value: unknown): value is NineSave {
-  if (!value || typeof value !== 'object') return false
-  const v = value as Partial<NineSave>
-  return v.version === 1 && isNineState(v.state)
+  return isRecord(value) && value.version === 1 && isNumber(value.completed) && isNineState(value.state)
 }
 
 function KeypadButton({
@@ -110,7 +239,7 @@ function KeypadButton({
 }
 
 export function NineScreen({ onExit }: GameScreenProps) {
-  const { color, pieces } = useTokenColors()
+  const { color } = useTokenColors()
   const { isCompact, contentWidth } = useResponsiveLayout()
   const calm = useCalm()
   const difficulty = useDifficulty('nine')
@@ -127,33 +256,17 @@ export function NineScreen({ onExit }: GameScreenProps) {
   const [started, setStarted] = useState(false)
   const [isPaused, setPaused] = useState(false)
   const paused = isPaused || !started
-  const [showCompletion, setShowCompletion] = useState(state.solved)
+  const showCompletion = useDelayedFlag(state.solved, 440)
   const [stageSize, setStageSize] = useState(0)
 
   const stateRef = useRef<NineState>(state)
   stateRef.current = state
-  const completionTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  useEffect(() => {
-    return () => {
-      if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    }
-  }, [])
 
   const conflicts = useMemo(() => getConflicts(state), [state])
   const digitCounts = useMemo(() => getDigitCounts(state.values), [state.values])
   const remaining = useMemo(() => getRemainingCount(state), [state])
 
   const selectedValue = state.selected !== null ? state.values[state.selected]! : 0
-
-  const scheduleSolvedFeedback = useCallback(() => {
-    cue('chime', 0.9)
-    haptic('complete')
-    if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    completionTimerRef.current = setTimeout(() => {
-      setShowCompletion(true)
-    }, 440)
-  }, [cue, haptic])
 
   const applyEdit = useCallback(
     (updater: (curr: NineState) => NineState, feedback: 'place' | 'tap' | 'undo') => {
@@ -163,17 +276,11 @@ export function NineScreen({ onExit }: GameScreenProps) {
 
       const didSolve = !curr.solved && next.solved
       stateRef.current = next
-      setSave((prev) => {
-        const prevCompleted = isValidSave(prev) ? prev.completed : 0
-        return {
-          version: 1,
-          state: next,
-          completed: prevCompleted + (didSolve ? 1 : 0),
-        }
-      })
+      setSave((prev) => ({ version: 1, state: next, completed: prev.completed + (didSolve ? 1 : 0) }))
 
       if (didSolve) {
-        scheduleSolvedFeedback()
+        cue('chime', 0.9)
+        haptic('complete')
       } else if (feedback === 'place') {
         cue('place', 0.8)
         haptic('settle')
@@ -184,7 +291,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
         haptic('tick')
       }
     },
-    [setSave, scheduleSolvedFeedback, cue, haptic],
+    [setSave, cue, haptic],
   )
 
   const handleSelect = useCallback(
@@ -195,14 +302,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
       if (next === curr) return
       stateRef.current = next
       // Selecting a cell changes nothing worth a disk write on its own; it goes with the next one.
-      setSave(
-        (prev) => ({
-          version: 1,
-          state: next,
-          completed: isValidSave(prev) ? prev.completed : 0,
-        }),
-        { defer: true },
-      )
+      setSave((prev) => ({ version: 1, state: next, completed: prev.completed }), { defer: true })
       if (idx !== null) {
         cue('tap', 0.35)
         haptic('tick')
@@ -228,11 +328,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
     if (paused || stateRef.current.solved) return
     const next = toggleNotesMode(stateRef.current)
     stateRef.current = next
-    setSave((prev) => ({
-      version: 1,
-      state: next,
-      completed: isValidSave(prev) ? prev.completed : 0,
-    }))
+    setSave((prev) => ({ version: 1, state: next, completed: prev.completed }))
     cue('tap', 0.5)
     haptic('tick')
   }, [paused, setSave, cue, haptic])
@@ -249,28 +345,16 @@ export function NineScreen({ onExit }: GameScreenProps) {
   }, [paused, applyEdit])
 
   const handleRestart = useCallback(() => {
-    if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    setShowCompletion(false)
     const next = selectEmpty(restartPuzzle(stateRef.current))
     stateRef.current = next
-    setSave((prev) => ({
-      version: 1,
-      state: next,
-      completed: isValidSave(prev) ? prev.completed : 0,
-    }))
+    setSave((prev) => ({ version: 1, state: next, completed: prev.completed }))
     cue('undo', 0.7)
   }, [setSave, cue])
 
   const handleNext = useCallback(() => {
-    if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    setShowCompletion(false)
     const next = selectEmpty(nextPuzzle(stateRef.current, calm, difficulty))
     stateRef.current = next
-    setSave((prev) => ({
-      version: 1,
-      state: next,
-      completed: isValidSave(prev) ? prev.completed : 0,
-    }))
+    setSave((prev) => ({ version: 1, state: next, completed: prev.completed }))
     cue('tap', 0.6)
   }, [setSave, calm, difficulty, cue])
 
@@ -278,18 +362,15 @@ export function NineScreen({ onExit }: GameScreenProps) {
     const current = stateRef.current
     const next = selectEmpty(current)
     stateRef.current = next
-    setSave((prev) => ({ version: 1, state: next, completed: isValidSave(prev) ? prev.completed : 0 }))
-    setShowCompletion(next.solved)
+    setSave((prev) => ({ version: 1, state: next, completed: prev.completed }))
     setStarted(true)
   }, [setSave])
 
   /** New game sheet: a fresh puzzle at this game's difficulty (useDifficulty). */
   const handleNewGame = useCallback(() => {
-    if (completionTimerRef.current) clearTimeout(completionTimerRef.current)
-    setShowCompletion(false)
     const next = selectEmpty(nextPuzzle(stateRef.current, calm, difficulty))
     stateRef.current = next
-    setSave((prev) => ({ version: 1, state: next, completed: isValidSave(prev) ? prev.completed : 0 }))
+    setSave((prev) => ({ version: 1, state: next, completed: prev.completed }))
   }, [calm, difficulty, setSave])
 
 
@@ -306,11 +387,7 @@ export function NineScreen({ onExit }: GameScreenProps) {
       const next = selectCell(curr, idx)
       if (next === curr) return
       stateRef.current = next
-      setSave((prev) => ({
-        version: 1,
-        state: next,
-        completed: isValidSave(prev) ? prev.completed : 0,
-      }))
+      setSave((prev) => ({ version: 1, state: next, completed: prev.completed }))
     },
     [setSave],
   )
@@ -334,11 +411,8 @@ export function NineScreen({ onExit }: GameScreenProps) {
       Delete: handleErase,
       '0': handleErase,
       n: handleToggleNotes,
-      N: handleToggleNotes,
       z: handleUndo,
-      Z: handleUndo,
       h: handleHint,
-      H: handleHint,
       Escape: () => handleSelect(null),
     },
     !paused && !state.solved,
@@ -463,122 +537,27 @@ export function NineScreen({ onExit }: GameScreenProps) {
                 {COLS.map((col) => {
                   const idx = row * BOARD_SIZE + col
                   const val = state.values[idx]!
-                  const isGiven = state.givens[idx]!
                   const isSelected = state.selected === idx
-                  const isPeerCell = state.selected !== null && isPeer(state.selected, idx)
-                  const isMatchingDigit =
-                    !isSelected && selectedValue !== 0 && val === selectedValue
-                  const hasConflict = conflicts.has(idx)
                   const cellNotes = state.notes[idx]!
-
-                  const isBoxRight = col === 2 || col === 5
-                  const isBoxBottom = row === 2 || row === 5
-                  // Corner cells follow the board's rounded corner (inside its 1px edge), and so does the selection ring.
-                  const inner = radius.md - 1
-                  const corner = {
-                    borderTopLeftRadius: row === 0 && col === 0 ? inner : 0,
-                    borderTopRightRadius: row === 0 && col === 8 ? inner : 0,
-                    borderBottomLeftRadius: row === 8 && col === 0 ? inner : 0,
-                    borderBottomRightRadius: row === 8 && col === 8 ? inner : 0,
-                  }
-
-                  const cellBg = isSelected
-                    ? color.surface3
-                    : isMatchingDigit
-                      ? color.accentWash
-                      : isPeerCell
-                        ? color.line
-                        : 'transparent'
-
                   return (
-                    <Pressable
+                    <NineCell
                       key={idx}
-                      onPress={() => handleSelect(idx)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Row ${row + 1}, column ${col + 1}${
-                        val
-                          ? `, ${val}${isGiven ? ' given' : ''}`
-                          : state.notes[idx]!.length > 0
-                            ? `, pencilled ${state.notes[idx]!.join(', ')}`
-                            : ', empty'
-                      }${hasConflict ? ', conflict' : ''}`}
-                      accessibilityState={{ selected: isSelected }}
-                      style={[
-                        styles.cell,
-                        corner,
-                        {
-                          width: cellSize,
-                          height: cellSize,
-                          backgroundColor: cellBg,
-                          borderRightWidth: col === 8 ? 0 : isBoxRight ? 1.5 : 1,
-                          borderBottomWidth: row === 8 ? 0 : isBoxBottom ? 1.5 : 1,
-                          // Boxes read by a stronger hairline, cells by a faint one: structure, not walls.
-                          borderRightColor: isBoxRight ? color.ink4 : color.lineStrong,
-                          borderBottomColor: isBoxBottom ? color.ink4 : color.lineStrong,
-                        },
-                      ]}
-                    >
-                      {val !== 0 ? (
-                        <Text
-                          allowFontScaling={false}
-                          style={[
-                            styles.cellDigit,
-                            {
-                              fontSize: digitFontSize,
-                              fontWeight: isGiven ? '600' : '400',
-                              color: isGiven ? color.ink : color.accent,
-                            },
-                          ]}
-                        >
-                          {val}
-                        </Text>
-                      ) : cellNotes.length > 0 ? (
-                        <View pointerEvents="none" style={styles.notesGrid}>
-                          {NOTE_ROWS.map((noteRow, nr) => (
-                            <View key={nr} style={styles.notesRow}>
-                              {noteRow.map((n) => {
-                                const present = cellNotes.includes(n)
-                                const match = present && selectedValue === n
-                                return (
-                                  <View key={n} style={styles.noteSlot}>
-                                    {present ? (
-                                      <Text
-                                        allowFontScaling={false}
-                                        style={[
-                                          styles.noteText,
-                                          {
-                                            fontSize: noteFontSize,
-                                            lineHeight: noteFontSize + 1,
-                                            color: match ? color.accent : color.ink3,
-                                            fontWeight: match ? '600' : '500',
-                                          },
-                                        ]}
-                                      >
-                                        {n}
-                                      </Text>
-                                    ) : null}
-                                  </View>
-                                )
-                              })}
-                            </View>
-                          ))}
-                        </View>
-                      ) : null}
-
-                      {hasConflict ? (
-                        <View
-                          pointerEvents="none"
-                          style={[styles.conflictDot, { backgroundColor: pieces.sage }]}
-                        />
-                      ) : null}
-
-                      {isSelected ? (
-                        <View
-                          pointerEvents="none"
-                          style={[styles.selectedRing, corner, { borderColor: color.accent }]}
-                        />
-                      ) : null}
-                    </Pressable>
+                      idx={idx}
+                      row={row}
+                      col={col}
+                      val={val}
+                      isGiven={state.givens[idx]!}
+                      isSelected={isSelected}
+                      isPeerCell={state.selected !== null && isPeer(state.selected, idx)}
+                      isMatchingDigit={!isSelected && selectedValue !== 0 && val === selectedValue}
+                      hasConflict={conflicts.has(idx)}
+                      notes={cellNotes}
+                      highlightedNote={val === 0 && cellNotes.includes(selectedValue) ? selectedValue : 0}
+                      cellSize={cellSize}
+                      digitFontSize={digitFontSize}
+                      noteFontSize={noteFontSize}
+                      onSelect={handleSelect}
+                    />
                   )
                 })}
               </View>

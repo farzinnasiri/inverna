@@ -3,11 +3,12 @@ import { persist } from 'zustand/middleware'
 import type { Session } from '@/core/session'
 import { ASLEEP_AFTER_MIN, landingAfter, morningDue, morningPast } from '@/core/goodnight'
 import { nightKey } from '@/core/night'
-import { isBoolean, isNullable, isNumber, isRecord, isString, pickValid } from '@/core/decode'
+import { isBoolean, isNullable, isNumber, isRecord, pickValid } from '@/core/decode'
+import { STORAGE_KEYS } from '@/core/storage'
 import { kvStorage } from './storage'
 
 const isSession = (v: unknown): v is Session =>
-  isRecord(v) && isNumber(v.startedAt) && isNumber(v.minutes) && v.minutes > 0 && isNullable(isString)(v.presetId)
+  isRecord(v) && isNumber(v.startedAt) && isNumber(v.minutes) && v.minutes > 0
 
 interface SessionState {
   session: Session | null
@@ -31,11 +32,11 @@ interface SessionState {
   sleptAt: number | null
   /** The good morning screen is up. */
   morning: boolean
-  start: (minutes: number, presetId: string | null) => void
+  start: (minutes: number) => void
   /** Lights out: the wind down (if any) is over, and Goodnight shows. */
   goodnight: (at?: number, nap?: boolean) => void
-  /** Goodnight lifted (a tap), or the wind down stopped. */
-  dismiss: () => void
+  /** Goodnight lifted (a tap), or the wind down stopped. Returns true if it was a quick return that cancelled tonight's lights out. */
+  dismiss: () => boolean
   /**
    * The app is in front again (or just launched): clear a Goodnight left
    * from an earlier night, and put up good morning when it's due. Says where
@@ -51,7 +52,7 @@ interface SessionState {
 /** Goodnight lasts at most this long, and never past the night it began on. */
 const GOODNIGHT_MAX_MS = 12 * 3600_000
 
-export function goodnightStale(endedAt: number | null, now: number): boolean {
+function goodnightStale(endedAt: number | null, now: number): boolean {
   return endedAt === null || now - endedAt > GOODNIGHT_MAX_MS || nightKey(new Date(endedAt)) !== nightKey(new Date(now))
 }
 
@@ -66,7 +67,7 @@ export const useSession = create<SessionState>()(
       nap: false,
       sleptAt: null,
       morning: false,
-      start: (minutes, presetId) => set({ session: { startedAt: Date.now(), minutes, presetId }, ended: false, endedAt: null, nap: false }),
+      start: (minutes) => set({ session: { startedAt: Date.now(), minutes }, ended: false, endedAt: null, nap: false }),
       // A wind down that ran out while the app was closed may end on a long-gone night: no Goodnight then.
       goodnight: (at = Date.now(), nap = false) => {
         const prev = get().sleptAt
@@ -79,6 +80,7 @@ export const useSession = create<SessionState>()(
         // Back within minutes of their lights out: they weren't asleep, and that lights out isn't when the night began.
         const quick = ended && !nap && endedAt !== null && Date.now() - endedAt < ASLEEP_AFTER_MIN * 60_000
         set({ ...CLEAR, sleptAt: quick && sleptAt === endedAt ? null : sleptAt })
+        return quick
       },
       wake: (now) => {
         const at = new Date(now)
@@ -97,7 +99,7 @@ export const useSession = create<SessionState>()(
       reset: () => set({ ...CLEAR, sleptAt: null, morning: false }),
     }),
     {
-      name: 'session',
+      name: STORAGE_KEYS.session,
       storage: kvStorage,
       version: 1,
       merge: (saved, current) => {

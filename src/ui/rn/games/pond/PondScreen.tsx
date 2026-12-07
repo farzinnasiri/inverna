@@ -44,10 +44,10 @@ import { microseasonFor, type Microseason } from '@/core/games/pond/microseasons
 import { pondCopy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Button, Segmented } from '@/ui/rn/controls'
-import { useSettings, type Difficulty } from '@/ui/state/settings'
+import { type Difficulty } from '@/ui/state/settings'
 import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { isArrayOf, isNumber, isOneOf, isRecord, isString } from '@/core/decode'
-import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
+import { useCalm, useDifficulty, useFeedback, useGameLoop, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
 import { paintingLabelY, type FloraFrame, type PondFrame } from './draw'
 import { buildFlora, buildFrame, paintingReadyAt, pondColors, REST_FADE_MS, type PondColors } from './frame'
 import { PondTuningPanel, type PondMetrics } from './PondTuningPanel'
@@ -121,7 +121,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
   const reduced = useReducedMotion()
   const { cue, haptic } = useFeedback()
   const [saved, setSaved, , hadSave] = useGameSave('pond', DEFAULT_SAVE, isValidSave)
-  const difficulty = useSettings((st) => st.difficulty.pond ?? st.defaultDifficulty)
+  const difficulty = useDifficulty('pond')
   const difficultyRef = useRef(difficulty)
   difficultyRef.current = difficulty
 
@@ -533,18 +533,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
     [tapNearest],
   )
 
-  useKeys(
-    {
-      ' ': tapNearest,
-      Space: tapNearest,
-      Enter: tapNearest,
-      p: () => handlePauseChange(true),
-      P: () => handlePauseChange(true),
-      Escape: () => handlePauseChange(true),
-    },
-    !paused,
-  )
-  useKeys({ p: () => handlePauseChange(false), P: () => handlePauseChange(false) }, paused)
+  useKeys({ ' ': tapNearest, Space: tapNearest, Enter: tapNearest, Escape: () => handlePauseChange(true) }, !paused)
 
   /* ------------------------------------------------------- end of round */
 

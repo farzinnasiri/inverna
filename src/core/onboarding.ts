@@ -72,25 +72,3 @@ export function blendLightPreview(
     dim: real.dim + (preview.dim - real.dim) * k,
   }
 }
-
-/**
- * Computes timestamps (ms from 0) and inter-beat intervals (ms) for a heartbeat
- * slowing linearly in BPM from `startBpm` (default 72) to `endBpm` (default 54).
- */
-export function slowingHeartbeatSchedule(
-  beats = 6,
-  startBpm = 72,
-  endBpm = 54,
-): readonly { atMs: number; intervalMs: number; bpm: number }[] {
-  const count = Math.max(1, Math.floor(beats))
-  const out: { atMs: number; intervalMs: number; bpm: number }[] = []
-  let atMs = 0
-  for (let i = 0; i < count; i++) {
-    const t = count === 1 ? 1 : i / (count - 1)
-    const bpm = startBpm + (endBpm - startBpm) * t
-    const intervalMs = Math.round(60_000 / bpm)
-    out.push({ atMs, intervalMs, bpm })
-    atMs += intervalMs
-  }
-  return out
-}

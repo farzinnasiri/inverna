@@ -1,5 +1,5 @@
 import { DEFAULT_HARMONIC_KEY, harmonicKeyMeta, type CueTimbre, type HarmonicKeyId } from '@/core/sound/harmonics'
-import { clamp, rampParam, safeDisconnect, safeStop, setParam } from './params'
+import { BUTTERWORTH_Q_DB, clamp, rampParam, safeDisconnect, safeStop, safeStopAll, setParam } from './params'
 import type {
   AudioContextLike,
   AudioNodeLike,
@@ -158,31 +158,24 @@ export function createHarmonicPadController(
 
   const destroyGraph = (g: ActivePadGraph) => {
     for (const v of g.voices) {
-      safeStop(v.oscA)
-      safeStop(v.oscB)
-      safeStop(v.lfo)
-      safeDisconnect(v.oscA)
-      safeDisconnect(v.oscB)
-      safeDisconnect(v.vca)
-      safeDisconnect(v.lfo)
-      safeDisconnect(v.lfoDepth)
+      safeStopAll(v.oscA, v.oscB, v.lfo)
+      safeDisconnect(v.oscA, v.oscB, v.vca, v.lfo, v.lfoDepth)
     }
-
-    safeStop(g.breathLfo)
-    safeStop(g.amLfo)
-    safeStop(g.panLfo)
-    safeDisconnect(g.warmFilter)
-    safeDisconnect(g.breathLfo)
-    safeDisconnect(g.breathFilterDepth)
-    safeDisconnect(g.breathGainNode)
-    safeDisconnect(g.breathGainDepth)
-    safeDisconnect(g.amVca)
-    safeDisconnect(g.amLfo)
-    safeDisconnect(g.amDepthGain)
-    safeDisconnect(g.panner)
-    safeDisconnect(g.panLfo)
-    safeDisconnect(g.panDepthGain)
-    safeDisconnect(g.outputGain)
+    safeStopAll(g.breathLfo, g.amLfo, g.panLfo)
+    safeDisconnect(
+      g.warmFilter,
+      g.breathLfo,
+      g.breathFilterDepth,
+      g.breathGainNode,
+      g.breathGainDepth,
+      g.amVca,
+      g.amLfo,
+      g.amDepthGain,
+      g.panner,
+      g.panLfo,
+      g.panDepthGain,
+      g.outputGain,
+    )
   }
 
   const buildGraph = (keyId: HarmonicKeyId): ActivePadGraph => {
@@ -193,7 +186,7 @@ export function createHarmonicPadController(
     const warmFilter = ctx.createBiquadFilter()
     warmFilter.type = 'lowpass'
     setParam(warmFilter.frequency, descent.padCutoffHz)
-    setParam(warmFilter.Q, -3.01)
+    setParam(warmFilter.Q, BUTTERWORTH_Q_DB)
     try {
       warmFilter.frequency.setValueAtTime(descent.padCutoffHz, now)
     } catch {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import Animated, {
   Easing,
@@ -19,7 +19,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, NewGameAction, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
 import { LINE, stoneLook, stoneView } from '@/ui/rn/games/material'
-import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
+import { useCalm, useDelayedFlag, useFeedback, useGameSave, useKeys, useLatest, useReducedMotion } from '@/ui/rn/hooks'
 
 interface DimSave {
   version: 1
@@ -47,7 +47,8 @@ function isValidSave(value: unknown): value is DimSave {
  * One stone. The light fades on and off; a press ripples out to the
  * neighbours a beat after the stone itself (`delay`).
  */
-function DimStone({
+const DimStone = memo(function DimStone({
+  index,
   lit,
   delay,
   pressedAt,
@@ -58,13 +59,14 @@ function DimStone({
   label,
   reduceMotion,
 }: {
+  index: number
   lit: boolean
   delay: number
   pressedAt: number
   hinted: boolean
   size: number
   disabled: boolean
-  onPress: () => void
+  onPress: (index: number) => void
   label: string
   reduceMotion: boolean
 }) {
@@ -117,7 +119,7 @@ function DimStone({
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => onPress(index)}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -164,7 +166,7 @@ function DimStone({
       </Animated.View>
     </Pressable>
   )
-}
+})
 
 export function DimScreen({ onExit }: GameScreenProps) {
   const { color } = useTokenColors()
@@ -172,44 +174,37 @@ export function DimScreen({ onExit }: GameScreenProps) {
   const { cue, haptic } = useFeedback()
   const reduceMotion = useReducedMotion()
 
-  const [fallback] = useState<DimSave>(() => ({
-    version: 1,
-    state: createDim({ seed: Date.now() >>> 0, calm }),
-    completed: 0,
-    undoStack: [],
-  }))
-  const [save, setSave, , hadSave] = useGameSave('dim', fallback, isValidSave)
+  const [save, setSave, , hadSave] = useGameSave(
+    'dim',
+    (): DimSave => ({ version: 1, state: createDim({ seed: Date.now() >>> 0, calm }), completed: 0, undoStack: [] }),
+    isValidSave,
+  )
   const state = save.state
   const undoStack = useMemo(() => save.undoStack, [save.undoStack])
 
   const [paused, setPaused] = useState(false)
-  const [showCompletion, setShowCompletion] = useState(state.solved)
+  const showCompletion = useDelayedFlag(state.solved, COMPLETION_DELAY_MS)
   const [boardSize, setBoardSize] = useState(0)
   const [hintIndex, setHintIndex] = useState<number | null>(null)
   const [lastPress, setLastPress] = useState<{ index: number; at: number } | null>(null)
 
-  const stateRef = useRef(state)
-  stateRef.current = state
-  const undoRef = useRef(undoStack)
-  undoRef.current = undoStack
-  const pausedRef = useRef(paused)
-  pausedRef.current = paused
-  const calmRef = useRef(calm)
-  calmRef.current = calm
-  const completionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  useEffect(() => () => clearTimeout(completionTimer.current), [])
+  const stateRef = useLatest(state)
+  const undoRef = useLatest(undoStack)
+  const pausedRef = useLatest(paused)
+  const calmRef = useLatest(calm)
 
   const commit = useCallback(
     (next: DimState, nextUndo: number[][], countSolve: boolean) => {
       stateRef.current = next
       undoRef.current = nextUndo
-      setSave((cur) => {
-        const valid = isValidSave(cur) ? cur : fallback
-        return { version: 1, state: next, completed: valid.completed + (countSolve ? 1 : 0), undoStack: nextUndo }
-      })
+      setSave((cur) => ({
+        version: 1,
+        state: next,
+        completed: cur.completed + (countSolve ? 1 : 0),
+        undoStack: nextUndo,
+      }))
     },
-    [setSave, fallback],
+    [setSave, stateRef, undoRef],
   )
 
   const doPress = useCallback(
@@ -224,8 +219,6 @@ export function DimScreen({ onExit }: GameScreenProps) {
       if (next.solved) {
         cue('chime', 0.95)
         haptic('complete')
-        clearTimeout(completionTimer.current)
-        completionTimer.current = setTimeout(() => setShowCompletion(true), COMPLETION_DELAY_MS)
       } else if (litCount(next.lights) < litCount(prev.lights)) {
         cue('place', 0.6)
         haptic('settle')
@@ -234,7 +227,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
         haptic('tick')
       }
     },
-    [commit, cue, haptic],
+    [commit, cue, haptic, pausedRef, stateRef, undoRef],
   )
 
   const doUndo = useCallback(() => {
@@ -246,7 +239,7 @@ export function DimScreen({ onExit }: GameScreenProps) {
     setHintIndex(null)
     setLastPress(null)
     cue('undo', 0.6)
-  }, [commit, cue])
+  }, [commit, cue, pausedRef, stateRef, undoRef])
 
   const doHint = useCallback(() => {
     if (pausedRef.current || stateRef.current.solved) return
@@ -254,12 +247,10 @@ export function DimScreen({ onExit }: GameScreenProps) {
     setHintIndex(hint(stateRef.current))
     cue('tap', 0.4)
     haptic('tick')
-  }, [cue, haptic])
+  }, [cue, haptic, pausedRef, stateRef])
 
   const startBoard = useCallback(
     (next: DimState) => {
-      clearTimeout(completionTimer.current)
-      setShowCompletion(false)
       setHintIndex(null)
       setLastPress(null)
       commit(next, [], false)
@@ -267,18 +258,14 @@ export function DimScreen({ onExit }: GameScreenProps) {
     [commit],
   )
 
-  const doRestart = useCallback(() => startBoard(restartPuzzle(stateRef.current)), [startBoard])
+  const doRestart = useCallback(() => startBoard(restartPuzzle(stateRef.current)), [startBoard, stateRef])
   const doNewBoard = useCallback(() => {
     startBoard(createDim({ seed: Date.now() >>> 0, calm: calmRef.current, puzzleNumber: stateRef.current.puzzleNumber }))
     cue('tap', 0.5)
-  }, [startBoard, cue])
-  const doNext = useCallback(() => startBoard(nextPuzzle(stateRef.current, calmRef.current)), [startBoard])
+  }, [startBoard, cue, calmRef, stateRef])
+  const doNext = useCallback(() => startBoard(nextPuzzle(stateRef.current, calmRef.current)), [startBoard, calmRef, stateRef])
 
-  useKeys(
-    { z: doUndo, Z: doUndo, Backspace: doUndo, h: doHint, H: doHint, Escape: () => setPaused(true), p: () => setPaused(true) },
-    !paused && !showCompletion,
-    false,
-  )
+  useKeys({ z: doUndo, Backspace: doUndo, h: doHint, Escape: () => setPaused(true) }, !paused && !showCompletion, false)
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout
@@ -340,13 +327,14 @@ export function DimScreen({ onExit }: GameScreenProps) {
               {state.lights.map((v, i) => (
                 <DimStone
                   key={`${n}-${i}`}
+                  index={i}
                   lit={v === 1}
                   delay={delayFor(i)}
                   pressedAt={lastPress?.index === i ? lastPress.at : 0}
                   hinted={hintIndex === i}
                   size={cell}
                   disabled={paused || state.solved}
-                  onPress={() => doPress(i)}
+                  onPress={doPress}
                   label={`Stone row ${Math.floor(i / n) + 1}, column ${(i % n) + 1}, ${v ? 'lit' : 'dark'}`}
                   reduceMotion={reduceMotion}
                 />

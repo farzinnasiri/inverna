@@ -73,9 +73,16 @@ const NOW_ICON: Record<NowAnswer, LucideIcon> = {
  * around it; eight answers each, so the grid is even.
  */
 export function NightCheckIn() {
+  const open = useNav((s) => s.checkIn)
+  const [mounted, setMounted] = useState(open)
+  if (open && !mounted) setMounted(true)
+  if (!mounted) return null
+  return <NightCheckInBody open={open} onDismiss={() => setMounted(false)} />
+}
+
+function NightCheckInBody({ open, onDismiss }: { open: boolean; onDismiss: () => void }) {
   const { color } = useTokenColors()
   const reduced = useReducedMotion()
-  const open = useNav((s) => s.checkIn)
   const setOpen = useNav((s) => s.setCheckIn)
   const set = useSettings((s) => s.set)
   const playing = useSound((s) => s.playing)
@@ -149,7 +156,7 @@ export function NightCheckIn() {
   const title = step === 'day' ? copy.dayQuestion : step === 'now' ? copy.nowQuestion : soundsHelp.heading
 
   return (
-    <Sheet open={open} onClose={close} label="Check-in">
+    <Sheet open={open} onClose={close} onDismiss={onDismiss} label="Check-in">
       {/* The question hands over in place: old words lift away, new ones rise. */}
       {/* An invisible copy in normal flow sets the height, so a question that
           wraps at large text sizes pushes the answers down instead of covering them. */}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Text, TextInput } from '@/ui/rn/Text'
 import { UserRound } from 'lucide-react-native'
@@ -9,6 +9,7 @@ import { useNav } from '@/ui/state/nav'
 import { useSettings } from '@/ui/state/settings'
 import { Button, Sheet } from './controls'
 import { GlassSurface } from './Glass'
+import { useTimers } from './hooks'
 
 /**
  * "What should I call you?", asked on a later visit instead of during
@@ -16,30 +17,27 @@ import { GlassSurface } from './Glass'
  * a no: it waits a few days, then a month, then stops. Settings has the field.
  */
 export function NameOfferSheet() {
-  const { color } = useTokenColors()
   const open = useNav((s) => s.nameOffer)
+  const [mounted, setMounted] = useState(open)
+  if (open && !mounted) setMounted(true)
+  if (!mounted) return null
+  return <NameOfferBody open={open} onDismiss={() => setMounted(false)} />
+}
+
+function NameOfferBody({ open, onDismiss }: { open: boolean; onDismiss: () => void }) {
+  const { color } = useTokenColors()
   const setOpen = useNav((s) => s.setNameOffer)
   const [name, setName] = useState('')
   const [saved, setSaved] = useState<string | null>(null)
-  // The thank-you's pause and the reset after closing: cleared if the sheet goes first.
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
-  useEffect(() => () => timers.current.forEach(clearTimeout), [])
-  const later = (ms: number, run: () => void) => {
-    timers.current.push(setTimeout(run, ms))
-  }
+  const timers = useTimers()
 
   const close = (declined: boolean) => {
     if (declined && saved === null) {
       const st = useSettings.getState()
       st.set({ nameOfferDeclines: st.nameOfferDeclines + 1 })
     }
-    timers.current.forEach(clearTimeout)
-    timers.current = []
+    timers.clear()
     setOpen(false)
-    later(300, () => {
-      setName('')
-      setSaved(null)
-    })
   }
 
   const save = () => {
@@ -48,11 +46,11 @@ export function NameOfferSheet() {
     feel('commit')
     useSettings.getState().set({ userName: first.slice(0, 24) })
     setSaved(first)
-    later(1400, () => close(false))
+    timers.later(() => close(false), 1400)
   }
 
   return (
-    <Sheet open={open} onClose={() => close(true)} label={copy.title}>
+    <Sheet open={open} onClose={() => close(true)} onDismiss={onDismiss} label={copy.title}>
       <View style={[styles.icon, { backgroundColor: color.accentWash }]}>
         <UserRound size={20} strokeWidth={1.7} color={color.accent} />
       </View>

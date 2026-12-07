@@ -5,6 +5,7 @@
  * Guarantees 100% mathematically solvable boards via valid empty-space walks
  * verified against the inversion + blank-row parity invariant.
  */
+import { isBoolean, isNumber, isRecord } from '../../decode'
 import { createRng, type Rng } from '../../rng'
 
 export type Direction = 'up' | 'down' | 'left' | 'right'
@@ -272,4 +273,32 @@ export function nextPuzzle(state: DriftState, calm = 0): DriftState {
     calm,
     puzzleNumber: state.puzzleNumber + 1,
   })
+}
+
+/** A real tile permutation 0..n-1 that can still be solved. */
+function isValidBoard(tiles: unknown, size: 3 | 4): tiles is number[] {
+  const len = size * size
+  if (!Array.isArray(tiles) || tiles.length !== len) return false
+  const seen = new Set<number>()
+  for (const t of tiles) {
+    if (!isNumber(t) || !Number.isInteger(t) || t < 0 || t >= len || seen.has(t)) return false
+    seen.add(t)
+  }
+  return isSolvable(tiles, size)
+}
+
+/** Guard for saved Drift state loaded from storage. */
+export function isDriftState(v: unknown): v is DriftState {
+  if (!isRecord(v)) return false
+  if (v.size !== 3 && v.size !== 4) return false
+  return (
+    isValidBoard(v.tiles, v.size) &&
+    isValidBoard(v.initialTiles, v.size) &&
+    isNumber(v.moves) &&
+    v.moves >= 0 &&
+    isNumber(v.puzzleNumber) &&
+    v.puzzleNumber >= 1 &&
+    isBoolean(v.solved) &&
+    isNumber(v.rngState)
+  )
 }

@@ -32,13 +32,13 @@ import {
   type LanternsState,
   rotateMask,
 } from '@/core/games/lanterns/engine'
-import { hexToRgb, rgbToHex } from '@/design/tokens'
+import { over } from '@/core/color'
 import { lanternsCopy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { IconButton } from '@/ui/rn/controls'
 import { GameHintTarget, GameShell, useStageBleed, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GlassSurface } from '@/ui/rn/Glass'
-import { useAppActive, useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
+import { useAppActive, useCalm, useFeedback, useGameSave, useKeys, useLatest, useReducedMotion, useStageSize } from '@/ui/rn/hooks'
 import { markHintUsed } from '@/ui/state/hints'
 import { useSceneSound } from '@/ui/state/sound'
 import { RoomCaption, RoomLamp } from '../RoomLamp'
@@ -62,12 +62,6 @@ const EASE_SILK = Easing.bezier(0.22, 1, 0.36, 1)
 
 const floorTop = (f: LanternFloor, cell: number) => -(f.rowBase + f.tall) * cell
 
-function over(top: string, under: string, alpha: number): string {
-  const a = hexToRgb(top)
-  const b = hexToRgb(under)
-  return rgbToHex(a[0] * alpha + b[0] * (1 - alpha), a[1] * alpha + b[1] * (1 - alpha), a[2] * alpha + b[2] * (1 - alpha))
-}
-
 export function LanternsScreen({ onExit }: GameScreenProps) {
   const { color, pieces: stones } = useTokenColors()
   // No levels: only how far the night has wound down.
@@ -77,17 +71,18 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
   const { cue, haptic } = useFeedback()
   const bleed = useStageBleed()
 
-  const [fallback] = useState<Save>(() => ({ version: 3, state: createLanterns({ seed: Date.now() >>> 0, windDown }), floorMs: 0 }))
-  const [save, setSave, flushSave, hadSave] = useGameSave('lanterns', fallback, isSave)
+  const [save, setSave, flushSave, hadSave] = useGameSave(
+    'lanterns',
+    (): Save => ({ version: 3, state: createLanterns({ seed: Date.now() >>> 0, windDown }), floorMs: 0 }),
+    isSave,
+  )
   const state = save.state
-  const stateRef = useRef(state)
-  stateRef.current = state
+  const stateRef = useLatest(state)
 
   const [paused, setPaused] = useState(false)
   const [settled, setSettled] = useState<LanternFloor>(state.floors[0]!)
-  const settledRef = useRef(settled)
-  settledRef.current = settled
-  const [size, setSize] = useState({ w: 0, h: 0 })
+  const settledRef = useLatest(settled)
+  const [size, handleStageLayout] = useStageSize()
   const [focus, setFocus] = useState<number | null>(null)
   const seatTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const climbTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -124,7 +119,7 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
       stateRef.current = next
       setSave({ version: 3, state: next, floorMs: floorMs() }, { defer })
     },
-    [setSave, floorMs],
+    [setSave, floorMs, stateRef],
   )
 
   const handleTurn = useCallback(
@@ -157,7 +152,7 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
         reduced ? 0 : SEAT_MS,
       )
     },
-    [paused, commit, cue, haptic, windDown, reduced],
+    [paused, commit, cue, haptic, windDown, reduced, settledRef, stateRef],
   )
 
   // A lit floor holds while its light finishes flowing, then climbs into the next.
@@ -183,14 +178,14 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
     return () => {
       if (climbTimer.current) clearTimeout(climbTimer.current)
     }
-  }, [light, paused, settled.id, active.id, stepMs, reduced, commit, windDown, cue, haptic, floorMs])
+  }, [light, paused, settled.id, active.id, stepMs, reduced, commit, windDown, cue, haptic, floorMs, stateRef])
 
   const handleHint = useCallback(() => {
     const i = hintPiece(stateRef.current)
     if (i === null) return
     markHintUsed('gameHint')
     handleTurn(i, true)
-  }, [handleTurn])
+  }, [handleTurn, stateRef])
 
   const handleNew = useCallback(() => {
     if (seatTimer.current) clearTimeout(seatTimer.current)
@@ -370,10 +365,7 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
       <View
         style={styles.stage}
         accessibilityLabel={lanternsCopy.boardLabel(light.lanternsLit, light.lanterns)}
-        onLayout={(e) => {
-          const { width: w, height: h } = e.nativeEvent.layout
-          setSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
-        }}
+        onLayout={handleStageLayout}
       >
         {cell > 0 ? (
           <>

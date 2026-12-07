@@ -6,6 +6,7 @@
  * moonlight on water...) rather than a pictogram of it. The simulation lives in
  * `./sim.ts`; the Skia renderer lives in `src/ui/rn/backdrop/`.
  */
+import { hexToRgb } from '../color'
 import { presetById, type Mix, type SoundSceneId } from '../sound/catalog'
 
 /** Scene order is the index used by the simulation and the field shader. */
@@ -124,16 +125,11 @@ export function resolveBlend(presetId: string | null, mix: Mix | null): number[]
   return out.slice(0, 6)
 }
 
-function hexToRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16)
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
-}
-
 /**
  * Flat RGB table for the simulation and shader: per scene, 4 colours
  * (caustic, detail, mid, horizon) x 3 channels = 12 floats.
  */
 export const SCENE_RGB: readonly number[] = BACKDROP_IDS.flatMap((id) => {
   const p = SCENE_PALETTES[paletteFamily(id)]
-  return [...hexToRgb(p.caustic), ...hexToRgb(p.detail), ...hexToRgb(p.mid), ...hexToRgb(p.horizon)]
+  return [p.caustic, p.detail, p.mid, p.horizon].flatMap((hex) => hexToRgb(hex).map((c) => c / 255))
 })

@@ -1,8 +1,8 @@
-import { useCallback, useRef, useState, type ComponentType } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { PanResponder, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import { ScreenReaderGrid } from '@/ui/rn/games/ScreenReaderGrid'
 import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg'
-import { RefreshCw as _RefreshCw, Undo2 as _Undo2 } from 'lucide-react-native'
+import { RefreshCw, Undo2 } from 'lucide-react-native'
 import {
   WOBBLE_DURATION_MS,
   boardSettling,
@@ -19,16 +19,13 @@ import {
   type CellCoord,
   isCascadeState,
 } from '@/core/games/cascade/engine'
+import type { ResolvedTokens } from '@/design/tokens'
 import { LINE, STRUCTURE_OPACITY, stoneLook } from '@/ui/rn/games/material'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Completion, GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
 import { isNumber, isRecord } from '@/core/decode'
-import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useReducedMotion, useResponsiveLayout } from '@/ui/rn/hooks'
-
-type LucideSvgIcon = ComponentType<{ size?: number; strokeWidth?: number; color?: string }>
-const RefreshCw = _RefreshCw as unknown as LucideSvgIcon
-const Undo2 = _Undo2 as unknown as LucideSvgIcon
+import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useLatest, useReducedMotion, useResponsiveLayout, useStageSize } from '@/ui/rn/hooks'
 
 interface CascadeSave {
   version: 1
@@ -137,6 +134,99 @@ function buildPerimeterPath(
   return segs.join('')
 }
 
+/** Memoized static stone grid + cluster highlight; skips re-renders while only cleared stones tumble. */
+const StaticBoardLayer = memo(function StaticBoardLayer({
+  board,
+  rows,
+  cols,
+  wobble,
+  previewKeys,
+  layout,
+  bezelPad,
+  stageW,
+  stageH,
+  reduceMotion,
+  tokens,
+}: {
+  board: CascadeState['board']
+  rows: number
+  cols: number
+  wobble: CascadeState['wobble']
+  previewKeys: ReadonlySet<number>
+  layout: BoardLayout
+  bezelPad: number
+  stageW: number
+  stageH: number
+  reduceMotion: boolean
+  tokens: ResolvedTokens
+}) {
+  const { color } = tokens
+  const { boardX, boardY, boardW, boardH, cellW, cellH } = layout
+  const inset = TILE_GAP * 0.5
+  const tileW = Math.max(4, cellW - TILE_GAP)
+  const tileH = Math.max(4, cellH - TILE_GAP)
+  const perimeterPath = buildPerimeterPath({ board, rows, cols } as CascadeState, layout, previewKeys)
+
+  return (
+    <Svg width={stageW} height={stageH} viewBox={`0 0 ${stageW} ${stageH}`}>
+      <Defs>
+        <ClipPath id="cascade-board-clip">
+          <Rect x={boardX - 1} y={boardY - 1} width={boardW + 2} height={boardH + 2} rx={Math.max(6, BEZEL_RADIUS - bezelPad)} />
+        </ClipPath>
+      </Defs>
+      <G clipPath="url(#cascade-board-clip)">
+        {board.map((row, r) =>
+          row.map((cell, c) =>
+            cell !== null ? null : (
+              <Circle
+                key={`dot-${r}-${c}`}
+                cx={boardX + (c + 0.5) * cellW}
+                cy={boardY + (r + 0.5) * cellH}
+                r={1}
+                fill={color.ink4}
+                fillOpacity={STRUCTURE_OPACITY}
+              />
+            ),
+          ),
+        )}
+        {board.map((row, r) =>
+          row.map((tile, c) => {
+            if (!tile) return null
+            let wobbleOffsetX = 0
+            if (wobble && wobble.id === tile.id) {
+              const progress = Math.min(1, wobble.ageMs / WOBBLE_DURATION_MS)
+              const amp = reduceMotion ? 1.4 : 3.2
+              wobbleOffsetX = Math.sin(progress * Math.PI * 5) * (1 - progress) * amp
+            }
+            const tx = boardX + tile.x * cellW + inset + wobbleOffsetX
+            const ty = boardY + tile.y * cellH + inset
+            const look = stoneLook(tokens.pieces[tile.color], previewKeys.has(r * cols + c) ? 'active' : 'rest')
+            const edge = LINE.form
+            return (
+              <Rect
+                key={tile.id}
+                x={tx + edge / 2}
+                y={ty + edge / 2}
+                width={tileW - edge}
+                height={tileH - edge}
+                rx={TILE_RADIUS}
+                fill={look.fill}
+                fillOpacity={look.fillOpacity}
+                stroke={look.stroke}
+                strokeOpacity={look.strokeOpacity}
+                strokeWidth={edge}
+              />
+            )
+          }),
+        )}
+        {perimeterPath.length > 0 ? (
+          <Path d={perimeterPath} fill="none" stroke={color.accent} strokeOpacity={0.9} strokeWidth={LINE.energy} strokeLinecap="round" />
+        ) : null}
+      </G>
+    </Svg>
+  )
+})
+
 export function CascadeScreen({ onExit }: GameScreenProps) {
   const { isCompact } = useResponsiveLayout()
   const bezelPad = isCompact ? 4 : 5
@@ -157,7 +247,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
   const stateRef = useRef<CascadeState>(initialStateRef.current)
   const [uiMeta, setUiMeta] = useState<UiMeta>(() => extractMeta(initialStateRef.current!))
   const [paused, setPaused] = useState(false)
-  const [stageSize, setStageSize] = useState({ w: 0, h: 0 })
+  const [stageSize, handleStageLayout] = useStageSize()
   const [, setTick] = useState(0)
 
   const boardSizeRef = useRef({ w: 0, h: 0 })
@@ -169,15 +259,15 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
     startLocalY: number
   } | null>(null)
 
-  const pausedRef = useRef(paused)
-  pausedRef.current = paused
-  const calmRef = useRef(calm)
-  calmRef.current = calm
-  const reducedMotionRef = useRef(reduceMotion)
-  reducedMotionRef.current = reduceMotion
+  const pausedRef = useLatest(paused)
+  const calmRef = useLatest(calm)
+  const reducedMotionRef = useLatest(reduceMotion)
 
   const cur = stateRef.current
-  const layout = computeBoardLayout(stageSize.w, stageSize.h, cur.rows, cur.cols, bezelPad)
+  const layout = useMemo(
+    () => computeBoardLayout(stageSize.w, stageSize.h, cur.rows, cur.cols, bezelPad),
+    [stageSize.w, stageSize.h, cur.rows, cur.cols, bezelPad],
+  )
 
   const redraw = useCallback(() => {
     setTick((n) => (n + 1) % 1_000_000)
@@ -234,7 +324,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
           redraw()
         }
       },
-      [redraw, syncUiMeta],
+      [redraw, syncUiMeta, calmRef, reducedMotionRef],
     ),
     !paused && animating,
   )
@@ -303,7 +393,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
         cue('tap', 0.22)
       }
     },
-    [cue, haptic, persist, redraw, syncUiMeta, wake],
+    [cue, haptic, persist, redraw, syncUiMeta, wake, pausedRef],
   )
 
   const interactionRef = useRef({ cellFromLocalPoint, clusterKeySet, applyTap, redraw })
@@ -391,7 +481,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
     redraw()
     cue('undo', 0.65)
     persist(next)
-  }, [cue, persist, redraw, syncUiMeta, wake])
+  }, [cue, persist, redraw, syncUiMeta, wake, pausedRef])
 
   const handleRestart = useCallback(() => {
     const next = restartBoard(stateRef.current)
@@ -415,7 +505,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
     redraw()
     cue('tap', 0.55)
     persist(next, true)
-  }, [cue, persist, redraw, syncUiMeta, wake])
+  }, [cue, persist, redraw, syncUiMeta, wake, calmRef])
 
   const handlePauseChange = useCallback(
     (nextPaused: boolean) => {
@@ -434,35 +524,8 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
     onExit()
   }, [persist, onExit])
 
-  // Web keyboard shortcuts: Z / Backspace undo, R restart, P / Escape pause
-  useKeys(
-    {
-      z: handleUndo,
-      Z: handleUndo,
-      Backspace: handleUndo,
-      r: handleRestart,
-      R: handleRestart,
-      p: () => handlePauseChange(true),
-      P: () => handlePauseChange(true),
-      Escape: () => handlePauseChange(true),
-    },
-    !paused,
-    false,
-  )
-
-  useKeys(
-    {
-      p: () => handlePauseChange(false),
-      P: () => handlePauseChange(false),
-    },
-    paused,
-    false,
-  )
-
-  const handleStageLayout = useCallback((e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout
-    setStageSize((prev) => prev.w === width && prev.h === height ? prev : { w: width, h: height })
-  }, [])
+  // Web keyboard shortcuts: Z / Backspace undo, R restart, Escape pause (P is owned by GameShell)
+  useKeys({ z: handleUndo, Backspace: handleUndo, r: handleRestart, Escape: () => handlePauseChange(true) }, !paused, false)
 
   const handleBoardLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout
@@ -479,14 +542,12 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
   const bezelY = boardY - bezelPad
   const bezelW = boardW + bezelPad * 2
   const bezelH = boardH + bezelPad * 2
-  const inset = TILE_GAP * 0.5
   const tileW = Math.max(4, cellW - TILE_GAP)
   const tileH = Math.max(4, cellH - TILE_GAP)
   const halfW = tileW * 0.5
   const halfH = tileH * 0.5
   const svgH = stageSize.h + CANVAS_BOTTOM_OVERFLOW
   const previewKeys = previewKeysRef.current
-  const perimeterPath = buildPerimeterPath(cur, layout, previewKeys)
   const showCompletion = uiMeta.boardComplete && uiMeta.fallingEmpty
 
   return (
@@ -526,85 +587,23 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
             </View>
 
             <View pointerEvents="none" style={styles.svg}>
-              <Svg width={stageSize.w} height={svgH} viewBox={`0 0 ${stageSize.w} ${svgH}`}>
-                <Defs>
-                  <ClipPath id="cascade-board-clip">
-                    <Rect
-                      x={boardX - 1}
-                      y={boardY - 1}
-                      width={boardW + 2}
-                      height={boardH + 2}
-                      rx={Math.max(6, BEZEL_RADIUS - bezelPad)}
-                    />
-                  </ClipPath>
-                </Defs>
-
-                  {/* Layer 2: empty spots, then the stones (ui/rn/games/material) */}
-                  <G clipPath="url(#cascade-board-clip)">
-                    {cur.board.map((row, r) =>
-                      row.map((cell, c) => {
-                        if (cell !== null) return null
-                        return (
-                          <Circle
-                            key={`dot-${r}-${c}`}
-                            cx={boardX + (c + 0.5) * cellW}
-                            cy={boardY + (r + 0.5) * cellH}
-                            r={1}
-                            fill={color.ink4}
-                            fillOpacity={STRUCTURE_OPACITY}
-                          />
-                        )
-                      }),
-                    )}
-
-                    {cur.board.map((row, r) =>
-                      row.map((tile, c) => {
-                        if (!tile) return null
-                        let wobbleOffsetX = 0
-                        if (cur.wobble && cur.wobble.id === tile.id) {
-                          const progress = Math.min(1, cur.wobble.ageMs / WOBBLE_DURATION_MS)
-                          const amp = reduceMotion ? 1.4 : 3.2
-                          wobbleOffsetX = Math.sin(progress * Math.PI * 5) * (1 - progress) * amp
-                        }
-                        const tx = boardX + tile.x * cellW + inset + wobbleOffsetX
-                        const ty = boardY + tile.y * cellH + inset
-                        const key = r * cur.cols + c
-                        const inPreview = previewKeys.has(key)
-                        // A pressed group is in your hand: a little brighter.
-                        const look = stoneLook(tokens.pieces[tile.color], inPreview ? 'active' : 'rest')
-                        const edge = LINE.form
-                        return (
-                          <Rect
-                            key={tile.id}
-                            x={tx + edge / 2}
-                            y={ty + edge / 2}
-                            width={tileW - edge}
-                            height={tileH - edge}
-                            rx={TILE_RADIUS}
-                            fill={look.fill}
-                            fillOpacity={look.fillOpacity}
-                            stroke={look.stroke}
-                            strokeOpacity={look.strokeOpacity}
-                            strokeWidth={edge}
-                          />
-                        )
-                      }),
-                    )}
-
-                    {/* Exterior perimeter contour around pressed cluster (>= 2 tiles) */}
-                    {perimeterPath.length > 0 ? (
-                      <Path
-                        d={perimeterPath}
-                        fill="none"
-                        stroke={color.accent}
-                        strokeOpacity={0.9}
-                        strokeWidth={LINE.energy}
-                        strokeLinecap="round"
-                      />
-                    ) : null}
-                  </G>
-
-                  {/* Layer 3: cleared stones tumbling away */}
+              <StaticBoardLayer
+                board={cur.board}
+                rows={cur.rows}
+                cols={cur.cols}
+                wobble={cur.wobble}
+                previewKeys={previewKeys}
+                layout={layout}
+                bezelPad={bezelPad}
+                stageW={stageSize.w}
+                stageH={stageSize.h}
+                reduceMotion={reduceMotion}
+                tokens={tokens}
+              />
+            </View>
+            {cur.falling.length > 0 ? (
+              <View pointerEvents="none" style={styles.svg}>
+                <Svg width={stageSize.w} height={svgH} viewBox={`0 0 ${stageSize.w} ${svgH}`}>
                   {cur.falling.map((f) => {
                     if (f.alpha <= 0.005) return null
                     const cx = boardX + (f.x + 0.5) * cellW
@@ -616,9 +615,7 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
                       ? Math.max(0, f.alpha - Math.max(0, (f.y - cur.rows * 0.2) * 0.06))
                       : f.alpha
                     if (drawAlpha <= 0.005) return null
-                    // A cleared stone lights up as it falls away, then fades.
                     const look = stoneLook(tokens.pieces[f.color], 'lit', color.ink)
-
                     return (
                       <G
                         key={`fall-${f.id}`}
@@ -640,8 +637,9 @@ export function CascadeScreen({ onExit }: GameScreenProps) {
                       </G>
                     )
                   })}
-              </Svg>
-            </View>
+                </Svg>
+              </View>
+            ) : null}
 
             <View
               {...panResponder.panHandlers}

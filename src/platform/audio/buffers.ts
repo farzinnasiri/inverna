@@ -1,3 +1,4 @@
+import { createRng } from '@/core/rng'
 import type { LayerId, Mix } from '@/core/sound/catalog'
 import type { AudioBufferLike, AudioContextLike } from './types'
 
@@ -37,15 +38,7 @@ export interface NoiseBufferBank {
   prewarm(): void
 }
 
-function makeRng(seed: number) {
-  let s = seed >>> 0
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0
-    let t = Math.imul(s ^ (s >>> 15), 1 | s)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+const makeRng = (seed: number) => createRng(seed).next
 
 function gaussRng(rand: () => number): number {
   const u1 = Math.max(1e-7, rand())
@@ -53,16 +46,23 @@ function gaussRng(rand: () => number): number {
   return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2)
 }
 
-function applyLoopCrossfade(target: Float32Array, raw: Float32Array, length: number, xfade: number): void {
-  target.set(raw.subarray(0, length))
+function blendLoopTail(target: Float32Array, tail: Float32Array, xfade: number): void {
   if (xfade <= 0) return
   const halfPi = Math.PI / 2
   for (let i = 0; i < xfade; i++) {
     const t = i / xfade
-    const fadeIn = Math.sin(t * halfPi)
-    const fadeOut = Math.cos(t * halfPi)
-    target[i] = raw[i]! * fadeIn + raw[length + i]! * fadeOut
+    target[i] = target[i]! * Math.sin(t * halfPi) + tail[i]! * Math.cos(t * halfPi)
   }
+}
+
+/** Fill `out` directly plus an `xfade`-only tail buffer (~38 KB vs full-length scratch), then equal-power crossfade. */
+function fillLooped(out: Float32Array, xfade: number, next: () => number): void {
+  const length = out.length
+  for (let i = 0; i < length; i++) out[i] = next()
+  if (xfade <= 0) return
+  const tail = new Float32Array(xfade)
+  for (let i = 0; i < xfade; i++) tail[i] = next()
+  blendLoopTail(out, tail, xfade)
 }
 
 /**
@@ -86,6 +86,15 @@ function makeTpt(fc: number, q: number, sr: number): TptSvf {
   const st: TptSvf = { ic1: 0, ic2: 0, k: 1, a1: 0, a2: 0, a3: 0, low: 0, band: 0, high: 0 }
   setTpt(st, fc, q, sr)
   return st
+}
+
+function resetTpt(st: TptSvf, fc: number, q: number, sr: number): void {
+  st.ic1 = 0
+  st.ic2 = 0
+  st.low = 0
+  st.band = 0
+  st.high = 0
+  setTpt(st, fc, q, sr)
 }
 
 function setTpt(st: TptSvf, fc: number, q: number, sr: number): void {
@@ -137,13 +146,7 @@ const BED_RMS = 0.05 // -26 dBFS stereo RMS for every stationary bed buffer
 const EVENT_PEAK = 0.9
 
 function fillWhite(out: Float32Array, xfade: number, rand: () => number): void {
-  const length = out.length
-  const total = length + xfade
-  const raw = new Float32Array(total)
-  for (let i = 0; i < total; i++) {
-    raw[i] = (rand() * 2 - 1) * 0.34
-  }
-  applyLoopCrossfade(out, raw, length, xfade)
+  fillLooped(out, xfade, () => (rand() * 2 - 1) * 0.34)
 }
 
 /** Paul Kellet's 7-pole 1/f pink noise (-3 dB/octave), warmed up before capture. */
@@ -172,25 +175,15 @@ function makePinkGenerator(rand: () => number) {
 }
 
 function fillPink(out: Float32Array, xfade: number, rand: () => number): void {
-  const length = out.length
-  const total = length + xfade
-  const raw = new Float32Array(total)
-  const next = makePinkGenerator(rand)
-  for (let i = 0; i < total; i++) raw[i] = next()
-  applyLoopCrossfade(out, raw, length, xfade)
+  fillLooped(out, xfade, makePinkGenerator(rand))
 }
 
 /** Integrated random walk (-6 dB/octave) with 1-pole DC blocker for velvety sub-warmth. */
 function fillBrown(out: Float32Array, xfade: number, rand: () => number): void {
-  const length = out.length
-  const total = length + xfade
-  const raw = new Float32Array(total)
-
   let walk = 0
   let prevIn = 0
   let prevOut = 0
   const dcR = 0.997
-
   const step = () => {
     const white = rand() * 2 - 1
     walk = (walk + 0.02 * white) / 1.015
@@ -199,11 +192,8 @@ function fillBrown(out: Float32Array, xfade: number, rand: () => number): void {
     prevOut = blocked
     return Math.max(-0.98, Math.min(0.98, blocked * 2.4))
   }
-
   for (let i = 0; i < 1024; i++) step()
-  for (let i = 0; i < total; i++) raw[i] = step()
-
-  applyLoopCrossfade(out, raw, length, xfade)
+  fillLooped(out, xfade, step)
 }
 
 /**
@@ -224,39 +214,46 @@ function fillRainStereo(
   const length = outL.length
   const total = length + xfade
   if (part === 'curtain') {
-  const bedL = new Float32Array(total)
-  const bedR = new Float32Array(total)
+    const tailL = new Float32Array(xfade)
+    const tailR = new Float32Array(xfade)
 
-  // 1. Stationary balanced outdoor rain curtain (Corr = 0.50; slow shower variation lives natively in layers.ts!)
-  const pinkM = makePinkGenerator(rand)
-  const pinkL = makePinkGenerator(rand)
-  const pinkR = makePinkGenerator(rand)
-  const hpM = makeTpt(300, 0.707, sampleRate)
-  const hpL = makeTpt(300, 0.707, sampleRate)
-  const hpR = makeTpt(300, 0.707, sampleRate)
-  const lpM = makeTpt(8000, 0.707, sampleRate)
-  const lpL = makeTpt(8000, 0.707, sampleRate)
-  const lpR = makeTpt(8000, 0.707, sampleRate)
+    // 1. Stationary balanced outdoor rain curtain (Corr = 0.50; slow shower variation lives natively in layers.ts!)
+    const pinkM = makePinkGenerator(rand)
+    const pinkL = makePinkGenerator(rand)
+    const pinkR = makePinkGenerator(rand)
+    const hpM = makeTpt(300, 0.707, sampleRate)
+    const hpL = makeTpt(300, 0.707, sampleRate)
+    const hpR = makeTpt(300, 0.707, sampleRate)
+    const lpM = makeTpt(8000, 0.707, sampleRate)
+    const lpL = makeTpt(8000, 0.707, sampleRate)
+    const lpR = makeTpt(8000, 0.707, sampleRate)
 
-  for (let i = 0; i < total; i++) {
-    const sM = pinkM() * 0.76 + (rand() * 2 - 1) * 0.13
-    const sL = pinkL() * 0.76 + (rand() * 2 - 1) * 0.13
-    const sR = pinkR() * 0.76 + (rand() * 2 - 1) * 0.13
+    for (let i = 0; i < total; i++) {
+      const sM = pinkM() * 0.76 + (rand() * 2 - 1) * 0.13
+      const sL = pinkL() * 0.76 + (rand() * 2 - 1) * 0.13
+      const sR = pinkR() * 0.76 + (rand() * 2 - 1) * 0.13
 
-    stepTpt(hpM, sM)
-    stepTpt(lpM, hpM.high)
-    stepTpt(hpL, sL)
-    stepTpt(lpL, hpL.high)
-    stepTpt(hpR, sR)
-    stepTpt(lpR, hpR.high)
+      stepTpt(hpM, sM)
+      stepTpt(lpM, hpM.high)
+      stepTpt(hpL, sL)
+      stepTpt(lpL, hpL.high)
+      stepTpt(hpR, sR)
+      stepTpt(lpR, hpR.high)
 
-    const mid = lpM.low * 0.17
-    bedL[i] = mid + lpL.low * 0.17
-    bedR[i] = mid + lpR.low * 0.17
-  }
+      const mid = lpM.low * 0.17
+      const vL = mid + lpL.low * 0.17
+      const vR = mid + lpR.low * 0.17
+      if (i < length) {
+        outL[i] = vL
+        outR[i] = vR
+      } else {
+        tailL[i - length] = vL
+        tailR[i - length] = vR
+      }
+    }
 
-  applyLoopCrossfade(outL, bedL, length, xfade)
-  applyLoopCrossfade(outR, bedR, length, xfade)
+    blendLoopTail(outL, tailL, xfade)
+    blendLoopTail(outR, tailR, xfade)
   }
 
   // 2. Marshall-Palmer raindrop impact field (~95 drops/s written circularly -> zero seam dip!)
@@ -264,6 +261,8 @@ function fillRainStereo(
   const lambda = 2.2
   const mpNorm = 1 - Math.exp(-lambda * 3.0)
   const sharedSamples = Math.max(4, Math.round(sampleRate * 0.0003))
+  const dropSvfL = makeTpt(1000, 0.85, sampleRate)
+  const dropSvfR = makeTpt(1000, 0.85, sampleRate)
 
   const addDrop = (
     start: number,
@@ -275,18 +274,20 @@ function fillRainStereo(
   ) => {
     const dur = Math.max(12, Math.round(sampleRate * tauSec * 5))
     const attackSamples = Math.max(2, Math.round(sampleRate * 0.00025))
-    const decayRate = 1 / (sampleRate * tauSec)
+    const decStep = Math.exp(-1 / (sampleRate * tauSec))
     const gL = Math.cos(((pan + 1) * Math.PI) / 4)
     const gR = Math.sin(((pan + 1) * Math.PI) / 4)
     const itd = Math.round(Math.abs(pan) * 0.00045 * sampleRate)
     const dL = pan > 0 ? itd : 0
     const dR = pan < 0 ? itd : 0
 
-    const svfL = makeTpt(fc, q, sampleRate)
-    const svfR = makeTpt(fc, q, sampleRate)
+    resetTpt(dropSvfL, fc, q, sampleRate)
+    resetTpt(dropSvfR, fc, q, sampleRate)
+    let dec = 1
 
     for (let i = 0; i < dur; i++) {
-      const env = (i < attackSamples ? i / attackSamples : 1) * Math.exp(-i * decayRate)
+      const env = (i < attackSamples ? i / attackSamples : 1) * dec
+      dec *= decStep
       const shared = rand() * 2 - 1
       let xL = shared
       let xR = shared
@@ -294,12 +295,12 @@ function fillRainStereo(
         xL = 0.45 * shared + 0.893 * (rand() * 2 - 1)
         xR = 0.45 * shared + 0.893 * (rand() * 2 - 1)
       }
-      stepTpt(svfL, xL)
-      stepTpt(svfR, xR)
+      stepTpt(dropSvfL, xL)
+      stepTpt(dropSvfR, xR)
       const iL = (start + dL + i) % length
       const iR = (start + dR + i) % length
-      outL[iL] = outL[iL]! + svfL.band * env * amp * gL
-      outR[iR] = outR[iR]! + svfR.band * env * amp * gR
+      outL[iL] = outL[iL]! + dropSvfL.band * env * amp * gL
+      outR[iR] = outR[iR]! + dropSvfR.band * env * amp * gR
     }
   }
 
@@ -369,113 +370,130 @@ function fillFireStereo(
   const length = outL.length
   const total = length + xfade
   if (part === 'bed') {
-  const bedL = new Float32Array(total)
-  const bedR = new Float32Array(total)
+    const tailL = new Float32Array(xfade)
+    const tailR = new Float32Array(xfade)
 
-  // 1. Warm turbulent flame-roar bed (Corr ~0.36, zero booming sub-60Hz wind!)
-  const pinkM = makePinkGenerator(rand)
-  const pinkL = makePinkGenerator(rand)
-  const pinkR = makePinkGenerator(rand)
-  const bpM = makeTpt(250, 0.65, sampleRate)
-  const bpL = makeTpt(265, 0.65, sampleRate)
-  const bpR = makeTpt(235, 0.65, sampleRate)
-  const lpL = makeTpt(850, 0.707, sampleRate)
-  const lpR = makeTpt(850, 0.707, sampleRate)
+    // 1. Warm turbulent flame-roar bed (Corr ~0.36, zero booming sub-60Hz wind!)
+    const pinkM = makePinkGenerator(rand)
+    const pinkL = makePinkGenerator(rand)
+    const pinkR = makePinkGenerator(rand)
+    const bpM = makeTpt(250, 0.65, sampleRate)
+    const bpL = makeTpt(265, 0.65, sampleRate)
+    const bpR = makeTpt(235, 0.65, sampleRate)
+    const lpL = makeTpt(850, 0.707, sampleRate)
+    const lpR = makeTpt(850, 0.707, sampleRate)
 
-  // Band-limited flame puffing flicker (~2.2 Hz, updated every 32 samples -> blazing fast!)
-  const ctrlStep = 32
-  const ctrlSr = sampleRate / ctrlStep
-  const flickSvf = makeTpt(2.2, 1.35, ctrlSr)
-  const driftAlpha = 1 - Math.exp(-1 / (ctrlSr * 3.5))
-  let driftState = 0
-  let curFlick = 1.0
-  let nextFlick = 1.0
+    // Band-limited flame puffing flicker (~2.2 Hz, updated every 32 samples -> blazing fast!)
+    const ctrlStep = 32
+    const ctrlSr = sampleRate / ctrlStep
+    const flickSvf = makeTpt(2.2, 1.35, ctrlSr)
+    const driftAlpha = 1 - Math.exp(-1 / (ctrlSr * 3.5))
+    let driftState = 0
+    let curFlick = 1.0
+    let nextFlick = 1.0
 
-  // Warm up flame flicker filter
-  for (let w = 0; w < 120; w++) {
-    stepTpt(flickSvf, rand() * 2 - 1)
-    driftState += driftAlpha * ((rand() * 2 - 1) - driftState)
-  }
-
-  for (let i = 0; i < total; i++) {
-    if (i % ctrlStep === 0) {
-      curFlick = nextFlick
+    for (let w = 0; w < 120; w++) {
       stepTpt(flickSvf, rand() * 2 - 1)
-      driftState += driftAlpha * ((rand() * 2 - 1) - driftState)
-      const x = Math.max(-1.6, Math.min(1.8, flickSvf.band * 1.4 + driftState * 1.1))
-      nextFlick = Math.exp(0.36 * x)
+      driftState += driftAlpha * (rand() * 2 - 1 - driftState)
     }
-    const frac = (i % ctrlStep) / ctrlStep
-    const mod = curFlick + (nextFlick - curFlick) * frac
 
-    stepTpt(bpM, pinkM())
-    stepTpt(bpL, pinkL())
-    stepTpt(bpR, pinkR())
+    for (let i = 0; i < total; i++) {
+      if (i % ctrlStep === 0) {
+        curFlick = nextFlick
+        stepTpt(flickSvf, rand() * 2 - 1)
+        driftState += driftAlpha * (rand() * 2 - 1 - driftState)
+        const x = Math.max(-1.6, Math.min(1.8, flickSvf.band * 1.4 + driftState * 1.1))
+        nextFlick = Math.exp(0.36 * x)
+      }
+      const frac = (i % ctrlStep) / ctrlStep
+      const mod = curFlick + (nextFlick - curFlick) * frac
 
-    // Mid 0.11 + Side 0.15 -> bed Corr ~0.35, warm 125-500Hz hearth body
-    const m = bpM.band * 0.115 * mod
-    stepTpt(lpL, m + bpL.band * 0.155 * mod)
-    stepTpt(lpR, m + bpR.band * 0.155 * mod)
-    bedL[i] = lpL.low
-    bedR[i] = lpR.low
-  }
+      stepTpt(bpM, pinkM())
+      stepTpt(bpL, pinkL())
+      stepTpt(bpR, pinkR())
 
-  // Add subtle localized low-mid flame-tongue licks (210-390 Hz) into bed
-  const lickCount = Math.round((total / sampleRate) * 2.6)
-  for (let g = 0; g < lickCount; g++) {
-    const dur = Math.round(sampleRate * (0.16 + rand() * 0.28))
-    const start = Math.floor(rand() * Math.max(1, total - dur - 4))
-    const pan = (rand() * 2 - 1) * 0.55
-    const gL = Math.cos(((pan + 1) * Math.PI) / 4)
-    const gR = Math.sin(((pan + 1) * Math.PI) / 4)
-    const svfL = makeTpt(210 + rand() * 180, 0.75, sampleRate)
-    const svfR = makeTpt(210 + rand() * 180, 0.75, sampleRate)
-    const amp = 0.0225 + rand() * 0.025
-    for (let i = 0; i < dur && start + i < total; i++) {
-      const t = i / dur
-      const env = Math.pow(Math.sin(t * Math.PI), 1.5) * (1 - 0.25 * t)
-      const nShared = rand() * 2 - 1
-      stepTpt(svfL, 0.5 * nShared + 0.866 * (rand() * 2 - 1))
-      stepTpt(svfR, 0.5 * nShared + 0.866 * (rand() * 2 - 1))
-      bedL[start + i] = bedL[start + i]! + svfL.band * env * amp * gL
-      bedR[start + i] = bedR[start + i]! + svfR.band * env * amp * gR
+      const m = bpM.band * 0.115 * mod
+      stepTpt(lpL, m + bpL.band * 0.155 * mod)
+      stepTpt(lpR, m + bpR.band * 0.155 * mod)
+      if (i < length) {
+        outL[i] = lpL.low
+        outR[i] = lpR.low
+      } else {
+        tailL[i - length] = lpL.low
+        tailR[i - length] = lpR.low
+      }
     }
-  }
 
-  applyLoopCrossfade(outL, bedL, length, xfade)
-  applyLoopCrossfade(outR, bedR, length, xfade)
-  normalizeStereo(outL, outR, BED_RMS, EVENT_PEAK)
-  return
+    // Add subtle localized low-mid flame-tongue licks (210-390 Hz) into bed
+    const lickCount = Math.round((total / sampleRate) * 2.6)
+    const svfL = makeTpt(260, 0.75, sampleRate)
+    const svfR = makeTpt(260, 0.75, sampleRate)
+    for (let g = 0; g < lickCount; g++) {
+      const dur = Math.round(sampleRate * (0.16 + rand() * 0.28))
+      const start = Math.floor(rand() * Math.max(1, total - dur - 4))
+      const pan = (rand() * 2 - 1) * 0.55
+      const gL = Math.cos(((pan + 1) * Math.PI) / 4)
+      const gR = Math.sin(((pan + 1) * Math.PI) / 4)
+      resetTpt(svfL, 210 + rand() * 180, 0.75, sampleRate)
+      resetTpt(svfR, 210 + rand() * 180, 0.75, sampleRate)
+      const amp = 0.0225 + rand() * 0.025
+      for (let i = 0; i < dur && start + i < total; i++) {
+        const t = i / dur
+        const env = Math.pow(Math.sin(t * Math.PI), 1.5) * (1 - 0.25 * t)
+        const nShared = rand() * 2 - 1
+        stepTpt(svfL, 0.5 * nShared + 0.866 * (rand() * 2 - 1))
+        stepTpt(svfR, 0.5 * nShared + 0.866 * (rand() * 2 - 1))
+        const idx = start + i
+        if (idx < length) {
+          outL[idx] = outL[idx]! + svfL.band * env * amp * gL
+          outR[idx] = outR[idx]! + svfR.band * env * amp * gR
+        } else {
+          tailL[idx - length] = tailL[idx - length]! + svfL.band * env * amp * gL
+          tailR[idx - length] = tailR[idx - length]! + svfR.band * env * amp * gR
+        }
+      }
+    }
+
+    blendLoopTail(outL, tailL, xfade)
+    blendLoopTail(outR, tailR, xfade)
+    normalizeStereo(outL, outR, BED_RMS, EVENT_PEAK)
+    return
   }
 
   // 2. Hawkes self-exciting wood crackle generator with Pareto energies & hearth room reflections
+  const edgeNearSvf = makeTpt(4000, 0.6, sampleRate)
+  const edgeFarSvf = makeTpt(3800, 0.6, sampleRate)
+  const refl1Svf = makeTpt(2900, 0.707, sampleRate)
+  const refl2Svf = makeTpt(2100, 0.707, sampleRate)
+  const tailNearSvf = makeTpt(900, 0.9, sampleRate)
+  const tailFarSvf = makeTpt(860, 0.9, sampleRate)
+  const popSvf = makeTpt(420, 1.15, sampleRate)
+
   const addFracture = (pos: number, energy: number, nearRight: boolean) => {
     const eNorm = Math.log10(Math.max(1, energy)) / Math.log10(25) // 0..1
     const amp = 0.14 * Math.sqrt(energy)
 
-    // Physical near-ear / far-ear localization (preserves crack identity while keeping Corr ~0.22-0.32!)
     const itd = Math.round(sampleRate * (0.00016 + rand() * 0.00030))
     const nearArr = nearRight ? outR : outL
     const farArr = nearRight ? outL : outR
 
-    // Stage A: Crisp dry edge (2.6-4.8 kHz, Q 0.75, 0.2ms attack, 0.75ms decay)
     const edgeFc = 5600 - 1800 * eNorm + (rand() - 0.5) * 900
     const edgeTau = 0.0006 + rand() * 0.00045
     const edgeDur = Math.max(16, Math.round(sampleRate * edgeTau * 5))
     const edgeAtk = Math.max(2, Math.round(sampleRate * 0.00018))
-    const edgeDec = 1 / (sampleRate * edgeTau)
+    const edgeDecStep = Math.exp(-1 / (sampleRate * edgeTau))
 
-    const edgeNearSvf = makeTpt(edgeFc, 0.6, sampleRate)
-    const edgeFarSvf = makeTpt(edgeFc * 0.94, 0.6, sampleRate)
-
-    // Room reflections: opposite wall at 3-6.5ms (-9 dB, LP 3kHz) + rear at 11-16ms (-14 dB, LP 2.2kHz)
+    resetTpt(edgeNearSvf, edgeFc, 0.6, sampleRate)
+    resetTpt(edgeFarSvf, edgeFc * 0.94, 0.6, sampleRate)
     const refl1Delay = Math.round(sampleRate * (0.003 + rand() * 0.0035))
     const refl2Delay = Math.round(sampleRate * (0.011 + rand() * 0.005))
-    const refl1Svf = makeTpt(2900, 0.707, sampleRate)
-    const refl2Svf = makeTpt(2100, 0.707, sampleRate)
+    resetTpt(refl1Svf, 2900, 0.707, sampleRate)
+    resetTpt(refl2Svf, 2100, 0.707, sampleRate)
 
+    let edgeDec = 1
     for (let i = 0; i < edgeDur; i++) {
-      const env = (i < edgeAtk ? i / edgeAtk : 1) * Math.exp(-i * edgeDec)
+      const env = (i < edgeAtk ? i / edgeAtk : 1) * edgeDec
+      edgeDec *= edgeDecStep
       const shared = rand() * 2 - 1
       const farNoise = 0.52 * shared + 0.854 * (rand() * 2 - 1)
       stepTpt(edgeNearSvf, shared)
@@ -488,31 +506,30 @@ function fillFireStereo(
       nearArr[idxN] = nearArr[idxN]! + yNear
       farArr[idxF] = farArr[idxF]! + yFar
 
-      // Opposite-ear early hearth reflection 1 (-9 dB = 0.35x)
       stepTpt(refl1Svf, yNear)
       const idxR1 = (pos + refl1Delay + i) % length
       farArr[idxR1] = farArr[idxR1]! + refl1Svf.low * 0.35
 
-      // Diffuse rear reflection 2 (-14 dB = 0.20x split L/R)
       stepTpt(refl2Svf, yNear)
       const idxR2 = (pos + refl2Delay + i) % length
       nearArr[idxR2] = nearArr[idxR2]! + refl2Svf.low * 0.14
       farArr[idxR2] = farArr[idxR2]! + refl2Svf.low * 0.18
     }
 
-    // Stage B: 0.4ms-delayed resonant woody fracture tail (550-1150 Hz, Q 0.9, 3.5-6.5ms decay)
     const tailOffset = Math.round(sampleRate * 0.0004)
     const tailFc = 1080 - 440 * eNorm + (rand() - 0.5) * 180
     const tailTau = (0.0032 + eNorm * 0.0035) * (0.85 + rand() * 0.3)
     const tailDur = Math.max(40, Math.round(sampleRate * tailTau * 5))
     const tailAtk = Math.max(4, Math.round(sampleRate * 0.0005))
-    const tailDec = 1 / (sampleRate * tailTau)
-    const tailNearSvf = makeTpt(tailFc, 0.9, sampleRate)
-    const tailFarSvf = makeTpt(tailFc * 0.96, 0.9, sampleRate)
+    const tailDecStep = Math.exp(-1 / (sampleRate * tailTau))
+    resetTpt(tailNearSvf, tailFc, 0.9, sampleRate)
+    resetTpt(tailFarSvf, tailFc * 0.96, 0.9, sampleRate)
     const tailAmp = amp * (0.32 + 0.14 * eNorm)
 
+    let tailDec = 1
     for (let i = 0; i < tailDur; i++) {
-      const env = (i < tailAtk ? i / tailAtk : 1) * Math.exp(-i * tailDec)
+      const env = (i < tailAtk ? i / tailAtk : 1) * tailDec
+      tailDec *= tailDecStep
       const shared = rand() * 2 - 1
       const farNoise = 0.58 * shared + 0.815 * (rand() * 2 - 1)
       stepTpt(tailNearSvf, shared)
@@ -523,15 +540,16 @@ function fillFireStereo(
       farArr[idxF] = farArr[idxF]! + tailFarSvf.band * env * tailAmp * 0.62
     }
 
-    // Stage C: Top ~14% biggest splits also produce a brief hollow cedar log thump (320-580 Hz)
     if (eNorm > 0.62) {
       const popTau = 0.006 + rand() * 0.004
       const popDur = Math.round(sampleRate * popTau * 4.5)
-      const popDec = 1 / (sampleRate * popTau)
-      const popSvf = makeTpt(320 + rand() * 240, 1.15, sampleRate)
+      const popDecStep = Math.exp(-1 / (sampleRate * popTau))
+      resetTpt(popSvf, 320 + rand() * 240, 1.15, sampleRate)
       const popAmp = amp * 0.45
+      let popDec = 1
       for (let i = 0; i < popDur; i++) {
-        const env = Math.min(1, i / 10) * Math.exp(-i * popDec)
+        const env = Math.min(1, i / 10) * popDec
+        popDec *= popDecStep
         stepTpt(popSvf, rand() * 2 - 1)
         const s = popSvf.band * env * popAmp
         const idx = (pos + i) % length
@@ -599,8 +617,8 @@ function fillWavesStereo(
 ): void {
   const length = outL.length
   const total = length + xfade
-  const bedL = new Float32Array(total)
-  const bedR = new Float32Array(total)
+  const tailL = new Float32Array(xfade)
+  const tailR = new Float32Array(xfade)
   const lenSec = length / sampleRate
 
   // Asymmetric smoothstep-rise / (1-u)^1.5-fall pulse on a circular timeline (seconds)
@@ -683,19 +701,26 @@ function fillWavesStereo(
       stepTpt(splitR, b + side * a)
       stepTpt(brkR, splitR.high)
       stepTpt(washR, splitR.high)
-      bedL[i] =
+      const vL =
         splitL.low * (s0L + (s1L - s0L) * f) * gS +
         brkL.low * (b0L + (b1L - b0L) * f) * gB +
         washL.band * (w0L + (w1L - w0L) * f) * gW
-      bedR[i] =
+      const vR =
         splitR.low * (s0R + (s1R - s0R) * f) * gS +
         brkR.low * (b0R + (b1R - b0R) * f) * gB +
         washR.band * (w0R + (w1R - w0R) * f) * gW
+      if (i < length) {
+        outL[i] = vL
+        outR[i] = vR
+      } else {
+        tailL[i - length] = vL
+        tailR[i - length] = vR
+      }
     }
   }
 
-  applyLoopCrossfade(outL, bedL, length, xfade)
-  applyLoopCrossfade(outR, bedR, length, xfade)
+  blendLoopTail(outL, tailL, xfade)
+  blendLoopTail(outR, tailR, xfade)
 
   // Pebble/foam grains only where the wash envelope is up (one reused SVF, zero allocation)
   const grainAttempts = Math.round(lenSec * 260)
@@ -744,8 +769,8 @@ function fillWindStereo(
 ): void {
   const length = outL.length
   const total = length + xfade
-  const bedL = new Float32Array(total)
-  const bedR = new Float32Array(total)
+  const tailL = new Float32Array(xfade)
+  const tailR = new Float32Array(xfade)
 
   // Pre-build a smooth, non-sinusoidal stochastic gust contour at 25 Hz (circularly smoothed for seamless loop!)
   const ctrlHz = 25
@@ -864,12 +889,19 @@ function fillWindStereo(
       airR.band * Math.pow(gR, 1.5) * 0.6 +
       rustleR.band * cR * 0.24
 
-    bedL[i] = Math.tanh(yL * 1.15) * 0.88
-    bedR[i] = Math.tanh(yR * 1.15) * 0.88
+    const vL = Math.tanh(yL * 1.15) * 0.88
+    const vR = Math.tanh(yR * 1.15) * 0.88
+    if (i < length) {
+      outL[i] = vL
+      outR[i] = vR
+    } else {
+      tailL[i - length] = vL
+      tailR[i - length] = vR
+    }
   }
 
-  applyLoopCrossfade(outL, bedL, length, xfade)
-  applyLoopCrossfade(outR, bedR, length, xfade)
+  blendLoopTail(outL, tailL, xfade)
+  blendLoopTail(outR, tailR, xfade)
   normalizeStereo(outL, outR, BED_RMS, EVENT_PEAK)
 }
 

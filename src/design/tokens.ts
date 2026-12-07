@@ -5,6 +5,8 @@
  * directly. Warmth is a token transform in OKLab, never an overlay:
  * black stays #000000 at every light setting.
  */
+import { hexToOklab, hexToRgb as hexToByteRgb, oklabToHex, rgbToHex as rgbToLowerHex } from '@/core/color'
+import { clamp01 } from '@/core/math'
 
 export const color = {
   bg: '#000000',
@@ -28,7 +30,6 @@ export const color = {
 /**
  * Seven architectural nocturnal tones — Watchmaker Ink & Brass.
  * Rich, crisp, zero concealer-beige / makeup blush, glare-capped for OLED.
- * Kept under the 7 stone keys so all engines & CSS stay compatible.
  */
 export const pieces = {
   clay: '#446582',      // Deep Navy Slate
@@ -65,101 +66,30 @@ const warmInkTargets = {
 
 const WARM_AMBER_TARGET = '#BA8D4B'
 
-export const font = {
-  ui: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', system-ui, sans-serif",
-} as const
-
 export const radius = { xs: 6, sm: 10, md: 14, lg: 20, xl: 28, pill: 999 } as const
-
-export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48, 16: 64 } as const
-
-/** Motion curves. Never ease-in on UI. */
-export const ease = {
-  out: 'cubic-bezier(0.23, 1, 0.32, 1)',
-  inOut: 'cubic-bezier(0.77, 0, 0.175, 1)',
-  drawer: 'cubic-bezier(0.32, 0.72, 0, 1)',
-} as const
-
-export const duration = {
-  press: 140,
-  fast: 200,
-  base: 260,
-  sheet: 420,
-  breath: 10000,
-} as const
 
 /* --- Pure-TS OKLab warmth interpolation --------------------------------- */
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
-
-function srgbToLinear(c: number): number {
-  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
-}
-
-function linearToSrgb(c: number): number {
-  const clamped = clamp01(c)
-  return clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055
-}
-
 export function hexToRgb(hex: string): [number, number, number] {
-  const h = hex.replace('#', '')
-  return [
-    parseInt(h.slice(0, 2), 16) / 255,
-    parseInt(h.slice(2, 4), 16) / 255,
-    parseInt(h.slice(4, 6), 16) / 255,
-  ]
+  const [r, g, b] = hexToByteRgb(hex)
+  return [r / 255, g / 255, b / 255]
 }
 
 export function rgbToHex(r: number, g: number, b: number): string {
-  const toByte = (v: number) =>
-    Math.round(clamp01(v) * 255)
-      .toString(16)
-      .padStart(2, '0')
-  return `#${toByte(r)}${toByte(g)}${toByte(b)}`.toUpperCase()
-}
-
-function rgbToOklab(r: number, g: number, b: number): [number, number, number] {
-  const lr = srgbToLinear(r)
-  const lg = srgbToLinear(g)
-  const lb = srgbToLinear(b)
-
-  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
-  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
-  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
-
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ]
-}
-
-function oklabToRgb(L: number, a: number, b: number): [number, number, number] {
-  const l_ = L + 0.3963377774 * a + 0.2158037573 * b
-  const m_ = L - 0.1055613458 * a - 0.0638541728 * b
-  const s_ = L - 0.0894841775 * a - 1.291485548 * b
-
-  const l = l_ * l_ * l_
-  const m = m_ * m_ * m_
-  const s = s_ * s_ * s_
-
-  return [
-    linearToSrgb(+4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    linearToSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    linearToSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
-  ]
+  return rgbToLowerHex(r, g, b).toUpperCase()
 }
 
 /** Perceptual OKLab lerp between two #RRGGBB colours. */
 export function lerpHexOklab(fromHex: string, toHex: string, t: number, lightnessScale = 1): string {
   const u = clamp01(t)
   if (u <= 0 && lightnessScale === 1) return fromHex
-  const [L1, a1, b1] = rgbToOklab(...hexToRgb(fromHex))
-  const [L2, a2, b2] = rgbToOklab(...hexToRgb(toHex))
-  const L = (L1 + (L2 - L1) * u) * lightnessScale
-  const a = a1 + (a2 - a1) * u
-  const b = b1 + (b2 - b1) * u
-  return rgbToHex(...oklabToRgb(L, a, b))
+  const a = hexToOklab(fromHex)
+  const b = hexToOklab(toHex)
+  return oklabToHex({
+    L: (a.L + (b.L - a.L) * u) * lightnessScale,
+    a: a.a + (b.a - a.a) * u,
+    b: a.b + (b.b - a.b) * u,
+  }).toUpperCase()
 }
 
 export interface ResolvedTokens {
@@ -208,30 +138,13 @@ export function subscribeTokens(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-function kebab(s: string) {
-  return s.replace(/[A-Z0-9]/g, (m) => `-${m.toLowerCase()}`)
-}
-
-export function applyTokens(opts?: { warmth?: number; root?: HTMLElement; force?: boolean }): void {
+export function applyTokens(opts?: { warmth?: number; force?: boolean }): void {
   const w = clamp01(opts?.warmth ?? 0)
   const step = Math.round(w * 50)
   const force = opts?.force ?? lastStep === -1
   if (!force && step === lastStep) return
   lastStep = step
 
-  const resolved = resolveTokens(step / 50)
-  currentResolved = resolved
-
-  if (typeof document !== 'undefined') {
-    const root = opts?.root ?? document.documentElement
-    const set = (k: string, v: string) => root.style.setProperty(k, v)
-    for (const [k, v] of Object.entries(resolved.color)) set(`--c-${kebab(k)}`, v)
-    for (const [k, v] of Object.entries(resolved.pieces)) set(`--p-${k}`, v)
-    set('--font-ui', font.ui)
-    for (const [k, v] of Object.entries(radius)) set(`--r-${k}`, `${v}px`)
-    for (const [k, v] of Object.entries(ease)) set(`--ease-${kebab(k)}`, v)
-    for (const [k, v] of Object.entries(duration)) set(`--d-${k}`, `${v}ms`)
-  }
-
+  currentResolved = resolveTokens(step / 50)
   for (const fn of listeners) fn()
 }

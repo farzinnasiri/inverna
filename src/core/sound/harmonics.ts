@@ -1,3 +1,4 @@
+import { clamp01 } from '../math'
 import type { CueName } from './engine'
 
 /**
@@ -120,8 +121,6 @@ const MOVE_BRIGHTNESS = 1.76
 const MOVE_DARKENING = 0.32
 const PHRASE_DARKENING = 0.44
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0))
-
 /**
  * Game cues over a sound that's playing. The sound's own melody (the classical
  * motif) plays this same scale in this same octave, and a tap used to walk a
@@ -168,250 +167,81 @@ function gameNotes(
   const overtoneScale = (key.timbre === 'glass' ? 0.22 : key.timbre === 'velvet' ? 0.08 : 0.14) * (1 - d * 0.4)
   const panShift = ((deg - 2.5) / 5) * 0.42
 
+  const note = (
+    freq: number,
+    delay: number,
+    attack: number,
+    decay: number,
+    gain: number,
+    cutoff: number,
+    overtone: number,
+    pan: number,
+    endFreq?: number,
+  ): QuantizedNote => ({
+    freq,
+    ...(endFreq !== undefined ? { endFreq } : {}),
+    delay,
+    attack,
+    decay,
+    gain: gain * velScale,
+    cutoff: cutoff * cutoffScale,
+    overtoneGain: overtoneScale * overtone,
+    pan,
+  })
+
   switch (cue) {
     case 'tap': {
       const f = scale[deg]!
-      return [
-        {
-          freq: f,
-          endFreq: f * 0.992,
-          delay: 0,
-          attack: 0.005 + d * 0.004,
-          decay: 0.11 + d * 0.03,
-          gain: 0.082 * velScale,
-          cutoff: 1250 * cutoffScale,
-          overtoneGain: overtoneScale,
-          pan: panShift,
-        },
-      ]
+      return [note(f, 0, 0.005 + d * 0.004, 0.11 + d * 0.03, 0.082, 1250, 1, panShift, f * 0.992)]
     }
-
     case 'place': {
       const rootIdx = deg % 4
       const fifthIdx = Math.min(5, rootIdx + 2)
       return [
-        {
-          freq: scale[rootIdx]!,
-          delay: 0,
-          attack: 0.007 + d * 0.004,
-          decay: 0.18 + d * 0.04,
-          gain: 0.098 * velScale,
-          cutoff: 1280 * cutoffScale,
-          overtoneGain: overtoneScale * 1.05,
-          pan: panShift * 0.7,
-        },
-        {
-          freq: scale[fifthIdx]!,
-          delay: 0.014,
-          attack: 0.008 + d * 0.004,
-          decay: 0.15,
-          gain: 0.042 * velScale,
-          cutoff: 1180 * cutoffScale,
-          overtoneGain: overtoneScale * 0.5,
-          pan: -panShift * 0.5,
-        },
+        note(scale[rootIdx]!, 0, 0.007 + d * 0.004, 0.18 + d * 0.04, 0.098, 1280, 1.05, panShift * 0.7),
+        note(scale[fifthIdx]!, 0.014, 0.008 + d * 0.004, 0.15, 0.042, 1180, 0.5, -panShift * 0.5),
       ]
     }
-
     case 'clear': {
       const base = deg % 3
       return [
-        {
-          freq: scale[base]!,
-          delay: 0,
-          attack: 0.007 + d * 0.003,
-          decay: 0.24,
-          gain: 0.092 * velScale,
-          cutoff: 1450 * cutoffScale,
-          overtoneGain: overtoneScale,
-          pan: -0.18,
-        },
-        {
-          freq: scale[base + 2]!,
-          delay: 0.068,
-          attack: 0.008 + d * 0.003,
-          decay: 0.32,
-          gain: 0.102 * velScale,
-          cutoff: 1580 * cutoffScale,
-          overtoneGain: overtoneScale * 1.1,
-          pan: 0.18,
-        },
+        note(scale[base]!, 0, 0.007 + d * 0.003, 0.24, 0.092, 1450, 1, -0.18),
+        note(scale[base + 2]!, 0.068, 0.008 + d * 0.003, 0.32, 0.102, 1580, 1.1, 0.18),
       ]
     }
-
-    case 'chime': {
+    case 'chime':
       return [
-        {
-          freq: scale[0]!,
-          delay: 0,
-          attack: 0.012,
-          decay: 0.62,
-          gain: 0.095 * velScale,
-          cutoff: 1550 * cutoffScale,
-          overtoneGain: overtoneScale,
-          pan: -0.22,
-        },
-        {
-          freq: scale[3]!,
-          delay: 0.115,
-          attack: 0.014,
-          decay: 0.78,
-          gain: 0.1 * velScale,
-          cutoff: 1650 * cutoffScale,
-          overtoneGain: overtoneScale * 1.1,
-          pan: 0.04,
-        },
-        {
-          freq: scale[5]!,
-          delay: 0.23,
-          attack: 0.016,
-          decay: 0.92,
-          gain: 0.068 * velScale,
-          cutoff: 1500 * cutoffScale,
-          overtoneGain: overtoneScale * 0.6,
-          pan: 0.24,
-        },
+        note(scale[0]!, 0, 0.012, 0.62, 0.095, 1550, 1, -0.22),
+        note(scale[3]!, 0.115, 0.014, 0.78, 0.1, 1650, 1.1, 0.04),
+        note(scale[5]!, 0.23, 0.016, 0.92, 0.068, 1500, 0.6, 0.24),
       ]
-    }
-
-    case 'exhale': {
-      // The out-breath: a low root swells in under a chord rolled upward, in
-      // time with the wave strumming out across the scene.
-      const roll = [0, 2, 3, 5] as const
-      const notes: QuantizedNote[] = [
-        {
-          freq: scale[0]! / 2,
-          delay: 0,
-          attack: 0.22,
-          decay: 2.8,
-          gain: 0.07 * velScale,
-          cutoff: 820 * cutoffScale,
-          overtoneGain: overtoneScale * 0.4,
-          pan: 0,
-        },
+    case 'exhale':
+      return [
+        note(scale[0]! / 2, 0, 0.22, 2.8, 0.07, 820, 0.4, 0),
+        ...[0, 2, 3, 5].map((r, n) =>
+          note(scale[r]!, 0.06 + n * 0.13, 0.03 + n * 0.006, 1.9 + n * 0.25, 0.064 - n * 0.006, 1380 + n * 60, 0.9 - n * 0.1, (n % 2 === 0 ? -1 : 1) * (0.12 + n * 0.06)),
+        ),
+        note(scale[0]! * 2, 0.66, 0.05, 2.6, 0.032, 2200, 0.5, 0.05),
       ]
-      roll.forEach((deg, n) => {
-        notes.push({
-          freq: scale[deg]!,
-          delay: 0.06 + n * 0.13,
-          attack: 0.03 + n * 0.006,
-          decay: 1.9 + n * 0.25,
-          gain: (0.064 - n * 0.006) * velScale,
-          cutoff: (1380 + n * 60) * cutoffScale,
-          overtoneGain: overtoneScale * (0.9 - n * 0.1),
-          pan: (n % 2 === 0 ? -1 : 1) * (0.12 + n * 0.06),
-        })
-      })
-      notes.push({
-        freq: scale[0]! * 2,
-        delay: 0.66,
-        attack: 0.05,
-        decay: 2.6,
-        gain: 0.032 * velScale,
-        cutoff: 2200 * cutoffScale,
-        overtoneGain: overtoneScale * 0.5,
-        pan: 0.05,
-      })
-      return notes
-    }
-
     case 'drop': {
-      // One note of the opening tune in the rain's key, paired with a soft high raindrop glint.
       const tuneDeg = OPENING_TUNE[Math.abs(Math.floor(stepIndex)) % OPENING_TUNE.length]!
       const f = scale[tuneDeg]!
       return [
-        {
-          freq: f,
-          delay: 0,
-          attack: 0.014,
-          decay: 1.35,
-          gain: 0.088 * velScale,
-          cutoff: 1320 * cutoffScale,
-          overtoneGain: overtoneScale * 0.9,
-          pan: (tuneDeg - 2) * 0.1,
-        },
-        {
-          freq: f * 2,
-          delay: 0.055,
-          attack: 0.004,
-          decay: 0.28,
-          gain: 0.026 * velScale,
-          cutoff: 2100 * cutoffScale,
-          overtoneGain: overtoneScale * 0.4,
-          pan: -(tuneDeg - 2) * 0.12,
-        },
+        note(f, 0, 0.014, 1.35, 0.088, 1320, 0.9, (tuneDeg - 2) * 0.1),
+        note(f * 2, 0.055, 0.004, 0.28, 0.026, 2100, 0.4, -(tuneDeg - 2) * 0.12),
       ]
     }
-
-    case 'resolve': {
-      // Resolves the opening tune warmly home when the Inverna mark finishes drawing.
+    case 'resolve':
       return [
-        {
-          freq: scale[0]! / 2,
-          delay: 0,
-          attack: 0.08,
-          decay: 2.6,
-          gain: 0.068 * velScale,
-          cutoff: 780 * cutoffScale,
-          overtoneGain: overtoneScale * 0.35,
-          pan: 0,
-        },
-        {
-          freq: scale[5]!,
-          delay: 0.04,
-          attack: 0.014,
-          decay: 1.5,
-          gain: 0.064 * velScale,
-          cutoff: 1480 * cutoffScale,
-          overtoneGain: overtoneScale * 0.8,
-          pan: -0.16,
-        },
-        {
-          freq: scale[3]!,
-          delay: 0.18,
-          attack: 0.016,
-          decay: 1.8,
-          gain: 0.072 * velScale,
-          cutoff: 1380 * cutoffScale,
-          overtoneGain: overtoneScale * 0.7,
-          pan: 0.14,
-        },
-        {
-          freq: scale[0]!,
-          delay: 0.34,
-          attack: 0.018,
-          decay: 2.4,
-          gain: 0.086 * velScale,
-          cutoff: 1240 * cutoffScale,
-          overtoneGain: overtoneScale * 0.6,
-          pan: 0,
-        },
+        note(scale[0]! / 2, 0, 0.08, 2.6, 0.068, 780, 0.35, 0),
+        note(scale[5]!, 0.04, 0.014, 1.5, 0.064, 1480, 0.8, -0.16),
+        note(scale[3]!, 0.18, 0.016, 1.8, 0.072, 1380, 0.7, 0.14),
+        note(scale[0]!, 0.34, 0.018, 2.4, 0.086, 1240, 0.6, 0),
       ]
-    }
-
-    case 'undo': {
+    case 'undo':
       return [
-        {
-          freq: scale[2]!,
-          delay: 0,
-          attack: 0.006,
-          decay: 0.11,
-          gain: 0.072 * velScale,
-          cutoff: 1020 * cutoffScale,
-          overtoneGain: overtoneScale * 0.7,
-          pan: 0.1,
-        },
-        {
-          freq: scale[0]!,
-          delay: 0.058,
-          attack: 0.006,
-          decay: 0.16,
-          gain: 0.078 * velScale,
-          cutoff: 920 * cutoffScale,
-          overtoneGain: overtoneScale * 0.6,
-          pan: -0.1,
-        },
+        note(scale[2]!, 0, 0.006, 0.11, 0.072, 1020, 0.7, 0.1),
+        note(scale[0]!, 0.058, 0.006, 0.16, 0.078, 920, 0.6, -0.1),
       ]
-    }
   }
 }

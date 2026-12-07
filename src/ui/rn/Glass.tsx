@@ -1,12 +1,10 @@
-import type { ComponentType, ReactNode } from 'react'
-import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native'
+import { useId, type ComponentType, type ReactNode } from 'react'
+import { Platform, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native'
 import { BlurView } from 'expo-blur'
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg'
 import { requireOptionalNativeModule } from 'expo'
-import { haptics } from '@/platform'
-import { useSettings } from '@/ui/state/settings'
 
-export type GlassVariant = 'chrome' | 'card' | 'elevated' | 'pill' | 'lens'
+type GlassVariant = 'chrome' | 'card' | 'elevated' | 'pill' | 'lens'
 
 type NativeGlassViewProps = ViewProps & {
   glassEffectStyle?: 'clear' | 'regular' | 'none'
@@ -157,29 +155,21 @@ export function GlassGroup({
   spacing = 12,
   style,
   children,
-  pointerEvents,
-  onLayout,
 }: {
   spacing?: number
   style?: StyleProp<ViewStyle>
   children: ReactNode
-  pointerEvents?: ViewProps['pointerEvents']
-  onLayout?: ViewProps['onLayout']
 }) {
   const native = getNativeGlassBinding()
   if (native) {
     const NativeContainer = native.GlassContainer
     return (
-      <NativeContainer spacing={spacing} pointerEvents={pointerEvents} style={style} onLayout={onLayout}>
+      <NativeContainer spacing={spacing} style={style}>
         {children}
       </NativeContainer>
     )
   }
-  return (
-    <View pointerEvents={pointerEvents} style={style} onLayout={onLayout}>
-      {children}
-    </View>
-  )
+  return <View style={style}>{children}</View>
 }
 
 export function GlassSurface({
@@ -258,59 +248,6 @@ export function GlassSurface({
   )
 }
 
-export function GlassPressable({
-  variant = 'pill',
-  radius = 22,
-  accent,
-  disabled,
-  hapticFeedback = false,
-  onPress,
-  accessibilityLabel,
-  accessibilityRole = 'button',
-  style,
-  children,
-}: {
-  variant?: GlassVariant
-  radius?: number
-  accent?: boolean
-  disabled?: boolean
-  hapticFeedback?: boolean
-  onPress?: () => void
-  accessibilityLabel?: string
-  accessibilityRole?: 'button' | 'tab'
-  style?: StyleProp<ViewStyle>
-  children: ReactNode
-}) {
-  const hapticsOn = useSettings((s) => s.haptics)
-
-  const handlePress = () => {
-    if (disabled) return
-    if (hapticFeedback && hapticsOn) {
-      haptics.play('tick')
-    }
-    onPress?.()
-  }
-
-  return (
-    <Pressable
-      disabled={disabled}
-      onPress={handlePress}
-      accessibilityRole={accessibilityRole}
-      accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [
-        {
-          opacity: disabled ? 0.36 : pressed ? 0.88 : 1,
-          transform: [{ scale: pressed && !disabled ? 0.965 : 1 }],
-        },
-      ]}
-    >
-      <GlassSurface variant={variant} radius={radius} accent={accent} interactive style={style}>
-        {children}
-      </GlassSurface>
-    </Pressable>
-  )
-}
-
 /**
  * A round lens of liquid glass, made to behave like glass rather than look
  * like it:
@@ -330,7 +267,6 @@ export function GlassLens({
   light = '#EAF4F2',
   rim = true,
   interactive = false,
-  style,
   children,
 }: {
   size: number
@@ -340,10 +276,10 @@ export function GlassLens({
   light?: string
   rim?: boolean
   interactive?: boolean
-  style?: StyleProp<ViewStyle>
   children?: ReactNode
 }) {
-  const id = `lens-${Math.round(size)}`
+  // Unique per instance so multiple equal-sized lenses (e.g. NightArc) never collide on SVG gradient IDs.
+  const id = `lens-${useId().replace(/:/g, '')}`
   const c = size / 2
   const r = c - 0.75
   /** A point on the rim at an angle (degrees, 0 = right, clockwise). */
@@ -353,7 +289,7 @@ export function GlassLens({
   }
   const arc = (from: number, to: number, rad = r) => `M ${at(from, rad)} A ${rad} ${rad} 0 0 1 ${at(to, rad)}`
   return (
-    <View style={[{ width: size, height: size }, style]}>
+    <View style={{ width: size, height: size }}>
       <GlassSurface variant="lens" radius={size / 2} interactive={interactive} style={StyleSheet.absoluteFill}>
         <View />
       </GlassSurface>
@@ -388,6 +324,31 @@ export function GlassLens({
         {children}
       </View>
     </View>
+  )
+}
+
+/** Soft circular SVG radial glow with a unique gradient ID. */
+export function RadialGlow({
+  size,
+  color,
+  stops,
+}: {
+  size: number
+  color: string
+  stops: readonly (readonly [number, number])[]
+}) {
+  const id = `glow-${useId().replace(/:/g, '')}`
+  return (
+    <Svg width={size} height={size}>
+      <Defs>
+        <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+          {stops.map(([offset, opacity]) => (
+            <Stop key={offset} offset={offset} stopColor={color} stopOpacity={opacity} />
+          ))}
+        </RadialGradient>
+      </Defs>
+      <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={`url(#${id})`} />
+    </Svg>
   )
 }
 

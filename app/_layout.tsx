@@ -33,13 +33,14 @@ applyTokens({ warmth: 0, force: true })
 /** When to ask StoreKit again after launch, if it couldn't be reached. */
 const UNLOCK_RETRY_MS = [4_000, 15_000, 45_000]
 
-export default function RootLayout() {
+/**
+ * Leaf component for app-wide side effects (reminders, StoreKit checks, descent
+ * timer, keep-awake, cues toggle, web SW) so store/route updates never force
+ * `RootLayout` and all 9 sibling overlays to re-render.
+ */
+function AppEffects() {
   useReminderPlanner()
 
-  // Ask StoreKit whether Inverna Premium is owned at launch, on every foreground
-  // resume (an Ask-to-Buy approval, a purchase on another device), and when
-  // StoreKit sends a transaction update. Only launch can take it away (a
-  // refund, Family Sharing ending): see `status` in src/ui/state/unlock.ts.
   useEffect(() => {
     const check = async () => {
       await useUnlock.getState().check()
@@ -48,8 +49,6 @@ export default function RootLayout() {
     }
     const unsubStore = skipPaywall ? undefined : store.subscribe(check)
     noteNightUsedNow()
-    // If StoreKit couldn't be reached at launch (offline, slow to start), ask
-    // again quietly a few times; a plain "not bought" is confirmed once.
     let tries = 0
     let retry: ReturnType<typeof setTimeout> | undefined
     const followUp = () => {
@@ -74,8 +73,6 @@ export default function RootLayout() {
     }
   }, [])
 
-  // A tapped wind-down reminder opens Play. The check-in is never opened for
-  // them; it's there when they ask for it ("Help me pick a sound").
   useEffect(
     () =>
       notifications.onReminderOpened(() => {
@@ -92,43 +89,30 @@ export default function RootLayout() {
   const sessionActive = useSession((s) => Boolean(s.session && !s.ended))
   const soundPresetId = useSound((s) => s.presetId)
   const syncDescent = useSound((s) => s.syncDescent)
-
-  const schedule = useSettings((s) => s.schedule)
-  const tonightBedtime = useSettings((s) => s.tonightBedtime)
-  const unplugLightsOut = useSettings((s) => s.unplugLightsOut)
   const modulationDepth = useSettings((s) => s.modulationDepth)
   const savedPreset = useSettings((s) => s.sessionPreset)
   const sfx = useSettings((s) => s.sfx)
   const onboarded = useSettings((s) => s.onboarded)
   const overlayPhase = useOnboardingOverlay((s) => s.phase)
 
-  // Ensure the onboarding overlay stays active whenever `onboarded` is false (first run or Erase all data).
   useEffect(() => {
     if (!onboarded && overlayPhase === 'idle') {
       useOnboardingOverlay.getState().beginOnboarding()
     }
   }, [onboarded, overlayPhase])
 
-  // Keep game cues toggle mirrored to the audio engine.
   useEffect(() => {
     sound.setCuesEnabled(sfx)
   }, [sfx])
 
-  // Drive the live 60-minute neuroacoustic Iso-descent arc & harmonic cue key.
   useEffect(() => {
     syncDescent(new Date(), 1.2)
     const id = setInterval(() => {
       syncDescent(new Date(), 4.0)
     }, 15_000)
     return () => clearInterval(id)
-  }, [schedule, tonightBedtime, unplugLightsOut, modulationDepth, session, soundPresetId, savedPreset, syncDescent])
+  }, [modulationDepth, session, soundPresetId, savedPreset, syncDescent])
 
-  // Keep the screen awake only while a game is being played during a wind down
-  // (a long think over a board shouldn't lock it). Anywhere else the phone's own
-  // Auto-Lock decides: set down on the dresser during a wind down, it goes dark
-  // like any phone, and the sound and lights out carry on without the screen
-  // (the fade runs on the audio clock; a lights out passed while locked is
-  // caught up on return). A playing sound never holds it either.
   const pathname = usePathname()
   const inGame = pathname.startsWith('/game')
   useEffect(() => {
@@ -140,19 +124,29 @@ export default function RootLayout() {
     }
   }, [sessionActive, inGame])
 
-  // Register PWA service worker on web production builds.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !('serviceWorker' in navigator)) return
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') return
     navigator.serviceWorker.register('/sw.js').catch(() => {})
   }, [])
 
+  return null
+}
+
+function OnboardingHost() {
+  const onboarded = useSettings((s) => s.onboarded)
+  const overlayPhase = useOnboardingOverlay((s) => s.phase)
+  return !onboarded || overlayPhase !== 'idle' ? <Onboarding /> : null
+}
+
+export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       {/* Real insets from the first frame, so no screen lays out once with zero insets. */}
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <DeviceInsetsProvider>
           <NightFilterProvider>
+            <AppEffects />
             <StatusBar style="light" />
             <View style={styles.root}>
               <Stack
@@ -176,8 +170,7 @@ export default function RootLayout() {
                 />
               </Stack>
 
-              {!onboarded || overlayPhase !== 'idle' ? <Onboarding /> : null}
-
+              <OnboardingHost />
               <NightCheckIn />
               <ReminderOfferSheet />
               <NameOfferSheet />

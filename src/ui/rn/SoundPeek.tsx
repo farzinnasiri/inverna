@@ -15,6 +15,38 @@ import { SoundGlyph } from './SoundGlyph'
  * sound) and Pin. Pinning is Premium: on the free plan Pin shows a lock and
  * opens Premium. A sound they can't play yet offers Premium instead.
  */
+/** Shared Pin / Unpin button for GamePeek and SoundPeek. */
+export function PinButton({
+  pinned,
+  pinLocked,
+  pinsFull,
+  label,
+  onPress,
+}: {
+  pinned: boolean
+  pinLocked: boolean
+  pinsFull: boolean
+  label: string
+  onPress: () => void
+}) {
+  const { color } = useTokenColors()
+  const enabled = pinned || pinLocked || !pinsFull
+  return (
+    <Button variant="quiet" block onPress={onPress} disabled={!enabled}>
+      {pinned ? (
+        <PinOff size={15} strokeWidth={1.8} color={color.ink} />
+      ) : pinLocked ? (
+        <Lock size={14} strokeWidth={1.9} color={UPGRADE_INK} />
+      ) : (
+        <Pin size={15} strokeWidth={1.8} color={enabled ? color.ink : color.ink3} />
+      )}
+      <Text style={[styles.pinLabel, { color: enabled ? color.ink : color.ink3 }]}>
+        {pinned ? playCopy.unpin : pinsFull && !pinLocked ? playCopy.pinsFull : label}
+      </Text>
+    </Button>
+  )
+}
+
 export function SoundPeek({
   name,
   hint,
@@ -46,7 +78,6 @@ export function SoundPeek({
   onUnlock: () => void
 }) {
   const { color } = useTokenColors()
-  const pinOpen = pinned || pinLocked || !pinsFull
 
   return (
     <View style={styles.peek}>
@@ -80,18 +111,7 @@ export function SoundPeek({
           </Button>
         )}
         {!locked && canPin ? (
-          <Button variant="quiet" block onPress={onPin} disabled={!pinOpen}>
-            {pinned ? (
-              <PinOff size={15} strokeWidth={1.8} color={color.ink} />
-            ) : pinLocked ? (
-              <Lock size={14} strokeWidth={1.9} color={UPGRADE_INK} />
-            ) : (
-              <Pin size={15} strokeWidth={1.8} color={pinOpen ? color.ink : color.ink3} />
-            )}
-            <Text style={[styles.pinLabel, { color: pinOpen ? color.ink : color.ink3 }]}>
-              {pinned ? playCopy.unpin : pinsFull && !pinLocked ? playCopy.pinsFull : copy.pin}
-            </Text>
-          </Button>
+          <PinButton pinned={pinned} pinLocked={pinLocked} pinsFull={pinsFull} label={copy.pin} onPress={onPin} />
         ) : null}
       </View>
     </View>

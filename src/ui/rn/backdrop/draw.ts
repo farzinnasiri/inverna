@@ -62,6 +62,10 @@ export interface Gfx {
   anchors: number[]
   xf: SkRSXform[]
   cols: Float32Array[]
+  /** Reusable per-frame drawAtlas scratch buffers (truncated to 0 each frame). */
+  drawRects: SkRect[]
+  drawXfs: SkRSXform[]
+  drawCols: Float32Array[]
   atlasPaint: SkPaint
   stroke: SkPaint
   fill: SkPaint
@@ -178,6 +182,9 @@ export function makeGfx(Skia: SkiaApi, e: GfxEnums): Gfx | null {
     anchors: [16, 16, 16, 16, 16, 16, 32, 8],
     xf,
     cols,
+    drawRects: [],
+    drawXfs: [],
+    drawCols: [],
     atlasPaint,
     stroke,
     fill,
@@ -382,39 +389,41 @@ function drawStructures(canvas: SkCanvas, s: Sim, scene: number, g: Gfx): void {
 
 function drawParticles(canvas: SkCanvas, s: Sim, g: Gfx): void {
   'worklet'
-  const rects: SkRect[] = []
-  const xfs: SkRSXform[] = []
-  const cols: Float32Array[] = []
+  const rects = g.drawRects
+  const xfs = g.drawXfs
+  const cols = g.drawCols
+  rects.length = 0
+  xfs.length = 0
+  cols.length = 0
   const L = g.look
   let n = 0
-  const emit = (k: number, x: number, y: number, a: number, scale: number, angle: number) => {
-    if (a < 0.004) return
-    const c = Math.cos(angle) * scale
-    const sn = Math.sin(angle) * scale
-    const ax = g.anchors[k * 2]!
-    const ay = g.anchors[k * 2 + 1]!
-    const xf = g.xf[n]!
-    xf.set(c, sn, x - (c * ax - sn * ay), y - (sn * ax + c * ay))
-    const col = g.cols[n]!
-    col[0] = L[0]!
-    col[1] = L[1]!
-    col[2] = L[2]!
-    col[3] = Math.min(1, a)
-    rects.push(g.rects[k]!)
-    xfs.push(xf)
-    cols.push(col)
-    n++
-  }
   for (let i = 0; i < MAX_PARTICLES; i++) {
     if (!particleLook(s, i, L, 0)) continue
     const x = s.x[i]!
     const y = s.y[i]!
     const a = L[3]!
     const size = L[4]!
-    emit(0, x, y, a * L[5]! * 0.5, (size * 4.5) / 16, 0)
-    emit(1, x, y, a * L[6]!, size / 13, 0)
-    emit(2, x, y, a * L[7]!, size / 14, 0)
-    emit(3, x, y, a * L[8]!, size / 5, L[9]!)
+    for (let k = 0; k < 4; k++) {
+      const ak = k === 0 ? a * L[5]! * 0.5 : k === 1 ? a * L[6]! : k === 2 ? a * L[7]! : a * L[8]!
+      if (ak < 0.004) continue
+      const scale = k === 0 ? (size * 4.5) / 16 : k === 1 ? size / 13 : k === 2 ? size / 14 : size / 5
+      const angle = k === 3 ? L[9]! : 0
+      const c = Math.cos(angle) * scale
+      const sn = Math.sin(angle) * scale
+      const ax = g.anchors[k * 2]!
+      const ay = g.anchors[k * 2 + 1]!
+      const xf = g.xf[n]!
+      xf.set(c, sn, x - (c * ax - sn * ay), y - (sn * ax + c * ay))
+      const col = g.cols[n]!
+      col[0] = L[0]!
+      col[1] = L[1]!
+      col[2] = L[2]!
+      col[3] = Math.min(1, ak)
+      rects.push(g.rects[k]!)
+      xfs.push(xf)
+      cols.push(col)
+      n++
+    }
   }
   if (n > 0) canvas.drawAtlas(g.atlas, rects, xfs, g.atlasPaint, g.modulate, cols, g.sampling)
 }
@@ -429,6 +438,40 @@ export function drawFrame(canvas: SkCanvas, s: Sim, g: Gfx): void {
   drawUpper(canvas, s, s.sceneB, g)
   drawStructures(canvas, s, s.sceneB, g)
   drawParticles(canvas, s, g)
+}
+
+/** Cheap placeholder uniforms before the simulation allocates, avoiding a dummy `createSim` on frame 0. */
+export function emptyFieldUniforms(fieldW: number, fieldH: number, sc: number): Uniforms {
+  'worklet'
+  const pal: number[][] = []
+  for (let side = 0; side < 2; side++) {
+    for (let k = 0; k < 4; k++) {
+      const o = sc * 12 + k * 3
+      pal.push([SCENE_RGB[o]!, SCENE_RGB[o + 1]!, SCENE_RGB[o + 2]!, 1])
+    }
+  }
+  return {
+    res: [fieldW, fieldH],
+    t: 0,
+    sa: sc,
+    sb: sc,
+    edge: 1e3,
+    wash: 0,
+    settled: 1,
+    intensity: 0.72,
+    pal,
+    pulse: 0,
+    crest: 0,
+    strings: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+    ink: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+    chl: [1, 2, 0, 0],
+    chlMix: 0,
+    breath: [0.5, 0.3, 0, 0],
+    wave: [0, 0, 0, 0],
+    wave2: [0, 0, 0, 0],
+    beckon: [0, 0, 0, 0],
+    focus: [0.5, 0.3],
+  }
 }
 
 /** Uniforms for FIELD_SKSL. */

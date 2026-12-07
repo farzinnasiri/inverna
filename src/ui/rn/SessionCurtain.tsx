@@ -12,12 +12,12 @@ import { clock12 } from './play/hero'
 import { useCoverScreen } from './ambientClock'
 import { Button } from './controls'
 import { feel } from '@/ui/feel'
-import { useReducedMotion } from './hooks'
+import { useReducedMotion, useTimers } from './hooks'
 import { maybeAskForReview } from './reviewPrompt'
 import { useSession } from '@/ui/state/session'
 import { useSettings } from '@/ui/state/settings'
 import { playTonightsSound, useAmbientToggle, useSound } from '@/ui/state/sound'
-import { lightsOut } from '@/ui/windDown'
+import { dismissGoodnight, lightsOut } from '@/ui/windDown'
 
 /** How long the screen takes to go dark after "I'm going to sleep": slow and even, never a jump. */
 export const GOODNIGHT_FADE_MS = 2800
@@ -58,34 +58,40 @@ const EVEN = Easing.inOut(Easing.quad)
  * sleep is good morning instead, on the same dark.
  */
 export function SessionCurtain() {
-  const { color } = useTokenColors()
   const reduced = useReducedMotion()
   const session = useSession((s) => s.session)
   const ended = useSession((s) => s.ended)
-  const dismiss = useSession((s) => s.dismiss)
+  const morning = useSession((s) => s.morning)
 
   const stopAt = useSound((s) => s.stopAt)
   const playing = useSound((s) => s.playing)
   const syncSessionPlayback = useSound((s) => s.syncSessionPlayback)
 
-  const [curtainOpacity, setCurtainOpacity] = useState(0)
+  const [fading, setFading] = useState(false)
   const [lifting, setLifting] = useState(false)
-  const morning = useSession((s) => s.morning)
-  const sleptAt = useSession((s) => s.sleptAt)
-  const greeted = useSession((s) => s.greeted)
   // Goodnight and good morning are opaque: everything moving underneath rests (games pause through useBackgroundPause).
   useCoverScreen(ended || morning)
+
+  // The wind down's dimming follows the clock; Goodnight eases the rest of the way to black.
+  // Good morning is there as the app opens, before the first frame: no fade in.
+  const opacity = useSharedValue(0)
+  const fadedToGoodnight = useRef(false)
+  const sessionOpacityRef = useRef(0)
 
   useEffect(() => {
     const tick = () => {
       const now = Date.now()
-
       syncSessionPlayback(now)
       if (!session) {
-        setCurtainOpacity(0)
+        sessionOpacityRef.current = 0
+        setFading(false)
+        if (!useSession.getState().ended && !useSession.getState().morning) opacity.set(0)
         return
       }
-      setCurtainOpacity(sessionLevels(session, now).fade)
+      const fade = sessionLevels(session, now).fade
+      sessionOpacityRef.current = fade
+      setFading(fade > 0.01)
+      if (!useSession.getState().ended && !useSession.getState().morning) opacity.set(fade)
       // Lights out was the deadline, even if the phone was asleep until later.
       if (sessionDone(session, now)) lightsOut(new Date(sessionEnd(session)))
     }
@@ -101,16 +107,15 @@ export function SessionCurtain() {
       clearInterval(id)
       appSub.remove()
     }
-  }, [session, playing, stopAt, syncSessionPlayback])
+  }, [session, playing, stopAt, syncSessionPlayback, opacity])
 
-  // The wind down's dimming follows the clock; Goodnight eases the rest of the way to black.
-  // Good morning is there as the app opens, before the first frame: no fade in.
-  const opacity = useSharedValue(0)
   useLayoutEffect(() => {
     if (morning) {
+      fadedToGoodnight.current = false
       opacity.set(1)
     } else if (ended) {
-      // From wherever the wind down's dimming had got to, at the same even pace.
+      if (fadedToGoodnight.current) return
+      fadedToGoodnight.current = true
       opacity.set(
         withTiming(1, {
           duration: reduced ? 200 : GOODNIGHT_FADE_MS * (1 - Math.min(1, opacity.get())),
@@ -119,12 +124,11 @@ export function SessionCurtain() {
         }),
       )
     } else {
-      opacity.set(curtainOpacity)
+      fadedToGoodnight.current = false
+      opacity.set(sessionOpacityRef.current)
     }
-  }, [morning, ended, curtainOpacity, reduced, opacity])
+  }, [morning, ended, reduced, opacity])
 
-  const name = useSettings((s) => s.userName.trim())
-  const ambientName = useAmbientToggle().name
   const pathname = usePathname()
   const pathRef = useRef(pathname)
   pathRef.current = pathname
@@ -143,6 +147,8 @@ export function SessionCurtain() {
     return () => sub.remove()
   }, [wake])
 
+  const timers = useTimers()
+
   // A tap lifts the dark onto where they'll be (the game only if they came straight back), then it's over.
   const comeBack = () => {
     if (lifting) return
@@ -157,12 +163,13 @@ export function SessionCurtain() {
     }
     const lift = reduced ? 150 : LIFT_MS
     const settle = to && !reduced ? ROUTE_SETTLE_MS : 0
-    setTimeout(() => {
+    timers.clear()
+    timers.later(() => {
       opacity.set(withTiming(0, { duration: lift, easing: EVEN, reduceMotion: ReduceMotion.System }))
     }, settle)
-    setTimeout(() => {
-      if (wasMorning) greeted()
-      else dismiss()
+    timers.later(() => {
+      if (wasMorning) useSession.getState().greeted()
+      else dismissGoodnight()
       setLifting(false)
       // Back from Goodnight: a good moment, now and then, to ask for a rating.
       if (!wasMorning) maybeAskForReview(2200)
@@ -170,7 +177,32 @@ export function SessionCurtain() {
   }
   const curtainStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }))
 
-  if (!ended && !morning && curtainOpacity <= 0.01) return null
+  if (!ended && !morning && !fading) return null
+  return <SessionCurtainBody ended={ended} morning={morning} lifting={lifting} reduced={reduced} curtainStyle={curtainStyle} onComeBack={comeBack} />
+}
+
+/** Mounted only while the curtain is visible so idle renders never subscribe to userName/ambientName/tokens. */
+function SessionCurtainBody({
+  ended,
+  morning,
+  lifting,
+  reduced,
+  curtainStyle,
+  onComeBack,
+}: {
+  ended: boolean
+  morning: boolean
+  lifting: boolean
+  reduced: boolean
+  curtainStyle: ReturnType<typeof useAnimatedStyle>
+  onComeBack: () => void
+}) {
+  const { color } = useTokenColors()
+  const sleptAt = useSession((s) => s.sleptAt)
+  const stopAt = useSound((s) => s.stopAt)
+  const playing = useSound((s) => s.playing)
+  const name = useSettings((s) => s.userName.trim())
+  const ambientName = useAmbientToggle().name
 
   if (morning) {
     const now = new Date()
@@ -182,7 +214,7 @@ export function SessionCurtain() {
           accessibilityRole="button"
           accessibilityLabel={morningCopy.title(greetingPart(now), name)}
           accessibilityHint={morningCopy.back}
-          onPress={comeBack}
+          onPress={onComeBack}
           style={styles.tap}
         >
           <View style={styles.restWrap}>
@@ -221,7 +253,7 @@ export function SessionCurtain() {
         accessibilityRole="button"
         accessibilityLabel={copy.titleFor(name)}
         accessibilityHint={copy.back}
-        onPress={comeBack}
+        onPress={onComeBack}
         style={styles.tap}
       >
         {ended && (

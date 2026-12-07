@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Easing, PanResponder, StyleSheet, View, type LayoutChangeEvent, type PanResponderGestureState } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import { RotateCcw, Undo2 } from 'lucide-react-native'
@@ -17,7 +17,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { GameActionButton, GameControlBar, GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
 import { stoneLook, stoneView, type StoneState } from '@/ui/rn/games/material'
-import { useCalm, useFeedback, useGameSave, useKeys, useReducedMotion } from '@/ui/rn/hooks'
+import { dirKeys, useCalm, useFeedback, useGameSave, useKeys, useLatest, useReducedMotion, useTimers } from '@/ui/rn/hooks'
 
 interface KindleSave {
   version: 1
@@ -96,7 +96,7 @@ function tileFontSize(value: number, boardSize: number): { fontSize: number; let
   return { fontSize: Math.max(12, Math.min(18, Math.round(boardSize * 0.046))), letterSpacing: -0.7 }
 }
 
-function KindleTileView({
+const KindleTileView = memo(function KindleTileView({
   tile,
   cellSize,
   gap,
@@ -318,7 +318,7 @@ function KindleTileView({
       </Animated.View>
     </Animated.View>
   )
-}
+})
 
 function atRest(s: KindleState): KindleState {
   return {
@@ -336,13 +336,11 @@ export function KindleScreen({ onExit }: GameScreenProps) {
   const { cue, haptic } = useFeedback()
   const reduceMotion = useReducedMotion()
 
-  const [fallback] = useState<KindleSave>(() => ({
-    version: 1,
-    state: createKindle({ seed: Date.now() >>> 0, calm }),
-    bestScore: 0,
-    plays: 1,
-  }))
-  const [save, setSave, , hadSave] = useGameSave('kindle', fallback, isValidSave)
+  const [save, setSave, , hadSave] = useGameSave(
+    'kindle',
+    (): KindleSave => ({ version: 1, state: createKindle({ seed: Date.now() >>> 0, calm }), bestScore: 0, plays: 1 }),
+    isValidSave,
+  )
   // A restored board shows at rest: don't replay the last merge, spawn or
   // "make room" from the previous visit. Live states pass through untouched.
   const restoredRef = useRef(save.state)
@@ -353,29 +351,18 @@ export function KindleScreen({ onExit }: GameScreenProps) {
   const [milestoneNotice, setMilestoneNotice] = useState(false)
   const [boardSize, setBoardSize] = useState(0)
 
-  const milestoneTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const stateRef = useRef(state)
+  const timers = useTimers()
+  const stateRef = useLatest(state)
   // This round already reached 2048 (its haptic is felt once).
   const celebratedRef = useRef(state.bestTile >= 2048)
-  stateRef.current = state
-  const pausedRef = useRef(paused)
-  pausedRef.current = paused
-  const calmRef = useRef(calm)
-  calmRef.current = calm
-
-  useEffect(() => {
-    return () => {
-      if (milestoneTimerRef.current) clearTimeout(milestoneTimerRef.current)
-    }
-  }, [])
+  const pausedRef = useLatest(paused)
+  const calmRef = useLatest(calm)
 
   const showMilestone = useCallback(() => {
     setMilestoneNotice(true)
-    if (milestoneTimerRef.current) clearTimeout(milestoneTimerRef.current)
-    milestoneTimerRef.current = setTimeout(() => {
-      setMilestoneNotice(false)
-    }, MILESTONE_DURATION_MS)
-  }, [])
+    timers.clear()
+    timers.later(() => setMilestoneNotice(false), MILESTONE_DURATION_MS)
+  }, [timers])
 
   const doMove = useCallback(
     (dir: Direction) => {
@@ -385,15 +372,7 @@ export function KindleScreen({ onExit }: GameScreenProps) {
       if (next === prev) return
 
       stateRef.current = next
-      setSave((cur) => {
-        const valid = isValidSave(cur) ? cur : fallback
-        return {
-          version: 1,
-          state: next,
-          bestScore: Math.max(valid.bestScore, next.score),
-          plays: valid.plays,
-        }
-      })
+      setSave((cur) => ({ version: 1, state: next, bestScore: Math.max(cur.bestScore, next.score), plays: cur.plays }))
 
       if (next.justReached2048) {
         cue('chime', 0.95)
@@ -412,7 +391,7 @@ export function KindleScreen({ onExit }: GameScreenProps) {
         haptic('tick')
       }
     },
-    [cue, haptic, setSave, fallback, showMilestone],
+    [cue, haptic, setSave, showMilestone, calmRef, pausedRef, stateRef],
   )
 
   const doUndo = useCallback(() => {
@@ -422,20 +401,12 @@ export function KindleScreen({ onExit }: GameScreenProps) {
     if (next === prev) return
 
     stateRef.current = next
-    setSave((cur) => {
-      const valid = isValidSave(cur) ? cur : fallback
-      return {
-        version: 1,
-        state: next,
-        bestScore: valid.bestScore,
-        plays: valid.plays,
-      }
-    })
+    setSave((cur) => ({ version: 1, state: next, bestScore: cur.bestScore, plays: cur.plays }))
     // Undoing back past 2048 takes the "keep going" notice with it.
-    if (milestoneTimerRef.current) clearTimeout(milestoneTimerRef.current)
+    timers.clear()
     setMilestoneNotice(false)
     cue('undo', 0.7)
-  }, [cue, setSave, fallback])
+  }, [cue, setSave, timers, pausedRef, stateRef])
 
   const doMakeRoom = useCallback(() => {
     if (pausedRef.current) return
@@ -444,38 +415,21 @@ export function KindleScreen({ onExit }: GameScreenProps) {
     if (next === prev) return
 
     stateRef.current = next
-    setSave((cur) => {
-      const valid = isValidSave(cur) ? cur : fallback
-      return {
-        version: 1,
-        state: next,
-        bestScore: valid.bestScore,
-        plays: valid.plays,
-      }
-    })
+    setSave((cur) => ({ version: 1, state: next, bestScore: cur.bestScore, plays: cur.plays }))
     cue('undo', 0.55)
-  }, [cue, setSave, fallback])
+  }, [cue, setSave, pausedRef, stateRef])
 
   const doRestart = useCallback(() => {
     celebratedRef.current = false
-    if (milestoneTimerRef.current) clearTimeout(milestoneTimerRef.current)
+    timers.clear()
     setMilestoneNotice(false)
     const fresh = createKindle({ seed: Date.now() >>> 0, calm: calmRef.current })
     stateRef.current = fresh
-    setSave((cur) => {
-      const valid = isValidSave(cur) ? cur : fallback
-      return {
-        version: 1,
-        state: fresh,
-        bestScore: Math.max(valid.bestScore, prevScore(valid.state)),
-        plays: valid.plays + 1,
-      }
-    })
+    setSave((cur) => ({ version: 1, state: fresh, bestScore: Math.max(cur.bestScore, prevScore(cur.state)), plays: cur.plays + 1 }))
     cue('tap', 0.55)
-  }, [cue, setSave, fallback])
+  }, [cue, setSave, timers, calmRef, stateRef])
 
-  const doMoveRef = useRef(doMove)
-  doMoveRef.current = doMove
+  const doMoveRef = useLatest(doMove)
   const swipedRef = useRef(false)
 
   const [panResponder] = useState(() => {
@@ -499,39 +453,7 @@ export function KindleScreen({ onExit }: GameScreenProps) {
     })
   })
 
-  useKeys(
-    {
-      ArrowUp: () => doMove('up'),
-      w: () => doMove('up'),
-      W: () => doMove('up'),
-      ArrowDown: () => doMove('down'),
-      s: () => doMove('down'),
-      S: () => doMove('down'),
-      ArrowLeft: () => doMove('left'),
-      a: () => doMove('left'),
-      A: () => doMove('left'),
-      ArrowRight: () => doMove('right'),
-      d: () => doMove('right'),
-      D: () => doMove('right'),
-      z: doUndo,
-      Z: doUndo,
-      Backspace: doUndo,
-      Escape: () => setPaused(true),
-      p: () => setPaused(true),
-      P: () => setPaused(true),
-    },
-    !paused,
-    false,
-  )
-
-  useKeys(
-    {
-      p: () => setPaused(false),
-      P: () => setPaused(false),
-    },
-    paused,
-    false,
-  )
+  useKeys({ ...dirKeys(doMove), z: doUndo, Backspace: doUndo, Escape: () => setPaused(true) }, !paused, false)
 
   const renderTiles = useMemo<RenderTile[]>(() => {
     const items: RenderTile[] = []

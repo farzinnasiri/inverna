@@ -1,13 +1,12 @@
 import { Platform } from 'react-native'
 import * as Notifications from 'expo-notifications'
 import { upcomingWindDowns, type BedtimeOverride, type Schedule } from '@/core/night'
-import { kv, NAMESPACE } from '@/core/storage'
-import { downloadBedtimeIcs } from './web/calendar'
+import { kv, NAMESPACE, STORAGE_KEYS } from '@/core/storage'
 
 const ID_PREFIX = 'inverna-winddown-'
 /** All reminders share one thread, so iOS shows them as one stack, not a list. */
 const THREAD_ID = 'inverna-bedtime'
-const ERASE_PENDING = NAMESPACE + 'notification-erase-pending'
+const ERASE_PENDING = NAMESPACE + STORAGE_KEYS.notificationErasePending
 /** Nights scheduled ahead; topped up every time the app opens. */
 const NIGHTS_AHEAD = 7
 
@@ -189,9 +188,4 @@ export function onReminderOpened(onOpen: () => void): () => void {
     .catch(() => {})
   const sub = Notifications.addNotificationResponseReceivedListener(once)
   return () => sub.remove()
-}
-
-/** Web: a calendar file with the nightly wind-down, since browsers can't schedule notifications offline. */
-export function downloadReminderCalendar(schedule: Schedule): void {
-  if (Platform.OS === 'web') downloadBedtimeIcs(schedule)
 }

@@ -20,6 +20,7 @@ import { feel } from '@/ui/feel'
 import { useCoverScreen } from './ambientClock'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { X } from 'lucide-react-native'
+import { useSession } from '@/ui/state/session'
 import { useSettings } from '@/ui/state/settings'
 import { getNativeGlassBinding, GLASS_TINT, GlassSurface } from './Glass'
 import { Layer } from './Layer'
@@ -120,19 +121,13 @@ export function Button({
   )
 }
 
-/* --- HoldButton (1.6s deliberate destructive confirm) ------------------- */
-
 export function IconButton({
   label,
-  disabled,
-  lit,
   onPress,
   children,
   style,
 }: {
   label: string
-  disabled?: boolean
-  lit?: boolean
   onPress?: () => void
   children: ReactNode
   style?: StyleProp<ViewStyle>
@@ -140,7 +135,6 @@ export function IconButton({
   const { color } = useTokenColors()
   return (
     <Pressable
-      disabled={disabled}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -148,11 +142,9 @@ export function IconButton({
       style={({ pressed }) => [
         styles.iconBtn,
         {
-          opacity: disabled ? 0.3 : 1,
           backgroundColor: pressed ? color.surface2 : 'transparent',
-          transform: [{ scale: pressed && !disabled ? 0.94 : 1 }],
+          transform: [{ scale: pressed ? 0.94 : 1 }],
         },
-        lit ? { opacity: 1 } : null,
         style,
       ]}
     >
@@ -231,6 +223,131 @@ export function HoldButton({ label, onConfirm }: { label: string; onConfirm: () 
   )
 }
 
+/* --- Shared UI-thread horizontal slider track ---------------------------- */
+
+function useHorizontalTrack({
+  value,
+  onChange,
+  disabled = false,
+  inset,
+  thumbWidth,
+  initialWidth,
+  throttleMs,
+  hapticTicks = false,
+  liveValue,
+}: {
+  value: number
+  onChange: (position: number) => void
+  disabled?: boolean
+  inset: number
+  thumbWidth: number
+  initialWidth: number
+  throttleMs: number
+  hapticTicks?: boolean
+  liveValue?: SharedValue<number>
+}) {
+  const hapticsOn = useSettings((s) => s.haptics)
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
+  const hapticsRef = useRef(hapticsOn)
+  hapticsRef.current = hapticsOn
+  /** The last value sent out: when it comes back as `value`, it isn't news. */
+  const lastEmittedRef = useRef<number | null>(null)
+  const lastHapticTickRef = useRef(Math.round(value * 10))
+
+  const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+  const valueSV = useSharedValue(clamp01(value))
+  const widthSV = useSharedValue(initialWidth)
+  const draggingSV = useSharedValue(0)
+  // UI-thread throttle timestamp so 120Hz drags don't flood the JS bridge only to drop ~90% of calls.
+  const lastEmitSV = useSharedValue(0)
+  const lastTickSV = useSharedValue(Math.round(clamp01(value) * 10))
+  const [live, setLive] = useState(() => clamp01(value))
+
+  useEffect(() => {
+    if (draggingSV.get() !== 0 || value === lastEmittedRef.current) return
+    const next = clamp01(value)
+    valueSV.set(disabled ? withTiming(next, { duration: 600, reduceMotion: ReduceMotion.System }) : next)
+    liveValue?.set(next)
+    setLive(next)
+  }, [value, valueSV, draggingSV, disabled, liveValue])
+
+  const emit = useCallback(
+    (next: number, emitValue: boolean) => {
+      const clamped = Math.min(1, Math.max(0, next))
+      if (hapticTicks) {
+        const tick10 = Math.round(clamped * 10)
+        if (tick10 !== lastHapticTickRef.current) {
+          lastHapticTickRef.current = tick10
+          if (hapticsRef.current) haptics.play('tick')
+        }
+      }
+      if (!emitValue) return
+      const emitted = Math.round(clamped * 100) / 100
+      lastEmittedRef.current = emitted
+      setLive(emitted)
+      onChangeRef.current(emitted)
+    },
+    [hapticTicks],
+  )
+
+  const stepBy = useCallback(
+    (delta: number) => {
+      if (disabled) return
+      const next = Math.min(1, Math.max(0, Math.round((valueSV.get() + delta) * 10) / 10))
+      valueSV.set(next)
+      liveValue?.set(next)
+      emit(next, true)
+    },
+    [disabled, valueSV, liveValue, emit],
+  )
+
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(!disabled)
+        .minDistance(0)
+        .onBegin((e) => {
+          'worklet'
+          draggingSV.set(1)
+          const usable = Math.max(1, widthSV.get() - inset * 2 - thumbWidth)
+          const next = Math.min(1, Math.max(0, (e.x - inset - thumbWidth * 0.5) / usable))
+          valueSV.set(next)
+          if (liveValue) liveValue.set(next)
+          lastEmitSV.set(Date.now())
+          lastTickSV.set(Math.round(next * 10))
+          scheduleOnRN(emit, next, true)
+        })
+        .onUpdate((e) => {
+          'worklet'
+          const usable = Math.max(1, widthSV.get() - inset * 2 - thumbWidth)
+          const next = Math.min(1, Math.max(0, (e.x - inset - thumbWidth * 0.5) / usable))
+          valueSV.set(next)
+          if (liveValue) liveValue.set(next)
+          const now = Date.now()
+          const due = now - lastEmitSV.get() >= throttleMs
+          const tick = Math.round(next * 10)
+          const tickMoved = hapticTicks && tick !== lastTickSV.get()
+          if (due || tickMoved) {
+            if (due) lastEmitSV.set(now)
+            if (tickMoved) lastTickSV.set(tick)
+            scheduleOnRN(emit, next, due)
+          }
+        })
+        .onFinalize(() => {
+          'worklet'
+          const finalV = valueSV.get()
+          draggingSV.set(0)
+          if (liveValue) liveValue.set(finalV)
+          lastEmitSV.set(Date.now())
+          scheduleOnRN(emit, finalV, true)
+        }),
+    [valueSV, widthSV, draggingSV, lastEmitSV, lastTickSV, disabled, inset, thumbWidth, throttleMs, hapticTicks, liveValue, emit],
+  )
+
+  return { valueSV, widthSV, draggingSV, live, pan, stepBy }
+}
+
 /* --- Pill slider ----------------------------------------------------------- */
 
 const LIGHT_THUMB_W = 24
@@ -271,105 +388,32 @@ export function PillSlider({
   hideHeader?: boolean
 }) {
   const { color } = useTokenColors()
-  const hapticsOn = useSettings((s) => s.haptics)
-  const onChangeRef = useRef(onChange)
-  onChangeRef.current = onChange
-  const hapticsRef = useRef(hapticsOn)
-  hapticsRef.current = hapticsOn
-  const lastEmitMsRef = useRef(0)
-  /** The last value sent out: when it comes back as `value`, it isn't news. */
-  const lastEmittedRef = useRef<number | null>(null)
-  const lastHapticTickRef = useRef(Math.round(value * 10))
-
-  const brightnessSV = useSharedValue(Math.min(1, Math.max(0, value)))
-  const trackWidthSV = useSharedValue(300)
-  const draggingSV = useSharedValue(0)
-  const [liveBrightness, setLiveBrightness] = useState(() => Math.min(1, Math.max(0, value)))
-
-  // Follow outside changes only. While dragging, and for a moment after, the
-  // incoming value is a delayed echo of an earlier emit: applying it would pull
-  // the thumb back and then forward again.
-  useEffect(() => {
-    // Our own value coming back is skipped; anything else is an outside change.
-    if (draggingSV.get() !== 0 || value === lastEmittedRef.current) return
-    const nextB = Math.min(1, Math.max(0, value))
-    brightnessSV.set(disabled ? withTiming(nextB, { duration: 600, reduceMotion: ReduceMotion.System }) : nextB)
-    liveValue?.set(nextB)
-    setLiveBrightness(nextB)
-  }, [value, brightnessSV, draggingSV, disabled, liveValue])
-
-  const emitChange = (nextB: number, force: boolean) => {
-    const now = Date.now()
-    const clampedB = Math.min(1, Math.max(0, nextB))
-    const tick10 = Math.round(clampedB * 10)
-    if (tick10 !== lastHapticTickRef.current) {
-      lastHapticTickRef.current = tick10
-      if (hapticsRef.current) haptics.play('tick')
-    }
-    // Each change re-tints the whole app, so ~11 Hz while dragging; the thumb
-    // itself follows the finger on the UI thread at full frame rate.
-    if (!force && now - lastEmitMsRef.current < 90) return
-    lastEmitMsRef.current = now
-    setLiveBrightness(clampedB)
-    const emitted = Math.round(clampedB * 100) / 100
-    lastEmittedRef.current = emitted
-    onChangeRef.current(emitted)
-  }
-
-  /** VoiceOver's swipe up and down: a tenth at a time. */
-  const stepBy = (delta: number) => {
-    if (disabled) return
-    const nextB = Math.min(1, Math.max(0, Math.round((brightnessSV.get() + delta) * 10) / 10))
-    brightnessSV.set(nextB)
-    emitChange(nextB, true)
-  }
-
-  const panGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .enabled(!disabled)
-        .minDistance(0)
-        .onBegin((e) => {
-          'worklet'
-          draggingSV.set(1)
-          const usable = Math.max(1, trackWidthSV.get() - LIGHT_PAD * 2 - LIGHT_THUMB_W)
-          const nextB = Math.min(1, Math.max(0, (e.x - LIGHT_PAD - LIGHT_THUMB_W * 0.5) / usable))
-          brightnessSV.set(nextB)
-          if (liveValue) liveValue.set(nextB)
-          scheduleOnRN(emitChange, nextB, true)
-        })
-        .onUpdate((e) => {
-          'worklet'
-          const usable = Math.max(1, trackWidthSV.get() - LIGHT_PAD * 2 - LIGHT_THUMB_W)
-          const nextB = Math.min(1, Math.max(0, (e.x - LIGHT_PAD - LIGHT_THUMB_W * 0.5) / usable))
-          brightnessSV.set(nextB)
-          if (liveValue) liveValue.set(nextB)
-          scheduleOnRN(emitChange, nextB, false)
-        })
-        .onFinalize(() => {
-          'worklet'
-          const finalB = brightnessSV.get()
-          draggingSV.set(0)
-          if (liveValue) liveValue.set(finalB)
-          scheduleOnRN(emitChange, finalB, true)
-        }),
-    [brightnessSV, draggingSV, trackWidthSV, disabled, liveValue],
-  )
+  const { valueSV, widthSV, draggingSV, live, pan, stepBy } = useHorizontalTrack({
+    value,
+    onChange,
+    disabled,
+    inset: LIGHT_PAD,
+    thumbWidth: LIGHT_THUMB_W,
+    initialWidth: 300,
+    throttleMs: 90,
+    hapticTicks: true,
+    liveValue,
+  })
 
   const fillFrom = fillColors?.[0] ?? 'rgba(255, 255, 255, 0.12)'
   const fillTo = fillColors?.[1] ?? 'rgba(255, 255, 255, 0.12)'
   const fillStyle = useAnimatedStyle(() => {
-    const usable = Math.max(1, trackWidthSV.get() - LIGHT_PAD * 2 - LIGHT_THUMB_W)
-    const x = LIGHT_PAD + brightnessSV.get() * usable
+    const usable = Math.max(1, widthSV.get() - LIGHT_PAD * 2 - LIGHT_THUMB_W)
+    const x = LIGHT_PAD + valueSV.get() * usable
     return {
       width: Math.max(LIGHT_THUMB_W + LIGHT_PAD * 2, x + LIGHT_THUMB_W + LIGHT_PAD),
-      backgroundColor: interpolateColor(brightnessSV.get(), [0, 1], [fillFrom, fillTo]),
+      backgroundColor: interpolateColor(valueSV.get(), [0, 1], [fillFrom, fillTo]),
     }
   })
 
   const thumbStyle = useAnimatedStyle(() => {
-    const usable = Math.max(1, trackWidthSV.get() - LIGHT_PAD * 2 - LIGHT_THUMB_W)
-    const x = LIGHT_PAD + brightnessSV.get() * usable
+    const usable = Math.max(1, widthSV.get() - LIGHT_PAD * 2 - LIGHT_THUMB_W)
+    const x = LIGHT_PAD + valueSV.get() * usable
     const active = draggingSV.get() === 1
     return {
       transform: [
@@ -385,25 +429,24 @@ export function PillSlider({
     }
   })
 
-
   return (
     <View style={[styles.lightOuter, disabled ? styles.lightLocked : null]}>
       {!hideHeader ? (
         <View style={styles.lightMetaRow}>
           {title ? <Text style={[styles.lightMetaTitle, { color: color.ink3 }]}>{title}</Text> : <View />}
-          <Text style={[styles.lightMetaStage, { color: color.accent }]}>{valueLabel(liveBrightness)}</Text>
+          <Text style={[styles.lightMetaStage, { color: color.accent }]}>{valueLabel(live)}</Text>
         </View>
       ) : null}
-      <GestureDetector gesture={panGesture}>
+      <GestureDetector gesture={pan}>
         <View
           onLayout={(e: LayoutChangeEvent) => {
-            trackWidthSV.set(Math.max(1, e.nativeEvent.layout.width))
+            widthSV.set(Math.max(1, e.nativeEvent.layout.width))
           }}
           accessible
           accessibilityRole="adjustable"
           accessibilityState={{ disabled }}
           accessibilityLabel={label ?? title}
-          accessibilityValue={{ text: valueLabel(liveBrightness) }}
+          accessibilityValue={{ text: valueLabel(live) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => stepBy(e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1)}
         >
@@ -421,7 +464,7 @@ export function PillSlider({
             <View pointerEvents="none" style={styles.lightEndLeft}>
               {left}
             </View>
-            <View pointerEvents="none" style={[styles.lightEndRight, { opacity: 0.4 + liveBrightness * 0.6 }]}>
+            <View pointerEvents="none" style={[styles.lightEndRight, { opacity: 0.4 + live * 0.6 }]}>
               {right}
             </View>
 
@@ -455,79 +498,23 @@ export function Slider({
   value,
   onChange,
   label,
-  dimmed,
 }: {
   value: number
   onChange: (v: number) => void
   label: string
-  dimmed?: boolean
 }) {
   const { color } = useTokenColors()
-  const onChangeRef = useRef(onChange)
-  onChangeRef.current = onChange
-  const lastEmitMsRef = useRef(0)
-
-  const valSV = useSharedValue(Math.min(1, Math.max(0, value)))
-  const widthSV = useSharedValue(240)
-  const draggingSV = useSharedValue(0)
-
-  const lastEmittedRef = useRef<number | null>(null)
-  const [liveVal, setLiveVal] = useState(() => Math.min(1, Math.max(0, value)))
-
-  // Outside changes only: our own value coming back is skipped.
-  useEffect(() => {
-    if (draggingSV.get() !== 0 || value === lastEmittedRef.current) return
-    valSV.set(Math.min(1, Math.max(0, value)))
-    setLiveVal(Math.min(1, Math.max(0, value)))
-  }, [value, valSV, draggingSV])
-
-  const emitVal = (next: number, force: boolean) => {
-    const now = Date.now()
-    if (!force && now - lastEmitMsRef.current < 60) return
-    lastEmitMsRef.current = now
-    const emitted = Math.round(Math.min(1, Math.max(0, next)) * 100) / 100
-    lastEmittedRef.current = emitted
-    setLiveVal(emitted)
-    onChangeRef.current(emitted)
-  }
-
-  /** VoiceOver's swipe up and down: a tenth at a time. */
-  const stepBy = (delta: number) => {
-    const next = Math.min(1, Math.max(0, Math.round((valSV.get() + delta) * 10) / 10))
-    valSV.set(next)
-    emitVal(next, true)
-  }
-
-  const pan = useMemo(
-    () =>
-      Gesture.Pan()
-        .minDistance(0)
-        .onBegin((e) => {
-          'worklet'
-          draggingSV.set(1)
-          const usable = Math.max(1, widthSV.get() - SLIDER_THUMB)
-          const next = Math.min(1, Math.max(0, (e.x - SLIDER_THUMB * 0.5) / usable))
-          valSV.set(next)
-          scheduleOnRN(emitVal, next, true)
-        })
-        .onUpdate((e) => {
-          'worklet'
-          const usable = Math.max(1, widthSV.get() - SLIDER_THUMB)
-          const next = Math.min(1, Math.max(0, (e.x - SLIDER_THUMB * 0.5) / usable))
-          valSV.set(next)
-          scheduleOnRN(emitVal, next, false)
-        })
-        .onFinalize(() => {
-          'worklet'
-          const finalV = valSV.get()
-          draggingSV.set(0)
-          scheduleOnRN(emitVal, finalV, true)
-        }),
-    [valSV, widthSV, draggingSV],
-  )
+  const { valueSV, widthSV, draggingSV, live, pan, stepBy } = useHorizontalTrack({
+    value,
+    onChange,
+    inset: 0,
+    thumbWidth: SLIDER_THUMB,
+    initialWidth: 240,
+    throttleMs: 60,
+  })
 
   const fillStyle = useAnimatedStyle(() => ({
-    width: Math.max(0, valSV.get() * widthSV.get()),
+    width: Math.max(0, valueSV.get() * widthSV.get()),
   }))
 
   const thumbStyle = useAnimatedStyle(() => {
@@ -535,7 +522,7 @@ export function Slider({
     const active = draggingSV.get() === 1
     return {
       transform: [
-        { translateX: valSV.get() * usable },
+        { translateX: valueSV.get() * usable },
         {
           scale: withSpring(active ? 1.15 : 1, {
             duration: 160,
@@ -556,7 +543,7 @@ export function Slider({
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={label}
-        accessibilityValue={{ min: 0, max: 100, now: Math.round(liveVal * 100) }}
+        accessibilityValue={{ min: 0, max: 100, now: Math.round(live * 100) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => stepBy(e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1)}
         style={styles.sliderWrap}
@@ -565,10 +552,7 @@ export function Slider({
           <Reanimated.View
             style={[
               styles.sliderFill,
-              {
-                backgroundColor: color.accent,
-                opacity: dimmed ? 0.3 : 1,
-              },
+              { backgroundColor: color.accent },
               fillStyle,
             ]}
           />
@@ -712,6 +696,7 @@ export function Sheet({
   compact = false,
   header,
   darkenMs,
+  keepOverCurtain = false,
 }: {
   open: boolean
   onClose: () => void
@@ -722,6 +707,8 @@ export function Sheet({
    * stutter (on the phone, the sheet seemed to go down two or three times).
    */
   darkenMs?: number | null
+  /** Only SleepSheet stays up over Goodnight while its own fade-to-black runs; all other sheets yield to Goodnight/Morning. */
+  keepOverCurtain?: boolean
   onDismiss?: () => void
   /** Optional upward-drag callback for expandable half-sheets (e.g. Inverna Premium peek). */
   onDragUp?: () => void
@@ -734,19 +721,23 @@ export function Sheet({
 }) {
   const insets = useDeviceInsets()
   const { color } = useTokenColors()
+  // Sheets live in iOS FullWindowOverlay above SessionCurtain, so any sheet
+  // except SleepSheet automatically yields when Goodnight or Good morning is up.
+  const curtainUp = useSession((s) => s.ended || s.morning)
+  const visible = open && (keepOverCurtain || !curtainUp)
   // A half sheet grows with the text size (58% of the screen, up to 82% at the
   // largest), so its words still show above its buttons instead of one line of them.
   const { fontScale } = useWindowDimensions()
   const grow = (Math.min(MAX_FONT_SCALE, Math.max(1, fontScale)) - 1) / (MAX_FONT_SCALE - 1)
   const compactMax = `${Math.round(58 + 24 * grow)}%` as const
   // While open, the moving scene behind it rests (it's dimmed under the sheet anyway).
-  useCoverScreen(open)
+  useCoverScreen(visible)
   const [scrollLocked, setScrollLocked] = useState(false)
   // Reanimated, like the rest of the app (RN's Animated warned "onAnimatedValueUpdate with no listeners").
   const translateY = useSharedValue(360)
   const backdropOpacity = useSharedValue(0)
   // Stays mounted through the exit so closing slides down instead of vanishing.
-  const [mounted, setMounted] = useState(open)
+  const [mounted, setMounted] = useState(visible)
   const sheetHeight = useRef(360)
   // Resizes animate only once the opening slide has landed. Content that
   // changed while it was still sliding up (the paywall's price arriving)
@@ -757,12 +748,8 @@ export function Sheet({
   // after that (its state reset for next time, a step's timer firing) would
   // resize mid-slide, and the card's resize fights the slide: the reminder
   // sheet hung half way down with artefacts. Later content waits for next time.
-  const wasOpen = useRef(open)
   const shown = useRef({ children, header, footer })
-  if (open || wasOpen.current) shown.current = { children, header, footer }
-  useEffect(() => {
-    wasOpen.current = open
-  }, [open])
+  if (visible) shown.current = { children, header, footer }
   const body = shown.current
 
   const onDismissRef = useRef(onDismiss)
@@ -783,7 +770,7 @@ export function Sheet({
 
   useEffect(() => {
     const ease = REasing.bezier(0.32, 0.72, 0, 1)
-    if (!open) {
+    if (!visible) {
       if (!mounted) return
       // Already black, over black: nothing left to see go.
       if (darkening) {
@@ -811,7 +798,7 @@ export function Sheet({
     )
     // `mounted` is read, not watched: re-running when it turns true would restart the opening slide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, translateY, backdropOpacity, finishClose, dark])
+  }, [visible, translateY, backdropOpacity, finishClose, dark])
 
   // Dragging it down runs exactly what tapping outside runs: the latest
   // onClose, not the one from the first render. If `onDragUp` is supplied,
@@ -853,6 +840,8 @@ export function Sheet({
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: backdropOpacity.get() }))
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.get() }] }))
+
+  if (!mounted && !visible) return null
 
   return (
     <Layer visible={mounted} onRequestClose={onClose} label={label}>

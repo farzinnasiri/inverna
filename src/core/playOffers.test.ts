@@ -1,75 +1,123 @@
 import { describe, expect, it } from 'vitest'
-import { nextPlayOffer, type PlayOffersState } from './playOffers'
+import { HINT_NIGHTS, hintDue, hintShown, hintUsed, isHintState } from './hints'
+import { nightKey } from './night'
+import { launchPaywallDue, nameOfferDue, nextPlayOffer, reminderOfferDue, type PlayOffersState } from './playOffers'
+import { noteNightUsed, reviewDue } from './reviewPrompt'
 
-const at = (d: number, h = 21) => new Date(2026, 11, d, h, 0)
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+const night = (day: number, hour = 22) => new Date(2026, 10, day, hour, 0)
 
-/** A free user who onboarded on the night of Dec 1 and has done nothing since. */
-const base: PlayOffersState = {
-  free: true,
-  premium: { lastShownAt: null, declines: 0 },
-  reminder: { reminders: false, onboarded: true, onboardedNight: '2026-12-01', lastOfferAt: null, declines: 0 },
-  name: { userName: '', onboarded: true, onboardedNight: '2026-12-01', lastOfferAt: null, declines: 0, reminderOfferAt: null },
-  triedSomething: false,
-  waitedOnPlay: false,
-  askedThisVisit: false,
-  windDownHint: false,
+function baseState(overrides: Partial<PlayOffersState> = {}): PlayOffersState {
+  return {
+    free: true,
+    onboarded: true,
+    onboardedNight: nightKey(night(1)),
+    premium: { lastShownAt: null, declines: 0 },
+    reminder: { reminders: false, lastOfferAt: null, declines: 0 },
+    name: { userName: '', lastOfferAt: null, declines: 0 },
+    triedSomething: true,
+    waitedOnPlay: false,
+    askedThisVisit: false,
+    windDownHint: false,
+    ...overrides,
+  }
 }
 
-describe("Play's offers", () => {
-  it('asks nothing straight after onboarding', () => {
-    // Prevents a sheet landing on Play while it is still building itself around "See you tonight".
-    expect(nextPlayOffer(base, at(1, 22))).toBe(null)
+describe('Play offers & prompts', () => {
+  it('queues offers on the first night: waits until activity or dwell, reminder before premium', () => {
+    const first = night(1)
+    expect(nextPlayOffer(baseState({ triedSomething: false }), first)).toBeNull()
+    expect(nextPlayOffer(baseState({ triedSomething: false, waitedOnPlay: true }), first)).toBe('premium')
+    expect(nextPlayOffer(baseState({ triedSomething: true }), first)).toBe('reminder')
+    // Once reminder was asked tonight, premium is next on the following visit.
+    expect(nextPlayOffer(baseState({ reminder: { reminders: false, lastOfferAt: first.getTime(), declines: 1 } }), first)).toBe('premium')
+    // Paid users skip premium and never get name or windDownHint on the first night.
+    expect(nextPlayOffer(baseState({ free: false, reminder: { reminders: true, lastOfferAt: null, declines: 0 }, windDownHint: true }), first)).toBeNull()
   })
 
-  it('on the first night, offers the reminder once they are back from a game or Sounds, then Inverna Premium on their next return', () => {
-    expect(nextPlayOffer({ ...base, triedSomething: true }, at(1, 22))).toBe('reminder')
-    const reminderAsked = { ...base, triedSomething: true, reminder: { ...base.reminder, lastOfferAt: at(1, 22).getTime(), declines: 1 } }
-    expect(nextPlayOffer(reminderAsked, at(1, 22))).toBe('premium')
+  it('orders later nights: premium -> reminder -> name (never sharing a night) -> windDownHint, at most one per visit', () => {
+    const later = night(5)
+    expect(nextPlayOffer(baseState({ askedThisVisit: true }), later)).toBeNull()
+    expect(nextPlayOffer(baseState(), later)).toBe('premium')
+    // Same night after premium: reminder waits until next visit, name skips the night.
+    expect(nextPlayOffer(baseState({ premium: { lastShownAt: later.getTime(), declines: 1 } }), later)).toBe('reminder')
+    expect(
+      nextPlayOffer(
+        baseState({
+          premium: { lastShownAt: later.getTime(), declines: 1 },
+          reminder: { reminders: true, lastOfferAt: null, declines: 0 },
+        }),
+        later,
+      ),
+    ).toBeNull()
+    // Unlocked & reminders on -> name, then windDownHint.
+    expect(nextPlayOffer(baseState({ free: false, reminder: { reminders: true, lastOfferAt: null, declines: 0 } }), later)).toBe('name')
+    expect(
+      nextPlayOffer(
+        baseState({
+          free: false,
+          reminder: { reminders: true, lastOfferAt: null, declines: 0 },
+          name: { userName: 'Ada', lastOfferAt: null, declines: 0 },
+          windDownHint: true,
+        }),
+        later,
+      ),
+    ).toBe('windDownHint')
   })
 
-  it('offers Inverna Premium in the first session to someone who already has reminders on', () => {
-    expect(nextPlayOffer({ ...base, triedSomething: true, reminder: { ...base.reminder, reminders: true } }, at(1, 22))).toBe('premium')
+  it('enforces launch paywall once-per-night across midnight and 2-decline cap', () => {
+    const eve = night(2, 23)
+    const afterMidnight = night(3, 1)
+    expect(launchPaywallDue({ lastShownAt: null, declines: 0 }, eve)).toBe(true)
+    expect(launchPaywallDue({ lastShownAt: eve.getTime(), declines: 0 }, afterMidnight)).toBe(false)
+    expect(launchPaywallDue({ lastShownAt: eve.getTime(), declines: 1 }, night(3, 21))).toBe(true)
+    expect(launchPaywallDue({ lastShownAt: eve.getTime(), declines: 2 }, night(10))).toBe(false)
   })
 
-  it('offers it to someone who sits on Play doing nothing, so setting up and leaving still sees it once', () => {
-    expect(nextPlayOffer({ ...base, waitedOnPlay: true }, at(1, 22))).toBe('premium')
+  it('enforces reminder offer 3-day cooldown and 2-decline cap', () => {
+    const d1 = night(1)
+    expect(reminderOfferDue({ reminders: true, onboarded: true, onboardedNight: nightKey(d1), triedSomething: true, lastOfferAt: null, declines: 0 }, night(2))).toBe(false)
+    expect(reminderOfferDue({ reminders: false, onboarded: true, onboardedNight: nightKey(d1), triedSomething: true, lastOfferAt: d1.getTime(), declines: 1 }, night(3))).toBe(false)
+    expect(reminderOfferDue({ reminders: false, onboarded: true, onboardedNight: nightKey(d1), triedSomething: true, lastOfferAt: d1.getTime(), declines: 1 }, new Date(d1.getTime() + 3 * DAY - HOUR))).toBe(true)
+    expect(reminderOfferDue({ reminders: false, onboarded: true, onboardedNight: nightKey(d1), triedSomething: true, lastOfferAt: d1.getTime(), declines: 2 }, night(20))).toBe(false)
   })
 
-  it('offers it at launch on later nights without waiting for a reason', () => {
-    expect(nextPlayOffer(base, at(2))).toBe('premium')
+  it('enforces name offer 3d -> 30d -> stop backoff and avoids reminder nights', () => {
+    const d1 = night(1)
+    const d2 = night(2)
+    const base = { userName: '', onboarded: true, onboardedNight: nightKey(d1), lastOfferAt: null, declines: 0, reminderOfferAt: null }
+    expect(nameOfferDue({ ...base, reminderOfferAt: d2.getTime() }, d2)).toBe(false)
+    expect(nameOfferDue(base, d2)).toBe(true)
+    expect(nameOfferDue({ ...base, lastOfferAt: d2.getTime(), declines: 1 }, night(4))).toBe(false)
+    expect(nameOfferDue({ ...base, lastOfferAt: d2.getTime(), declines: 1 }, night(5))).toBe(true)
+    expect(nameOfferDue({ ...base, lastOfferAt: d2.getTime(), declines: 2 }, night(20))).toBe(false)
+    expect(nameOfferDue({ ...base, lastOfferAt: d2.getTime(), declines: 2 }, new Date(d2.getTime() + 30 * DAY))).toBe(true)
+    expect(nameOfferDue({ ...base, lastOfferAt: d2.getTime(), declines: 3 }, new Date(d2.getTime() + 90 * DAY))).toBe(false)
   })
 
-  it('never offers it to someone who bought, or while that is still unknown', () => {
-    expect(nextPlayOffer({ ...base, free: false, waitedOnPlay: true }, at(1, 22))).toBe(null)
-    expect(nextPlayOffer({ ...base, free: false }, at(2))).toBe('reminder')
-  })
-
-  it('asks one thing per visit to Play, so two sheets never come back to back', () => {
-    // A later night: Premium came at launch; the reminder is due too, but waits for their next return.
-    const premiumShown = { ...base, premium: { lastShownAt: at(4, 21).getTime(), declines: 1 } }
-    expect(nextPlayOffer({ ...premiumShown, askedThisVisit: true }, at(4, 21))).toBe(null)
-    expect(nextPlayOffer(premiumShown, at(4, 22))).toBe('reminder')
-  })
-
-  it('keeps the first name off a night Inverna Premium was offered', () => {
-    const later = {
-      ...base,
-      free: true,
-      reminder: { ...base.reminder, reminders: true },
-      premium: { lastShownAt: at(5, 21).getTime(), declines: 1 },
+  it('caps spotlight hints to one per night across HINT_NIGHTS and stops once used', () => {
+    let h = undefined
+    for (let i = 1; i <= HINT_NIGHTS; i++) {
+      const k = `2026-11-0${i}`
+      expect(hintDue(h, k)).toBe(true)
+      h = hintShown(h, k)
+      expect(hintDue(h, k)).toBe(false)
     }
-    expect(nextPlayOffer(later, at(5, 22))).toBe(null)
-    // The next night, with Inverna Premium bought, it's the name's turn.
-    expect(nextPlayOffer({ ...later, free: false }, at(6, 22))).toBe('name')
+    expect(hintDue(h, '2026-11-09')).toBe(false)
+    expect(hintDue(hintUsed(undefined), '2026-11-01')).toBe(false)
+    expect(isHintState(h)).toBe(true)
+    expect(isHintState({ shown: [123], used: false })).toBe(false)
   })
 
-  it('lights "Get ready for bed" last, from the second night, when nothing else is due this visit', () => {
-    const due = { ...base, windDownHint: true, triedSomething: true }
-    // The first night has the reminder and Inverna Premium to ask.
-    expect(nextPlayOffer({ ...due, reminder: { ...base.reminder, reminders: true }, free: false }, at(1, 22))).toBe(null)
-    expect(nextPlayOffer(due, at(2))).toBe('premium')
-    const premiumTonight = { ...due, free: false, reminder: { ...base.reminder, reminders: true }, name: { ...base.name, userName: 'Sam' } }
-    expect(nextPlayOffer(premiumTonight, at(2))).toBe('windDownHint')
-    expect(nextPlayOffer({ ...premiumTonight, askedThisVisit: true }, at(2))).toBe(null)
+  it('asks for an App Store rating only after 5 distinct nights and spaces asks by 120 days', () => {
+    let nights: string[] = []
+    for (let i = 1; i <= 35; i++) nights = noteNightUsed(nights, `2026-11-${String(i).padStart(2, '0')}`)
+    expect(nights).toHaveLength(30)
+    expect(reviewDue({ nightsUsed: nights.slice(0, 4), lastAskAt: null }, night(5))).toBe(false)
+    expect(reviewDue({ nightsUsed: nights.slice(0, 5), lastAskAt: null }, night(5))).toBe(true)
+    const asked = night(5).getTime()
+    expect(reviewDue({ nightsUsed: nights, lastAskAt: asked }, new Date(asked + 119 * DAY))).toBe(false)
+    expect(reviewDue({ nightsUsed: nights, lastAskAt: asked }, new Date(asked + 120 * DAY))).toBe(true)
   })
 })

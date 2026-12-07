@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import Animated, {
   Easing,
   interpolateColor,
@@ -23,8 +22,9 @@ import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import type { SoundIconId } from '@/core/sound/catalog'
 import { composeRecap, type RecapExtras, type RecapLine } from '@/ui/onboardingRecap'
-import { GlassLens } from './Glass'
+import { GlassLens, RadialGlow } from './Glass'
 import { SoundGlyph } from './SoundGlyph'
+import { STEP_DOT } from './arrival'
 import { useAmbientTime, useCovered } from './ambientClock'
 import { Button } from './controls'
 import { useAppActive, useResponsiveLayout } from './hooks'
@@ -44,26 +44,28 @@ const CORE = 7
 const DROP_INK = '#FFE7BF'
 /** The most questions there are: hooks below are made for this many drops, always in the same order. */
 const MAX_DROPS = 7
-/** A step dot (Onboarding's StepDot): 6 wide, the current one an 18-wide pill, 5 high. */
-const DOT_W = 6
-const PILL_W = 18
-const DOT_H = 5
-const DOT_INK = 'rgba(255,255,255,0.26)'
+const DOT_W = STEP_DOT.width
+const PILL_W = STEP_DOT.pillWidth
+const DOT_H = STEP_DOT.height
+const DOT_INK = STEP_DOT.ink
 
-/** The step dots' centres from the top bar's middle: the `active` one an 18-wide pill, the rest 6-wide dots, 6 apart. */
+/** The step dots' centres from the top bar's middle: the `active` one a pill, the rest dots. */
 function dotOffsets(count: number, active: number): number[] {
-  const widths = Array.from({ length: count }, (_, i) => (i === active ? 18 : 6))
-  let x = -(widths.reduce((a, b) => a + b, 0) + 6 * (count - 1)) / 2
+  const widths = Array.from({ length: count }, (_, i) => (i === active ? PILL_W : DOT_W))
+  let x = -(widths.reduce((a, b) => a + b, 0) + STEP_DOT.gap * (count - 1)) / 2
   return widths.map((w) => {
     const centre = x + w / 2
-    x += w + 6
+    x += w + STEP_DOT.gap
     return centre
   })
 }
-/** The top bar's middle, below the safe area (Onboarding: paddingTop insets.top + 6, a 44pt bar). */
-const dotsY = (insetTop: number) => insetTop + 6 + 22
+/** The top bar's middle, below the safe area. */
+const dotsY = (insetTop: number) => insetTop + STEP_DOT.topPad + STEP_DOT.barHeight / 2
 
 const ease = (ms: number, curve: EasingFunction | EasingFunctionFactory = Easing.inOut(Easing.cubic)) => ({ duration: ms, easing: curve, reduceMotion: ReduceMotion.System })
+
+const DROP_GLOW_STOPS = [[0, 0.9], [0.3, 0.35], [1, 0]] as const
+const REVEAL_GLOW_STOPS = [[0, 0.7], [0.4, 0.32], [1, 0]] as const
 
 /** One drop: falls or glides in (`come`), rings the water as it lands (`ring`), breathes while it waits. */
 function Drop({
@@ -82,7 +84,7 @@ function Drop({
   i: number
   /** 0 → 1: from (`fromX`, `fromY`) to where it rests. */
   come: SharedValue<number>
-  ring: SharedValue<number>
+  ring?: SharedValue<number>
   time: SharedValue<number>
   fromX: number
   fromY: number
@@ -123,24 +125,15 @@ function Drop({
     }
   })
   const ringStyle = useAnimatedStyle(() => {
-    const k = ring.get()
+    const k = ring?.get() ?? 0
     return { opacity: k > 0 && k < 1 ? 0.5 * (1 - k) : 0, transform: [{ scale: 0.5 + 1.9 * k }] }
   })
   return (
     <View style={styles.dropSlot} pointerEvents="none">
-      <Animated.View style={[styles.ring, { borderColor: DROP_INK }, ringStyle]} />
+      {ring ? <Animated.View style={[styles.ring, { borderColor: DROP_INK }, ringStyle]} /> : null}
       <Animated.View style={[styles.drop, glide]}>
         <Animated.View style={[StyleSheet.absoluteFill, glowStyle]}>
-          <Svg width={DROP} height={DROP}>
-            <Defs>
-              <RadialGradient id={`drop${i}`} cx="50%" cy="50%" r="50%">
-                <Stop offset="0" stopColor={DROP_INK} stopOpacity="0.9" />
-                <Stop offset="0.3" stopColor={DROP_INK} stopOpacity="0.35" />
-                <Stop offset="1" stopColor={DROP_INK} stopOpacity="0" />
-              </RadialGradient>
-            </Defs>
-            <Circle cx={DROP / 2} cy={DROP / 2} r={DROP / 2} fill={`url(#drop${i})`} />
-          </Svg>
+          <RadialGlow size={DROP} color={DROP_INK} stops={DROP_GLOW_STOPS} />
         </Animated.View>
         <Animated.View style={coreStyle} />
       </Animated.View>
@@ -468,7 +461,6 @@ export function YourSoundBridge({
   const time = useAmbientTime(!reduced && !covered && appActive)
   const n = Math.max(3, Math.min(MAX_DROPS, drops))
   const comes = useDropValues(reduced ? 1 : 0)
-  const rings = useDropValues(0)
   const merge = useSharedValue(reduced ? 1 : 0)
   const bloom = useSharedValue(reduced ? 1 : 0)
   const ripple = useSharedValue(reduced ? 1 : 0)
@@ -534,21 +526,12 @@ export function YourSoundBridge({
         <View style={styles.revealBox} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {/* Its light, brightest behind the glass and gone well before its edge. */}
           <Animated.View pointerEvents="none" style={[styles.revealGlow, glowStyle]}>
-            <Svg width={REVEAL_GLOW} height={REVEAL_GLOW}>
-              <Defs>
-                <RadialGradient id="revealGlow" cx="50%" cy="50%" r="50%">
-                  <Stop offset="0" stopColor={ink} stopOpacity="0.7" />
-                  <Stop offset="0.4" stopColor={ink} stopOpacity="0.32" />
-                  <Stop offset="1" stopColor={ink} stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
-              <Circle cx={REVEAL_GLOW / 2} cy={REVEAL_GLOW / 2} r={REVEAL_GLOW / 2} fill="url(#revealGlow)" />
-            </Svg>
+            <RadialGlow size={REVEAL_GLOW} color={ink} stops={REVEAL_GLOW_STOPS} />
           </Animated.View>
           <Animated.View style={[styles.revealRipple, { borderColor: ink }, rippleStyle]} />
           {from.map((f, i) => (
             <View key={i} style={styles.revealDrop}>
-              <Drop i={i} come={comes[i]!} ring={rings[i]!} time={time} fromX={f.x} fromY={f.y} rise={merge} />
+              <Drop i={i} come={comes[i]!} time={time} fromX={f.x} fromY={f.y} rise={merge} />
             </View>
           ))}
           <Animated.View style={lensStyle}>

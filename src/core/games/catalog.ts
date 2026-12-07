@@ -19,7 +19,6 @@ export type GameId =
   | 'rally'
   | 'chime'
 
-export type GameStatus = 'ready' | 'soon'
 export type GameMood = 'calm' | 'focus' | 'light'
 
 export interface GameMeta {
@@ -33,7 +32,6 @@ export interface GameMeta {
   effect: string
   /** Mood affinity used by Tonight Check-in to rank and morph tiles. */
   mood: GameMood
-  status: GameStatus
   /**
    * `shared`: Easy / Medium / Hard, set from the sleep profile and changed
    * under More options in New game; kept in settings and read through
@@ -55,7 +53,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Turn the pieces to close loops and build tonight’s weave.',
     effect: 'Quiet rhythm',
     mood: 'calm',
-    status: 'ready',
     difficulty: 'own',
     howTo: [
       'Tap a piece to turn it. Turn the pieces until every line meets another and nothing is left loose. A closed loop lights up: brass for a small one, vermilion for a long one, and moon blue for a thread that carries on into the next panel. When the whole panel is closed, the weave moves on.',
@@ -76,7 +73,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Loop the lotus buds to reveal the picture hidden in the pond.',
     effect: 'Quiet planning',
     mood: 'calm',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'Lotus buds float on the pond in families of the same colour. Draw a loop with your finger around every bud of one family, and nothing else, and the koi swims along it. Each loop paints one stroke of a hidden picture.',
@@ -95,7 +91,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Swap tiles until every row and column blends smoothly.',
     effect: 'Visual order',
     mood: 'calm',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'The board is a colour gradient that’s been shuffled. Swap tiles until every row and every column blends smoothly from one corner’s colour to the next.',
@@ -115,7 +110,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Connect matching shapes without crossing lines.',
     effect: 'Quiet focus',
     mood: 'focus',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'Join each pair of matching shapes with a line. Drag from one shape to its twin. Lines can’t cross, and drawing over a line cuts it back.',
@@ -134,7 +128,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Slide the numbered tiles back into order.',
     effect: 'Sequential rhythm',
     mood: 'calm',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'Put the numbered tiles in order, with 1 at the top left and the empty space ending at the bottom right. Tap a tile in the same row or column as the gap to slide it across, or swipe the board.',
@@ -153,7 +146,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Fill every row, column, and box from one to nine at your pace.',
     effect: 'Quiet focus',
     mood: 'focus',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'Fill the grid so every row, every column and every 3×3 box has the numbers 1 to 9, each once. Tap an empty square, then tap a number below to place it.',
@@ -173,7 +165,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Use the number clues to uncover a hidden picture.',
     effect: 'Patient deduction',
     mood: 'focus',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'Fill in squares to reveal a hidden picture. The numbers beside each row and above each column are the runs of filled squares in that line, in order: 3 1 means three filled squares, a gap, then one more.',
@@ -193,7 +184,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Flip tiles and their neighbours until the whole board is dark.',
     effect: 'Gentle logic',
     mood: 'calm',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'Switch off every light on the board. Tapping a square flips it and the squares directly above, below, left and right of it, so lit ones go dark and dark ones light up.',
@@ -213,7 +203,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Turn the pipes to carry light up the tower to every lantern.',
     effect: 'Soft focus',
     mood: 'calm',
-    status: 'ready',
     difficulty: 'own',
     howTo: [
       'Light rises into each floor of the tower from the lantern below. Tap a piece to turn it, and the light flows through every pipe it can reach. A floor is done when every lantern on it glows and no pipe is left open. Then the light climbs into the next floor.',
@@ -233,7 +222,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Stack falling blocks to clear rows at your own pace.',
     effect: 'Spatial focus',
     mood: 'light',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'Blocks fall one at a time. Fit them together to fill whole rows across the board, and full rows clear away.',
@@ -252,7 +240,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Slide matching numbers together until you reach 2048.',
     effect: 'Gentle planning',
     mood: 'focus',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'Swipe up, down, left or right and every tile slides that way. Two tiles with the same number that run into each other merge into one with double the number. Try to build up to 2048.',
@@ -271,7 +258,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Tap groups of matching stones and watch them fall away.',
     effect: 'Tactile release',
     mood: 'light',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'Tap a group of two or more touching stones of the same colour to clear it. Bigger groups score more.',
@@ -290,7 +276,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Bounce the ball off your paddle to clear each wall of blocks.',
     effect: 'Calm precision',
     mood: 'light',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'Bounce the ball off your paddle to break every block in the wall. Tap to launch the ball, then drag the bar below the board to move the paddle. Hitting the ball near the paddle’s edge sends it off at a sharper angle.',
@@ -309,7 +294,6 @@ export const GAMES: readonly GameMeta[] = [
     line: 'Bounce the ball back and forth at an easy pace.',
     effect: 'Steady rhythm',
     mood: 'light',
-    status: 'ready',
     difficulty: 'shared',
     howTo: [
       'Keep the ball going back and forth across the court for as long as you can. Drag the bar below the court to move your paddle. Hitting the ball near the paddle’s edge sends it at a sharper angle.',

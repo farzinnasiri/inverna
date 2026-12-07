@@ -351,18 +351,7 @@ function Fader({ id, label, sub, value, onChange }: { id: LayerId; label: string
  * one tap away. Saving makes a new sound of their own, with a name, a few
  * optional words and an icon; it gets its own tile on Sounds.
  */
-export function MixSheet({
-  open,
-  target,
-  onClose,
-  mix,
-  onChange,
-  onReset,
-  playing,
-  onTogglePlay,
-  onSave,
-  onDelete,
-}: {
+interface MixSheetProps {
   open: boolean
   target: StudioTarget
   onClose: () => void
@@ -374,7 +363,28 @@ export function MixSheet({
   /** `asNew`: keep the saved sound being edited and make another. */
   onSave: (meta: SoundMeta, asNew: boolean) => void
   onDelete: (id: string) => void
-}) {
+}
+
+export function MixSheet(props: MixSheetProps) {
+  const [mounted, setMounted] = useState(props.open)
+  if (props.open && !mounted) setMounted(true)
+  if (!mounted) return null
+  return <MixSheetBody {...props} onDismiss={() => setMounted(false)} />
+}
+
+function MixSheetBody({
+  open,
+  target,
+  onClose,
+  onDismiss,
+  mix,
+  onChange,
+  onReset,
+  playing,
+  onTogglePlay,
+  onSave,
+  onDelete,
+}: MixSheetProps & { onDismiss: () => void }) {
   const { color } = useTokenColors()
   const reduced = useReducedMotion()
   const appActive = useAppActive()
@@ -819,7 +829,7 @@ export function MixSheet({
 
   return (
     <>
-      <Sheet open={open} onClose={onClose} label="Composer" header={step === 'mix' ? mixHeader : undefined}>
+      <Sheet open={open} onClose={onClose} onDismiss={onDismiss} label="Composer" header={step === 'mix' ? mixHeader : undefined}>
         {step === 'mix' ? mixStep : nameStep}
       </Sheet>
       <GuideSheet topic={open ? guide : null} onClose={() => setGuide(null)} />

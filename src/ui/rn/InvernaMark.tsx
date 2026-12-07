@@ -67,7 +67,6 @@ function InkStroke({
 
 export function InvernaMark({
   size = 96,
-  draw = false,
   inkDraw = false,
   delay = 0,
   duration = 1400,
@@ -75,8 +74,6 @@ export function InvernaMark({
   onDrawn,
 }: {
   size?: number
-  /** Arrive when mounted: fades in while turning gently into place. */
-  draw?: boolean
   /** Trace the moon and waves in ink stroke, then bloom into solid ink fill. */
   inkDraw?: boolean
   delay?: number
@@ -84,12 +81,12 @@ export function InvernaMark({
   color?: string
   onDrawn?: () => void
 }) {
-  const progress = useSharedValue(draw || inkDraw ? 0 : 1)
+  const progress = useSharedValue(inkDraw ? 0 : 1)
   const onDrawnRef = useRef(onDrawn)
   onDrawnRef.current = onDrawn
 
   useEffect(() => {
-    if (!draw && !inkDraw) return
+    if (!inkDraw) return
     progress.set(0)
     progress.set(
       withDelay(
@@ -100,21 +97,12 @@ export function InvernaMark({
     if (!onDrawnRef.current) return
     const t = setTimeout(() => onDrawnRef.current?.(), delay + duration)
     return () => clearTimeout(t)
-  }, [draw, inkDraw, delay, duration, progress])
+  }, [inkDraw, delay, duration, progress])
 
-  const style = useAnimatedStyle(() => {
-    const p = progress.get()
-    if (inkDraw) {
-      return {
-        opacity: 1,
-        transform: [{ scale: 0.96 + 0.04 * p }],
-      }
-    }
-    return {
-      opacity: p,
-      transform: [{ rotate: `${(1 - p) * -14}deg` }, { scale: 0.94 + 0.06 * p }],
-    }
-  })
+  const style = useAnimatedStyle(() => ({
+    opacity: 1,
+    transform: [{ scale: 0.96 + 0.04 * progress.get() }],
+  }))
 
   const fillProps = useAnimatedProps(() => {
     const p = progress.get()

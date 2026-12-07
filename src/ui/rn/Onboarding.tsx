@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, AppState, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native'
+import { AppState, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native'
 import { AnimatedText, Text } from '@/ui/rn/Text'
 import Animated, {
   Easing,
@@ -63,11 +63,11 @@ import { saveCustomSound, useSettings } from '@/ui/state/settings'
 import { CUES_READY_ONBOARDING_S, mixMetaOf, useSound } from '@/ui/state/sound'
 import { useIsUnlocked } from '@/ui/state/unlock'
 import { AmbientBackdrop, type BackdropLayer, type BackdropReveal } from './AmbientBackdrop'
-import { useOnboardingOverlay } from './arrival'
+import { HANDOFF_START_MS, STEP_DOT, useOnboardingOverlay } from './arrival'
 import { Button, FRAME_MAX_WIDTH, PillSlider } from './controls'
 import { ownLines } from './lines'
 import { GlassSurface } from './Glass'
-import { useReducedMotion, useResponsiveLayout } from './hooks'
+import { useReducedMotion, useResponsiveLayout, useScreenReader, useTimers } from './hooks'
 import { EASE_OUT, EdgeSwipeBack, TITLE_MAX_SCALE } from './motion'
 import { MIND_BUSY, MIND_CALM, MIND_MID, MindTangle } from './MindTangle'
 import { matchedSound, NightArc } from './NightArc'
@@ -278,7 +278,7 @@ export function Onboarding() {
   /** Pages left with Skip: their answers stay Inverna's defaults, not theirs. */
   const skipped = useRef(new Set<OnboardingPage>())
   const completedPages = useRef(new Set<OnboardingPage>())
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const timers = useTimers()
 
   const safeIndex = Math.min(index, PAGES.length - 1)
   const page = PAGES[safeIndex]!
@@ -286,33 +286,17 @@ export function Onboarding() {
   /** Back is there on the questions and on the recap (to change an answer); not on the way in. */
   const canGoBack = inSetup || page === 'recap'
 
-  const [screenReader, setScreenReader] = useState(false)
+  const screenReader = useScreenReader()
   const whole = reduced || screenReader
-
-  useEffect(() => {
-    if (Platform.OS === 'web') return
-    let live = true
-    void AccessibilityInfo.isScreenReaderEnabled().then((on) => {
-      if (live && on) setScreenReader(true)
-    })
-    return () => {
-      live = false
-    }
-  }, [])
 
   useEffect(
     () => () => {
-      timers.current.forEach(clearTimeout)
       if (!finishingRef.current) resetLightPreview()
     },
     [],
   )
 
-  const later = (ms: number, fn: () => void) => {
-    const id = setTimeout(fn, ms)
-    timers.current.push(id)
-    return id
-  }
+  const later = (ms: number, fn: () => void) => timers.later(fn, ms)
 
   useEffect(() => {
     if (whole) setWorldLit(true)
@@ -573,7 +557,7 @@ export function Onboarding() {
       withDelay(420, withTiming(1, { duration: 760, easing: EASE_OUT, reduceMotion: ReduceMotion.System })),
     )
 
-    later(820, () => {
+    later(HANDOFF_START_MS, () => {
       useOnboardingOverlay.getState().beginHandoff(true)
       surfaceOpacity.set(
         withTiming(0, { duration: 1650, easing: Easing.bezier(0.25, 0.1, 0.25, 1), reduceMotion: ReduceMotion.System }),
@@ -741,7 +725,7 @@ export function Onboarding() {
     pg: 'bedtime' | 'mind' | 'habits' | 'warmth' | 'brightness' | 'sound' | 'extras',
     body: ReactNode,
     buttonLabel: string,
-    opts?: { subtitle?: string; bleed?: boolean; centered?: boolean; flexBody?: boolean; disabled?: boolean },
+    opts?: { subtitle?: string; centered?: boolean; flexBody?: boolean; disabled?: boolean },
   ) => (
     <View style={styles.questionFrame}>
       <View style={[styles.titleBox, { marginTop: titleTop, minHeight: titleBoxH }]}>
@@ -759,10 +743,7 @@ export function Onboarding() {
         {opts?.flexBody ? (
           <View style={styles.flexBody}>{body}</View>
         ) : (
-          <FitScroll
-            bleed={opts?.bleed}
-            contentContainerStyle={[styles.questionScroll, opts?.centered ? styles.questionScrollCenter : null]}
-          >
+          <FitScroll contentContainerStyle={[styles.questionScroll, opts?.centered ? styles.questionScrollCenter : null]}>
             {body}
           </FitScroll>
         )}
@@ -1042,7 +1023,7 @@ export function Onboarding() {
           <View
             style={[
               styles.frame,
-              { paddingTop: insets.top + 6, paddingBottom: Math.max(insets.bottom, 16) + 8, paddingHorizontal: sideMargin + 4 },
+              { paddingTop: insets.top + STEP_DOT.topPad, paddingBottom: Math.max(insets.bottom, 16) + 8, paddingHorizontal: sideMargin + 4 },
             ]}
           >
             {/* Fixed 44pt top bar: 3 dots during setup only; clean unencumbered stage on the finale. */}
@@ -1143,11 +1124,9 @@ export function Onboarding() {
  * sliders keep their own gestures on a normal screen.
  */
 function FitScroll({
-  bleed = false,
   contentContainerStyle,
   children,
 }: {
-  bleed?: boolean
   contentContainerStyle: StyleProp<ViewStyle>
   children: ReactNode
 }) {
@@ -1159,7 +1138,6 @@ function FitScroll({
       scrollEnabled={content > box + 1}
       showsVerticalScrollIndicator={content > box + 1}
       keyboardShouldPersistTaps="handled"
-      style={bleed ? { overflow: 'visible' } : undefined}
       onLayout={(e) => setBox(e.nativeEvent.layout.height)}
       onContentSizeChange={(_, h) => setContent(h)}
       contentContainerStyle={contentContainerStyle}
@@ -1188,12 +1166,13 @@ function GlassButton({ onPress, label, children }: { onPress: () => void; label:
 
 /** Progress: the active dot is a pill that slides between steps. */
 function StepDot({ active, accent, reduced }: { active: boolean; accent: string; reduced: boolean }) {
-  const w = useSharedValue(active ? 18 : 6)
+  const target = active ? STEP_DOT.pillWidth : STEP_DOT.width
+  const w = useSharedValue(target)
   useEffect(() => {
-    w.set(reduced ? (active ? 18 : 6) : withTiming(active ? 18 : 6, { duration: 360, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
-  }, [active, reduced, w])
+    w.set(reduced ? target : withTiming(target, { duration: 360, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
+  }, [target, reduced, w])
   const style = useAnimatedStyle(() => ({ width: w.get() }))
-  return <Animated.View style={[styles.dot, { backgroundColor: active ? accent : 'rgba(255,255,255,0.26)' }, style]} />
+  return <Animated.View style={[styles.dot, { backgroundColor: active ? accent : STEP_DOT.ink }, style]} />
 }
 
 const styles = StyleSheet.create({
@@ -1210,7 +1189,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   top: {
-    height: 44,
+    height: STEP_DOT.barHeight,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1252,12 +1231,12 @@ const styles = StyleSheet.create({
   },
   dots: {
     flexDirection: 'row',
-    gap: 6,
+    gap: STEP_DOT.gap,
     alignItems: 'center',
   },
   dot: {
-    height: 5,
-    borderRadius: 2.5,
+    height: STEP_DOT.height,
+    borderRadius: STEP_DOT.height / 2,
   },
   stage: {
     flex: 1,

@@ -1,14 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
-import Svg, { Line, Rect } from 'react-native-svg'
-import {
-  ChevronDown as _ChevronDown,
-  ChevronLeft as _ChevronLeft,
-  ChevronRight as _ChevronRight,
-  ChevronsDown as _ChevronsDown,
-  RotateCw as _RotateCw,
-} from 'lucide-react-native'
+import Svg, { G, Line, Rect } from 'react-native-svg'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, RotateCw } from 'lucide-react-native'
 import {
   BOARD_COLS,
   BOARD_ROWS,
@@ -38,14 +32,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { inUnits, LINE, STRUCTURE_OPACITY, stoneLook, type StoneState } from '@/ui/rn/games/material'
 import { isNumber, isRecord } from '@/core/decode'
-import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useReducedMotion, useResponsiveLayout } from '@/ui/rn/hooks'
-
-type LucideSvgIcon = ComponentType<{ size?: number; strokeWidth?: number; color?: string }>
-const ChevronsDown = _ChevronsDown as unknown as LucideSvgIcon
-const ChevronLeft = _ChevronLeft as unknown as LucideSvgIcon
-const ChevronRight = _ChevronRight as unknown as LucideSvgIcon
-const ChevronDown = _ChevronDown as unknown as LucideSvgIcon
-const RotateCw = _RotateCw as unknown as LucideSvgIcon
+import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useLatest, useReducedMotion, useResponsiveLayout, useStageSize } from '@/ui/rn/hooks'
 
 interface SettleSave {
   state: SettleState | null
@@ -77,7 +64,7 @@ function blockLook(colorKey: PieceColor, tokens: ResolvedTokens, state: StoneSta
   return stoneLook(tokens.pieces[legacyPieceMap[colorKey]], state, tokens.color.ink)
 }
 
-function MiniPiece({ type, tokens, cellPx = 13 }: { type: TetrominoType; tokens: ResolvedTokens; cellPx?: number }) {
+const MiniPiece = memo(function MiniPiece({ type, tokens, cellPx = 13 }: { type: TetrominoType; tokens: ResolvedTokens; cellPx?: number }) {
   const cells = getShapeCells(type, 0)
   const xs = cells.map(([x]) => x)
   const ys = cells.map(([, y]) => y)
@@ -115,14 +102,94 @@ function MiniPiece({ type, tokens, cellPx = 13 }: { type: TetrominoType; tokens:
       })}
     </Svg>
   )
-}
+})
+
+const LockedWell = memo(function LockedWell({
+  board,
+  clearingRows,
+  clearProgress,
+  boardScale,
+  reduceMotion,
+  tokens,
+}: {
+  board: SettleState['board']
+  clearingRows: readonly number[]
+  clearProgress: number
+  boardScale: number
+  reduceMotion: boolean
+  tokens: ResolvedTokens
+}) {
+  const { color } = tokens
+  const clearSet = useMemo(() => (clearingRows.length > 0 ? new Set(clearingRows) : null), [clearingRows])
+  const edge = inUnits(LINE.form, boardScale)
+  const guideStroke = inUnits(LINE.structure, boardScale)
+  const litStroke = inUnits(LINE.energy, boardScale)
+  return (
+    <G>
+      {Array.from({ length: BOARD_COLS - 1 }, (_, index) => {
+        const x = (index + 1) * CELL_PITCH
+        return <Line key={index} x1={x} y1={0} x2={x} y2={VB_H} stroke={color.ink4} strokeOpacity={STRUCTURE_OPACITY} strokeWidth={guideStroke} />
+      })}
+      {board.map((row, r) => {
+        const clearing = clearSet?.has(r) ?? false
+        return row.map((cellColor, c) => {
+          if (!cellColor) return null
+          const x = c * CELL_PITCH + CELL_GAP * 0.5
+          const y = r * CELL_PITCH + CELL_GAP * 0.5
+          const key = r * BOARD_COLS + c
+          if (clearing) {
+            const lit = !reduceMotion && clearProgress >= 0.12
+            const op = reduceMotion
+              ? Math.max(0, 1 - clearProgress)
+              : clearProgress < 0.42
+                ? 1
+                : Math.max(0, 1 - (clearProgress - 0.42) / 0.58)
+            const look = lit ? stoneLook(tokens.pieces.bone, 'lit', color.ink) : blockLook(cellColor, tokens)
+            return (
+              <Rect
+                key={`x-${key}`}
+                x={x + edge / 2}
+                y={y + edge / 2}
+                width={CELL_SIZE - edge}
+                height={CELL_SIZE - edge}
+                rx={3.2}
+                fill={look.fill}
+                fillOpacity={look.fillOpacity}
+                stroke={look.stroke}
+                strokeOpacity={look.strokeOpacity}
+                strokeWidth={lit ? litStroke : edge}
+                opacity={op}
+              />
+            )
+          }
+          const look = blockLook(cellColor, tokens, 'rest')
+          return (
+            <Rect
+              key={`c-${key}`}
+              x={x + edge / 2}
+              y={y + edge / 2}
+              width={CELL_SIZE - edge}
+              height={CELL_SIZE - edge}
+              rx={3.2}
+              fill={look.fill}
+              fillOpacity={look.fillOpacity}
+              stroke={look.stroke}
+              strokeOpacity={look.strokeOpacity}
+              strokeWidth={edge}
+            />
+          )
+        })
+      })}
+    </G>
+  )
+})
 
 /**
  * One round key under the board: a hairline circle on black that fills
  * softly while pressed. It acts on touch down, so play feels immediate;
  * `repeat` keys (move, soft drop) repeat after a short delay while held.
  */
-function Key({
+const Key = memo(function Key({
   label,
   disabled,
   repeat = false,
@@ -199,15 +266,24 @@ function Key({
       {children}
     </Pressable>
   )
-}
+})
 
 /** True when a tick only advanced the invisible gravity/lock timers. */
 function onlyTimersChanged(a: SettleState, b: SettleState): boolean {
-  for (const k of Object.keys(b) as (keyof SettleState)[]) {
-    if (k === 'gravityTimerMs' || k === 'lockTimerMs') continue
-    if (a[k] !== b[k]) return false
-  }
-  return true
+  return (
+    a.board === b.board &&
+    a.active === b.active &&
+    a.hold === b.hold &&
+    a.canHold === b.canHold &&
+    a.queue === b.queue &&
+    a.lines === b.lines &&
+    a.pieces === b.pieces &&
+    a.clearingRows === b.clearingRows &&
+    a.clearTimerMs === b.clearTimerMs &&
+    a.clearEventId === b.clearEventId &&
+    a.dissolveCount === b.dissolveCount &&
+    a.dissolving === b.dissolving
+  )
 }
 
 export function SettleScreen({ onExit }: GameScreenProps) {
@@ -227,14 +303,13 @@ export function SettleScreen({ onExit }: GameScreenProps) {
   })
   const [paused, setPaused] = useState(false)
   const [started, setStarted] = useState(false)
-  const [arenaSize, setArenaSize] = useState({ w: 0, h: 0 })
+  const [arenaSize, handleArenaLayout] = useStageSize()
   const playing = started && !paused
 
   // Every setState also sets this ref; copying `state` into it on each render
   // would rewind the gravity and lock timers the loop keeps here.
   const stateRef = useRef(state)
-  const playingRef = useRef(playing)
-  playingRef.current = playing
+  const playingRef = useLatest(playing)
   const changePaused = (nextPaused: boolean) => {
     if (nextPaused) {
       playingRef.current = false
@@ -318,7 +393,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
           if (!onlyTimersChanged(prev, next)) setState(next)
         }
       },
-      [calm],
+      [calm, playingRef],
     ),
     playing,
   )
@@ -338,7 +413,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
         cue('undo', 0.7)
       }
     },
-    [cue, haptic],
+    [cue, haptic, playingRef],
   )
 
   const doLeft = useCallback(() => applyInteractive(moveLeft, 'tap'), [applyInteractive])
@@ -368,7 +443,7 @@ export function SettleScreen({ onExit }: GameScreenProps) {
     stateRef.current = fresh
     setState(fresh)
     persistState(fresh, incrementPlays)
-  }, [persistState])
+  }, [persistState, playingRef])
 
   const handleRestart = useCallback(() => {
     resetBoard(createSettle({ seed: Date.now() >>> 0 }), true)
@@ -379,51 +454,22 @@ export function SettleScreen({ onExit }: GameScreenProps) {
     onExit()
   }, [persistState, onExit])
 
-  // Web keyboard controls: repeating movement + single-shot rotations/drop/hold/pause
-  useKeys(
-    {
-      ArrowLeft: doLeft,
-      a: doLeft,
-      A: doLeft,
-      ArrowRight: doRight,
-      d: doRight,
-      D: doRight,
-      ArrowDown: doSoftDrop,
-      s: doSoftDrop,
-      S: doSoftDrop,
-    },
-    playing,
-    true,
-  )
+  // Web keyboard controls: repeating movement + single-shot rotations/drop/hold (P is owned by GameShell)
+  useKeys({ ArrowLeft: doLeft, a: doLeft, ArrowRight: doRight, d: doRight, ArrowDown: doSoftDrop, s: doSoftDrop }, playing, true)
 
   useKeys(
     {
       ArrowUp: doRotateCW,
       w: doRotateCW,
-      W: doRotateCW,
       x: doRotateCW,
-      X: doRotateCW,
       z: doRotateCCW,
-      Z: doRotateCCW,
       Space: doHardDrop,
       ' ': doHardDrop,
       c: doHold,
-      C: doHold,
       Shift: doHold,
-      p: () => changePaused(true),
-      P: () => changePaused(true),
       Escape: () => changePaused(true),
     },
     playing,
-    false,
-  )
-
-  useKeys(
-    {
-      p: () => changePaused(false),
-      P: () => changePaused(false),
-    },
-    paused,
     false,
   )
 
@@ -503,62 +549,17 @@ export function SettleScreen({ onExit }: GameScreenProps) {
     }),
   ).current
 
-  // Compute rendered cells (board + ghost + active piece)
-  const cells = useMemo(() => {
-    const activeMap = new Map<number, PieceColor>()
-    const ghostMap = new Map<number, PieceColor>()
-    const clearSet = new Set(state.clearingRows)
-
-    if (state.active) {
-      const pieceColor = PIECE_COLORS[state.active.type]
-      const ghostY = getGhostY(state)
-      if (ghostY !== null && ghostY !== state.active.y) {
-        for (const [cx, cy] of getPieceCells({ ...state.active, y: ghostY })) {
-          if (cy >= 0 && cy < BOARD_ROWS && cx >= 0 && cx < BOARD_COLS) {
-            ghostMap.set(cy * BOARD_COLS + cx, pieceColor)
-          }
-        }
-      }
-      for (const [cx, cy] of getPieceCells(state.active)) {
-        if (cy >= 0 && cy < BOARD_ROWS && cx >= 0 && cx < BOARD_COLS) {
-          activeMap.set(cy * BOARD_COLS + cx, pieceColor)
-        }
-      }
-    }
-
-    const out: {
-      key: number
-      row: number
-      col: number
-      kind: 'empty' | 'locked' | 'active' | 'ghost'
-      color?: PieceColor
-      clearing: boolean
-    }[] = new Array(BOARD_ROWS * BOARD_COLS)
-
-    for (let r = 0; r < BOARD_ROWS; r++) {
-      const row = state.board[r]!
-      const clearing = clearSet.has(r)
-      for (let c = 0; c < BOARD_COLS; c++) {
-        const idx = r * BOARD_COLS + c
-        const activeColor = activeMap.get(idx)
-        if (activeColor) {
-          out[idx] = { key: idx, row: r, col: c, kind: 'active', color: activeColor, clearing: false }
-          continue
-        }
-        const lockedColor = row[c]
-        if (lockedColor) {
-          out[idx] = { key: idx, row: r, col: c, kind: 'locked', color: lockedColor, clearing }
-          continue
-        }
-        const ghostColor = ghostMap.get(idx)
-        if (ghostColor) {
-          out[idx] = { key: idx, row: r, col: c, kind: 'ghost', color: ghostColor, clearing: false }
-          continue
-        }
-        out[idx] = { key: idx, row: r, col: c, kind: 'empty', clearing: false }
-      }
-    }
-    return out
+  // Active & ghost piece cells only (4–8 rects); locked stack lives in memoized LockedWell.
+  const activeOverlay = useMemo(() => {
+    if (!state.active) return null
+    const pieceColor = PIECE_COLORS[state.active.type]
+    const ghostY = getGhostY(state)
+    const ghostCells =
+      ghostY !== null && ghostY !== state.active.y
+        ? getPieceCells({ ...state.active, y: ghostY }).filter(([cx, cy]) => cy >= 0 && cy < BOARD_ROWS && cx >= 0 && cx < BOARD_COLS)
+        : []
+    const activeCells = getPieceCells(state.active).filter(([cx, cy]) => cy >= 0 && cy < BOARD_ROWS && cx >= 0 && cx < BOARD_COLS)
+    return { pieceColor, ghostCells, activeCells }
   }, [state])
 
   const clearProgress =
@@ -576,11 +577,6 @@ export function SettleScreen({ onExit }: GameScreenProps) {
       : 0
 
   const nextThree = state.queue.slice(0, 3)
-
-  const handleArenaLayout = useCallback((e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout
-    setArenaSize((prev) => prev.w === width && prev.h === height ? prev : { w: width, h: height })
-  }, [])
 
   return (
     <GameShell
@@ -630,69 +626,36 @@ export function SettleScreen({ onExit }: GameScreenProps) {
               ]}
             >
               <Svg width={svgW} height={svgH} viewBox={`0 0 ${VB_W} ${VB_H}`} pointerEvents="none">
-                {Array.from({ length: BOARD_COLS - 1 }, (_, index) => {
-                  const x = (index + 1) * CELL_PITCH
-                  return <Line key={index} x1={x} y1={0} x2={x} y2={VB_H} stroke={color.ink4} strokeOpacity={STRUCTURE_OPACITY} strokeWidth={inUnits(LINE.structure, boardScale)} />
-                })}
-
-                {cells.map((cell) => {
-                  if (cell.kind === 'empty') return null
-                  const x = cell.col * CELL_PITCH + CELL_GAP * 0.5
-                  const y = cell.row * CELL_PITCH + CELL_GAP * 0.5
-
-                  // Keys say what a cell is (ghost or stone): react-native-svg keeps a prop
-                  // that's been dropped, so a ghost's line would otherwise stay on the block that lands there.
-                  if (cell.kind === 'ghost') {
-                    return (
-                      <Rect
-                        key={`g-${cell.key}`}
-                        x={x + 0.6}
-                        y={y + 0.6}
-                        width={CELL_SIZE - 1.2}
-                        height={CELL_SIZE - 1.2}
-                        rx={3.2}
-                        fill="none"
-                        stroke={color.ink3}
-                        strokeOpacity={0.4}
-                        strokeWidth={inUnits(LINE.structure, boardScale)}
-                      />
-                    )
-                  }
-
+                <LockedWell
+                  board={state.board}
+                  clearingRows={state.clearingRows}
+                  clearProgress={clearProgress}
+                  boardScale={boardScale}
+                  reduceMotion={reduceMotion}
+                  tokens={tokens}
+                />
+                {activeOverlay?.ghostCells.map(([c, r]) => (
+                  <Rect
+                    key={`g-${r}-${c}`}
+                    x={c * CELL_PITCH + CELL_GAP * 0.5 + 0.6}
+                    y={r * CELL_PITCH + CELL_GAP * 0.5 + 0.6}
+                    width={CELL_SIZE - 1.2}
+                    height={CELL_SIZE - 1.2}
+                    rx={3.2}
+                    fill="none"
+                    stroke={color.ink3}
+                    strokeOpacity={0.4}
+                    strokeWidth={inUnits(LINE.structure, boardScale)}
+                  />
+                ))}
+                {activeOverlay?.activeCells.map(([c, r]) => {
                   const edge = inUnits(LINE.form, boardScale)
-                  if (cell.clearing) {
-                    // A cleared line lights up, then goes out.
-                    const lit = !reduceMotion && clearProgress >= 0.12
-                    const op = reduceMotion
-                      ? Math.max(0, 1 - clearProgress)
-                      : clearProgress < 0.42
-                        ? 1
-                        : Math.max(0, 1 - (clearProgress - 0.42) / 0.58)
-                    const look = lit ? stoneLook(tokens.pieces.bone, 'lit', color.ink) : blockLook(cell.color!, tokens)
-                    return (
-                      <Rect
-                        key={`x-${cell.key}`}
-                        x={x + edge / 2}
-                        y={y + edge / 2}
-                        width={CELL_SIZE - edge}
-                        height={CELL_SIZE - edge}
-                        rx={3.2}
-                        fill={look.fill}
-                        fillOpacity={look.fillOpacity}
-                        stroke={look.stroke}
-                        strokeOpacity={look.strokeOpacity}
-                        strokeWidth={lit ? inUnits(LINE.energy, boardScale) : edge}
-                        opacity={op}
-                      />
-                    )
-                  }
-
-                  const look = blockLook(cell.color!, tokens, cell.kind === 'active' ? 'active' : 'rest')
+                  const look = blockLook(activeOverlay.pieceColor, tokens, 'active')
                   return (
                     <Rect
-                      key={`c-${cell.key}`}
-                      x={x + edge / 2}
-                      y={y + edge / 2}
+                      key={`a-${r}-${c}`}
+                      x={c * CELL_PITCH + CELL_GAP * 0.5 + edge / 2}
+                      y={r * CELL_PITCH + CELL_GAP * 0.5 + edge / 2}
                       width={CELL_SIZE - edge}
                       height={CELL_SIZE - edge}
                       rx={3.2}

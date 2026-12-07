@@ -8,6 +8,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav } from '@/ui/state/nav'
 import { useSettings } from '@/ui/state/settings'
 import { Button, Sheet } from './controls'
+import { useTimers } from './hooks'
 import { planRemindersNow } from './reminders'
 
 /**
@@ -15,18 +16,26 @@ import { planRemindersNow } from './reminders'
  * decides when). "Not now" twice and it stops asking.
  */
 export function ReminderOfferSheet() {
-  const { color } = useTokenColors()
   const open = useNav((s) => s.reminderOffer)
+  const [mounted, setMounted] = useState(open)
+  if (open && !mounted) setMounted(true)
+  if (!mounted) return null
+  return <ReminderOfferBody open={open} onDismiss={() => setMounted(false)} />
+}
+
+function ReminderOfferBody({ open, onDismiss }: { open: boolean; onDismiss: () => void }) {
+  const { color } = useTokenColors()
   const setOpen = useNav((s) => s.setReminderOffer)
   const [state, setState] = useState<'ask' | 'denied' | 'failed' | 'done'>('ask')
-  // Back to the question as it opens, never while it's closing: swapping the short
-  // "done" line for the taller question mid-slide made the card grow on its way
-  // down, and it hung there with artifacts before it left.
+  const timers = useTimers()
+
   useEffect(() => {
+    timers.clear()
     if (open) setState('ask')
-  }, [open])
+  }, [open, timers])
 
   const close = (declined: boolean) => {
+    timers.clear()
     if (declined && state === 'ask') {
       const st = useSettings.getState()
       st.set({ reminderOfferDeclines: st.reminderOfferDeclines + 1 })
@@ -39,20 +48,17 @@ export function ReminderOfferSheet() {
     // Stays on when iOS says no: allowing it in iPhone Settings later is enough.
     useSettings.getState().set({ reminders: true })
     const res = await planRemindersNow({ ask: true })
-    if (res === 'denied') {
-      setState('denied')
-      return
-    }
-    if (res === 'failed') {
-      setState('failed')
+    if (res === 'denied' || res === 'failed') {
+      setState(res)
       return
     }
     setState('done')
-    setTimeout(() => close(false), 1400)
+    timers.clear()
+    timers.later(() => setOpen(false), 1400)
   }
 
   return (
-    <Sheet open={open} onClose={() => close(true)} label={copy.title}>
+    <Sheet open={open} onClose={() => close(true)} onDismiss={onDismiss} label={copy.title}>
       <View style={[styles.icon, { backgroundColor: color.accentWash }]}>
         <BellRing size={20} strokeWidth={1.7} color={color.accent} />
       </View>

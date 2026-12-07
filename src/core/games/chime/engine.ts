@@ -6,7 +6,8 @@
  * resolution-independent and Expo/Skia-ready.
  */
 import { hasNumbers, isArrayOf, isBoolean, isNumber, isOneOf, isRecord, isString } from '../../decode'
-import { createRng, type Rng } from '../../rng'
+import { clamp, clamp01 } from '../../math'
+import { createRng } from '../../rng'
 
 export type PieceStone = 'clay' | 'ochre' | 'straw' | 'sage' | 'rosewood' | 'stone' | 'bone'
 
@@ -32,13 +33,9 @@ export const MIN_VERTICAL_ANGLE_RAD = 0.34
 /** Maximum paddle deflection angle from straight up (radians). */
 export const MAX_DEFLECTION_ANGLE_RAD = 1.06
 
-export const SHARD_DURATION_MS = 550
-export const RING_DURATION_MS = 550
-export const TRAIL_LENGTH = 6
 export const CALM_SINGLE_HP_THRESHOLD = 0.6
 
 const COLLISION_SUBSTEP_DIST = 0.004
-const SHARD_GRAVITY = 0.92
 const BALL_PERCH_GAP = 0.002
 
 export interface ChimeBrick {
@@ -63,33 +60,6 @@ export interface ChimeBall {
   attached: boolean
   /** Launch angle in radians from straight up (- left, + right) while attached. */
   aimAngle: number
-  trail: { x: number; y: number }[]
-}
-
-export interface ChimeShard {
-  id: number
-  x: number
-  y: number
-  vx: number
-  vy: number
-  w: number
-  h: number
-  angle: number
-  omega: number
-  color: PieceStone
-  ageMs: number
-  durationMs: number
-}
-
-export interface ChimeRing {
-  id: number
-  x: number
-  y: number
-  color: PieceStone
-  ageMs: number
-  durationMs: number
-  startRadius: number
-  maxRadius: number
 }
 
 export interface ChimeState {
@@ -102,8 +72,6 @@ export interface ChimeState {
   paddleY: number
   paddleHeight: number
   ball: ChimeBall
-  shards: ChimeShard[]
-  rings: ChimeRing[]
   score: number
   bricksBroken: number
   /** Score and bricks carried into this wall, so restarting it keeps earlier walls' totals. */
@@ -135,13 +103,14 @@ export interface FormationSpec {
 }
 
 const ROTATING_STONES: readonly PieceStone[] = ['sage', 'clay', 'straw', 'rosewood', 'stone']
-
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, v))
-}
-
-function clamp01(v: number): number {
-  return clamp(v, 0, 1)
+const STONE_CHAR: Record<string, PieceStone> = {
+  c: 'clay',
+  o: 'ochre',
+  s: 'straw',
+  g: 'sage',
+  r: 'rosewood',
+  t: 'stone',
+  b: 'bone',
 }
 
 /** Smoothly eases ball speed from 1.0x at calm=0 to 0.72x at calm=1. */
@@ -157,205 +126,30 @@ export function paddleWidthForCalm(calm: number): number {
   return PADDLE_WIDTH_MIN + (PADDLE_WIDTH_MAX - PADDLE_WIDTH_MIN) * c
 }
 
-function buildWallCells(): FormationCell[] {
-  const rowColors: readonly PieceStone[] = ['ochre', 'sage', 'clay', 'straw', 'rosewood', 'stone']
+/** Decode an ASCII formation grid (lowercase = 1 HP, uppercase = 2 HP reinforced, '.' = empty). */
+function parseFormation(id: string, name: string, rows: string): FormationSpec {
   const cells: FormationCell[] = []
-  for (let row = 0; row < rowColors.length; row++) {
-    const color = rowColors[row]!
-    for (let col = 0; col < COURT_COLS; col++) {
-      cells.push({
-        row,
-        col,
-        color,
-        reinforced: row === 0 && col >= 2 && col <= 5,
-      })
+  rows.split('/').forEach((line, row) => {
+    for (let col = 0; col < line.length; col++) {
+      const ch = line[col]!
+      if (ch === '.') continue
+      const lower = ch.toLowerCase()
+      const color = STONE_CHAR[lower]!
+      cells.push({ row, col, color, reinforced: ch !== lower })
     }
-  }
-  return cells
-}
-
-function buildArchCells(): FormationCell[] {
-  const rows: readonly { row: number; cols: readonly number[]; color: PieceStone; reinforcedCols?: readonly number[] }[] = [
-    { row: 0, cols: [1, 2, 3, 4, 5, 6], color: 'ochre', reinforcedCols: [2, 3, 4, 5] },
-    { row: 1, cols: [0, 1, 2, 3, 4, 5, 6, 7], color: 'sage' },
-    { row: 2, cols: [0, 1, 2, 5, 6, 7], color: 'clay' },
-    { row: 3, cols: [0, 1, 6, 7], color: 'straw' },
-    { row: 4, cols: [0, 1, 6, 7], color: 'rosewood' },
-    { row: 5, cols: [0, 1, 6, 7], color: 'stone' },
-    { row: 6, cols: [0, 7], color: 'ochre' },
-  ]
-  const cells: FormationCell[] = []
-  for (const r of rows) {
-    for (const col of r.cols) {
-      cells.push({
-        row: r.row,
-        col,
-        color: r.color,
-        reinforced: r.reinforcedCols?.includes(col) ?? false,
-      })
-    }
-  }
-  return cells
-}
-
-function buildDiamondCells(): FormationCell[] {
-  const cells: FormationCell[] = []
-  const spans: readonly [number, number, number][] = [
-    [0, 3, 4],
-    [1, 2, 5],
-    [2, 1, 6],
-    [3, 0, 7],
-    [4, 1, 6],
-    [5, 2, 5],
-    [6, 3, 4],
-  ]
-  for (const [row, start, end] of spans) {
-    for (let col = start; col <= end; col++) {
-      const isEdge = col === start || col === end
-      const isCore = (row === 2 || row === 3 || row === 4) && (col === 3 || col === 4)
-      let color: PieceStone
-      if (row === 0 || isCore) {
-        color = row === 3 ? 'sage' : 'ochre'
-      } else if (isEdge) {
-        color = row <= 3 ? 'clay' : 'rosewood'
-      } else {
-        color = row <= 2 ? 'straw' : 'stone'
-      }
-      cells.push({
-        row,
-        col,
-        color,
-        reinforced: (row === 0 && (col === 3 || col === 4)) || (row === 2 && (col === 3 || col === 4)),
-      })
-    }
-  }
-  return cells
-}
-
-function buildPillarsCells(): FormationCell[] {
-  const cells: FormationCell[] = []
-  const pillarCols = [0, 2, 5, 7]
-  const rowColors: readonly PieceStone[] = ['ochre', 'clay', 'clay', 'straw', 'straw', 'rosewood', 'stone']
-  for (let row = 0; row < rowColors.length; row++) {
-    for (const col of pillarCols) {
-      cells.push({
-        row,
-        col,
-        color: rowColors[row]!,
-        reinforced: row === 0,
-      })
-    }
-  }
-  // Suspended central lintel between the inner colonnade pillars.
-  cells.push({ row: 2, col: 3, color: 'sage', reinforced: false })
-  cells.push({ row: 2, col: 4, color: 'sage', reinforced: false })
-  return cells
-}
-
-function buildChevronCells(): FormationCell[] {
-  const rows: readonly { row: number; cols: readonly number[]; color: PieceStone; reinforcedCols?: readonly number[] }[] = [
-    { row: 0, cols: [0, 7], color: 'ochre', reinforcedCols: [0, 7] },
-    { row: 1, cols: [0, 1, 6, 7], color: 'sage' },
-    { row: 2, cols: [1, 2, 5, 6], color: 'clay' },
-    { row: 3, cols: [0, 2, 3, 4, 5, 7], color: 'ochre', reinforcedCols: [3, 4] },
-    { row: 4, cols: [0, 1, 3, 4, 6, 7], color: 'straw' },
-    { row: 5, cols: [1, 2, 5, 6], color: 'rosewood' },
-    { row: 6, cols: [2, 3, 4, 5], color: 'stone' },
-  ]
-  const cells: FormationCell[] = []
-  for (const r of rows) {
-    for (const col of r.cols) {
-      cells.push({
-        row: r.row,
-        col,
-        color: r.color,
-        reinforced: r.reinforcedCols?.includes(col) ?? false,
-      })
-    }
-  }
-  return cells
-}
-
-function buildSanctuaryCells(): FormationCell[] {
-  const cells: FormationCell[] = []
-  // Outer frame with a quiet bottom doorway at cols 3..4.
-  for (let col = 0; col < COURT_COLS; col++) {
-    cells.push({
-      row: 0,
-      col,
-      color: col === 3 || col === 4 ? 'ochre' : 'clay',
-      reinforced: col === 3 || col === 4,
-    })
-  }
-  for (let row = 1; row <= 4; row++) {
-    const sideColor: PieceStone = row % 2 === 1 ? 'rosewood' : 'straw'
-    cells.push({ row, col: 0, color: sideColor })
-    cells.push({ row, col: 7, color: sideColor })
-  }
-  for (const col of [0, 1, 2, 5, 6, 7]) {
-    cells.push({ row: 5, col, color: 'stone' })
-  }
-  // Antique Brass inner core.
-  for (const row of [2, 3]) {
-    for (const col of [3, 4]) {
-      cells.push({ row, col, color: 'ochre', reinforced: true })
-    }
-  }
-  return cells
-}
-
-function buildStepsCells(): FormationCell[] {
-  const rows: readonly { row: number; start: number; end: number; color: PieceStone; reinforced?: boolean }[] = [
-    { row: 0, start: 3, end: 4, color: 'ochre', reinforced: true },
-    { row: 1, start: 2, end: 5, color: 'sage' },
-    { row: 2, start: 2, end: 5, color: 'ochre' },
-    { row: 3, start: 1, end: 6, color: 'clay' },
-    { row: 4, start: 1, end: 6, color: 'straw' },
-    { row: 5, start: 0, end: 7, color: 'rosewood' },
-    { row: 6, start: 0, end: 7, color: 'stone' },
-  ]
-  const cells: FormationCell[] = []
-  for (const r of rows) {
-    for (let col = r.start; col <= r.end; col++) {
-      cells.push({
-        row: r.row,
-        col,
-        color: r.color,
-        reinforced: Boolean(r.reinforced),
-      })
-    }
-  }
-  return cells
-}
-
-function buildConstellationCells(): FormationCell[] {
-  const cells: FormationCell[] = []
-  const toneRing: readonly PieceStone[] = ['clay', 'straw', 'rosewood', 'sage', 'stone']
-  for (let row = 0; row < 7; row++) {
-    for (let col = 0; col < COURT_COLS; col++) {
-      if ((row + col) % 2 !== 0) continue
-      const isStar = (row === 0 && (col === 2 || col === 4)) || (row === 2 && (col === 2 || col === 4)) || (row === 4 && col === 4)
-      const color: PieceStone = isStar ? 'ochre' : toneRing[(row + Math.floor(col / 2)) % toneRing.length]!
-      cells.push({
-        row,
-        col,
-        color,
-        reinforced: row === 0 && (col === 2 || col === 4),
-      })
-    }
-  }
-  return cells
+  })
+  return { id, name, cells }
 }
 
 export const FORMATIONS: readonly FormationSpec[] = [
-  { id: 'wall', name: 'Wall', cells: buildWallCells() },
-  { id: 'arch', name: 'Arch', cells: buildArchCells() },
-  { id: 'diamond', name: 'Diamond', cells: buildDiamondCells() },
-  { id: 'pillars', name: 'Pillars', cells: buildPillarsCells() },
-  { id: 'chevron', name: 'Chevron', cells: buildChevronCells() },
-  { id: 'sanctuary', name: 'Sanctuary', cells: buildSanctuaryCells() },
-  { id: 'steps', name: 'Steps', cells: buildStepsCells() },
-  { id: 'constellation', name: 'Constellation', cells: buildConstellationCells() },
+  parseFormation('wall', 'Wall', 'ooOOOOoo/gggggggg/cccccccc/ssssssss/rrrrrrrr/tttttttt'),
+  parseFormation('arch', 'Arch', '.oOOOOo./gggggggg/ccc..ccc/ss....ss/rr....rr/tt....tt/o......o'),
+  parseFormation('diamond', 'Diamond', '...OO.../..cssc../.csOOsc./cttggttc/.rtootr./..rttr../...rr...'),
+  parseFormation('pillars', 'Pillars', 'O.O..O.O/c.c..c.c/c.cggc.c/s.s..s.s/s.s..s.s/r.r..r.r/t.t..t.t'),
+  parseFormation('chevron', 'Chevron', 'O......O/gg....gg/.cc..cc./o.oOOo.o/ss.ss.ss/.rr..rr./..tttt..'),
+  parseFormation('sanctuary', 'Sanctuary', 'cccOOccc/r......r/s..OO..s/r..OO..r/s......s/ttt..ttt'),
+  parseFormation('steps', 'Steps', '...OO.../..gggg../..oooo../.cccccc./.ssssss./rrrrrrrr/tttttttt'),
+  parseFormation('constellation', 'Constellation', 'c.O.O.g./.s.r.g.t/r.o.o.c./.g.t.c.s/t.c.o.r./.c.s.r.g/s.r.g.t.'),
 ]
 
 function shiftTone(color: PieceStone, shift: number): PieceStone {
@@ -469,10 +263,7 @@ export function createChime(opts: {
       radius: BALL_RADIUS,
       attached: true,
       aimAngle: initialAim,
-      trail: [],
     },
-    shards: [],
-    rings: [],
     score: opts.score ?? 0,
     bricksBroken: opts.bricksBroken ?? 0,
     wallStartScore: opts.score ?? 0,
@@ -536,7 +327,6 @@ export function launchBall(state: ChimeState, calm = 0): ChimeState {
       vx: vel.vx,
       vy: vel.vy,
       attached: false,
-      trail: [{ x: state.ball.x, y: state.ball.y }],
     },
   }
 }
@@ -569,12 +359,10 @@ export function restartLevel(state: ChimeState, calm: number): ChimeState {
   })
 }
 
-/** Strip transient debris & rings before persisting to storage, pausing ball gently on paddle. */
+/** Pause ball gently on paddle before persisting to storage. */
 export function stripEphemeralForSave(state: ChimeState): ChimeState {
   return {
     ...state,
-    shards: [],
-    rings: [],
     ball: {
       ...state.ball,
       x: state.paddleX,
@@ -583,97 +371,8 @@ export function stripEphemeralForSave(state: ChimeState): ChimeState {
       vy: 0,
       attached: true,
       aimAngle: aimAngleForPaddle(state.paddleX),
-      trail: [],
     },
   }
-}
-
-function spawnBrickDebris(
-  brick: ChimeBrick,
-  impactVx: number,
-  impactVy: number,
-  rng: Rng,
-  nextId: number,
-): { shards: ChimeShard[]; ring: ChimeRing; nextId: number } {
-  const count = rng.int(2, 3)
-  const cx = brick.x + brick.w * 0.5
-  const cy = brick.y + brick.h * 0.5
-  const shards: ChimeShard[] = []
-  let id = nextId
-
-  for (let i = 0; i < count; i++) {
-    const slot = count === 2 ? (i === 0 ? -0.26 : 0.26) : (i - 1) * 0.3
-    const sx = cx + slot * brick.w + (rng.next() - 0.5) * brick.w * 0.14
-    const sy = cy + (rng.next() - 0.5) * brick.h * 0.3
-    const shardW = brick.w * (0.28 + rng.next() * 0.14)
-    const shardH = brick.h * (0.52 + rng.next() * 0.24)
-    const vx = slot * 0.34 + impactVx * 0.14 + (rng.next() - 0.5) * 0.16
-    const vy = -(0.12 + rng.next() * 0.16) + Math.min(0.08, impactVy * 0.08)
-    const omega = (slot >= 0 ? 1 : -1) * (2.6 + rng.next() * 4.2)
-
-    shards.push({
-      id: id++,
-      x: sx,
-      y: sy,
-      vx,
-      vy,
-      w: shardW,
-      h: shardH,
-      angle: (rng.next() - 0.5) * 0.4,
-      omega,
-      color: brick.color,
-      ageMs: 0,
-      durationMs: SHARD_DURATION_MS,
-    })
-  }
-
-  const ring: ChimeRing = {
-    id: id++,
-    x: cx,
-    y: cy,
-    color: brick.color,
-    ageMs: 0,
-    durationMs: RING_DURATION_MS,
-    startRadius: Math.min(brick.w, brick.h) * 0.45,
-    maxRadius: Math.max(brick.w, brick.h) * 0.92,
-  }
-
-  return { shards, ring, nextId: id }
-}
-
-function advanceEphemerals(
-  shards: readonly ChimeShard[],
-  rings: readonly ChimeRing[],
-  dtMs: number,
-): { shards: ChimeShard[]; rings: ChimeRing[]; changed: boolean } {
-  if (shards.length === 0 && rings.length === 0) {
-    return { shards: shards as ChimeShard[], rings: rings as ChimeRing[], changed: false }
-  }
-
-  const dt = dtMs / 1000
-  const nextShards: ChimeShard[] = []
-  for (const s of shards) {
-    const ageMs = s.ageMs + dtMs
-    if (ageMs >= s.durationMs) continue
-    const vy = s.vy + SHARD_GRAVITY * dt
-    nextShards.push({
-      ...s,
-      x: s.x + s.vx * dt,
-      y: s.y + vy * dt,
-      vy,
-      angle: s.angle + s.omega * dt,
-      ageMs,
-    })
-  }
-
-  const nextRings: ChimeRing[] = []
-  for (const r of rings) {
-    const ageMs = r.ageMs + dtMs
-    if (ageMs >= r.durationMs) continue
-    nextRings.push({ ...r, ageMs })
-  }
-
-  return { shards: nextShards, rings: nextRings, changed: true }
 }
 
 interface BrickHit {
@@ -720,25 +419,13 @@ export function tickChime(state: ChimeState, dtMs: number, calm: number): ChimeS
   const paddleX = clamp(state.paddleX, halfW, 1 - halfW)
   const paddleChanged = Math.abs(targetPaddleWidth - state.paddleWidth) > 1e-6 || Math.abs(paddleX - state.paddleX) > 1e-6
 
-  const { shards: agedShards, rings: agedRings, changed: ephemeralsChanged } = advanceEphemerals(
-    state.shards,
-    state.rings,
-    clampedMs,
-  )
-
   if (state.solved) {
-    if (!ephemeralsChanged && !paddleChanged) return state
-    return {
-      ...state,
-      paddleX,
-      paddleWidth: targetPaddleWidth,
-      shards: agedShards,
-      rings: agedRings,
-    }
+    if (!paddleChanged) return state
+    return { ...state, paddleX, paddleWidth: targetPaddleWidth }
   }
 
   if (state.ball.attached) {
-    if (!ephemeralsChanged && !paddleChanged) return state
+    if (!paddleChanged) return state
     return {
       ...state,
       paddleX,
@@ -749,8 +436,6 @@ export function tickChime(state: ChimeState, dtMs: number, calm: number): ChimeS
         y: perchedBallY(state.paddleY, state.paddleHeight, state.ball.radius),
         aimAngle: aimAngleForPaddle(paddleX),
       },
-      shards: agedShards,
-      rings: agedRings,
     }
   }
 
@@ -764,28 +449,18 @@ export function tickChime(state: ChimeState, dtMs: number, calm: number): ChimeS
 
   let bricks = state.bricks
   let bricksCloned = false
-  let shards = agedShards
-  let rings = agedRings
   let score = state.score
   let bricksBroken = state.bricksBroken
   let boardsCleared = state.boardsCleared
   let solved = false
   let attached = false
   let aimAngle = state.ball.aimAngle
-  let nextId = state.nextId
   let wallEventId = state.wallEventId
   let paddleEventId = state.paddleEventId
   let crackEventId = state.crackEventId
   let breakEventId = state.breakEventId
   let clearEventId = state.clearEventId
   let resetEventId = state.resetEventId
-  let rngState = state.rngState
-  let rng: Rng | null = null
-
-  const getRng = (): Rng => {
-    if (!rng) rng = createRng(rngState)
-    return rng
-  }
 
   const totalDist = speed * dt
   const steps = Math.max(1, Math.ceil(totalDist / COLLISION_SUBSTEP_DIST))
@@ -858,8 +533,6 @@ export function tickChime(state: ChimeState, dtMs: number, calm: number): ChimeS
     const hit = findClosestBrickHit(bricks, bx, by, r)
     if (hit) {
       const brick = bricks[hit.index]!
-      const preHitVx = vx
-      const preHitVy = vy
 
       if (hit.distSq > 1e-10) {
         const ax = Math.abs(hit.dx)
@@ -913,31 +586,11 @@ export function tickChime(state: ChimeState, dtMs: number, calm: number): ChimeS
         bricks[hit.index] = { ...brick, hp: 1, cracked: true }
         score += 5
         crackEventId++
-        rings = [
-          ...rings,
-          {
-            id: nextId++,
-            x: brick.x + brick.w * 0.5,
-            y: brick.y + brick.h * 0.5,
-            color: brick.color,
-            ageMs: 0,
-            durationMs: RING_DURATION_MS * 0.72,
-            startRadius: Math.min(brick.w, brick.h) * 0.35,
-            maxRadius: Math.max(brick.w, brick.h) * 0.65,
-          },
-        ]
       } else {
         bricks.splice(hit.index, 1)
         bricksBroken++
         score += brick.cracked ? 15 : 10
         breakEventId++
-
-        const activeRng = getRng()
-        const debris = spawnBrickDebris(brick, preHitVx, preHitVy, activeRng, nextId)
-        rngState = activeRng.state()
-        nextId = debris.nextId
-        shards = [...shards, ...debris.shards]
-        rings = [...rings, debris.ring]
 
         if (bricks.length === 0) {
           solved = true
@@ -951,43 +604,16 @@ export function tickChime(state: ChimeState, dtMs: number, calm: number): ChimeS
     }
   }
 
-  // Update 6-dot trail cleanly when in flight
-  let nextTrail: { x: number; y: number }[]
-  if (attached || solved) {
-    nextTrail = []
-  } else {
-    const prevTrail = state.ball.trail
-    const lastPt = prevTrail[prevTrail.length - 1]
-    if (!lastPt || Math.hypot(bx - lastPt.x, by - lastPt.y) >= 0.011) {
-      nextTrail = [...prevTrail, { x: bx, y: by }].slice(-TRAIL_LENGTH)
-    } else {
-      nextTrail = prevTrail
-    }
-  }
-
   return {
     ...state,
     bricks,
     paddleX,
     paddleWidth: targetPaddleWidth,
-    ball: {
-      ...state.ball,
-      x: bx,
-      y: by,
-      vx,
-      vy,
-      attached,
-      aimAngle,
-      trail: nextTrail,
-    },
-    shards,
-    rings,
+    ball: { ...state.ball, x: bx, y: by, vx, vy, attached, aimAngle },
     score,
     bricksBroken,
     boardsCleared,
     solved,
-    rngState,
-    nextId,
     wallEventId,
     paddleEventId,
     crackEventId,
@@ -1000,13 +626,8 @@ export function tickChime(state: ChimeState, dtMs: number, calm: number): ChimeS
 const isStone = isOneOf(['clay', 'ochre', 'straw', 'sage', 'rosewood', 'stone', 'bone'] as const)
 const isBrick = (v: unknown): v is ChimeBrick =>
   isRecord(v) && isStone(v.color) && hasNumbers(v, ['id', 'col', 'row', 'x', 'y', 'w', 'h']) && isOneOf([1, 2] as const)(v.hp) && isBoolean(v.cracked)
-const isPoint = (v: unknown): v is { x: number; y: number } => isRecord(v) && hasNumbers(v, ['x', 'y'])
 const isBall = (v: unknown): v is ChimeBall =>
-  isRecord(v) && hasNumbers(v, ['x', 'y', 'vx', 'vy', 'radius', 'aimAngle']) && isBoolean(v.attached) && isArrayOf(isPoint)(v.trail)
-const isShard = (v: unknown): v is ChimeShard =>
-  isRecord(v) && isStone(v.color) && hasNumbers(v, ['id', 'x', 'y', 'vx', 'vy', 'w', 'h', 'angle', 'omega', 'ageMs', 'durationMs'])
-const isRing = (v: unknown): v is ChimeRing =>
-  isRecord(v) && isStone(v.color) && hasNumbers(v, ['id', 'x', 'y', 'ageMs', 'durationMs', 'startRadius', 'maxRadius'])
+  isRecord(v) && hasNumbers(v, ['x', 'y', 'vx', 'vy', 'radius', 'aimAngle']) && isBoolean(v.attached)
 
 /** A saved wall: bricks, ball and paddle whole, with numbers where the physics needs them. */
 export function isChimeState(v: unknown): v is ChimeState {
@@ -1018,8 +639,6 @@ export function isChimeState(v: unknown): v is ChimeState {
     isString(v.patternName) &&
     isArrayOf(isBrick)(v.bricks) &&
     isBall(v.ball) &&
-    isArrayOf(isShard)(v.shards) &&
-    isArrayOf(isRing)(v.rings) &&
     isBoolean(v.solved)
   )
 }

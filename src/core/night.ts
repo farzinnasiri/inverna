@@ -1,3 +1,5 @@
+import { clamp01 } from './math'
+
 export interface NightFilter {
   warmth: number
   dim: number
@@ -55,7 +57,6 @@ export const DEFAULT_SCHEDULE: Schedule = {
   days: [0, 1, 2, 3, 4, 5, 6],
 }
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 const smooth = (t: number) => t * t * (3 - 2 * t)
 
 export function parseHHMM(value: string): { h: number; m: number } {
@@ -254,7 +255,7 @@ const DAY_SLEEP_HOLD_MS = 8 * 3600_000
  * morning (the same edge as nightKey), however early it was; a daytime one
  * (sleeping after a night shift) for eight hours.
  */
-export function asleepUntil(bedtime: Date): Date {
+function asleepUntil(bedtime: Date): Date {
   const h = bedtime.getHours()
   if (h >= 6 && h < 18) return new Date(bedtime.getTime() + DAY_SLEEP_HOLD_MS)
   const morning = new Date(bedtime)

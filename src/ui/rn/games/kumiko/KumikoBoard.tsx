@@ -17,7 +17,7 @@ import { activeMaskOf, analyzeBand, closedLoopPaths, KUMIKO_COLS, threadBelow, t
 import { kumikoCopy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useStageBleed } from '@/ui/rn/GameShell'
-import { useKeys } from '@/ui/rn/hooks'
+import { useKeys, useStageSize } from '@/ui/rn/hooks'
 import { KumikoLoom } from './KumikoLoom'
 import type { LivePiece, LoomPanelData, RoomLattice } from './KumikoLoomCanvas'
 import { KumikoSeals, type SealData } from './KumikoSeals'
@@ -81,7 +81,7 @@ export function KumikoBoard({
   const tokens = useTokenColors()
   // The loom draws past the stage to the screen's edges; touch stays on the stage.
   const bleed = useStageBleed()
-  const [size, setSize] = useState({ w: 0, h: 0 })
+  const [size, handleStageLayout] = useStageSize()
   const [focus, setFocus] = useState<number | null>(null)
 
   const cell =
@@ -288,13 +288,7 @@ export function KumikoBoard({
   const interactive = enabled && !framing
 
   return (
-    <View
-      style={styles.stage}
-      onLayout={(e) => {
-        const { width: w, height: h } = e.nativeEvent.layout
-        setSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
-      }}
-    >
+    <View style={styles.stage} onLayout={handleStageLayout}>
       {cell > 0 ? (
         <>
           <View pointerEvents="none" style={[styles.bleed, { left: -bleed.side, right: -bleed.side, bottom: -bleed.bottom }]}>

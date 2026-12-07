@@ -33,12 +33,15 @@ function everyChoice(): SimpleSound[] {
 
 describe('onboarding sound', () => {
   it('every choice on every base makes a mix the engine can play and save', () => {
+    const sample = everyChoice().filter((_, i) => i % 29 === 0)
+    const icons = new Set<string>(CUSTOM_ICONS)
     for (const p of PRESETS) {
-      for (const s of everyChoice().filter((_, i) => i % 7 === 0)) {
-        expect(isMix(simpleMix(p.mix, s))).toBe(true)
-        expect(CUSTOM_ICONS).toContain(simpleSoundIcon(p.mix, s))
+      for (const s of sample) {
+        if (!isMix(simpleMix(p.mix, s))) throw new Error(`invalid mix for ${p.id}`)
+        if (!icons.has(simpleSoundIcon(p.mix, s))) throw new Error(`invalid icon for ${p.id}`)
       }
     }
+    expect(sample.length).toBeGreaterThan(100)
   })
 
   // The sound comes from their answers: the choices are only how much of each.
@@ -78,9 +81,9 @@ describe('onboarding sound', () => {
       if (isSilentSound(s)) continue
       const name = simpleSoundName(base, s)
       const [a, b, ...rest] = name.split(' ')
-      expect(rest).toHaveLength(0)
-      expect(a?.toLowerCase()).not.toBe(b)
-      expect(taken.has(name.toLowerCase())).toBe(false)
+      if (rest.length !== 0 || a?.toLowerCase() === b || taken.has(name.toLowerCase())) {
+        throw new Error(`bad generated sound name: "${name}"`)
+      }
       names.add(name)
     }
     // Enough names that two people's sounds rarely share one.

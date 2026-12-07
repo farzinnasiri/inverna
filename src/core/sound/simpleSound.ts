@@ -30,10 +30,6 @@ const HUM_GAIN = [0, 0.1, 0.18, 0.28] as const
 const MUSIC_GAIN = [0, 0.4, 0.55, 0.7] as const
 const NOISE: readonly LayerId[] = ['brown', 'pink', 'white']
 
-export function nextLevel(level: Level): Level {
-  return ((level + 1) % 4) as Level
-}
-
 /** The base: the matched preset's mix (rain if the id is unknown). */
 export function baseMix(presetId: string): Mix {
   return presetById(presetId)?.mix ?? PRESETS[0]!.mix

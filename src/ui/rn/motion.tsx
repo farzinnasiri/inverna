@@ -46,9 +46,7 @@ interface TitleLayer {
   text: string
   /** Animate the words in on mount (false for the first title and with reduced motion). */
   arrive: boolean
-  inDir: 1 | -1
   leaving: boolean
-  outDir: 1 | -1
 }
 
 const SETTLED_MS = 100_000
@@ -61,32 +59,21 @@ function Word({
   index,
   inClock,
   outClock,
-  inDir,
-  outDir,
-  slow,
   textStyle,
 }: {
   word: string
   index: number
   inClock: SharedValue<number>
   outClock: SharedValue<number>
-  inDir: 1 | -1
-  outDir: 1 | -1
-  slow: boolean
   textStyle: StyleProp<TextStyle>
 }) {
-  const stagger = slow ? 48 : WORD_STAGGER_MS
-  const outMs = slow ? 420 : WORD_OUT_MS
-  const inDelay = slow ? 300 : WORD_IN_DELAY_MS
-  const inMs = slow ? 560 : WORD_IN_MS
   const style = useAnimatedStyle(() => {
     // New words rise into place; old ones lift away one after another, like dust blown off.
-    // Both run from the word's own state, so an interrupted arrival leaves from where it was.
-    const pin = easeOut((inClock.get() - inDelay - index * stagger) / inMs)
-    const pout = easeOut((outClock.get() - index * stagger) / outMs)
+    const pin = easeOut((inClock.get() - WORD_IN_DELAY_MS - index * WORD_STAGGER_MS) / WORD_IN_MS)
+    const pout = easeOut((outClock.get() - index * WORD_STAGGER_MS) / WORD_OUT_MS)
     return {
       opacity: pin * (1 - pout),
-      transform: [{ translateY: 10 * inDir * (1 - pin) - 10 * outDir * pout }],
+      transform: [{ translateY: 10 * (1 - pin) - 10 * pout }],
     }
   })
   return (
@@ -96,19 +83,15 @@ function Word({
   )
 }
 
-function TitleLayerView({ layer, slow, textStyle }: { layer: TitleLayer; slow: boolean; textStyle: StyleProp<TextStyle> }) {
+function TitleLayerView({ layer, textStyle }: { layer: TitleLayer; textStyle: StyleProp<TextStyle> }) {
   const words = layer.text.split(' ')
   // Initial values are right on the very first frame: no flash before the animation starts.
   const inClock = useSharedValue(layer.arrive ? 0 : SETTLED_MS)
   const outClock = useSharedValue(0)
-  const stagger = slow ? 48 : WORD_STAGGER_MS
-  const outMs = slow ? 420 : WORD_OUT_MS
-  const inDelay = slow ? 300 : WORD_IN_DELAY_MS
-  const inMs = slow ? 560 : WORD_IN_MS
 
   useEffect(() => {
     if (!layer.arrive) return
-    const total = inDelay + words.length * stagger + inMs
+    const total = WORD_IN_DELAY_MS + words.length * WORD_STAGGER_MS + WORD_IN_MS
     inClock.set(withTiming(total, { duration: total, easing: Easing.linear, reduceMotion: ReduceMotion.System }))
     // Mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -116,7 +99,7 @@ function TitleLayerView({ layer, slow, textStyle }: { layer: TitleLayer; slow: b
 
   useEffect(() => {
     if (!layer.leaving) return
-    const total = words.length * stagger + outMs
+    const total = words.length * WORD_STAGGER_MS + WORD_OUT_MS
     outClock.set(withTiming(total, { duration: total, easing: Easing.linear, reduceMotion: ReduceMotion.System }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layer.leaving])
@@ -137,9 +120,6 @@ function TitleLayerView({ layer, slow, textStyle }: { layer: TitleLayer; slow: b
           index={i}
           inClock={inClock}
           outClock={outClock}
-          inDir={layer.inDir}
-          outDir={layer.outDir}
-          slow={slow}
           textStyle={textStyle}
         />
       ))}
@@ -150,32 +130,22 @@ function TitleLayerView({ layer, slow, textStyle }: { layer: TitleLayer; slow: b
 /**
  * A title that hands over to the next one in place. Give it a fixed-height
  * `style` box: the old and new titles sit on top of each other while they
- * swap, so nothing below moves. `dir` is -1 when going back (motion reverses).
- *
- * Each title keeps its own views for its whole life (it is never rebuilt when
- * it starts leaving), which is what keeps the swap free of flicker on iOS.
+ * swap, so nothing below moves.
  */
 export function HandoffTitle({
   text,
-  dir = 1,
-  slow = false,
   reduced,
   style,
   textStyle,
 }: {
   text: string
-  dir?: 1 | -1
-  /** Slower, ~1s evening pace for onboarding question turns. */
-  slow?: boolean
   reduced: boolean
   style?: StyleProp<ViewStyle>
   textStyle: StyleProp<TextStyle>
 }) {
   const nextId = useRef(1)
   const [shownText, setShownText] = useState(text)
-  const [layers, setLayers] = useState<TitleLayer[]>(() => [
-    { id: 0, text, arrive: false, inDir: 1, leaving: false, outDir: 1 },
-  ])
+  const [layers, setLayers] = useState<TitleLayer[]>(() => [{ id: 0, text, arrive: false, leaving: false }])
 
   // Adjusted during render (not in an effect), so there's no frame showing the old state.
   if (text !== shownText) {
@@ -184,11 +154,11 @@ export function HandoffTitle({
     const id = nextId.current++
     setLayers(
       reduced
-        ? [{ id, text, arrive: false, inDir: dir, leaving: false, outDir: dir }]
+        ? [{ id, text, arrive: false, leaving: false }]
         : [
             // Only the title being replaced leaves; anything older has already faded.
-            { ...current, leaving: true, outDir: dir },
-            { id, text, arrive: true, inDir: dir, leaving: false, outDir: dir },
+            { ...current, leaving: true },
+            { id, text, arrive: true, leaving: false },
           ],
     )
   }
@@ -196,7 +166,7 @@ export function HandoffTitle({
   return (
     <View style={style}>
       {layers.map((layer) => (
-        <TitleLayerView key={layer.id} layer={layer} slow={slow} textStyle={textStyle} />
+        <TitleLayerView key={layer.id} layer={layer} textStyle={textStyle} />
       ))}
     </View>
   )
@@ -245,52 +215,6 @@ export function Rise({
 
 /** The delay for the `index`th answer in a group: they arrive 40ms apart, after the title starts. */
 export const itemDelay = (index: number) => 180 + index * ITEM_STAGGER_MS
-
-/**
- * A block of answers that can step aside for the next page's. It stays the
- * same element while it fades (its children are never rebuilt, so their
- * entrance doesn't replay), and fades back if the person returns to it.
- */
-export function AnswerLayer({
-  leaving,
-  duration = 160,
-  enterDelay = 0,
-  onGone,
-  style,
-  children,
-}: {
-  leaving: boolean
-  /** Fade duration in ms (onboarding uses ~450ms for calmer ~1s page turns). */
-  duration?: number
-  /** Delay before an arriving layer fades in, letting the outgoing one clear first. */
-  enterDelay?: number
-  onGone: () => void
-  style?: StyleProp<ViewStyle>
-  children: ReactNode
-}) {
-  const p = useSharedValue(enterDelay > 0 && !leaving ? 0 : 1)
-  const gone = useRef(onGone)
-  gone.current = onGone
-  useEffect(() => {
-    if (!leaving) {
-      p.set(
-        enterDelay > 0
-          ? withDelay(enterDelay, withTiming(1, { duration, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
-          : withTiming(1, { duration, easing: EASE_OUT, reduceMotion: ReduceMotion.System }),
-      )
-      return
-    }
-    p.set(withTiming(0, { duration, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
-    const t = setTimeout(() => gone.current(), duration + 40)
-    return () => clearTimeout(t)
-  }, [leaving, duration, enterDelay, p])
-  const animated = useAnimatedStyle(() => ({ opacity: p.get() }))
-  return (
-    <Animated.View pointerEvents={leaving ? 'none' : 'box-none'} style={[style, animated]}>
-      {children}
-    </Animated.View>
-  )
-}
 
 const styles = StyleSheet.create({
   layer: {

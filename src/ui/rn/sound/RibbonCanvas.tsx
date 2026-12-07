@@ -1,15 +1,14 @@
 /**
  * The sound ribbon on Play: a few strands of light across the screen that
  * move with the sound playing. A brass strand at the heart, the scene's
- * colour either side. The swell follows the sound's layers (`motion`), the
- * pace its breath rate; both fade out toward the screen's edges. With nothing
- * playing the strands lie almost flat and dim, a quiet horizon.
+ * colour either side.
  *
  * Default export so the web build can load it after CanvasKit is ready.
  */
-import { useEffect } from 'react'
+import { memo, useEffect, useMemo } from 'react'
 import { BlurMask, Canvas, Group, LinearGradient, Path, vec, usePathValue, type SkPathBuilder } from '@shopify/react-native-skia'
 import { Easing, ReduceMotion, useAnimatedReaction, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated'
+import { rgba } from '@/core/color'
 import { useAmbientTime } from '../ambientClock'
 
 export interface RibbonProps {
@@ -23,31 +22,22 @@ export interface RibbonProps {
   /** Scene colour (hex) for the outer strands, and the brass for the heart. */
   tint: string
   accent: string
-  /**
-   * Empty space above and below the waves, inside the canvas, so their glow
-   * fades out instead of being cut off at the canvas edge.
-   */
+  /** Empty space above and below the waves so their glow isn't clipped at the canvas edge. */
   pad?: number
 }
 
 const STRANDS = 5
 const STEP = 6
-
-function rgba(hex: string, a: number): string {
-  const n = parseInt(hex.replace('#', '').slice(0, 6), 16)
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
-}
+const FADE_POS = [0, 0.18, 0.5, 0.82, 1]
 
 function buildStrand(b: SkPathBuilder, k: number, w: number, h: number, pad: number, phase: number, level: number, motion: number): void {
   'worklet'
   const mid = h / 2
-  // The waves keep to the band between the pads, glow included.
   const band = h - pad * 2
   const spread = (k - (STRANDS - 1) / 2) * (1.4 + 2 * level)
   const amp = band * (0.03 + (0.12 + 0.08 * motion) * level)
   for (let x = 0; x <= w + STEP; x += STEP) {
     const u = x / w
-    // Calm at the edges, fullest in the middle.
     const env = Math.sin(Math.PI * Math.min(1, Math.max(0, u)))
     const wave =
       Math.sin(u * Math.PI * 2 * 1.1 + phase + k * 0.35) +
@@ -59,8 +49,7 @@ function buildStrand(b: SkPathBuilder, k: number, w: number, h: number, pad: num
   }
 }
 
-export default function RibbonCanvas({ width, height, playing, animate, motion, breathHz, tint, accent, pad = 0 }: RibbonProps) {
-  // Steps on the shared ambient clock (30 fps), only while playing and visible.
+function RibbonCanvasView({ width, height, playing, animate, motion, breathHz, tint, accent, pad = 0 }: RibbonProps) {
   const phase = useSharedValue(0)
   const rate = useSharedValue(0)
   useEffect(() => {
@@ -79,59 +68,49 @@ export default function RibbonCanvas({ width, height, playing, animate, motion, 
     level.set(withTiming(playing ? 1 : 0, { duration: 1400, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.System }))
   }, [playing, level])
 
-  const s0 = usePathValue((b) => {
+  // Batch matching outer strands (0+4 and 1+3) so 5 blur passes + 10 gradients collapse into 3 blur passes + 6 gradients.
+  const outer = usePathValue((b) => {
     'worklet'
     buildStrand(b, 0, width, height, pad, phase.get(), level.get(), motion)
+    buildStrand(b, 4, width, height, pad, phase.get(), level.get(), motion)
   })
-  const s1 = usePathValue((b) => {
+  const inner = usePathValue((b) => {
     'worklet'
     buildStrand(b, 1, width, height, pad, phase.get(), level.get(), motion)
+    buildStrand(b, 3, width, height, pad, phase.get(), level.get(), motion)
   })
-  const s2 = usePathValue((b) => {
+  const heart = usePathValue((b) => {
     'worklet'
     buildStrand(b, 2, width, height, pad, phase.get(), level.get(), motion)
   })
-  const s3 = usePathValue((b) => {
-    'worklet'
-    buildStrand(b, 3, width, height, pad, phase.get(), level.get(), motion)
-  })
-  const s4 = usePathValue((b) => {
-    'worklet'
-    buildStrand(b, 4, width, height, pad, phase.get(), level.get(), motion)
-  })
+
   const glow = useDerivedValue(() => 0.12 + 0.55 * level.get())
   const line = useDerivedValue(() => 0.3 + 0.62 * level.get())
+  const start = useMemo(() => vec(0, 0), [])
+  const end = useMemo(() => vec(width, 0), [width])
 
-  const strands = [
-    { path: s0, color: tint, width: 0.8, alpha: 0.45 },
-    { path: s1, color: tint, width: 1, alpha: 0.65 },
-    { path: s2, color: accent, width: 1.5, alpha: 1 },
-    { path: s3, color: tint, width: 1, alpha: 0.65 },
-    { path: s4, color: tint, width: 0.8, alpha: 0.45 },
+  const bands = [
+    { path: outer, color: tint, width: 0.8, alpha: 0.45 },
+    { path: inner, color: tint, width: 1, alpha: 0.65 },
+    { path: heart, color: accent, width: 1.5, alpha: 1 },
   ]
-  // Fades each strand out toward the screen's edges.
-  const fade = (hex: string, a: number) => (
-    <LinearGradient
-      start={vec(0, 0)}
-      end={vec(width, 0)}
-      positions={[0, 0.18, 0.5, 0.82, 1]}
-      colors={[rgba(hex, 0), rgba(hex, a * 0.7), rgba(hex, a), rgba(hex, a * 0.7), rgba(hex, 0)]}
-    />
-  )
+  const gradColors = (hex: string, a: number) => [rgba(hex, 0), rgba(hex, a * 0.7), rgba(hex, a), rgba(hex, a * 0.7), rgba(hex, 0)]
 
   return (
     <Canvas style={{ width, height }} pointerEvents="none">
-      {strands.map((st, i) => (
+      {bands.map((st, i) => (
         <Group key={i}>
           <Path path={st.path} style="stroke" strokeWidth={st.width * 4} opacity={glow}>
-            {fade(st.color, st.alpha * 0.8)}
+            <LinearGradient start={start} end={end} positions={FADE_POS} colors={gradColors(st.color, st.alpha * 0.8)} />
             <BlurMask blur={5} style="normal" />
           </Path>
           <Path path={st.path} style="stroke" strokeWidth={st.width} opacity={line} strokeJoin="round" strokeCap="round">
-            {fade(st.color, st.alpha)}
+            <LinearGradient start={start} end={end} positions={FADE_POS} colors={gradColors(st.color, st.alpha)} />
           </Path>
         </Group>
       ))}
     </Canvas>
   )
 }
+
+export default memo(RibbonCanvasView)

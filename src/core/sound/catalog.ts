@@ -93,12 +93,9 @@ export interface LayerMeta {
 export interface BandMeta {
   id: SleepBandId
   name: string
-  /** Greek symbol for clean visual rhythm controls. */
-  greek: string
   /** Target modulation frequency in Hz. */
   hz: number
   hint: string
-  restful: boolean
 }
 
 export const LAYERS: readonly LayerMeta[] = [
@@ -112,9 +109,9 @@ export const LAYERS: readonly LayerMeta[] = [
 ]
 
 export const BANDS: readonly BandMeta[] = [
-  { id: 'delta', name: 'Delta', greek: 'δ', hz: 2, hint: 'Slowest pulse, for deep sleep', restful: true },
-  { id: 'theta', name: 'Theta', greek: 'θ', hz: 5, hint: 'Slow pulse, for drifting off', restful: true },
-  { id: 'alpha', name: 'Alpha', greek: 'α', hz: 8.5, hint: 'Gentle pulse, for relaxing', restful: true },
+  { id: 'delta', name: 'Delta', hz: 2, hint: 'Slowest pulse, for deep sleep' },
+  { id: 'theta', name: 'Theta', hz: 5, hint: 'Slow pulse, for drifting off' },
+  { id: 'alpha', name: 'Alpha', hz: 8.5, hint: 'Gentle pulse, for relaxing' },
 ]
 
 /** A band's pulse rate in Hz (0 if unknown). */
@@ -199,7 +196,6 @@ export interface Preset {
   harmonicKey: HarmonicKeyId
   /** 60-minute Iso-descent modulation targets in Hz: [Unwind, Drift, Still]. */
   descentRange: readonly [number, number, number]
-  badge?: string
   mix: Mix
 }
 
@@ -210,263 +206,49 @@ export const PRESET_PAGES = [
   { id: 1 as const, label: 'Reverie' },
 ] as const
 
-export const PRESETS: readonly Preset[] = [
-  /* --- Page 0: Core Night (6 signature compositions) ----------------------- */
-  {
-    id: 'theta-rain',
-    name: 'Theta rain',
-    hint: 'Rain & quiet chords',
-    page: 0,
-    scene: 'rain',
-    icon: 'rain',
-    harmonicKey: 'd-dorian',
-    descentRange: [7.6, 5.0, 2.4],
-    badge: 'Popular',
-    mix: {
-      layers: { rain: 0.56, pink: 0.16 },
-      padGain: 0.64,
-      harmonicKey: 'd-dorian',
-      classicalMotif: null,
-      band: 'theta',
-      bandGain: 0.46,
-      carrier: 146.83,
-      breathPacing: true,
-      spatialMotion: 0.36,
-    },
-  },
-  {
-    id: 'nocturne',
-    name: 'Nocturne',
-    hint: 'Slow piano & strings',
-    page: 0,
-    scene: 'classical',
-    icon: 'piano',
-    harmonicKey: 'e-min-classical',
-    descentRange: [7.4, 4.8, 2.4],
-    mix: {
-      layers: { pink: 0.14, rain: 0.14 },
-      padGain: 0.58,
-      harmonicKey: 'e-min-classical',
-      classicalMotif: 'nocturne',
-      band: 'theta',
-      bandGain: 0.36,
-      carrier: 164.81,
-      breathPacing: true,
-      spatialMotion: 0.32,
-    },
-  },
-  {
-    id: 'hearth',
-    name: 'Hearth & drift',
-    hint: 'Low fire & warm cello',
-    page: 0,
-    scene: 'fire',
-    icon: 'fire',
-    harmonicKey: 'f-lydian',
-    descentRange: [6.8, 4.5, 2.2],
-    mix: {
-      layers: { fire: 0.76, brown: 0.06 },
-      padGain: 0.54,
-      harmonicKey: 'f-lydian',
-      classicalMotif: null,
-      band: 'theta',
-      bandGain: 0.4,
-      carrier: 174.61,
-      breathPacing: true,
-      spatialMotion: 0.26,
-    },
-  },
-  {
-    id: 'low-tide',
-    name: 'Lunar tide',
-    hint: 'Surf & glass chimes',
-    page: 0,
-    scene: 'waves',
-    icon: 'waves',
-    harmonicKey: 'c-maj9',
-    descentRange: [8.4, 5.2, 2.6],
-    mix: {
-      layers: { waves: 0.68, wind: 0.15 },
-      padGain: 0.58,
-      harmonicKey: 'c-maj9',
-      classicalMotif: null,
-      band: 'alpha',
-      bandGain: 0.42,
-      carrier: 130.81,
-      breathPacing: true,
-      spatialMotion: 0.46,
-    },
-  },
-  {
-    id: 'deep-drift',
-    name: 'Deep delta',
-    hint: 'Dark hum & slow pulse',
-    page: 0,
-    scene: 'delta',
-    icon: 'moon',
-    harmonicKey: 'g-min9',
-    descentRange: [4.6, 2.5, 1.5],
-    mix: {
-      layers: { brown: 0.54, pink: 0.22 },
-      padGain: 0.6,
-      harmonicKey: 'g-min9',
-      classicalMotif: null,
-      band: 'delta',
-      bandGain: 0.52,
-      carrier: 146.83,
-      breathPacing: true,
-      spatialMotion: 0.5,
-    },
-  },
-  {
-    id: 'still-horizon',
-    name: 'Still horizon',
-    hint: 'Night wind & soft harp',
-    page: 0,
-    scene: 'wind',
-    icon: 'wind',
-    harmonicKey: 'a-min9',
-    descentRange: [8.0, 5.0, 2.4],
-    mix: {
-      layers: { wind: 0.64, pink: 0.10 },
-      padGain: 0.62,
-      harmonicKey: 'a-min9',
-      classicalMotif: null,
-      band: 'theta',
-      bandGain: 0.38,
-      carrier: 164.81,
-      breathPacing: true,
-      spatialMotion: 0.44,
-    },
-  },
+const preset = (
+  id: string,
+  name: string,
+  hint: string,
+  page: 0 | 1,
+  scene: SoundSceneId,
+  icon: PresetIconId,
+  harmonicKey: HarmonicKeyId,
+  descentRange: readonly [number, number, number],
+  layers: Partial<Record<LayerId, number>>,
+  padGain: number,
+  band: BandId,
+  bandGain: number,
+  carrier: number,
+  spatialMotion: number,
+  classicalMotif: Mix['classicalMotif'] = null,
+): Preset => ({
+  id,
+  name,
+  hint,
+  page,
+  scene,
+  icon,
+  harmonicKey,
+  descentRange,
+  mix: { layers, padGain, harmonicKey, classicalMotif, band, bandGain, carrier, breathPacing: true, spatialMotion },
+})
 
-  /* --- Page 1: Reverie & Dusk (6 creative / classical / deep signatures) --- */
-  {
-    id: 'ink-reverie',
-    name: 'Ink reverie',
-    hint: 'Rain & gentle keys',
-    page: 1,
-    scene: 'reverie',
-    icon: 'feather',
-    harmonicKey: 'd-dorian',
-    descentRange: [9.0, 6.2, 3.0],
-    mix: {
-      layers: { rain: 0.30, pink: 0.18 },
-      padGain: 0.62,
-      harmonicKey: 'd-dorian',
-      classicalMotif: 'reverie',
-      band: 'alpha',
-      bandGain: 0.44,
-      carrier: 146.83,
-      breathPacing: true,
-      spatialMotion: 0.42,
-    },
-  },
-  {
-    id: 'adagio-dusk',
-    name: 'Adagio dusk',
-    hint: 'Chamber strings & hush',
-    page: 1,
-    scene: 'classical',
-    icon: 'disc',
-    harmonicKey: 'f-lydian',
-    descentRange: [7.0, 4.6, 2.2],
-    mix: {
-      layers: { pink: 0.16, wind: 0.12 },
-      padGain: 0.7,
-      harmonicKey: 'f-lydian',
-      classicalMotif: 'adagio',
-      band: 'theta',
-      bandGain: 0.36,
-      carrier: 174.61,
-      breathPacing: true,
-      spatialMotion: 0.38,
-    },
-  },
-  {
-    id: 'starfield',
-    name: 'Starfield',
-    hint: 'Deep hum & slow orbit',
-    page: 1,
-    scene: 'delta',
-    icon: 'orbit',
-    harmonicKey: 'g-min9',
-    descentRange: [5.0, 2.8, 1.6],
-    mix: {
-      layers: { brown: 0.44, wind: 0.18 },
-      padGain: 0.68,
-      harmonicKey: 'g-min9',
-      classicalMotif: null,
-      band: 'delta',
-      bandGain: 0.48,
-      carrier: 146.83,
-      breathPacing: true,
-      spatialMotion: 0.56,
-    },
-  },
-  {
-    id: 'amber-study',
-    name: 'Amber study',
-    hint: 'Hearth & muted keys',
-    page: 1,
-    scene: 'fire',
-    icon: 'book',
-    harmonicKey: 'e-min-classical',
-    descentRange: [8.4, 5.6, 2.8],
-    mix: {
-      layers: { fire: 0.56, brown: 0.08 },
-      padGain: 0.48,
-      harmonicKey: 'e-min-classical',
-      classicalMotif: 'nocturne',
-      band: 'alpha',
-      bandGain: 0.34,
-      carrier: 164.81,
-      breathPacing: true,
-      spatialMotion: 0.28,
-    },
-  },
-  {
-    id: 'mist-pine',
-    name: 'Mist & pine',
-    hint: 'Forest air & soft rain',
-    page: 1,
-    scene: 'wind',
-    icon: 'trees',
-    harmonicKey: 'a-min9',
-    descentRange: [7.6, 4.8, 2.4],
-    mix: {
-      layers: { wind: 0.48, rain: 0.38 },
-      padGain: 0.46,
-      harmonicKey: 'a-min9',
-      classicalMotif: null,
-      band: 'theta',
-      bandGain: 0.36,
-      carrier: 164.81,
-      breathPacing: true,
-      spatialMotion: 0.4,
-    },
-  },
-  {
-    id: 'midnight-cove',
-    name: 'Midnight cove',
-    hint: 'Deep tide & dark surf',
-    page: 1,
-    scene: 'waves',
-    icon: 'compass',
-    harmonicKey: 'c-maj9',
-    descentRange: [5.4, 3.0, 1.7],
-    mix: {
-      layers: { waves: 0.62, brown: 0.16 },
-      padGain: 0.52,
-      harmonicKey: 'c-maj9',
-      classicalMotif: null,
-      band: 'delta',
-      bandGain: 0.44,
-      carrier: 130.81,
-      breathPacing: true,
-      spatialMotion: 0.48,
-    },
-  },
+export const PRESETS: readonly Preset[] = [
+  // Page 0: Core Night
+  preset('theta-rain', 'Theta rain', 'Rain & quiet chords', 0, 'rain', 'rain', 'd-dorian', [7.6, 5.0, 2.4], { rain: 0.56, pink: 0.16 }, 0.64, 'theta', 0.46, 146.83, 0.36),
+  preset('nocturne', 'Nocturne', 'Slow piano & strings', 0, 'classical', 'piano', 'e-min-classical', [7.4, 4.8, 2.4], { pink: 0.14, rain: 0.14 }, 0.58, 'theta', 0.36, 164.81, 0.32, 'nocturne'),
+  preset('hearth', 'Hearth & drift', 'Low fire & warm cello', 0, 'fire', 'fire', 'f-lydian', [6.8, 4.5, 2.2], { fire: 0.76, brown: 0.06 }, 0.54, 'theta', 0.4, 174.61, 0.26),
+  preset('low-tide', 'Lunar tide', 'Surf & glass chimes', 0, 'waves', 'waves', 'c-maj9', [8.4, 5.2, 2.6], { waves: 0.68, wind: 0.15 }, 0.58, 'alpha', 0.42, 130.81, 0.46),
+  preset('deep-drift', 'Deep delta', 'Dark hum & slow pulse', 0, 'delta', 'moon', 'g-min9', [4.6, 2.5, 1.5], { brown: 0.54, pink: 0.22 }, 0.6, 'delta', 0.52, 146.83, 0.5),
+  preset('still-horizon', 'Still horizon', 'Night wind & soft harp', 0, 'wind', 'wind', 'a-min9', [8.0, 5.0, 2.4], { wind: 0.64, pink: 0.1 }, 0.62, 'theta', 0.38, 164.81, 0.44),
+  // Page 1: Reverie & Dusk
+  preset('ink-reverie', 'Ink reverie', 'Rain & gentle keys', 1, 'reverie', 'feather', 'd-dorian', [9.0, 6.2, 3.0], { rain: 0.3, pink: 0.18 }, 0.62, 'alpha', 0.44, 146.83, 0.42, 'reverie'),
+  preset('adagio-dusk', 'Adagio dusk', 'Chamber strings & hush', 1, 'classical', 'disc', 'f-lydian', [7.0, 4.6, 2.2], { pink: 0.16, wind: 0.12 }, 0.7, 'theta', 0.36, 174.61, 0.38, 'adagio'),
+  preset('starfield', 'Starfield', 'Deep hum & slow orbit', 1, 'delta', 'orbit', 'g-min9', [5.0, 2.8, 1.6], { brown: 0.44, wind: 0.18 }, 0.68, 'delta', 0.48, 146.83, 0.56),
+  preset('amber-study', 'Amber study', 'Hearth & muted keys', 1, 'fire', 'book', 'e-min-classical', [8.4, 5.6, 2.8], { fire: 0.56, brown: 0.08 }, 0.48, 'alpha', 0.34, 164.81, 0.28, 'nocturne'),
+  preset('mist-pine', 'Mist & pine', 'Forest air & soft rain', 1, 'wind', 'trees', 'a-min9', [7.6, 4.8, 2.4], { wind: 0.48, rain: 0.38 }, 0.46, 'theta', 0.36, 164.81, 0.4),
+  preset('midnight-cove', 'Midnight cove', 'Deep tide & dark surf', 1, 'waves', 'compass', 'c-maj9', [5.4, 3.0, 1.7], { waves: 0.62, brown: 0.16 }, 0.52, 'delta', 0.44, 130.81, 0.48),
 ]
 
 export function presetById(id: string | null | undefined): Preset | undefined {

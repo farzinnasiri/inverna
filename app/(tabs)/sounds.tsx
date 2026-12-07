@@ -8,7 +8,6 @@ import { Compass, Lock, PenLine, Plus, Timer, Volume2 } from 'lucide-react-nativ
 import { FREE_CUSTOM_SOUND_LIMIT, allowedTimer, canUseSavedSound, canCreateCustomSound, canPlayPreset, fallbackFreePreset, tonightsSound } from '@/core/access'
 import { soundPeek, soundsHelp, soundTimer, studioCopy } from '@/ui/copy'
 import { feel } from '@/ui/feel'
-import { formatBedtime12h, formatHHMM } from '@/core/night'
 import { soundOrder } from '@/core/profile'
 import {
   DEFAULT_PRESET_ID,
@@ -25,14 +24,17 @@ import { FRAME_MAX_WIDTH, Sheet, Slider } from '@/ui/rn/controls'
 import { TimerSheet } from '@/ui/rn/TimerSheet'
 import { IslandBreath, useIslandBreath } from '@/ui/rn/IslandBreath'
 import { GlassGroup, GlassSurface } from '@/ui/rn/Glass'
-import { scrollEndClearance, tabBarClearance, useResponsiveLayout } from '@/ui/rn/hooks'
+import { scrollEndClearance, tabBarClearance, useDeferredSheet, useResponsiveLayout } from '@/ui/rn/hooks'
+import { clock12 } from '@/ui/rn/play/hero'
 import { describeMix, MixSheet, type SoundMeta, type StudioTarget } from '@/ui/rn/MixSheet'
 import { SoundField } from '@/ui/rn/SoundField'
 import { SoundGlyph } from '@/ui/rn/SoundGlyph'
 import { SoundPeek } from '@/ui/rn/SoundPeek'
+import { PageDots } from '@/ui/rn/play/PageDots'
 import { UPGRADE_INK } from '@/ui/rn/Paywall'
+import { useEraseEpoch } from '@/ui/state/eraseAll'
 import { useNav } from '@/ui/state/nav'
-import { saveCustomSound, useSettings } from '@/ui/state/settings'
+import { deleteCustomSound, saveCustomSound, useSettings } from '@/ui/state/settings'
 import { mixMetaOf, resolveTimer, UNTIL_LIGHTS_OUT, useSound } from '@/ui/state/sound'
 import { isAppUnlocked, useIsUnlocked } from '@/ui/state/unlock'
 import { livePins, SOUND_PAGE_SIZE, SOUND_PIN_LIMIT, soundPages } from '@/core/sound/soundPages'
@@ -49,9 +51,22 @@ interface SoundItem {
 /** Room kept at a preset card's right for each mark (lock or live dot, pen): 12pt and a gap. */
 const MARK_W = 18
 
-const clockIn = (minutes: number) => {
-  const d = new Date(Date.now() + minutes * 60_000)
-  return formatBedtime12h(formatHHMM(d.getHours(), d.getMinutes()))
+const clockIn = (minutes: number) => clock12(new Date(Date.now() + minutes * 60_000))
+
+/** Isolated volume slider so dragging volume never re-renders the Sounds screen, LensLightCanvas, or preset cards. */
+function VolumeBar() {
+  const { color } = useTokenColors()
+  const volume = useSound((s) => s.volume)
+  const setVolume = useSound((s) => s.setVolume)
+  return (
+    <GlassSurface variant="card" radius={20} style={styles.volumeBar}>
+      <Volume2 size={16} strokeWidth={1.65} color={color.ink2} />
+      <View style={{ flex: 1 }}>
+        <Slider value={volume} onChange={setVolume} label="Soundscape volume" />
+      </View>
+      <Text style={[styles.volPct, { color: color.accent }]}>{Math.round(volume * 100)}%</Text>
+    </GlassSurface>
+  )
 }
 
 /**
@@ -71,8 +86,6 @@ export default function SoundsScreen() {
   const activeMix = useSound((s) => s.mix)
   const activeMeta = useSound((s) => s.mixMeta)
   const descent = useSound((s) => s.descent)
-  const volume = useSound((s) => s.volume)
-  const setVolume = useSound((s) => s.setVolume)
   const playPreset = useSound((s) => s.playPreset)
   const playMix = useSound((s) => s.playMix)
   const updateMix = useSound((s) => s.updateMix)
@@ -261,12 +274,22 @@ export default function SoundsScreen() {
     mixSaveTimer.current = null
     const mix = pendingMix.current
     pendingMix.current = null
-    if (mix) useSettings.getState().set({ mix, hasCustomMix: true })
+    if (mix) useSettings.getState().set({ mix })
   }
   const saveMixRef = useRef(saveMixNow)
   saveMixRef.current = saveMixNow
   // Leaving Sounds saves whatever is still waiting.
   useEffect(() => () => saveMixRef.current(), [])
+  // Erase all data cancels any pending debounced mix save and resets local selection.
+  const eraseEpoch = useEraseEpoch((s) => s.epoch)
+  useEffect(() => {
+    if (eraseEpoch === 0) return
+    if (mixSaveTimer.current) clearTimeout(mixSaveTimer.current)
+    mixSaveTimer.current = null
+    pendingMix.current = null
+    setDraft(null)
+    setSelectedId(DEFAULT_PRESET_ID)
+  }, [eraseEpoch])
   const changeDraft = (next: Mix) => {
     setDraft(next)
     pendingMix.current = next
@@ -307,14 +330,7 @@ export default function SoundsScreen() {
   }
 
   const deleteSound = (id: string) => {
-    const gone = customSounds.find((c) => c.id === id)
-    const list = useSettings.getState().customSounds.filter((c) => c.id !== id)
-    const pins = useSettings.getState().pinnedSounds.filter((pin) => pin !== id)
-    setSettings(
-      gone && currentId === id
-        ? { customSounds: list, pinnedSounds: pins, mix: gone.mix, hasCustomMix: true }
-        : { customSounds: list, pinnedSounds: pins },
-    )
+    const gone = deleteCustomSound(id, { keepMix: currentId === id })
     if (currentId === id) {
       setSelectedId('custom')
       if (playing) updateMix(useSound.getState().mix ?? gone?.mix ?? customMix, null)
@@ -327,42 +343,24 @@ export default function SoundsScreen() {
   // Holding a sound (or the orb, for what's playing) brings up its card:
   // Fine-tune and Pin, as holding a game does on Play. What it asked for
   // happens once the card has slid away.
-  const [peek, setPeek] = useState<string | null>(null)
-  const [peekClosing, setPeekClosing] = useState(false)
-  const peekAction = useRef<(() => void) | null>(null)
+  const peekSheet = useDeferredSheet<string>()
+  const peek = peekSheet.item
   const openPeek = (id: string) => {
     if (peek !== null) return
     feel('commit')
-    setPeekClosing(false)
-    setPeek(id)
+    peekSheet.open(id)
   }
-  const closePeek = (then?: () => void) => {
-    peekAction.current = then ?? null
-    setPeekClosing(true)
-  }
+  const closePeek = peekSheet.close
   // Read when the card has gone, so it sees the sound it picked (openStudio reads what's on screen).
   const latest = useRef({ openStudio, customSounds })
   latest.current = { openStudio, customSounds }
-  const finishPeek = useRef(() => {})
-  finishPeek.current = () => {
-    const then = peekAction.current
-    peekAction.current = null
-    setPeek(null)
-    setPeekClosing(false)
-    then?.()
-  }
-  // If the sheet's end-of-slide signal ever goes missing, finish anyway.
-  useEffect(() => {
-    if (!peekClosing) return
-    const id = setTimeout(() => finishPeek.current(), 700)
-    return () => clearTimeout(id)
-  }, [peekClosing])
 
+  const allItems = useMemo(() => pages.flat(), [pages])
   const pins = livePins(
-    pages.flat().map((it) => it.id),
+    allItems.map((it) => it.id),
     pinnedSounds.filter((id) => customSounds.some((c) => c.id === id) || canPlayPreset(id, unlocked)),
   )
-  const peekItem = peek === null ? null : (pages.flat().find((it) => it.id === peek) ?? null)
+  const peekItem = peek === null ? null : (allItems.find((it) => it.id === peek) ?? null)
   const peekName = peekItem?.name ?? currentName
   const peekLocked = peekItem !== null && !peekItem.custom && !canPlayPreset(peekItem.id, unlocked)
 
@@ -605,39 +603,19 @@ export default function SoundsScreen() {
               </ScrollView>
             </View>
 
-            <View style={styles.pageDots}>
-              {pages.map((_, pi) => (
-                <Pressable
-                  key={pi}
-                  onPress={() => {
-                    feel('tick')
-                    goToPage(pi)
-                  }}
-                  hitSlop={10}
-                >
-                  <View
-                    style={[
-                      styles.pageDot,
-                      {
-                        width: pageIdx === pi ? 18 : 6,
-                        backgroundColor: pageIdx === pi ? color.accent : 'rgba(255,255,255,0.22)',
-                      },
-                    ]}
-                  />
-                </Pressable>
-              ))}
-            </View>
+            <PageDots
+              count={pages.length}
+              active={pageIdx}
+              onPick={(pi) => {
+                feel('tick')
+                goToPage(pi)
+              }}
+            />
           </View>
 
           {/* The volume, and beside it the sound timer, where a thumb reaches it. */}
           <View style={styles.volumeRow}>
-            <GlassSurface variant="card" radius={20} style={styles.volumeBar}>
-              <Volume2 size={16} strokeWidth={1.65} color={color.ink2} />
-              <View style={{ flex: 1 }}>
-                <Slider value={volume} onChange={setVolume} label="Soundscape volume" />
-              </View>
-              <Text style={[styles.volPct, { color: color.accent }]}>{Math.round(volume * 100)}%</Text>
-            </GlassSurface>
+            <VolumeBar />
             <Pressable
               onPress={() => setTimerOpen(true)}
               accessibilityRole="button"
@@ -694,7 +672,7 @@ export default function SoundsScreen() {
       </Animated.ScrollView>
       <IslandBreath breath={breath} />
 
-      <Sheet open={peek !== null && !peekClosing} onClose={() => closePeek()} onDismiss={() => finishPeek.current()} label={peekName}>
+      <Sheet open={peekSheet.isOpen} onClose={() => closePeek()} onDismiss={peekSheet.finish} label={peekName}>
         {peek !== null && (
           <SoundPeek
             name={peekName}
@@ -719,10 +697,7 @@ export default function SoundsScreen() {
         value={shownTimer}
         endClock={endClock}
         fadingAt={fadingAt}
-        onSelect={(m) => {
-          setSettings({ sleepTimer: m })
-          setSoundTimer(m)
-        }}
+        onSelect={setSoundTimer}
       />
 
       <MixSheet
@@ -740,7 +715,7 @@ export default function SoundsScreen() {
         onDelete={deleteSound}
         onReset={() => {
           const fallback = presetById(DEFAULT_PRESET_ID)?.mix ?? SILENT_MIX
-          setSettings({ mix: SILENT_MIX, hasCustomMix: false })
+          setSettings({ mix: SILENT_MIX })
           setSelectedId(DEFAULT_PRESET_ID)
           setDraft(fallback)
           if (playing) updateMix(fallback, null, DEFAULT_PRESET_ID)
@@ -840,16 +815,6 @@ const styles = StyleSheet.create({
   },
   presetHint: {
     fontSize: 12,
-  },
-  pageDots: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  pageDot: {
-    height: 5,
-    borderRadius: 2.5,
   },
   volumeRow: {
     width: '100%',
