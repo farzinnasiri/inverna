@@ -39,7 +39,7 @@ Each game opens on a door that offers a short walkthrough the first time, and ea
 5. **Drift** (sliding tiles): slide the numbered tiles back into order.
 6. **Nine** (Sudoku): 9×9 Sudoku with unique solutions and notes.
 7. **Weave** (nonogram): use the number clues to uncover a picture.
-8. **Dim** (lights out): flip squares until the board is dark.
+8. **Dim** (light switches): flip squares until the board is dark.
 9. **Lanterns** (light paths): turn pipes to carry light up a tower of floors.
 10. **Settle** (falling blocks): stack blocks and clear rows at your own pace.
 11. **Ember** (2048): slide matching numbers together.

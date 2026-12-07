@@ -180,7 +180,7 @@ export const GAMES: readonly GameMeta[] = [
   {
     id: 'dim',
     name: 'Dim',
-    classic: 'Lights out',
+    classic: 'Light switches',
     line: 'Flip tiles and their neighbours until the whole board is dark.',
     effect: 'Gentle logic',
     mood: 'calm',

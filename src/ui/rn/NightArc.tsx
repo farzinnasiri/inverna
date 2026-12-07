@@ -79,6 +79,10 @@ const CLIMAX_HOLD_MS = 1100
 const CLIMAX_RISE = 72
 /** The mark starts drawing once "Welcome to" is up. */
 const MARK_DELAY_MS = 1000
+/** Before "Let's Unplug", the mark and the name go: it's written in their place once they're gone. */
+const LOGO_OUT_MS = 600
+/** From the name's line down to the word line (the mark's height plus the gap): "Let's Unplug" sits up there instead. */
+const UNPLUG_LIFT = 50 + 12
 
 /**
  * One ring of glass carries the whole page: the same eight lenses hold their
@@ -131,6 +135,7 @@ export function matchedSound(profile: SleepProfile, unlocked: boolean): string {
 /** When a beat's word starts coming in: as the last one opens out, or after a beat of dark after lights out. */
 function wordAtFor(idx: number) {
   if (idx === SOUNDS) return 340
+  if (idx === CLIMAX) return LOGO_OUT_MS + 150
   const prev = idx > 0 ? WORDS[idx - 1] : null
   return prev ? (prev.leave === 'lightsOut' ? prev.leaveMs + 100 : prev.leaveMs * 0.85) : 0
 }
@@ -464,7 +469,7 @@ function Glow({ size, color }: { size: number; color: string; id?: string }) {
  * 1. is sounds — their matched sound begins playing & its scene washes in as sounds orbit.
  * 2. is light — the real night light warms the screen to candlelight as outer lights warm.
  * 3. is games — their matched games lead an outer constellation, 100% clear of the words.
- * 4. Let's Unplug — holds in warm antique brass, then dissolves cleanly into the rising light
+ * 4. Let's Unplug — the mark and the name go first, then it's written in their place; it holds in warm antique brass, then dissolves cleanly into the rising light
  *    beam toward the Dynamic Island BEFORE Play's exhale wave explodes outward around
  *    "See you tonight".
  */
@@ -524,6 +529,8 @@ export function NightArc({
 
   const welcome = useSharedValue(0)
   const brand = useSharedValue(whole ? 1 : 0)
+  /** The mark and the name, until "Let's Unplug" takes their place. */
+  const logo = useSharedValue(whole ? 0 : 1)
   const arrive = [useSharedValue(0), useSharedValue(0), useSharedValue(0), useSharedValue(0), useSharedValue(whole ? 1 : 0)] as const
   const leave = [useSharedValue(0), useSharedValue(0), useSharedValue(0), useSharedValue(0), useSharedValue(0)] as const
   const ringCome = useSharedValue(0)
@@ -642,6 +649,7 @@ export function NightArc({
     if (climaxFiredRef.current) return undefined
     climaxFiredRef.current = true
     sendSound()
+    to(logo, 0, LOGO_OUT_MS, 0, Easing.inOut(Easing.quad))
     to(toLight, 1, 200)
     to(toGames, 1, 200)
     to(gather, 1, 1600, 0, Easing.inOut(Easing.cubic))
@@ -717,6 +725,7 @@ export function NightArc({
     opacity: welcome.get(),
     transform: [{ translateY: (1 - welcome.get()) * 6 }],
   }))
+  const logoStyle = useAnimatedStyle(() => ({ opacity: logo.get() }))
   const brandNameStyle = useAnimatedStyle(() => ({
     opacity: brand.get(),
     transform: [{ translateY: (1 - brand.get()) * 5 }],
@@ -790,12 +799,12 @@ export function NightArc({
               idx === WELCOME
                 ? `${copy.night.welcome} ${copy.intro.name}`
                 : idx === CLIMAX
-                  ? `${copy.intro.name}. ${current}`
+                  ? `${current}`
                   : `${copy.intro.name} ${copy.night.is} ${current}`
             }
           >
             <AnimatedText maxFontSizeMultiplier={SCENE_TEXT_SCALE} style={[styles.welcome, { color: color.ink2 }, welcomeStyle]}>{copy.night.welcome}</AnimatedText>
-            <View style={styles.lockup}>
+            <Animated.View style={[styles.lockup, logoStyle]}>
               <InvernaMark
                 size={50}
                 inkDraw={!whole && !reduced}
@@ -809,7 +818,7 @@ export function NightArc({
                 }}
               />
               <AnimatedText maxFontSizeMultiplier={SCENE_TEXT_SCALE} style={[styles.brandName, { color: color.ink }, brandNameStyle]}>{copy.intro.name}</AnimatedText>
-            </View>
+            </Animated.View>
 
             {/* Each pair sits centred under Inverna; one "is" stays and slides, only the word after it changes.
                 "Let's Unplug" stands alone, centred. */}
@@ -819,7 +828,13 @@ export function NightArc({
                 b && (idx === beat || leavingIdx === beat) ? (
                   <View
                     key={beat}
-                    style={beat !== CLIMAX && measured ? [styles.wordRow, { left: isLeftFor(beat) + isW + IS_GAP }] : styles.wordRowCentred}
+                    style={
+                      beat === CLIMAX
+                        ? [styles.wordRowCentred, { transform: [{ translateY: -UNPLUG_LIFT }] }]
+                        : measured
+                          ? [styles.wordRow, { left: isLeftFor(beat) + isW + IS_GAP }]
+                          : styles.wordRowCentred
+                    }
                   >
                     <BeatWord word={b.word} arrive={b.arrive} leave={b.leave} a={arrive[beat]} l={leave[beat]} style={styleFor(beat)} />
                   </View>

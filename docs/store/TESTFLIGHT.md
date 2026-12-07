@@ -46,7 +46,7 @@ What's inside:
 • 14 slow games with no timers, streaks or ads. Kumiko, Pond and Settle are free.
 • Sleep sounds made live on your phone, and a Composer to make your own.
 • A night light that warms and dims the screen toward bedtime.
-• Get ready for bed: a short wind down that ends at lights out.
+• Get ready for bed: the screen dims and the sound slows down, then the screen goes dark.
 
 Everything works offline. No account, and no data collected.
 

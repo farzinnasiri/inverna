@@ -116,7 +116,7 @@ BUILT FOR THE LAST HOUR OF YOUR DAY
 • Wind down & warm OLED light: True #000000 black surfaces stay off while adaptive warmth dims harsh blue light toward candlelight as bedtime gets closer.
 
 14 CLASSICS, REBUILT FOR NIGHT
-Endless loops (Kumiko) · Koi pond (Pond) · Falling blocks (Settle) · Colour gradient (Hue) · Sudoku (Nine) · Nonogram (Weave) · Number merge (Ember) · Connect paths (Thread) · Lights out (Dim) · Sliding tiles (Drift) · Light paths (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
+Endless loops (Kumiko) · Koi pond (Pond) · Falling blocks (Settle) · Colour gradient (Hue) · Sudoku (Nine) · Nonogram (Weave) · Number merge (Ember) · Connect paths (Thread) · Light switches (Dim) · Sliding tiles (Drift) · Light paths (Lanterns) · Tile match (Cascade) · Brick breaker (Chime) · Table rally (Rally).
 
 TRY FREE. OWN IT ONCE.
 • Free forever: Kumiko, Pond, and Settle; Theta rain, Nocturne, Lunar tide, and Deep delta; 1 saved custom sound in the Composer; adaptive night light, Wind-down, and a sound timer.
@@ -150,7 +150,7 @@ GOING TO SLEEP (the core flow)
 Play → open Kumiko (free) → the moon at the top left → hold it for about 5 seconds (breathe in, hold), then let go. The screen fades to black and shows Goodnight; the sound plays on for 30 minutes. Tap anywhere to come back. "Get ready for bed" on Play starts a timed wind-down that ends the same way.
 
 BACKGROUND AUDIO & PERMISSIONS
-- Sounds tab → tap the center orb → lock the device: synthesized audio continues in the background with Lock Screen controls and fades out automatically with the Sound timer (the timer icon on Sounds; "End of my sleep time" by default; "All night" keeps playing, and a wind-down, if one is running, lets the sound play 30 minutes past lights out). For a quick fade test, first buy Inverna Premium (sandbox), then pick 15 minutes on the timer, and don’t start a wind-down.
+- Sounds tab → tap the center orb → lock the device: synthesized audio continues in the background with Lock Screen controls and fades out automatically with the Sound timer (the timer icon on Sounds; "End of my sleep time" by default; "All night" keeps playing, and a wind-down, if one is running, lets the sound play 30 minutes after the screen goes dark). For a quick fade test, first buy Inverna Premium (sandbox), then pick 15 minutes on the timer, and don’t start a wind-down.
 - Inverna never records audio. NSMicrophoneUsageDescription is present solely because react-native-audio-api links AVAudioSession symbols; microphone permission is never requested.
 - Bedtime reminders use local notifications only (off by default); all features work without notifications.
 
