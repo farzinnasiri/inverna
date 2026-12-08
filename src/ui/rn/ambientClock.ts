@@ -9,14 +9,21 @@
  * ambient motion is slow, so 30 steps a second looks the same and costs a
  * fraction: one timer, one wake-up per step, all pictures updated together.
  *
+ * When the phone asks for less (Low Power Mode, running hot, an older
+ * iPhone: platform/deviceState), the clock steps 15 times a second instead:
+ * the same motion, half the redraws, and half the glass redraws over it.
+ *
  * `useAmbientTime(active)` gives a component its own seconds counter that
  * only advances while `active` (visible, focused, not covered). The shared
  * timer runs only while at least one component is active.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import { makeMutable, useAnimatedReaction, useSharedValue, type SharedValue } from 'react-native-reanimated'
+import { watchEaseScene } from '@/platform/deviceState'
 
 export const AMBIENT_HZ = 30
+/** When the phone asks for less. */
+export const AMBIENT_HZ_EASED = 15
 
 /** Seconds the shared timer has run. Only steps forward, 30 times a second. */
 const ambientTime = makeMutable(0)
@@ -25,24 +32,44 @@ let users = 0
 let timer: ReturnType<typeof setInterval> | null = null
 let elapsed = 0
 let last = 0
+let hz = AMBIENT_HZ
+let unwatch: (() => void) | null = null
+
+function start() {
+  last = Date.now()
+  timer = setInterval(() => {
+    const now = Date.now()
+    // After a stall (a busy moment, the app waking up), step once, don't race to catch up.
+    elapsed += Math.min(0.15, Math.max(0, (now - last) / 1000))
+    last = now
+    ambientTime.set(elapsed)
+  }, 1000 / hz)
+}
+
+function stop() {
+  if (timer) clearInterval(timer)
+  timer = null
+}
 
 function retain(): () => void {
   users += 1
   if (users === 1) {
-    last = Date.now()
-    timer = setInterval(() => {
-      const now = Date.now()
-      // After a stall (a busy moment, the app waking up), step once, don't race to catch up.
-      elapsed += Math.min(0.1, Math.max(0, (now - last) / 1000))
-      last = now
-      ambientTime.set(elapsed)
-    }, 1000 / AMBIENT_HZ)
+    // Called at once with the current answer, then whenever it changes.
+    unwatch = watchEaseScene((ease) => {
+      hz = ease ? AMBIENT_HZ_EASED : AMBIENT_HZ
+      if (timer) {
+        stop()
+        start()
+      }
+    })
+    start()
   }
   return () => {
     users -= 1
-    if (users === 0 && timer) {
-      clearInterval(timer)
-      timer = null
+    if (users === 0) {
+      stop()
+      unwatch?.()
+      unwatch = null
     }
   }
 }
@@ -65,7 +92,7 @@ export function useAmbientTime(active: boolean): SharedValue<number> {
     () => ambientTime.get(),
     (t, prev) => {
       if (prev === null || !on.get()) return
-      local.set(local.get() + Math.min(0.1, Math.max(0, t - prev)))
+      local.set(local.get() + Math.min(0.15, Math.max(0, t - prev)))
     },
   )
 

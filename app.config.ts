@@ -39,7 +39,7 @@ const VARIANTS: Record<
     scheme: 'inverna-internal',
     icon: './assets/images/icon-internal.png',
     iosIcon: './assets/images/Inverna-Internal.icon',
-    buildNumber: '1',
+    buildNumber: '2',
     versionCode: 1,
   },
   production: {
@@ -48,7 +48,7 @@ const VARIANTS: Record<
     scheme: 'inverna',
     icon: './assets/images/icon.png',
     iosIcon: './assets/images/Inverna.icon',
-    buildNumber: '3',
+    buildNumber: '4',
     versionCode: 1,
   },
 }

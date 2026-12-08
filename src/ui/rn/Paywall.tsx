@@ -246,13 +246,16 @@ function usePurchase(context: PaywallContext | null) {
     else if (!owned) noteFor(asked, copy.nothingToRestore)
   }
 
-  // Closing Apple's sheet without a code says nothing: there's nothing to report.
+  // Apple's code sheet: a code that worked unlocks (now, or a moment later via the store's listener).
   const redeem = async () => {
     if (busy) return
     setNote(null)
     const asked = showing.current
     const owned = await useUnlock.getState().redeem()
     if (owned === null) noteFor(asked, copy.restoreUnreachable)
+    // Not on yet: a code that worked may still be on its way (it unlocks, and
+    // this sheet turns into the welcome, when it lands). Never silence.
+    else if (owned === false) noteFor(asked, copy.redeemPending)
   }
 
   return { note, retryPrice, buy, restore, redeem }

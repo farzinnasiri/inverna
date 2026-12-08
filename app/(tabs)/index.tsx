@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { TabPane } from '@/ui/rn/TabPane'
 import { AppState, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, {
@@ -63,7 +64,7 @@ const PAGER_FOOTER_H = 28
  */
 const ARRIVAL_WAVE_SECONDS = 3.6
 
-export default function HomeScreen() {
+function HomeScreen() {
   const router = useRouter()
   const { height, width, insets, isCompact, isLarge, sideMargin } = useResponsiveLayout()
   const reduced = useReducedMotion()
@@ -719,3 +720,11 @@ const styles = StyleSheet.create({
     top: 0,
   },
 })
+
+export default function HomeScreenTab() {
+  return (
+    <TabPane>
+      <HomeScreen />
+    </TabPane>
+  )
+}

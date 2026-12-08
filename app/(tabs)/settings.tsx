@@ -1,4 +1,5 @@
 import Constants from 'expo-constants'
+import { TabPane } from '@/ui/rn/TabPane'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { Text, TextInput } from '@/ui/rn/Text'
@@ -13,7 +14,8 @@ import { about, paywall as paywallCopy, settingsCopy } from '@/ui/copy'
 import { planRemindersNow, useReminderPermission } from '@/ui/rn/reminders'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Button, FRAME_MAX_WIDTH, HoldButton, Sheet, Toggle } from '@/ui/rn/controls'
-import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
+import { GLASS_TINT, GlassSurface, glassKind, useReduceTransparency } from '@/ui/rn/Glass'
+import { easeScene, useDeviceState } from '@/platform/deviceState'
 import { UPGRADE_INK } from '@/ui/rn/Paywall'
 import { PremiumSheet } from '@/ui/rn/PremiumSheet'
 import { scrollEndClearance, useResponsiveLayout } from '@/ui/rn/hooks'
@@ -35,7 +37,7 @@ import { useIsUnlocked, useUnlock } from '@/ui/state/unlock'
 /** "1.2.0" reads as 1.2; a patch number stays. */
 const APP_VERSION = Constants.expoConfig?.version?.replace(/^(\d+\.\d+)\.0$/, '$1') ?? null
 
-export default function SettingsScreen() {
+function SettingsScreen() {
   const { color } = useTokenColors()
   const { insets, isCompact, sideMargin } = useResponsiveLayout()
   const userName = useSettings((s) => s.userName)
@@ -53,6 +55,7 @@ export default function SettingsScreen() {
   const [reminderStatus, setReminderStatus] = useState<string | null>(null)
   const [confirmWipe, setConfirmWipe] = useState(false)
   const [sheet, setSheet] = useState<'about' | 'licenses' | 'science' | 'premium' | null>(null)
+  const [showDevice, setShowDevice] = useState(false)
   const [nameDraft, setNameDraft] = useState(userName)
   const nameTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const nameDraftRef = useRef(nameDraft)
@@ -358,9 +361,14 @@ export default function SettingsScreen() {
               <Text style={[styles.privacyLinkText, { color: color.ink3 }]}>{settingsCopy.licenses}</Text>
             </Pressable>
             {APP_VERSION ? (
-              <Text style={[styles.versionText, { color: color.ink3 }]}>Inverna v{APP_VERSION}</Text>
+              // Held, it shows how this phone draws the app: for a tester's
+              // screenshot when something looks wrong on their phone.
+              <Pressable onLongPress={() => setShowDevice((v) => !v)} delayLongPress={700} accessible={false}>
+                <Text style={[styles.versionText, { color: color.ink3 }]}>Inverna v{APP_VERSION}</Text>
+              </Pressable>
             ) : null}
           </View>
+          {showDevice ? <DeviceLine color={color.ink3} /> : null}
 
           {/* Dev & Web preview switch: never compiled/enabled in Beta or Production builds. */}
           {canPreviewFreeTier ? (
@@ -667,6 +675,13 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontVariant: ['tabular-nums'],
   },
+  deviceLine: {
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: 'center',
+    marginTop: 8,
+    paddingHorizontal: 12,
+  },
   privacyLinkText: {
     fontSize: 13.5,
     fontWeight: '500',
@@ -708,5 +723,31 @@ function LightAndColour({ open, onToggle }: { open: boolean; onToggle: () => voi
         </View>
       ) : null}
     </GlassSurface>
+  )
+}
+
+/** What this phone is doing that changes how the app draws (see the version line). */
+function DeviceLine({ color }: { color: string }) {
+  const device = useDeviceState()
+  const plain = useReduceTransparency()
+  const build = Constants.expoConfig?.ios?.buildNumber ?? '?'
+  const parts = [
+    `iOS ${String(Platform.Version)}`,
+    device.model || 'model ?',
+    `build ${build}`,
+    `glass ${glassKind()}`,
+    `reduce transparency ${plain ? 'on' : 'off'}`,
+    `low power ${device.lowPower ? 'on' : 'off'}`,
+    `heat ${device.thermal}`,
+    `scene ${easeScene(device) ? 'eased' : 'full'}`,
+  ]
+  return <Text style={[styles.deviceLine, { color }]} selectable>{parts.join(' · ')}</Text>
+}
+
+export default function SettingsScreenTab() {
+  return (
+    <TabPane>
+      <SettingsScreen />
+    </TabPane>
   )
 }

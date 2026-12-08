@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
+import { TabPane } from '@/ui/rn/TabPane'
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated from 'react-native-reanimated'
@@ -77,7 +78,7 @@ function VolumeBar() {
  * - Swipeable 2-page x 6-card soundscape browser with clean minimal page dots only.
  * - Spacious Volume slider above the native Liquid Glass tab bar.
  */
-export default function SoundsScreen() {
+function SoundsScreen() {
   const { insets, isCompact, sideMargin, height, width } = useResponsiveLayout()
   const { color } = useTokenColors()
 
@@ -874,3 +875,11 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
 })
+
+export default function SoundsScreenTab() {
+  return (
+    <TabPane>
+      <SoundsScreen />
+    </TabPane>
+  )
+}

@@ -711,6 +711,12 @@ export const paywall = {
   nothingToRestore: 'No earlier purchase found on this Apple Account.',
   unreachable: 'Couldn’t get the price from the App Store.',
   restoreUnreachable: 'Couldn’t reach the App Store. Try again in a moment.',
+  /**
+   * Apple's code sheet closed and Premium isn't on yet. Before iOS 27 a code
+   * that worked arrives a moment later, and the app can't tell that from a
+   * closed sheet, so it says what to expect either way.
+   */
+  redeemPending: 'If the code worked, Premium turns on in a moment. If nothing changes, check the code and try again.',
 }
 
 /** Now and then, while reminders are off: would they like one? */

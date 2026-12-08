@@ -1,5 +1,5 @@
-import { useId, type ComponentType, type ReactNode } from 'react'
-import { Platform, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native'
+import { useId, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
+import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native'
 import { BlurView } from 'expo-blur'
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg'
 import { requireOptionalNativeModule } from 'expo'
@@ -57,6 +57,46 @@ export function getNativeGlassBinding(): NativeGlassBinding | null {
   }
   cachedBinding = null
   return null
+}
+
+/* --- Reduce Transparency ------------------------------------------------- */
+
+/**
+ * With Reduce Transparency on (or Liquid Glass set to Tinted), iOS makes its
+ * glass frosted and much darker by itself. Our own dark wash on top of that
+ * turned every card into a black slab (seen on an iPhone 16 on iOS 26.3), so
+ * then the glass carries only iOS's own look, plus a colour that means
+ * something (selected, the main action, Premium).
+ */
+let reduceTransparency = false
+const rtListeners = new Set<() => void>()
+if (Platform.OS === 'ios') {
+  AccessibilityInfo.isReduceTransparencyEnabled()
+    .then((on) => {
+      reduceTransparency = on
+      rtListeners.forEach((l) => l())
+    })
+    .catch(() => {})
+  AccessibilityInfo.addEventListener('reduceTransparencyChanged', (on) => {
+    reduceTransparency = on
+    rtListeners.forEach((l) => l())
+  })
+}
+export function useReduceTransparency(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      rtListeners.add(l)
+      return () => rtListeners.delete(l)
+    },
+    () => reduceTransparency,
+    () => false,
+  )
+}
+
+/** Which glass this phone draws: Apple's (iOS 26 and later) or the blur used before it. */
+export function glassKind(): 'native' | 'blur' | 'flat' {
+  if (getNativeGlassBinding()) return 'native'
+  return Platform.OS === 'ios' ? 'blur' : 'flat'
 }
 
 /**
@@ -195,6 +235,7 @@ export function GlassSurface({
 }) {
   const cfg = VARIANT_CONFIG[variant]
   const native = getNativeGlassBinding()
+  const plainGlass = useReduceTransparency()
 
   if (native) {
     const NativeGlassView = native.GlassView
@@ -203,7 +244,7 @@ export function GlassSurface({
         glassEffectStyle={cfg.nativeStyle}
         colorScheme="dark"
         isInteractive={interactive}
-        tintColor={tint ?? (accent ? GLASS_TINT.selected : cfg.nativeTint)}
+        tintColor={tint ?? (accent ? GLASS_TINT.selected : plainGlass ? undefined : cfg.nativeTint)}
         style={[
           styles.nativeBase,
           {
