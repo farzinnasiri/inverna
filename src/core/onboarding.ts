@@ -8,8 +8,8 @@
 /**
  * `ready` and `recap` are the bridges into and out of the questions.
  * `brightness` and `warmth` are the night light's two dials, a page each;
- * `sound` is the sounds Inverna picked them, to change, `extras` how much hum
- * and music under them. `yourSound` shows them the sound that was made for
+ * `sound` is the sounds Inverna picked them, to change, `noise` how much soft
+ * noise under them and `music` how much soft chords (or piano), a page each. `yourSound` shows them the sound that was made for
  * them, before the finale.
  */
 export type OnboardingPage =
@@ -21,13 +21,14 @@ export type OnboardingPage =
   | 'brightness'
   | 'warmth'
   | 'sound'
-  | 'extras'
+  | 'noise'
+  | 'music'
   | 'recap'
   | 'yourSound'
   | 'night'
 
 /** From the night light's first dial on, the screen can be theirs. */
-const FROM_DIAL: readonly OnboardingPage[] = ['brightness', 'warmth', 'sound', 'extras', 'recap', 'yourSound', 'night']
+const FROM_DIAL: readonly OnboardingPage[] = ['brightness', 'warmth', 'sound', 'noise', 'music', 'recap', 'yourSound', 'night']
 
 export interface LightArcTarget {
   warmth: number

@@ -7,7 +7,11 @@ import Animated, { Easing, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValu
 import { sessionDone, sessionEnd, sessionLevels } from '@/core/session'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { greetingPart, hoursSlept, lineOfTheDay, minutesRested, NAP_BACK_MIN } from '@/core/goodnight'
-import { goodnight as copy, morning as morningCopy, napBack } from '@/ui/copy'
+import { alarm as alarmCopy, goodnight as copy, morning as morningCopy, napBack } from '@/ui/copy'
+import { canUseAlarms } from '@/core/access'
+import { wakeAfter } from '@/core/alarm'
+import { alarms } from '@/platform'
+import { useIsUnlocked } from '@/ui/state/unlock'
 import { clock12 } from './play/hero'
 import { useCoverScreen } from './ambientClock'
 import { Button } from './controls'
@@ -214,6 +218,18 @@ function SessionCurtainBody({
   const playing = useSound((s) => s.playing)
   const name = useSettings((s) => s.userName.trim())
   const ambientName = useAmbientToggle().name
+  // The alarm that will wake them, when one is set: the nap's, or the morning's (Premium).
+  const napAlarmAt = useSettings((s) => s.napAlarmAt)
+  const wakeAlarm = useSettings((s) => s.wakeAlarm)
+  const schedule = useSettings((s) => s.schedule)
+  const unlocked = useIsUnlocked()
+  const alarmAt = nap
+    ? napAlarmAt !== null && napAlarmAt > Date.now()
+      ? new Date(napAlarmAt)
+      : null
+    : canUseAlarms(unlocked) && alarms.kind !== 'none'
+      ? wakeAfter(wakeAlarm, schedule, new Date(endedAt ?? Date.now()))
+      : null
 
   if (morning) {
     const now = new Date()
@@ -295,6 +311,7 @@ function SessionCurtainBody({
           <Animated.View entering={reduced ? undefined : FadeIn.delay(GOODNIGHT_FADE_MS).duration(WORDS_FADE_MS)} style={styles.restWrap}>
             <Text style={[styles.restTitle, { color: color.ink }]}>{title}</Text>
             <Text style={[styles.restLine, { color: color.ink2 }]}>{copy.lockNow}</Text>
+            {alarmAt ? <Text style={[styles.restLine, { color: color.ink2 }]}>{alarmCopy.ringsAt(clock12(alarmAt))}</Text> : null}
             {soundLine ? (
               <Text style={[styles.restLine, { color: color.ink2 }]}>{soundLine}</Text>
             ) : (

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { clearAll } from '@/core/storage'
-import { notifications } from '@/platform'
+import { alarms, notifications } from '@/platform'
 import { useOnboardingOverlay } from '@/ui/rn/arrival'
 import { useHighScores } from './highscores'
 import { useHints } from './hints'
@@ -27,7 +27,7 @@ export const useEraseEpoch = create<{ epoch: number; bump: () => void }>()((set)
  * 1. Cancel active visual/hint/modal state and reset session + highscores.
  * 2. Wipe every `inverna:*` KV key and reset `useSettings` BEFORE `useSound.reset()`,
  *    so sound's initial descent snapshot sees the default schedule rather than the old one.
- * 3. Clear scheduled and delivered notifications AFTER `useSettings` is reset so the
+ * 3. Cancel the alarms, then clear scheduled and delivered notifications AFTER `useSettings` is reset so the
  *    reactive reminder planner doesn't race with `{ delivered: false }`.
  * 4. Bump `useEraseEpoch` and re-enter onboarding.
  */
@@ -44,6 +44,8 @@ export async function eraseAllData(): Promise<void> {
   // Dev & Web only (no-op in TestFlight and App Store): start again on the free tier.
   useUnlock.getState().setDevPreviewFree(true)
 
+  // Alarms are on the phone too (AlarmKit keeps its own; the notification kind goes with the reminders).
+  await alarms.clear()
   await notifications.clearReminders({ delivered: true })
   useEraseEpoch.getState().bump()
   useOnboardingOverlay.getState().beginOnboarding()

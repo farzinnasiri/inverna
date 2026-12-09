@@ -3,13 +3,12 @@ import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, { ReduceMotion, interpolate, useAnimatedStyle, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
 import { Moon } from 'lucide-react-native'
-import { nightKey } from '@/core/night'
 import { noteTouch, PACE_START, paceScore, PROMPT_START, sleepiness, stepPrompt, type Pace, type SleepPrompt } from '@/core/sleepiness'
 import { sessionElapsed } from '@/core/session'
 import { goodnight as copy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useSession } from '@/ui/state/session'
-import { currentSchedule, useSettings } from '@/ui/state/settings'
+import { currentSchedule, tonightFeelOf, useSettings } from '@/ui/state/settings'
 import { useSound } from '@/ui/state/sound'
 import { GlassSurface } from './Glass'
 
@@ -69,7 +68,7 @@ export function useSleepPrompt({ playing, drowsiness }: { playing: boolean; drow
         now,
         schedule: currentSchedule(now),
         windDown: session ? Math.min(1, sessionElapsed(session, at) / (session.minutes * 60)) : null,
-        feelsNow: st.checkInAnsweredNight === nightKey(now) ? st.tonightNow : null,
+        feel: tonightFeelOf(st.tonightFeel, now),
         minutesPlaying,
         pace: drowsinessRef.current ?? paceScore(pace.current, at),
         soundMinutesLeft: sound.playing && sound.stopAt !== null ? Math.max(0, (sound.stopAt - at) / 60_000) : null,

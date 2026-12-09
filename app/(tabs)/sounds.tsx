@@ -632,7 +632,7 @@ function SoundsScreen() {
           {/* Two ways to a sound you'll like: be asked (two questions), or make your own. */}
           <View style={styles.actionRow}>
             <Pressable
-              onPress={() => useNav.getState().setCheckIn(true)}
+              onPress={() => useNav.getState().setBedtime('pick')}
               accessibilityRole="button"
               style={({ pressed }) => [styles.helpCell, { opacity: pressed ? 0.78 : 1 }]}
             >

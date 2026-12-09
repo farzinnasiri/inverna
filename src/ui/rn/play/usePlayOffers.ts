@@ -35,7 +35,7 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
   const goodnight = useSession((s) => s.ended || s.morning)
   const hintShowing = useHints((s) => s.active !== null)
   const anySheetOpen =
-    useNav((s) => s.checkIn || s.mixOpen || s.reminderOffer || s.nameOffer || s.paywall !== null || s.calibrating) ||
+    useNav((s) => s.bedtime !== null || s.mixOpen || s.reminderOffer || s.nameOffer || s.paywall !== null || s.calibrating) ||
     sheetOpen ||
     goodnight ||
     hintShowing

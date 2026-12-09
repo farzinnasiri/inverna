@@ -101,12 +101,13 @@ What these say:
   - **3 Games**: the two flagships **Kumiko** (Endless loops) and **Pond** (Koi pond), plus **Settle** (Falling blocks).
   - **4 Sounds** across every family + brown noise: **Theta rain**, **Nocturne**, **Lunar tide**, **Deep delta**.
   - **Sound Composer:** Build, play, edit, and save **1 custom sound** (`FREE_CUSTOM_SOUND_LIMIT = 1`): the one made in onboarding, or one made in the Composer when they have none.
-  - **Core nightly ritual:** **Adaptive night light & colour**, **Wind-down**, **Sound timer**, **Evening check-in**, and **Bedtime reminders**.
+  - **Core nightly ritual:** **Adaptive night light & colour**, **Wind-down**, **Sound timer**, **Help picking a sound for tonight**, and **Bedtime reminders**.
 - **What Inverna Premium Adds:**
   - All **14 games** (unlocks the other 11: *Nine, Hue, Weave, Thread, Drift, Dim, Lanterns, Ember, Cascade, Chime, Rally*).
   - All **12 sound presets** (unlocks the other 8 presets).
   - **Unlimited custom sounds** saved in the Composer.
   - **Manual brightness & warmth** sliders in Settings (`Light & colour`).
+  - **Alarms:** a **wake-up alarm** (Settings; rings the morning after each bedtime night) and a **nap alarm** (the nap's "Wake me up" switch). A real alarm on iOS 26 and later (AlarmKit: rings through silent mode and Focus); a notification on iOS 16.4 to 18.
 - **Apple Privacy Label:** **`Data Not Collected`** (zero third-party analytics SDKs; measure conversion sequentially via App Store Connect App Analytics).
 
 ---
@@ -124,7 +125,7 @@ Every field required for App Store submission (character limits verified; zero r
 | **Keywords (100 chars)** | `bedtime,wind,down,calm,relax,cozy,night,light,dim,rain,pink,white,ambient,sudoku,nap,offline,unwind` | **99 / 100 chars.** Zero spaces after commas, zero duplicates, zero other apps' or games' names (`2048` was dropped: it's another game's title, a 2.3.7 risk), zero medical triggers. Replaced `scroll` with higher-intent `unwind`. Validate real demand in Apple Ads after launch. |
 | **Promotional Text** | `Doomscrolling in bed again? Swap the feed for 14 games, seamless sleep sounds, and warm OLED night light. Start free — pay once, no subscription, no data collected.` | **164 / 170 chars.** Updatable anytime without a build; not indexed. |
 | **IAP Display Name** | `Inverna Premium` | **15 / 30 chars.** Shown in App Store IAP list & purchase sheet (`com.oooflabs.inverna.unlock`). |
-| **IAP Description** | `All 14 games, 12 sounds, mixes & manual light` | **45 / 45 chars.** Exact Apple limit. |
+| **IAP Description** | `14 games, 12 sounds, alarms, mixes & light` | **42 / 45 chars.** Apple's limit is 45. Change it in App Store Connect (In-App Purchases → Inverna Premium → App Store Localization) with the build that ships alarms. |
 | **Age Rating** | Apple's result | Answer the questionnaire honestly (no violence, no gambling, no user content); if Apple's current form asks about health or wellness topics, answer yes for sleep and relaxation and take the rating it gives (may be 9+). |
 | **App Privacy** | `Data Not Collected` | Zero tracking, zero analytics SDKs, zero accounts, no crash reporting. |
 | **Pricing (App)** | `Free` *(with In-App Purchase)* | Single non-consumable `com.oooflabs.inverna.unlock` (`$6.99` US, Family Sharing ON). |
@@ -156,7 +157,7 @@ Endless loops (Kumiko) · Koi pond (Pond) · Falling blocks (Settle) · Colour g
 
 TRY FREE. OWN IT ONCE.
 • Free forever: Kumiko, Pond, and Settle; Theta rain, Nocturne, Lunar tide, and Deep delta; 1 saved custom sound in the Composer; adaptive night light, Wind-down, and a sound timer.
-• Inverna Premium (one-time purchase, Family Sharing included): all 14 games, all 12 sleep sounds, unlimited saved mixes, manual brightness & warmth, sound-timer lengths of 15, 30, 45 or 60 minutes, bedtime range controls, and pinning the games and sounds you love first.
+• Inverna Premium (one-time purchase, Family Sharing included): all 14 games, all 12 sleep sounds, unlimited saved mixes, manual brightness & warmth, sound-timer lengths of 15, 30, 45 or 60 minutes, bedtime range controls, a wake-up alarm and a nap alarm, and pinning the games and sounds you love first.
 
 PLAY OFFLINE. DATA NOT COLLECTED.
 No news, no strangers being wrong, no one to reply to. Everything runs locally on your iPhone — works in Airplane Mode with zero tracking, zero analytics, and zero data collected.
@@ -174,7 +175,7 @@ Inverna is an offline evening wind-down app: 14 games, real-time on-device sound
 MONETIZATION & TESTING (com.oooflabs.inverna.unlock)
 Inverna is free to download and use with 3 free games (Kumiko, Pond, Settle), 4 free sleep sounds (Theta rain, Nocturne, Lunar tide, Deep delta), 1 saved custom sound in the Composer, the adaptive night light (it follows the hour on its own), Wind-down, and the Sound timer.
 
-A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 14 games, all 12 sound presets, unlimited custom sounds, manual brightness and warmth for the night light, Sound timer lengths of 15, 30, 45 or 60 minutes (free: fade at the end of the sleep time, or play all night), the give or take around bedtime, and pinning games and sounds (the sound made in onboarding is pinned for everyone).
+A single non-consumable in-app purchase (com.oooflabs.inverna.unlock, Family Sharing enabled) unlocks all 14 games, all 12 sound presets, unlimited custom sounds, manual brightness and warmth for the night light, Sound timer lengths of 15, 30, 45 or 60 minutes (free: fade at the end of the sleep time, or play all night), the give or take around bedtime, alarms (a wake-up alarm in Settings, and a nap alarm on the nap's first step; on iOS 26 and later they use AlarmKit, and iOS asks permission the first time one is turned on), and pinning games and sounds (the sound made in onboarding is pinned for everyone).
 
 To test the purchase and restore flow:
 1. Complete onboarding, tapping Skip (top right) on any setup page to pass it with its defaults; the last screen has its own button into Play. On the first night, coming back to Play from a first game or from Sounds offers the bedtime reminder; the next time you come back (or after about 25 seconds on Play), the Inverna Premium sheet rises at half height (pull up or tap to see all of it; "Not now" closes it, and a small "Free" capsule at Play's top left opens it again). Kumiko offers a short walkthrough the first time it opens.

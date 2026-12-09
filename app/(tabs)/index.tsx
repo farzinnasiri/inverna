@@ -41,7 +41,6 @@ import { holdPrompts } from '@/ui/rn/promptGate'
 import { WindDownBar, useWindH } from '@/ui/rn/play/WindDownBar'
 import { TimerSheet } from '@/ui/rn/TimerSheet'
 import { TonightSheet } from '@/ui/rn/TonightSheet'
-import { SleepSheet } from '@/ui/rn/SleepSheet'
 import { GLASS_TINT, GlassGroup, GlassSurface } from '@/ui/rn/Glass'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav } from '@/ui/state/nav'
@@ -49,10 +48,10 @@ import { useSession } from '@/ui/state/session'
 import { useCurrentSchedule, useSettings } from '@/ui/state/settings'
 import { resolveTimer, UNTIL_LIGHTS_OUT, useSound } from '@/ui/state/sound'
 import { useIsUnlocked } from '@/ui/state/unlock'
-import { endWindDown, goToSleep, isSleepTime, nextWindDownLength, startWindDown, takeANap } from '@/ui/windDown'
+import { clearNapAlarm } from '@/ui/alarms'
+import { endWindDown, goToSleep, isSleepTime } from '@/ui/windDown'
 
 /** The wind-down's default once it's already bedtime or later, in minutes. */
-const LATE_WIND_DOWN = 15
 
 const ARRIVE_DOCK = { distance: 16, scaleFrom: 0.98, duration: 680 } as const
 /** Under the pages: the dots. */
@@ -75,7 +74,6 @@ function HomeScreen() {
   const lastLightsOutNight = useSettings((s) => s.lastLightsOutNight)
   const tonightBedtime = useSettings((s) => s.tonightBedtime)
   const bedtimeDefault = useSettings((s) => s.bedtimeDefault)
-  const windDownMinutes = useSettings((s) => s.sessionMinutes)
   const playNudged = useSettings((s) => s.playNudged)
   const setSettings = useSettings((s) => s.set)
 
@@ -90,7 +88,6 @@ function HomeScreen() {
   const [gridY, setGridY] = useState(0)
   const [viewportH, setViewportH] = useState(0)
   const [tonightOpen, setTonightOpen] = useState(false)
-  const [napOpen, setNapOpen] = useState(false)
   const gamePeek = useDeferredSheet<{ id: GameId }>()
   /** Reordering the pins: they wiggle and drag, everything else waits (see GameTile). */
   const [reordering, setReordering] = useState(false)
@@ -101,6 +98,8 @@ function HomeScreen() {
   const schedule = useCurrentSchedule(now)
   const unlocked = useIsUnlocked()
   const paywallOpen = useNav((s) => s.paywall !== null)
+  /** A nap's alarm that's set: the bar shows it, so it can be turned off. */
+  const napAlarmAt = useSettings((s) => s.napAlarmAt)
 
   // Re-read the clock the moment a wind down starts or ends, not at the next tick.
   // Only while Play is the tab on screen; coming back reads it at once.
@@ -115,18 +114,6 @@ function HomeScreen() {
   // Bedtime is the pivot: what Play says depends on where tonight stands.
   const evening = eveningState(schedule, now, session?.startedAt ?? null)
   const sleptTonight = lastLightsOutNight === nightKey(now)
-  // Already at or past bedtime: a shorter wind-down by default, so it never
-  // stretches a late night. A length they pick now holds for tonight only.
-  const lateNight = evening.kind === 'past' || evening.kind === 'asleepRange'
-  const [lengthTonight, setLengthTonight] = useState<{ night: string; minutes: number } | null>(null)
-  const pickedTonight = lengthTonight?.night === nightKey(now) ? lengthTonight.minutes : null
-  const windLength = pickedTonight ?? (lateNight ? Math.min(LATE_WIND_DOWN, windDownMinutes) : windDownMinutes)
-  const changeWindLength = () => {
-    feel('tick')
-    const next = nextWindDownLength(windLength)
-    if (lateNight) setLengthTonight({ night: nightKey(now), minutes: next })
-    else setSettings({ sessionMinutes: next })
-  }
   const hero = heroFor({
     evening,
     now,
@@ -149,7 +136,7 @@ function HomeScreen() {
   const overlayPhase = useOnboardingOverlay((s) => s.phase)
   const holdHeroPhrase = useOnboardingOverlay((s) => s.holdHeroPhrase)
   const handoffId = useOnboardingOverlay((s) => s.handoffId)
-  const offersBusy = napOpen || timerOpen || tonightOpen || gameSheet !== null || overlayPhase !== 'idle' || holdHeroPhrase || reordering
+  const offersBusy = timerOpen || tonightOpen || gameSheet !== null || overlayPhase !== 'idle' || holdHeroPhrase || reordering
 
   const { placed, pageCount, livePins } = useGameOrder(now, unlocked)
   const [pinReturn, setPinReturn] = useState<{ tiles: typeof placed; pins: typeof livePins } | null>(null)
@@ -566,14 +553,17 @@ function HomeScreen() {
                   <WindDownBar
                     running={Boolean(session)}
                     nap={!isSleepTime(now)}
-                    minutes={windLength}
                     lightsOut={lightsOut ? clock12(lightsOut) : ''}
                     reduced={reduced}
-                    onStart={() => startWindDown(windLength)}
-                    onNap={() => setNapOpen(true)}
+                    onStart={() => useNav.getState().setBedtime('bed')}
+                    onNap={() => useNav.getState().setBedtime('nap')}
                     onSleep={goToSleep}
                     onEnd={endWindDown}
-                    onLength={changeWindLength}
+                    alarm={napAlarmAt !== null && napAlarmAt > now.getTime() ? clock12(new Date(napAlarmAt)) : ''}
+                    onAlarmOff={() => {
+                      feel('commit')
+                      void clearNapAlarm()
+                    }}
                   />
                 )}
               </Rise>
@@ -583,8 +573,6 @@ function HomeScreen() {
       </Animated.ScrollView>
       <PlayOffersHost now={now} busy={offersBusy} />
       <IslandBreath breath={breath} />
-      {/* The daytime bar's nap: the same one breath as a game's moon, then Goodnight. */}
-      <SleepSheet open={napOpen} nap onClose={() => setNapOpen(false)} onSleep={takeANap} />
       <TonightSheet open={tonightOpen} onClose={() => setTonightOpen(false)} />
       <PlayTimerSheet open={timerOpen} onClose={() => setTimerOpen(false)} unlocked={unlocked} />
 

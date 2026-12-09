@@ -10,13 +10,11 @@ import {
   FREE_GAMES,
   FREE_PRESETS,
   isPresetFree,
-  playableSuggestions,
   tonightsSound,
 } from './access'
 import { GAMES } from './games/catalog'
 import { UNTIL_LIGHTS_OUT } from './night'
 import { DEFAULT_PRESET_ID, PRESETS, SILENT_MIX, type CustomSound } from './sound/catalog'
-import { DAY_ANSWERS, NOW_ANSWERS, planTonight } from './tonight'
 
 describe('free tier & Inverna Premium access boundaries', () => {
   it('gates games, presets, manual light, give-or-take, timers, and custom sounds consistently', () => {
@@ -51,17 +49,5 @@ describe('free tier & Inverna Premium access boundaries', () => {
     const locked = PRESETS.find((p) => !isPresetFree(p.id))!
     expect(tonightsSound(locked.id, sounds, false)).toEqual({ presetId: DEFAULT_PRESET_ID, saved: null })
     expect(tonightsSound(locked.id, sounds, true)).toEqual({ presetId: locked.id, saved: null })
-  })
-
-  it('never leaves free-tier check-in suggestions with two locked sounds', () => {
-    for (const day of DAY_ANSWERS) {
-      for (const now of NOW_ANSWERS) {
-        const plan = planTonight(day, now)
-        const picks = playableSuggestions(plan.sounds, plan.intent, false)
-        expect(picks.some((id) => canPlayPreset(id, false))).toBe(true)
-        expect(new Set(picks).size).toBe(2)
-        expect(playableSuggestions(plan.sounds, plan.intent, true)).toEqual(plan.sounds)
-      }
-    }
   })
 })

@@ -22,7 +22,7 @@ const quiet = (now: Date): SleepinessInput => ({
   now,
   schedule,
   windDown: null,
-  feelsNow: null,
+  feel: null,
   minutesPlaying: 5,
   pace: 0,
   soundMinutesLeft: null,
@@ -31,7 +31,7 @@ const quiet = (now: Date): SleepinessInput => ({
 describe('how sleepy they seem', () => {
   // The light bug's lesson: nothing about sleep belongs on screen in the daytime.
   it('is nothing in the daytime, whatever else is true', () => {
-    const everything = { ...quiet(at(11, 30)), windDown: 1, feelsNow: 'sleepy' as const, minutesPlaying: 60, pace: 1, soundMinutesLeft: 2 }
+    const everything = { ...quiet(at(11, 30)), windDown: 1, feel: { sleepy: 1, mind: 0 }, minutesPlaying: 60, pace: 1, soundMinutesLeft: 2 }
     expect(sleepiness(everything)).toBe(0)
   })
 
@@ -48,7 +48,7 @@ describe('how sleepy they seem', () => {
 
   it('holds back for someone who said they feel wide awake', () => {
     const base = { ...quiet(at(23, 30)), windDown: 0.6, pace: 0.4 }
-    expect(sleepiness({ ...base, feelsNow: 'wide_awake' })).toBeLessThan(sleepiness(base))
+    expect(sleepiness({ ...base, feel: { sleepy: 0, mind: 0.9 } })).toBeLessThan(sleepiness(base))
   })
 })
 

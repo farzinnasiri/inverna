@@ -60,6 +60,10 @@ interface SoundState {
    * night. The one rule after lights out; see `lightsOut` in ui/windDown.
    */
   lightsOut: (at: number) => void
+  /** A nap: the sound fades at `stopAt` (the end of the nap), whatever the timer says. */
+  fadeAt: (stopAt: number) => void
+  /** Something changed when the sound should stop (getting ready started): work it out again by the usual rules. */
+  refreshDeadline: () => void
   syncSessionPlayback: (now: number) => void
   syncDescent: (now?: Date, rampSeconds?: number) => DescentSnapshot
   stop: (fadeSeconds?: number, opts?: { hideNotification?: boolean }) => void
@@ -492,6 +496,24 @@ export const useSound = create<SoundState>()((set, get) => {
       set({ stopAt })
     },
 
+    fadeAt: (stopAt) => {
+      const st = get()
+      if (!st.playing) return
+      armDeadline(stopAt, Date.now())
+      sound.setNowPlayingMeta?.(nowPlayingFor(st.presetId, st.mixMeta, stopAt))
+      set({ stopAt })
+    },
+
+    refreshDeadline: () => {
+      const st = get()
+      if (!st.playing) return
+      const now = Date.now()
+      const stopAt = deadlineFor(st.timer, now)
+      armDeadline(stopAt, now)
+      sound.setNowPlayingMeta?.(nowPlayingFor(st.presetId, st.mixMeta, stopAt))
+      set({ stopAt })
+    },
+
     syncSessionPlayback: (now) => {
       const { playing, stopAt, stop, volume } = get()
       if (!playing) {
@@ -643,6 +665,26 @@ export function playTonightsSound(timerMinutes: number): void {
   const st = useSound.getState()
   const { sessionPreset, customSounds } = useSettings.getState()
   playNext(nextSound(st, sessionPreset, customSounds, isAppUnlocked()), timerMinutes)
+}
+
+/**
+ * Plays one of the sounds offered when getting ready for bed or a nap (a
+ * preset or one of their own, by id) and makes it tonight's sound, so the
+ * pill, the games and going to sleep all bring this one. Already playing: it
+ * carries on rather than starting again.
+ */
+export function playChosenSound(id: string, timerMinutes: number): void {
+  const st = useSound.getState()
+  const { customSounds, set } = useSettings.getState()
+  const own = customSounds.find((s) => s.id === id)
+  set({ sessionPreset: id })
+  if (own) {
+    if (st.playing && st.mixMeta?.id === own.id) return
+    st.playMix(own.mix, timerMinutes, mixMetaOf(own))
+    return
+  }
+  if (st.playing && st.presetId === id) return
+  st.playPreset(id, timerMinutes)
 }
 
 /**

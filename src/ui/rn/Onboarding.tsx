@@ -17,6 +17,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated'
 import {
+  AudioLines,
   BookOpen,
   Check,
   ChevronLeft,
@@ -25,7 +26,9 @@ import {
   Gamepad2,
   Headphones,
   Moon,
+  Music2,
   Newspaper,
+  Piano,
   Volume2,
   VolumeX,
   Waves,
@@ -42,8 +45,10 @@ import {
   simpleMix,
   simpleSoundIcon,
   simpleSoundName,
+  type Level,
   type SimpleSound,
 } from '@/core/sound/simpleSound'
+import { rgba } from '@/core/color'
 import { onboardingLightArc, type OnboardingPage } from '@/core/onboarding'
 import { sound } from '@/platform'
 import { feel } from '@/ui/feel'
@@ -75,14 +80,16 @@ import { ReadyBridge, RecapBridge, YourSoundBridge } from './OnboardingBridges'
 import { readDisplayBrightness } from './displayBrightness'
 import { DialWords, LightDial } from './LightDial'
 import { EXTRA_INK, NATURE_INK, SoundBuilder } from './SoundBuilder'
+import { ChordLines, NoiseGrain } from './SoundLayerPicture'
 import { SleepAround } from './SleepAround'
 import { holdPrompts } from './promptGate'
 import { WelcomeArc } from './WelcomeArc'
 
 /**
  * The welcome, a bridge in, the questions (then the night light's two dials,
- * and their own sound over two pages), a bridge out, the sound made for them
- * (when they kept it), the finale.
+ * and their own sound over three pages: the sounds of nature, then soft noise,
+ * then soft chords), a bridge out, the sound made for them (when they kept
+ * it), the finale.
  */
 const PAGES: readonly OnboardingPage[] = [
   'intro',
@@ -93,7 +100,8 @@ const PAGES: readonly OnboardingPage[] = [
   'brightness',
   'warmth',
   'sound',
-  'extras',
+  'noise',
+  'music',
   'recap',
   'yourSound',
   'night',
@@ -102,7 +110,8 @@ const PAGES: readonly OnboardingPage[] = [
 const SETUP_START = 2
 const SETUP_END = PAGES.indexOf('recap')
 const SOUND_PAGE = PAGES.indexOf('sound')
-const EXTRAS_PAGE = PAGES.indexOf('extras')
+/** Their sound's last page: soft chords. */
+const MUSIC_PAGE = PAGES.indexOf('music')
 const YOUR_SOUND_PAGE = PAGES.indexOf('yourSound')
 const NIGHT_PAGE = PAGES.indexOf('night')
 /**
@@ -111,8 +120,8 @@ const NIGHT_PAGE = PAGES.indexOf('night')
  * fault), not full (too bright to start a night with).
  */
 const BRIGHTNESS_START = DEFAULT_STEP + 1
-/** While they tap, their sound's colour comes this long after the last tap; its whole scene waits for the next page. */
-const TINT_AFTER_MS = 700
+/** A slider's position (0..1) as one of its four steps, as the busy-mind page reads its own. */
+const stepOf = (p: number): Level => Math.min(3, Math.floor(p * 4)) as Level
 
 /**
  * Onboarding's rain world stays cohesive through the welcome and the three
@@ -264,12 +273,16 @@ export function Onboarding() {
   const [soundKept, setSoundKept] = useState(false)
   /** Their sound's whole scene, from when they go on from a sound page; meanwhile only its colour shows (`tint`). */
   const [sceneMix, setSceneMix] = useState<Mix | null>(null)
-  const [tint, setTint] = useState<Mix | null>(null)
+  /** Where the soft noise and soft chords sliders sit (0..1); the sound takes the step each is on. */
+  const [layerAt, setLayerAt] = useState({ hum: 0, music: 0 })
   /** The page they came from: the step dots don't fade in after the ready page, the drops become them. */
   const [arrivedFrom, setArrivedFrom] = useState<OnboardingPage | null>(null)
 
   /** Live UI-thread mind busyness so MindTangle morphs at native 120fps directly under the finger. */
   const liveMind = useSharedValue(profile.mind)
+  /** The same, live under the finger, for the soft noise and soft chords pictures. */
+  const liveHum = useSharedValue(0)
+  const liveMusic = useSharedValue(0)
 
   const finishingRef = useRef(false)
   const bedtimeTouched = useRef(false)
@@ -305,14 +318,9 @@ export function Onboarding() {
   // The sound Inverna matched them: what their own sound is made over, and what plays if they make none.
   const matched = matchedSound(profile, unlocked)
   const ownBase = useMemo(() => baseMix(ownFor ?? matched), [ownFor, matched])
-  const onSoundPage = page === 'sound' || page === 'extras'
-  // The ring shows what it does once: the first visit to the sound page, not on coming back to it.
-  const [ringShown, setRingShown] = useState(false)
-  useEffect(() => {
-    if (page !== 'sound' && index > SOUND_PAGE && !ringShown) setRingShown(true)
-  }, [page, index, ringShown])
+  const onSoundPage = page === 'sound' || page === 'noise' || page === 'music'
   // Their own sound is what's heard on its pages, and after them once they've kept it.
-  const hearingOwn = ownSound !== null && (onSoundPage || (soundKept && safeIndex > EXTRAS_PAGE))
+  const hearingOwn = ownSound !== null && (onSoundPage || (soundKept && safeIndex > MUSIC_PAGE))
   const ownMix = useMemo(() => (hearingOwn && ownSound ? simpleMix(ownBase, ownSound) : null), [hearingOwn, ownSound, ownBase])
 
   // --- Sound: silence first, then rain building drop by drop, through the sound store ---
@@ -604,7 +612,7 @@ export function Onboarding() {
     } else if (page === 'brightness') {
       setBrightnessKept(true)
       readRoom()
-    } else if (page === 'sound' || page === 'extras') {
+    } else if (onSoundPage) {
       // On from a sound page: what they made takes the whole scene.
       setSoundKept(true)
       setSceneMix(ownMix)
@@ -613,12 +621,12 @@ export function Onboarding() {
   /** After the recap: the sound made for them, when they kept one; otherwise the finale. */
   const ownKept = soundKept && ownSound !== null && !isSilentSound(ownSound)
   const afterRecap = ownKept ? YOUR_SOUND_PAGE : NIGHT_PAGE
-  /** Back a page; past their sound's second page when they skipped the first. */
-  const back = () => go(PAGES[safeIndex - 1] === 'extras' && !soundKept ? SOUND_PAGE : safeIndex - 1)
+  /** Back a page; past soft noise and soft chords when they skipped the sounds of nature. */
+  const back = () => go(PAGES[safeIndex - 1] === 'music' && !soundKept ? SOUND_PAGE : safeIndex - 1)
   /** Skip passes this page only: anything changed on it goes back to the default, and the rest carries on. */
   const skip = () => {
-    // Skipping what they want to hear skips how much hum and music under it too.
-    if (!go(page === 'sound' ? EXTRAS_PAGE + 1 : page === 'recap' ? afterRecap : safeIndex + 1)) return
+    // Skipping what they want to hear skips soft noise and soft chords under it too.
+    if (!go(page === 'sound' ? MUSIC_PAGE + 1 : page === 'recap' ? afterRecap : safeIndex + 1)) return
     skipped.current.add(page)
     const initial = start.current
     if (page === 'intro') {
@@ -644,12 +652,15 @@ export function Onboarding() {
       // Nothing of theirs is kept: the sound Inverna matched them plays on, with its scene.
       setSoundKept(false)
       setSceneMix(null)
-    } else if (page === 'extras' && ownSound) {
-      // The hum and music go back to what the matched sound had; what they picked to hear stays.
-      const from = simpleFromBase(ownBase)
-      const reset = { ...ownSound, hum: from.hum, music: from.music }
+    } else if ((page === 'noise' || page === 'music') && ownSound) {
+      // This page's part goes back to what the matched sound had; the rest of what they made stays.
+      const part = page === 'noise' ? 'hum' : 'music'
+      const reset = { ...ownSound, [part]: simpleFromBase(ownBase)[part] }
       setOwnSound(reset)
       setSceneMix(simpleMix(ownBase, reset))
+      const at = reset[part] / 3
+      setLayerAt((l) => ({ ...l, [part]: at }))
+      ;(part === 'hum' ? liveHum : liveMusic).set(at)
     } else if (page === 'recap' && !soundKept) {
       // Their sound arrives as the recap finishes; skipped early, it still comes with them.
       setTourSound(matched)
@@ -659,26 +670,23 @@ export function Onboarding() {
   // Reaching their sound: it starts as the one Inverna matched them (again, if changed answers matched another).
   useEffect(() => {
     if (!onSoundPage || (ownSound !== null && ownFor === matched)) return
-    setOwnSound(simpleFromBase(baseMix(matched)))
+    const from = simpleFromBase(baseMix(matched))
+    setOwnSound(from)
     setOwnFor(matched)
-  }, [onSoundPage, ownSound, ownFor, matched])
+    setLayerAt({ hum: from.hum / 3, music: from.music / 3 })
+    liveHum.set(from.hum / 3)
+    liveMusic.set(from.music / 3)
+  }, [onSoundPage, ownSound, ownFor, matched, liveHum, liveMusic])
 
-  // While they tap, only their sound's colour comes, a moment after the last tap; the scene waits for the next page.
-  useEffect(() => {
-    if (!onSoundPage || !ownMix) {
-      setTint(null)
-      return
-    }
-    const t = setTimeout(() => setTint(ownMix), TINT_AFTER_MS)
-    return () => clearTimeout(t)
-  }, [onSoundPage, ownMix])
+  // While they change it, their sound's colour comes with every change; its whole scene waits for the next page.
+  const tint = onSoundPage ? ownMix : null
 
   // What's in it, said as a list: "Rain, waves and hum".
   const ownSoundHint = (sd: SimpleSound) => {
     const parts = [
       ...NATURE.filter((n) => sd.nature[n] > 0).map((n) => copy.sound.nature[n]),
-      ...(sd.hum > 0 ? [copy.extras.hum] : []),
-      ...(sd.music > 0 ? [copy.extras.music] : []),
+      ...(sd.hum > 0 ? [copy.noise.label] : []),
+      ...(sd.music > 0 ? [ownBase.classicalMotif ? copy.music.labelPiano : copy.music.label] : []),
     ].map((w, i) => (i === 0 ? w : w.toLowerCase()))
     return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
   }
@@ -722,20 +730,20 @@ export function Onboarding() {
   const frameWidth = Math.min(FRAME_MAX_WIDTH, windowWidth) - 2 * (sideMargin + 4)
 
   const renderQuestion = (
-    pg: 'bedtime' | 'mind' | 'habits' | 'warmth' | 'brightness' | 'sound' | 'extras',
+    pg: 'bedtime' | 'mind' | 'habits' | 'warmth' | 'brightness' | 'sound' | 'noise' | 'music',
     body: ReactNode,
     buttonLabel: string,
-    opts?: { subtitle?: string; centered?: boolean; flexBody?: boolean; disabled?: boolean },
+    opts?: { title?: string; subtitle?: string; centered?: boolean; flexBody?: boolean; disabled?: boolean },
   ) => (
     <View style={styles.questionFrame}>
       <View style={[styles.titleBox, { marginTop: titleTop, minHeight: titleBoxH }]}>
         <Text
-          {...ownLines(copy[pg].title)}
+          {...ownLines(opts?.title ?? copy[pg].title)}
           style={[styles.title, { color: color.ink }]}
           accessibilityRole="header"
           maxFontSizeMultiplier={TITLE_MAX_SCALE}
         >
-          {copy[pg].title}
+          {opts?.title ?? copy[pg].title}
         </Text>
         {opts?.subtitle ? <Text style={[styles.questionSub, { color: color.ink3 }]}>{opts.subtitle}</Text> : null}
       </View>
@@ -844,25 +852,69 @@ export function Onboarding() {
       )
     }
 
-    if (pg === 'sound' || pg === 'extras') {
+    if (pg === 'sound') {
       return renderQuestion(
         pg,
         ownSound ? (
           <View style={styles.dialBody}>
-            <SoundBuilder
-              part={pg === 'sound' ? 'nature' : 'extras'}
-              value={ownSound}
-              hasPiano={Boolean(ownBase.classicalMotif)}
-              width={frameWidth}
-              height={Math.round(height * 0.5)}
-              reduced={whole}
-              demo={pg === 'sound' && !ringShown}
-              onChange={setOwnSound}
-            />
+            <SoundBuilder value={ownSound} width={frameWidth} height={Math.round(height * 0.5)} reduced={whole} onChange={setOwnSound} />
           </View>
         ) : null,
+        copy.sound.button,
+        { flexBody: true, disabled: !ownSound || isSilentSound(ownSound), subtitle: copy.sound.subtitle },
+      )
+    }
+
+    if (pg === 'noise' || pg === 'music') {
+      // Like the busy-mind page: a picture that follows the finger, the step in words, one slider.
+      const part = pg === 'noise' ? 'hum' : 'music'
+      const ink = EXTRA_INK[part]
+      const live = part === 'hum' ? liveHum : liveMusic
+      const at = layerAt[part]
+      const piano = pg === 'music' && Boolean(ownBase.classicalMotif)
+      const Icon = pg === 'noise' ? AudioLines : piano ? Piano : Music2
+      const stages = copy[pg].stages
+      const pictureH = Math.round(Math.min(240, Math.max(170, height * 0.27)))
+      return renderQuestion(
+        pg,
+        <View style={styles.mindBody}>
+          <View style={[styles.mindCenter, { marginHorizontal: -(sideMargin + 4) }]}>
+            {pg === 'noise' ? (
+              <NoiseGrain amount={live} height={pictureH} reduced={reduced} ink={ink} />
+            ) : (
+              <ChordLines amount={live} height={pictureH} reduced={reduced} ink={ink} />
+            )}
+          </View>
+          <View style={styles.mindSliderWrap}>
+            <Text style={[styles.mindStageReadout, { color: at < 0.25 ? color.ink3 : ink }]} accessibilityLiveRegion="polite">
+              {stages[stepOf(at)]}
+            </Text>
+            <PillSlider
+              fillColors={[rgba(ink, 0.14), rgba(ink, 0.34)]}
+              value={at}
+              liveValue={live}
+              hideHeader
+              label={pg === 'noise' ? copy.noise.label : piano ? copy.music.labelPiano : copy.music.label}
+              onChange={(v) => {
+                setLayerAt((l) => ({ ...l, [part]: v }))
+                const step = stepOf(v)
+                if (!ownSound || ownSound[part] === step) return
+                chime('tap', 0.55)
+                setOwnSound({ ...ownSound, [part]: step })
+              }}
+              valueLabel={(v) => stages[stepOf(v)]!}
+              left={<Icon size={15} strokeWidth={1.7} color={color.ink3} />}
+              right={<Icon size={17} strokeWidth={1.7} color={ink} />}
+            />
+          </View>
+        </View>,
         copy[pg].button,
-        { flexBody: true, disabled: !ownSound || isSilentSound(ownSound), subtitle: pg === 'sound' ? copy.sound.subtitle : undefined },
+        {
+          flexBody: true,
+          title: piano ? copy.music.titlePiano : undefined,
+          subtitle: copy[pg].subtitle,
+          disabled: !ownSound || isSilentSound(ownSound),
+        },
       )
     }
 

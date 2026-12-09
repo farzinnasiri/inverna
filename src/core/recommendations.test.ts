@@ -5,9 +5,8 @@ import { GAMES, type GameId } from './games/catalog'
 import { EMPTY_PROFILE, profileDifficulty, profileIntent, soundOrder } from './profile'
 import { PRESETS } from './sound/catalog'
 import { livePins, SOUND_PAGE_SIZE, SOUND_PIN_LIMIT, soundPages } from './sound/soundPages'
-import { DAY_ANSWERS, NOW_ANSWERS, planTonight } from './tonight'
 
-describe('onboarding profile & evening check-in', () => {
+describe('onboarding profile', () => {
   it('maps mind and habits to intent, difficulty, and sound order without dropping any preset', () => {
     expect(profileIntent({ ...EMPTY_PROFILE, mind: 0.85 })).toBe('focus')
     expect(profileIntent({ ...EMPTY_PROFILE, mind: 0.2 })).toBe('melt')
@@ -20,19 +19,6 @@ describe('onboarding profile & evening check-in', () => {
     expect(['nocturne', 'ink-reverie', 'adagio-dusk', 'amber-study']).toContain(ordered.at(-1))
   })
 
-  it('produces two distinct valid presets for every check-in answer pair', () => {
-    const ids = new Set(PRESETS.map((p) => p.id))
-    for (const day of DAY_ANSWERS) {
-      for (const now of NOW_ANSWERS) {
-        const plan = planTonight(day, now)
-        expect(ids.has(plan.sounds[0])).toBe(true)
-        expect(ids.has(plan.sounds[1])).toBe(true)
-        expect(plan.sounds[0]).not.toBe(plan.sounds[1])
-      }
-    }
-    expect(planTonight('stressful', 'overthinking').intent).toBe('focus')
-    expect(planTonight('calm', 'sleepy').intent).toBe('melt')
-  })
 })
 
 describe('Play & Sounds arrangement', () => {

@@ -2,7 +2,7 @@ import { AppState } from 'react-native'
 import { useSession } from '@/ui/state/session'
 
 /**
- * Keeps Inverna's own prompts (the check-in, the reminder offer, Apple's
+ * Keeps Inverna's own prompts (the bedtime sheet, the reminder offer, Apple's
  * rating sheet) from landing on top of an iOS permission dialog, the end of
  * onboarding (NAT-05), Goodnight, or an app that isn't in front.
  */

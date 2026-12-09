@@ -238,7 +238,8 @@ function useHeldBehindSheets(covered: boolean): { held: Held | null; washing: bo
  *
  * Two layers:
  * - Colour: the palette family's glows and caustic rings (SceneAtmosphere),
- *   crossfading over 1.6s when the family changes.
+ *   crossfading over 1.6s when the family changes (half a second for a
+ *   `tint`, which answers a tap).
  * - Scene: one living Skia scene per sound (SkiaBackdrop). On a sound change it
  *   morphs: a soft front grows out of the dial and the shapes behind it turn
  *   into the new scene's shapes.
@@ -246,6 +247,10 @@ function useHeldBehindSheets(covered: boolean): { held: Held | null; washing: bo
  * repeats are cancelled and the scene clock stops, so coming back is instant
  * with nothing rebuilt. All tabs share one scene simulation.
  */
+/** How long the colour takes to change: a new sound's family, or a tint answering a tap. */
+const FAMILY_FADE_MS = 1600
+const TINT_FADE_MS = 450
+
 function AmbientBackdropView({
   presetId,
   mix,
@@ -328,14 +333,18 @@ function AmbientBackdropView({
     })
   }, [family, layers, reduced])
 
+  // A tint answers a tap on onboarding's sound pages: it comes quickly.
+  const fadeMs = tint ? TINT_FADE_MS : FAMILY_FADE_MS
   useEffect(() => {
     if (!layers.fading) return
-    const timing = { duration: 1600, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.System }
+    const timing = { duration: fadeMs, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.System }
     const [incoming, outgoing] = layers.front === 0 ? [opacity0, opacity1] : [opacity1, opacity0]
     incoming.set(withTiming(1, timing))
     outgoing.set(withTiming(0, timing))
-    const t = setTimeout(() => setLayers((l) => ({ ...l, fading: false })), 1700)
+    const t = setTimeout(() => setLayers((l) => ({ ...l, fading: false })), fadeMs + 100)
     return () => clearTimeout(t)
+    // The length is read as the fade starts; a running fade keeps its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layers.fading, layers.front, opacity0, opacity1])
 
   const intensitySV = useSharedValue(playing ? 1 : 0.72)

@@ -1,5 +1,11 @@
 import { create } from 'zustand'
 
+/**
+ * The bedtime sheet's ways to bed: getting ready (bed), a nap, picking a sound
+ * (pick, from Sounds), or only the breath before sleep (a game's moon at night).
+ */
+export type BedtimeMode = 'bed' | 'pick' | 'nap' | 'sleep'
+
 /** What the person tapped to open the Inverna Premium sheet. */
 export type PaywallReason =
   | 'game'
@@ -9,6 +15,7 @@ export type PaywallReason =
   | 'timer'
   | 'give-or-take'
   | 'pin'
+  | 'alarm'
   | 'settings'
   | 'launch'
   | 'general'
@@ -25,8 +32,8 @@ export interface PaywallContext {
 
 interface NavState {
   mixOpen: boolean
-  /** The check-in is open (only ever from "Help me pick a sound"). */
-  checkIn: boolean
+  /** The bedtime sheet, and which way to bed it's for (getting ready, a nap, or picking a sound); null when closed. */
+  bedtime: BedtimeMode | null
   /** The bedtime-reminder offer is up. */
   reminderOffer: boolean
   /** The "what should I call you?" offer is up. */
@@ -37,7 +44,7 @@ interface NavState {
   calibrating: boolean
   setCalibrating: (open: boolean) => void
   setMixOpen: (open: boolean) => void
-  setCheckIn: (open: boolean) => void
+  setBedtime: (mode: BedtimeMode | null) => void
   setReminderOffer: (open: boolean) => void
   setNameOffer: (open: boolean) => void
   openPaywall: (reason: PaywallReason, label?: string, opts?: { peek?: boolean; after?: 'game' | 'sound' }) => void
@@ -46,14 +53,14 @@ interface NavState {
 
 export const useNav = create<NavState>()((set) => ({
   mixOpen: false,
-  checkIn: false,
+  bedtime: null,
   reminderOffer: false,
   nameOffer: false,
   paywall: null,
   calibrating: false,
   setCalibrating: (calibrating) => set({ calibrating }),
   setMixOpen: (mixOpen) => set({ mixOpen }),
-  setCheckIn: (checkIn) => set({ checkIn }),
+  setBedtime: (bedtime) => set({ bedtime }),
   setReminderOffer: (reminderOffer) => set({ reminderOffer }),
   setNameOffer: (nameOffer) => set({ nameOffer }),
   openPaywall: (reason, label, opts) =>

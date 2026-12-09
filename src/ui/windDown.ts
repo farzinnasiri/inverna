@@ -1,11 +1,13 @@
 /**
- * The evening's three moves, and the only places they happen:
+ * The ways to bed, and the only places they happen:
  *
- * - `startWindDown`: "Get ready for bed" on Play. Lights out is set for the
- *   length on the bar; the screen warms and dims toward it.
- * - `goToSleep`: "I'm going to sleep", from a game's top bar, the bar on Play
+ * - `startWindDown`: "Get ready for bed" on Play, once the bedtime sheet has
+ *   asked how they feel and they picked a sound. The screen warms and dims
+ *   for the length they chose (to their bedtime when it's near), then goes dark.
+ * - `goToSleep`: "I'm going to sleep", from a game's moon, the moon on Play
  *   while getting ready, or the bedtime nudge. Lights out is now.
- * - `takeANap`: the same from a game in the daytime, but not tonight's lights out.
+ * - `takeANap`: in the daytime, for as long as they chose; not tonight's
+ *   lights out, and the sound plays for the nap, then fades.
  * - `lightsOut`: what lights out does, however it came: it's recorded,
  *   the sound plays half an hour more (All night stays), and Goodnight shows.
  *
@@ -16,26 +18,32 @@ import { formatHHMM, nightKey } from '@/core/night'
 import { eveningMinute } from '@/core/sleepRange'
 import { feel } from '@/ui/feel'
 import { useSession } from '@/ui/state/session'
+import { setNapAlarm } from './alarms'
 import { useSettings } from '@/ui/state/settings'
-import { playTonightsSound, useSound } from '@/ui/state/sound'
+import { NAP_DEFAULT, type TonightFeel } from '@/core/tonight'
+import { playChosenSound, playTonightsSound, useSound } from '@/ui/state/sound'
 
-/** The lengths the bar steps through, in minutes. */
-export const WIND_DOWN_LENGTHS = [15, 30, 45, 60] as const
+/** Tonight's two sliders, kept for the night: games pace to them and the moon asks by them. */
+export function rememberTonight(feel: TonightFeel, now: Date = new Date()): void {
+  useSettings.getState().set({ tonightFeel: { night: nightKey(now), sleepy: feel.sleepy, mind: feel.mind } })
+}
 
-/** The next length after `minutes`, round to the shortest again. */
-export function nextWindDownLength(minutes: number): number {
-  const i = WIND_DOWN_LENGTHS.findIndex((m) => m === minutes)
-  return WIND_DOWN_LENGTHS[(i + 1) % WIND_DOWN_LENGTHS.length]!
+/** The sound they chose (a preset or one of their own, by id), else the one already set for tonight. */
+function startSound(soundId: string | null | undefined): void {
+  const timer = useSettings.getState().sleepTimer
+  if (soundId) playChosenSound(soundId, timer)
+  else if (!useSound.getState().playing) playTonightsSound(timer)
 }
 
 /**
  * Start now, for `minutes`. Lights out moves to now + that long for tonight,
  * so the light, the games and the pulse all head for the same moment; the
- * sound plays on a while past it (see deadlineFor in state/sound). Unplug
- * always brings sound: with nothing playing, tonight's sound (the one on
- * Play's sound pill) starts, after the session so it gets Unplug's deadline.
+ * sound plays on a while past it (see deadlineFor in state/sound). Getting
+ * ready always brings sound: the one they chose, or tonight's. The session
+ * starts first, so the sound gets its deadline; one already playing is
+ * given it too.
  */
-export function startWindDown(minutes: number): void {
+export function startWindDown(minutes: number, soundId?: string | null): void {
   feel('commit')
   markHintUsed('windDown')
   const now = new Date()
@@ -44,14 +52,12 @@ export function startWindDown(minutes: number): void {
     unplugLightsOut: { night: nightKey(now), bedtime: formatHHMM(end.getHours(), end.getMinutes()) },
   })
   useSession.getState().start(minutes)
-  const sound = useSound.getState()
-  if (!sound.playing) {
-    playTonightsSound(useSettings.getState().sleepTimer)
-  }
+  startSound(soundId)
+  useSound.getState().refreshDeadline()
 }
 
 /**
- * Lights out, at `at`: recorded for the morning check-in, the sound's half
+ * Lights out, at `at`: recorded for the morning, the sound's half
  * hour starts, Goodnight shows. It is also tonight's bedtime from here on (the
  * same one-night override getting ready for bed sets), so tonight's reminder
  * and the night light don't still head for the later bedtime they slept before.
@@ -98,18 +104,22 @@ export function goToSleep(): void {
 }
 
 /**
- * A nap, in the daytime: Goodnight and the sound's half hour, like going to
- * sleep, but it isn't tonight's lights out. Nothing is recorded, so Play
- * still shows tonight's bedtime and sleep learning only hears the night.
+ * A nap, in the daytime, for `minutes` (their last nap's length if not
+ * given): Goodnight, and the sound plays for the nap, then fades. It isn't
+ * tonight's lights out: nothing is recorded, so Play still shows tonight's
+ * bedtime and sleep learning only hears the night.
  */
-export function takeANap(): void {
+export function takeANap(minutes?: number, soundId?: string | null): void {
   feel('commit')
-  const sound = useSound.getState()
-  if (!sound.playing) {
-    playTonightsSound(useSettings.getState().sleepTimer)
-  }
-  useSound.getState().lightsOut(Date.now())
-  useSession.getState().goodnight(Date.now(), true)
+  const st = useSettings.getState()
+  const length = minutes ?? st.napMinutes ?? NAP_DEFAULT
+  if (minutes !== undefined) st.set({ napMinutes: minutes })
+  startSound(soundId)
+  const now = Date.now()
+  useSound.getState().fadeAt(now + length * 60_000)
+  // Rings as the sound fades, if their nap's alarm is on (Premium).
+  void setNapAlarm(new Date(now + length * 60_000))
+  useSession.getState().goodnight(now, true)
 }
 
 /** Whether it's the evening or night, when going to sleep is tonight's lights out (else it's a nap). */

@@ -33,7 +33,7 @@ export interface RecapExtras {
 }
 
 /** The question pages a recap line can answer: its step dot comes down to light it. */
-export type RecapPage = 'bedtime' | 'mind' | 'habits' | 'brightness' | 'warmth' | 'sound' | 'extras'
+export type RecapPage = 'bedtime' | 'mind' | 'habits' | 'brightness' | 'warmth' | 'sound' | 'noise' | 'music'
 
 /** A line of the recap, and the question page it answers. */
 export interface RecapLine {

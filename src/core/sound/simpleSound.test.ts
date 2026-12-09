@@ -62,14 +62,14 @@ describe('onboarding sound', () => {
     expect(simpleMix(deep, make({ rain: 1 }, 1)).layers.brown!).toBeLessThan(simpleMix(deep, make({ rain: 1 }, 3)).layers.brown!)
   })
 
-  it('starts from the matched sound, close to it, with something of nature to tap', () => {
+  it('starts from the matched sound, close to it, with all four sounds of nature on', () => {
     for (const p of PRESETS) {
       const s = simpleFromBase(p.mix)
-      expect(NATURE.some((n) => s.nature[n] > 0)).toBe(true)
+      expect(NATURE.every((n) => s.nature[n] > 0)).toBe(true)
       const mix = simpleMix(p.mix, s)
       for (const n of NATURE) expect(Math.abs((mix.layers[n] ?? 0) - (p.mix.layers[n] ?? 0))).toBeLessThan(0.32)
     }
-    expect(simpleFromBase(baseMix('theta-rain'))).toEqual(make({ rain: 2 }, 2, 3))
+    expect(simpleFromBase(baseMix('theta-rain'))).toEqual(make({ rain: 2, waves: 1, fire: 1, wind: 1 }, 2, 3))
     expect(sameSound(simpleFromBase(baseMix('hearth')), simpleFromBase(baseMix('hearth')))).toBe(true)
   })
 

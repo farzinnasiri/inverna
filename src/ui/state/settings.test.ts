@@ -22,14 +22,15 @@ beforeEach(() => {
 })
 
 describe('settings persistence & schema recovery', () => {
-  it('hydrates current saves, fills missing defaults, strips removed fields, and migrates v3 check-ins', async () => {
+  it('hydrates current saves, fills missing defaults, strips removed fields, and drops the old check-in', async () => {
     const st = await hydrateSettings({ onboarded: true, userName: 'Sam', volume: 0.4, autoDescent: false, lastLightsOut: '11 PM' }, 10)
     expect(st).toMatchObject({ onboarded: true, userName: 'Sam', volume: 0.4, adaptiveLight: true, customSounds: [] })
     expect('autoDescent' in st).toBe(false)
     expect('lastLightsOut' in st).toBe(false)
 
     const v3 = await hydrateSettings({ tonightIntent: 'calm', lastCheckInDate: '2026-01-01' }, 3)
-    expect(v3).toMatchObject({ tonightIntent: null, checkInAnsweredNight: null })
+    expect(v3).toMatchObject({ tonightFeel: null })
+    expect('tonightIntent' in v3).toBe(false)
   })
 
   it('salvages compatible fields across previous and future versions, and recovers damaged fields & sounds individually', async () => {

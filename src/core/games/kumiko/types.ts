@@ -7,7 +7,7 @@
 import type { EveningKind } from '../../evening'
 import type { NightIntent } from '../catalog'
 import type { PhoneHabit, SleepFactor } from '../../profile'
-import type { DayAnswer, NowAnswer } from '../../tonight'
+import type { TonightFeel } from '../../tonight'
 
 /** Cardinal port bitmask on a tile: North=1, East=2, South=4, West=8. */
 export const PORT_N = 1
@@ -111,8 +111,8 @@ export interface KumikoNightContext {
   windowProgress: number
   minutesToBedtime: number | null
   minutesSinceBedtime: number | null
-  tonightDay: DayAnswer | null
-  tonightNow: NowAnswer | null
+  /** How sleepy and how busy they said they were tonight (getting ready for bed), if they did. */
+  tonightFeel: TonightFeel | null
   tonightIntent: NightIntent | null
   /** Onboarding mind busyness 0..1, or null if skipped. */
   profileMind: number | null

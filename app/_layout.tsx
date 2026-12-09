@@ -8,7 +8,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context'
 import { applyTokens } from '@/design/tokens'
 import { notifications, skipPaywall, sound, store } from '@/platform'
-import { NightCheckIn } from '@/ui/rn/NightCheckIn'
+import { useAlarmPlanner } from '@/ui/alarms'
+import { BedtimeHost } from '@/ui/rn/BedtimeSheet'
 import { PaywallSheet } from '@/ui/rn/Paywall'
 import { DeviceInsetsProvider } from '@/ui/rn/insets'
 import { NameOfferSheet } from '@/ui/rn/NameOfferSheet'
@@ -40,6 +41,7 @@ const UNLOCK_RETRY_MS = [4_000, 15_000, 45_000]
  */
 function AppEffects() {
   useReminderPlanner()
+  useAlarmPlanner()
 
   useEffect(() => {
     const check = async () => {
@@ -171,7 +173,7 @@ export default function RootLayout() {
               </Stack>
 
               <OnboardingHost />
-              <NightCheckIn />
+              <BedtimeHost />
               <ReminderOfferSheet />
               <NameOfferSheet />
               <PaywallSheet />

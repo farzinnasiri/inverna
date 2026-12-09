@@ -43,7 +43,6 @@ import {
   type KumikoState,
 } from '@/core/games/kumiko/engine'
 import { sleepReading } from '@/core/games/kumiko/pacing'
-import { nightKey } from '@/core/night'
 import { kumikoCopy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useCovered } from '@/ui/rn/ambientClock'
@@ -51,7 +50,8 @@ import { IconButton } from '@/ui/rn/controls'
 import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
 import { useAppActive, useCalm, useFeedback, useGameSave, useReducedMotion } from '@/ui/rn/hooks'
-import { currentSchedule, useSettings } from '@/ui/state/settings'
+import { currentSchedule, tonightFeelOf, useSettings } from '@/ui/state/settings'
+import { intentOf } from '@/core/tonight'
 import { useSceneSound, useSound } from '@/ui/state/sound'
 import { sleepOrNap } from '@/ui/windDown'
 import { RoomCaption, RoomLamp } from '../RoomLamp'
@@ -109,9 +109,8 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
     const now = new Date()
     const st = useSettings.getState()
     const soundSt = useSound.getState()
-    const today = nightKey(now)
     const ev = eveningState(currentSchedule(now), now)
-    const checkedInTonight = st.checkInAnsweredNight === today
+    const feel = tonightFeelOf(st.tonightFeel, now)
     const stopAt = soundSt.stopAt
     const minsLeft =
       stopAt !== null && stopAt > now.getTime()
@@ -125,9 +124,8 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       windowProgress: windowProgress(ev, now),
       minutesToBedtime: ev.minutesToBedtime,
       minutesSinceBedtime: ev.minutesSinceBedtime,
-      tonightDay: checkedInTonight ? st.tonightDay : null,
-      tonightNow: checkedInTonight ? st.tonightNow : null,
-      tonightIntent: checkedInTonight ? st.tonightIntent : null,
+      tonightFeel: feel,
+      tonightIntent: feel ? intentOf(feel) : null,
       profileMind: st.profile?.mind ?? null,
       profileHabits: st.profile?.habits ?? [],
       profileFactors: st.profile?.factors ?? [],

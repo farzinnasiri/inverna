@@ -5,6 +5,7 @@ import { kv, NAMESPACE, STORAGE_KEYS, writeJSON } from '@/core/storage'
 
 const platformMock = vi.hoisted(() => ({
   clearReminders: vi.fn(async () => true),
+  clearAlarms: vi.fn(async () => {}),
   sound: {
     prepare: vi.fn(),
     reset: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock('@/platform', () => ({
   sound: platformMock.sound,
   haptics: { play: () => {} },
   notifications: { clearReminders: platformMock.clearReminders },
+  alarms: { clear: platformMock.clearAlarms },
   store: { owned: async () => true, product: async () => ({ displayPrice: '$6.99', familyShareable: false }), buy: async () => 'bought', restore: async () => true, redeemCode: async () => true, subscribe: () => () => {} },
 }))
 
@@ -58,12 +60,13 @@ const { holdPrompts, openWhenQuiet, promptsHeld, whileAsking } = await import('@
 beforeEach(() => {
   vi.useFakeTimers()
   platformMock.clearReminders.mockClear()
+  platformMock.clearAlarms.mockClear()
   platformMock.sound.reset.mockClear()
 })
 afterEach(() => vi.useRealTimers())
 
 describe('eraseAllData (Hard Rule #10)', () => {
-  it('wipes all stores, game saves, timers, light preview, and delivered notifications in safe order', async () => {
+  it('wipes all stores, game saves, timers, light preview, and delivered notifications and alarms in safe order', async () => {
     useSettings.setState({ onboarded: true, userName: 'Ada', plays: { settle: 9 } })
     useSound.getState().setVolume(0.25) // leaves a 400ms debounced volume save timer pending
     useSession.getState().goodnight()
@@ -87,6 +90,8 @@ describe('eraseAllData (Hard Rule #10)', () => {
     expect(useLightPreview.getState()).toMatchObject({ warmth: 0, dim: 0, ownership: 0 })
     expect(kv().getItem(NAMESPACE + STORAGE_KEYS.game('settle'))).toBeNull()
     expect(platformMock.clearReminders).toHaveBeenCalledWith({ delivered: true })
+    // Alarms ring even with the app closed: erasing everything must take them off the phone too.
+    expect(platformMock.clearAlarms).toHaveBeenCalled()
     expect(useUnlock.getState().devPreviewFree).toBe(true)
     expect(useEraseEpoch.getState().epoch).toBe(epochBefore + 1)
     expect(useOnboardingOverlay.getState().phase).toBe('active')

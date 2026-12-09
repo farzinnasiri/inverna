@@ -157,7 +157,7 @@ describe('Kumiko engine', () => {
     }
     expect(kinds.has('arc') && kinds.has('miter') && kinds.has('twin')).toBe(true)
 
-    const sleepy = { calm: 0.95, eveningKind: 'past' as const, tonightNow: 'sleepy' as const }
+    const sleepy = { calm: 0.95, eveningKind: 'past' as const, tonightFeel: { sleepy: 0.9, mind: 0.3 } }
     let state = createKumiko({ seed: 7, context: sleepy })
     const crestSizes: number[] = []
     for (let i = 0; i < 24; i++) {
@@ -441,7 +441,7 @@ describe('Kumiko engine', () => {
       ...DEFAULT_NIGHT_CONTEXT,
       calm: 0.1,
       eveningKind: 'evening',
-      tonightNow: 'overthinking',
+      tonightFeel: { sleepy: 0.2, mind: 0.9 },
       tonightIntent: 'focus',
       profileMind: 0.85,
       profileHabits: ['short_video'],
@@ -450,8 +450,7 @@ describe('Kumiko engine', () => {
       ...DEFAULT_NIGHT_CONTEXT,
       calm: 0.75,
       eveningKind: 'past',
-      tonightNow: 'sleepy',
-      tonightDay: 'exhausting',
+      tonightFeel: { sleepy: 0.95, mind: 0.3 },
       tonightIntent: 'melt',
     }
     expect(contextSleepPrior(drowsy)).toBeGreaterThan(contextSleepPrior(wired) + 0.3)
@@ -462,7 +461,7 @@ describe('Kumiko engine', () => {
       calm: 0.45,
       eveningKind: 'winding',
       windowProgress: 0.7,
-      tonightNow: 'worn_out',
+      tonightFeel: { sleepy: 0.8, mind: 0.4 },
     }
     let p = createPacing(ctx)
     let t = 1_000

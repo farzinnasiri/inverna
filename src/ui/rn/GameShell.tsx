@@ -22,14 +22,14 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useHighScores } from '@/ui/state/highscores'
 import { useSettings, type Difficulty } from '@/ui/state/settings'
 import { gameDoor as doorCopy, walkthroughCopy } from '@/ui/copy'
-import { goToSleep, isSleepTime, takeANap } from '@/ui/windDown'
+import { isSleepTime } from '@/ui/windDown'
 import { hintDue } from '@/core/hints'
 import { isStuck, notePause, noteProgress, noteTouch, STUCK_PACE, STUCK_START, type StuckPace } from '@/core/stuck'
 import { nightKey } from '@/core/night'
 import { markHintUsed, useHints, useHintTarget } from '@/ui/state/hints'
 import { useSession } from '@/ui/state/session'
 import { SleepMoon, useSleepPrompt } from './SleepMoon'
-import { SleepSheet } from './SleepSheet'
+import { BedtimeSheet } from './BedtimeSheet'
 import { useAmbientToggle } from '@/ui/state/sound'
 import { GameControlsSheet } from './GameControlsSheet'
 import { AmbientBackdrop } from './AmbientBackdrop'
@@ -283,22 +283,17 @@ export function GameShell({
   readyRef.current = ready
 
   /**
-   * The moon by Back, asking or not, opens the sleep sheet: one breath, and as
-   * it's let out, lights out (goToSleep) in place, or in the daytime a nap
-   * (takeANap) that isn't tonight's lights out. Goodnight fades in over the
-   * game, which pauses and saves underneath (useBackgroundPause); a tap back
-   * in finds it where it was.
+   * The moon by Back, asking or not, opens the bedtime sheet: at night only the
+   * one breath, and as it's let out, lights out in place; in the daytime the
+   * nap's steps (how long, the sound, the breath), the same as Play's. Goodnight
+   * fades in over the game, which pauses and saves underneath
+   * (useBackgroundPause); a tap back in finds it where it was.
    */
   const [napping, setNapping] = useState(false)
   const openSleep = () => {
     markHintUsed('moon')
     setNapping(!isSleepTime())
     openSheet('sleep')
-  }
-  // The sheet stays up through the out-breath and closes itself as the dark settles.
-  const goingToSleep = () => {
-    if (napping) takeANap()
-    else goToSleep()
   }
 
   const ambient = useAmbientToggle()
@@ -556,7 +551,7 @@ export function GameShell({
 
       <GameControlsSheet open={audioOpen} onClose={closeSheet} />
 
-      <SleepSheet open={sleepSheetOpen} nap={napping} onClose={closeSheet} onSleep={goingToSleep} />
+      <BedtimeSheet open={sleepSheetOpen} mode={napping ? 'nap' : 'sleep'} onClose={closeSheet} />
 
       {/* Rules: the same three lines for every game. */}
       <Sheet open={helpOpen} onClose={closeSheet} label={`How to play ${meta.name}`}>

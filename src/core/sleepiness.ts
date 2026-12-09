@@ -1,7 +1,7 @@
 import { eveningState } from './evening'
 import { clamp01, median } from './math'
 import type { Schedule } from './night'
-import type { NowAnswer } from './tonight'
+import type { TonightFeel } from './tonight'
 
 /**
  * Sleepiness: how ready for sleep someone playing a game seems right now, and
@@ -9,7 +9,7 @@ import type { NowAnswer } from './tonight'
  * moon by Back widens into "Sleepy? Let's sleep." (the sleep prompt).
  *
  * It reads the night (their bedtime and sleep range, a wind down, tonight's
- * check-in, the sound timer), how long they've been playing, and their pace:
+ * feel, the sound timer), how long they've been playing, and their pace:
  * the gaps between their touches against their own pace when the game began.
  * A game that reads its player more closely (Kumiko) can hand in its own pace.
  *
@@ -69,8 +69,8 @@ export interface SleepinessInput {
   schedule: Schedule
   /** How far a running wind down has got, 0..1, or null. */
   windDown: number | null
-  /** Tonight's check-in answer to "How do you feel right now?", if they answered tonight. */
-  feelsNow: NowAnswer | null
+  /** How sleepy and how busy they said they were tonight, if they did. */
+  feel: TonightFeel | null
   /** Minutes they've been playing this game, this visit. */
   minutesPlaying: number
   /** 0..1, from `paceScore` or the game's own reading. */
@@ -92,22 +92,13 @@ export function sleepiness(input: SleepinessInput): number {
   if (!inTheEvening(now)) return 0
   let score = clockScore(input.schedule, now)
   if (input.windDown !== null) score += 0.15 + 0.2 * clamp01(input.windDown)
-  score += FEELS[input.feelsNow ?? 'good'] ?? 0
+  if (input.feel) score += (input.feel.sleepy - 0.4) * 0.35 - 0.1 * Math.max(0, input.feel.mind - 0.5)
   score += 0.15 * clamp01((input.minutesPlaying - 10) / 20)
   score += 0.35 * clamp01(input.pace)
   if (input.soundMinutesLeft !== null && input.soundMinutesLeft <= 10) score += 0.1
   return clamp01(score)
 }
 
-const FEELS: Partial<Record<NowAnswer, number>> = {
-  sleepy: 0.2,
-  worn_out: 0.15,
-  relaxed: 0.05,
-  cosy: 0.05,
-  overthinking: -0.1,
-  restless: -0.1,
-  wide_awake: -0.15,
-}
 
 function clockScore(schedule: Schedule, now: Date): number {
   const ev = eveningState(schedule, now)

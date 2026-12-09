@@ -24,8 +24,7 @@ export const DEFAULT_NIGHT_CONTEXT: KumikoNightContext = {
   windowProgress: 0,
   minutesToBedtime: null,
   minutesSinceBedtime: null,
-  tonightDay: null,
-  tonightNow: null,
+  tonightFeel: null,
   tonightIntent: null,
   profileMind: null,
   profileHabits: [],
@@ -48,17 +47,11 @@ export function contextSleepPrior(ctx: KumikoNightContext): number {
   else if (ctx.eveningKind === 'winding') prior += 0.08 + 0.14 * clamp01(ctx.windowProgress)
   else if (ctx.eveningKind === 'evening') prior += 0.04
 
-  // Tonight's check-in ("How do you feel right now?").
-  if (ctx.tonightNow === 'sleepy') prior += 0.2
-  else if (ctx.tonightNow === 'worn_out') prior += 0.14
-  else if (ctx.tonightNow === 'relaxed') prior += 0.06
-  else if (ctx.tonightNow === 'wide_awake') prior -= 0.14
-  else if (ctx.tonightNow === 'overthinking') prior -= 0.1
-  else if (ctx.tonightNow === 'restless') prior -= 0.08
-
-  // Heavy day softens slightly.
-  if (ctx.tonightDay === 'exhausting') prior += 0.06
-  else if (ctx.tonightDay === 'stressful' || ctx.tonightDay === 'sad') prior += 0.03
+  // Tonight's sliders: sleepier starts softer, wide awake or a racing mind brisker.
+  if (ctx.tonightFeel) {
+    prior += (ctx.tonightFeel.sleepy - 0.4) * 0.4
+    if (ctx.tonightFeel.mind >= 0.75) prior -= 0.08
+  }
 
   // Onboarding profile: short-video doomscrollers start a touch brisker to catch momentum.
   if (ctx.profileHabits.includes('short_video')) prior -= 0.05
@@ -71,7 +64,7 @@ export function contextSleepPrior(ctx: KumikoNightContext): number {
 export function initialChallenge(ctx: KumikoNightContext): number {
   const prior = contextSleepPrior(ctx)
   let c = 0.36 - prior * 0.55
-  if (ctx.tonightNow === 'overthinking' || ctx.tonightNow === 'wide_awake') c += 0.14
+  if (ctx.tonightFeel && (ctx.tonightFeel.mind >= 0.75 || ctx.tonightFeel.sleepy < 0.25)) c += 0.14
   if (ctx.tonightIntent === 'focus') c += 0.08
   if (ctx.tonightIntent === 'melt') c -= 0.1
   return clamp01(c)

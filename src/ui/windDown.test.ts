@@ -33,7 +33,9 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
 }))
+const setNap = vi.hoisted(() => vi.fn(async (at: Date | null) => (at ? 'set' : 'off')))
 vi.mock('@/platform', () => ({
+  alarms: { kind: 'alarm', setNap, setWake: async () => 'off' },
   sound: engine.sound,
   haptics: { play: () => {} },
   bootPlatform: () => {},
@@ -41,7 +43,7 @@ vi.mock('@/platform', () => ({
   canPreviewFreeTier: false,
 }))
 
-const { dismissGoodnight, endWindDown, goToSleep, isSleepTime, lightsOut, nextWindDownLength, sleepOrNap, startWindDown, takeANap } =
+const { dismissGoodnight, endWindDown, goToSleep, isSleepTime, lightsOut, sleepOrNap, startWindDown, takeANap } =
   await import('./windDown')
 const { useSession } = await import('./state/session')
 const { saveCustomSound, useSettings } = await import('./state/settings')
@@ -58,6 +60,7 @@ beforeEach(() => {
   useSound.getState().stop(0)
   useSound.setState({ presetId: null, mix: null, mixMeta: null })
   engine.calls.length = 0
+  setNap.mockClear()
 })
 afterEach(() => vi.useRealTimers())
 
@@ -92,7 +95,8 @@ describe('windDown orchestration', () => {
     expect(useSession.getState()).toMatchObject({ ended: true, nap: true, sleptAt: null })
     expect(useSettings.getState().lastLightsOutNight).toBeNull()
     expect(useSettings.getState().sleepSignals).toHaveLength(0)
-    expect(useSound.getState().stopAt).toBe(Date.now() + PLAYS_PAST_LIGHTS_OUT_MIN * 60_000)
+    // A nap's sound plays for the nap (their last length, 20 minutes at first), then fades.
+    expect(useSound.getState().stopAt).toBe(Date.now() + 20 * 60_000)
 
     dismissGoodnight()
     expect(useSession.getState().ended).toBe(false)
@@ -131,10 +135,49 @@ describe('windDown orchestration', () => {
     expect(useSession.getState().morning).toBe(true)
   })
 
-  it('steps wind-down lengths cyclically and keeps takeANap isolated from evening state', () => {
-    expect([15, 30, 45, 60].map(nextWindDownLength)).toEqual([30, 45, 60, 15])
+  it('a nap plays the chosen sound for its length and remembers it; nothing of the evening changes', () => {
     vi.setSystemTime(new Date(2026, 10, 4, 15, 0))
-    takeANap()
+    takeANap(45, 'low-tide')
     expect(useSession.getState().nap).toBe(true)
+    expect(useSettings.getState()).toMatchObject({ napMinutes: 45, sessionPreset: 'low-tide', unplugLightsOut: null, lastLightsOutNight: null })
+    expect(useSound.getState()).toMatchObject({ playing: true, presetId: 'low-tide', stopAt: Date.now() + 45 * 60_000 })
+  })
+
+  it('getting ready plays the chosen sound, and a sound already playing follows the new deadline', () => {
+    vi.setSystemTime(new Date(2026, 10, 4, 22, 35))
+    useSound.getState().playPreset('theta-rain', 0)
+    expect(useSound.getState().stopAt).toBeNull()
+    useSettings.setState({ sleepTimer: -1 })
+    useSound.setState({ timer: -1 })
+    startWindDown(25, 'deep-drift')
+    expect(useSound.getState()).toMatchObject({ presetId: 'deep-drift', stopAt: Date.now() + (25 + PLAYS_PAST_LIGHTS_OUT_MIN) * 60_000 })
+    expect(useSettings.getState().sessionPreset).toBe('deep-drift')
+  })
+
+  it('a nap with its alarm on rings when it ends, and the time is kept so Play can turn it off', async () => {
+    vi.setSystemTime(new Date(2026, 10, 4, 15, 0))
+    useSettings.setState({ napAlarm: true })
+    const end = Date.now() + 30 * 60_000
+    takeANap(30, 'low-tide')
+    await vi.waitFor(() => expect(useSettings.getState().napAlarmAt).toBe(end))
+    expect(setNap).toHaveBeenCalledWith(new Date(end), expect.anything())
+  })
+
+  it('never sets a nap alarm without Premium, even with the switch left on', async () => {
+    vi.setSystemTime(new Date(2026, 10, 4, 15, 0))
+    useUnlock.setState({ status: 'locked' })
+    useSettings.setState({ napAlarm: true })
+    takeANap(30, 'low-tide')
+    await Promise.resolve()
+    expect(setNap).not.toHaveBeenCalledWith(expect.any(Date), expect.anything())
+    expect(useSettings.getState().napAlarmAt).toBeNull()
+  })
+
+  it('a nap without an alarm takes away one left from an earlier nap', async () => {
+    vi.setSystemTime(new Date(2026, 10, 4, 15, 0))
+    useSettings.setState({ napAlarm: false, napAlarmAt: Date.now() + 10 * 60_000 })
+    takeANap(20, 'low-tide')
+    await vi.waitFor(() => expect(useSettings.getState().napAlarmAt).toBeNull())
+    expect(setNap).toHaveBeenCalledWith(null, expect.anything())
   })
 })

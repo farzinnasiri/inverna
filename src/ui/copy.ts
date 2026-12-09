@@ -6,7 +6,6 @@
  * wording: design/copy/copy.json and design/copy/VOICE.md.
  * The user's name is used sparingly: greetings and reminders, not every line.
  */
-import type { DayAnswer, NowAnswer } from '@/core/tonight'
 
 /** "Good evening" or "Good evening, Sam". */
 export const named = (line: string, name: string) => (name.trim() ? `${line}, ${name.trim()}` : line)
@@ -34,18 +33,14 @@ export const play = {
   windDown: 'Get ready for bed',
   /** The same bar in the daytime: a nap, not bedtime. */
   takeANap: 'Take a nap',
-  takeANapHint: 'One breath, then the screen goes dark. Your sound keeps playing for half an hour.',
+  takeANapHint: 'Choose how long, pick a sound, then one breath and the screen goes dark.',
   /** The moon beside the bar while getting ready: sleep now, without waiting for the end (no breath here). */
   goingToSleep: 'I’m going to sleep',
   goingToSleepHint: 'The screen goes dark now. Your sound keeps playing for half an hour.',
   /** On the bar while getting ready: tapping it stops. */
   stopWindDown: 'Stop',
   endWindDownHint: 'Stops getting ready for bed',
-  /** Read out on the Wind down bar: one tap starts it for this long. */
-  windDownFor: (minutes: number) => `Get ready for bed in ${minutes === 60 ? 'an hour' : `${minutes} minutes`}`,
-  windDownHint: 'Starts now. The screen dims and the sound slows down, then the screen goes dark.',
-  /** The length beside the bar; tapping it steps through 15, 30, 45 and 60 minutes. */
-  windDownLength: 'How long to get ready',
+  windDownHint: 'Asks how you feel and picks a sound. Then the screen dims and the sound slows down, then the screen goes dark.',
   /** The bar while a wind-down runs (tapping it stops); the time is in the countdown above. */
   gettingReady: 'Getting ready',
   gettingReadyLabel: (clock: string) => `Getting ready for bed. The screen goes dark at ${clock}.`,
@@ -108,38 +103,81 @@ export const play = {
   noBedtimeSub: 'Tap to set a bedtime',
 }
 
-export const checkIn = {
+/**
+ * The bedtime sheet: getting ready for bed, a nap, going to sleep, and Help me
+ * pick a sound, all one sheet with one step at a time. Two sliders say how
+ * they feel (or one says how long the nap is), then the sound picked for them
+ * and what will happen, in a few words each.
+ */
+export const bedtimeSheet = {
+  next: 'Next',
   skip: 'Skip',
-  back: 'Back',
-  dayQuestion: 'How was your day?',
-  day: {
-    happy: 'Happy',
-    good: 'Good',
-    productive: 'Productive',
-    calm: 'Calm',
-    busy: 'Busy',
-    stressful: 'Stressful',
-    exhausting: 'Exhausting',
-    sad: 'Sad',
-  } satisfies Record<DayAnswer, string>,
-  nowQuestion: 'How do you feel right now?',
-  now: {
-    good: 'Good',
-    cosy: 'Cosy',
-    relaxed: 'Relaxed',
-    sleepy: 'Sleepy',
-    worn_out: 'Worn out',
-    overthinking: 'Overthinking',
-    wide_awake: 'Wide awake',
-    restless: 'Restless',
-  } satisfies Record<NowAnswer, string>,
+  start: 'Start',
+  sleepyTitle: 'How sleepy are you?',
+  sleepyLabel: 'Sleepy',
+  sleepyStages: ['Wide awake', 'A little sleepy', 'Sleepy', 'Very sleepy'],
+  mindTitle: 'How busy is your mind?',
+  mindLabel: 'Your mind',
+  /** The same words as onboarding's busy-mind page. */
+  mindStages: ['Quiet', 'A little busy', 'Busy', 'Very busy'],
+  /** Lowercased into "You're sleepy and your mind is busy." */
+  sleepyWords: ['wide awake', 'a little sleepy', 'sleepy', 'very sleepy'],
+  mindWords: ['quiet', 'a little busy', 'busy', 'very busy'],
+  feelLine: (sleepy: string, mind: string) => `You’re ${sleepy} and your mind is ${mind}.`,
+  soundTitle: 'A sound for tonight',
+  napSoundTitle: 'A sound for your nap',
+  /** Under the sound in the middle, picked for how they feel. */
+  bestTag: 'Best for now',
+  ownTag: 'Your sound',
+  playingTag: 'Playing now',
+  playingLine: 'It’s playing now. Keep it, or try one of the others.',
+  /** Help me pick a sound: the last step's button. */
+  play: 'Play',
   done: 'Done',
+  /** What will happen, a few words under each time. */
+  now: 'Now',
+  soundOn: 'Sound on',
+  darkAt: 'Screen goes dark',
+  bedtime: 'Your bedtime',
+  soundOff: 'Sound fades',
+  allNight: 'All night',
+  soundStays: 'Sound stays on',
+  napDark: 'Screen goes dark',
+  /** The time the screen goes dark is a button: it steps through the lengths. */
+  lengthLabel: (clock: string, minutes: number) => `The screen goes dark at ${clock}, in ${minutes} minutes`,
+  lengthHint: 'Changes how long you get ready',
+  minutes: (m: number) => (m === 60 ? '1 hour' : m === 90 ? '1½ hours' : `${m} min`),
+  napTitle: 'How long do you want to rest?',
+  napLabel: 'Your nap',
+  awake: 'Awake',
+  deepSleep: 'Deep sleep',
+  /** What waking at that length is like: a tag, then one plain line. */
+  nap: {
+    fresh: { tag: 'Good for a quick rest', line: 'You wake up before deep sleep, so you feel fresh.' },
+    groggy: { tag: 'Not suggested', line: 'You may wake up from deep sleep. That can leave you groggy for a while.' },
+    full: { tag: 'A full nap', line: 'One full round of sleep. You wake up from light sleep.' },
+  },
+  /** Why each sound, in one line (the one in the middle also gets the line about how they feel). */
+  why: {
+    'theta-rain': 'Steady rain gives your mind one simple thing to follow.',
+    nocturne: 'Slow piano and strings to help you let the day go.',
+    hearth: 'A low, warm fire. Cosy and close.',
+    'low-tide': 'Slow waves to breathe along with.',
+    'deep-drift': 'A deep, soft hum with a slow pulse. Nothing to follow.',
+    'still-horizon': 'Soft wind with very little going on.',
+    'ink-reverie': 'Light rain and gentle keys for a calm mind.',
+    'adagio-dusk': 'Soft strings that slow everything down.',
+    starfield: 'A deep hum that drifts slowly, for very sleepy nights.',
+    'amber-study': 'A warm fire and soft keys to wind down with.',
+    'mist-pine': 'Forest air and soft rain. Calm and steady.',
+    'midnight-cove': 'Deep, dark waves with a very slow pulse.',
+  } as Record<string, string>,
+  ownWhy: 'The sound you made.',
 }
 
 export const soundsHelp = {
   link: 'Help me pick a sound',
   create: 'Create',
-  heading: 'Try one of these tonight.',
 }
 
 /** The Mix studio: make a sound, hear it, save it. Plain words; the details are in its guides. */
@@ -363,7 +401,7 @@ export const onboarding = {
     steps: ['Darkest', 'Very dim', 'Dim', 'Soft', 'A little bright', 'Bright', 'Very bright'],
     button: 'That feels right',
   },
-  /** Their own sound, made from what Inverna offers for their answers; then how much soft noise and music under it. */
+  /** Their own sound, made from what Inverna offers for their answers; then soft noise and soft chords, a page each. */
   sound: {
     title: 'A sound\nof your own',
     subtitle: 'Tap one to turn it on or off.\nUse − and + to set how loud.',
@@ -372,10 +410,25 @@ export const onboarding = {
     nature: { rain: 'Rain', waves: 'Waves', fire: 'Fire', wind: 'Wind' },
     button: 'Sounds good',
   },
-  extras: {
-    title: 'Add soft noise\nor some music?',
-    hum: 'Soft noise',
-    music: 'Music',
+  /**
+   * How much soft noise under their sound (`hum` in code), on a slider like the busy-mind page's.
+   * The line under the title says what more and less do, in the plainest words.
+   */
+  noise: {
+    title: 'Add soft noise\nto your sound?',
+    subtitle: 'More hides the sounds around you.\nLess keeps your sound clear.',
+    label: 'Soft noise',
+    stages: ['None', 'A little', 'Some', 'A lot'],
+    button: 'Just right',
+  },
+  /** How much of the matched sound's music: its soft chords, or soft piano when it has a piano in it. */
+  music: {
+    title: 'Add soft chords\nto your sound?',
+    titlePiano: 'Add soft piano\nto your sound?',
+    subtitle: 'More makes it feel warm and full.\nLess gives your mind less to follow.',
+    label: 'Soft chords',
+    labelPiano: 'Soft piano',
+    stages: ['None', 'A little', 'Some', 'A lot'],
     button: 'I like it',
   },
   /** After the recap: the sound made for them, named, before the finale. */
@@ -483,7 +536,7 @@ export const settingsCopy = {
   erase: 'Erase all data',
   eraseHold: 'Hold to erase everything',
   unlockTitle: 'Inverna Premium',
-  unlockNote: 'All 14 games, 12 sounds, unlimited mixes & manual light',
+  unlockNote: 'All 14 games, 12 sounds, alarms, unlimited mixes & manual light',
   unlockedBadge: 'Premium',
   unlockedTitle: 'All yours, for life',
   unlockedDone: 'Done',
@@ -647,6 +700,40 @@ export const reminders: readonly { title: string; named?: string; body: string }
   { title: 'Ready to call it a day?', named: 'Ready to call it a day, {name}?', body: 'There’s no wrong way to spend the last hour.' },
 ]
 
+/** The alarms (Premium): the morning wake-up in Settings, and a nap's. */
+export const alarm = {
+  /** What the alarm itself says. `body` shows only on a notification (before iOS 26). */
+  wakeWords: { title: 'Good morning', body: 'Time to wake up.', stop: 'Stop' },
+  napWords: { title: 'Time to wake up', body: 'Your nap is over.', stop: 'Stop' },
+  // Settings
+  wakeLabel: 'Wake-up alarm',
+  /** When it rings, under the switch. */
+  wakeWhen: (clock: string, days: string) => `${clock}, ${days}`,
+  everyMorning: 'every morning',
+  /** The mornings after their bedtime nights, by name. */
+  dayNames: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const,
+  dayShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const,
+  dayRange: (from: string, to: string) => `${from} to ${to}`,
+  wakeOffNote: 'Rings the morning after each bedtime night.',
+  locked: 'Alarms · Inverna Premium',
+  denied: 'Alarms are off for Inverna. Tap to allow them in iPhone Settings.',
+  /** Before iOS 26 there's no real alarm for apps: what they get instead, said plainly. */
+  notificationOnly: 'On this iPhone, the alarm is a notification. It sounds once and follows silent mode.',
+  failed: 'The alarm couldn’t be set. Try again.',
+  timeLabel: 'Wake-up time',
+  // The nap
+  napSwitch: (clock: string) => `Wake me up at ${clock}`,
+  napLocked: (clock: string) => `Wake me up at ${clock} · Premium`,
+  napDenied: 'Alarms are off for Inverna. Allow them in iPhone Settings.',
+  /** The plan's moment when an alarm rings. */
+  rings: 'Alarm',
+  // Goodnight, and Play while a nap's alarm is set
+  ringsAt: (clock: string) => `Your alarm will ring at ${clock}.`,
+  napPill: (clock: string) => `Alarm at ${clock}`,
+  turnOff: 'Turn off the alarm',
+  turnOffShort: 'Turn off',
+}
+
 /** Contextual Inverna Premium sheet & half-sheet teaser. */
 export const paywall = {
   badge: 'Inverna Premium',
@@ -681,6 +768,8 @@ export const paywall = {
   bodyForTimer: 'Fading at your bedtime is free. With Premium, you can also pick 15, 30, 45 or 60 minutes.',
   titleForPin: 'Pin games and sounds',
   bodyForPin: 'With Premium, pin the games and sounds you like best, and they come first.',
+  titleForAlarm: 'Wake up on time',
+  bodyForAlarm: 'With Premium, Inverna can wake you in the morning and at the end of a nap.',
   titleForGiveOrTake: 'Set your give or take',
   bodyForGiveOrTake: 'Changing your bedtime is always free. With Premium, you choose how much give or take it has.',
   /** What Premium gives, one plain line each; the same list on the paywall and the Premium sheet. */
@@ -690,6 +779,7 @@ export const paywall = {
     own: 'Make and save your own sounds',
     light: 'Choose brightness and warmth',
     timer: 'Choose when your sound stops',
+    alarms: 'Wake-up and nap alarms',
     pins: 'Pin your top games and sounds',
   },
   pills: {

@@ -19,7 +19,7 @@ import { haptics } from '@/platform'
 import { feel } from '@/ui/feel'
 import { useCoverScreen } from './ambientClock'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { X } from 'lucide-react-native'
+import { ChevronLeft, X } from 'lucide-react-native'
 import { useSession } from '@/ui/state/session'
 import { useSettings } from '@/ui/state/settings'
 import { getNativeGlassBinding, GLASS_TINT, GlassSurface } from './Glass'
@@ -368,6 +368,7 @@ export function PillSlider({
   label,
   disabled = false,
   fillColors,
+  fillStops,
   liveValue,
   hideHeader = false,
 }: {
@@ -380,8 +381,12 @@ export function PillSlider({
   label?: string
   /** Shows the value but can't be moved (something else sets it); outside changes glide in. */
   disabled?: boolean
-  /** The fill's colour at the left and right ends; it blends between them as the thumb moves. */
-  fillColors?: readonly [string, string]
+  /**
+   * The fill's colour as the thumb moves: at the left and right ends, or more
+   * stops spread evenly (or at `fillStops`, 0..1), blending between them.
+   */
+  fillColors?: readonly string[]
+  fillStops?: readonly number[]
   /** Optional UI-thread shared value mirrored live while dragging (0..1) for zero-lag paired visuals. */
   liveValue?: SharedValue<number>
   /** Omit the meta row above the slider when the screen renders its own stage display. */
@@ -400,14 +405,14 @@ export function PillSlider({
     liveValue,
   })
 
-  const fillFrom = fillColors?.[0] ?? 'rgba(255, 255, 255, 0.12)'
-  const fillTo = fillColors?.[1] ?? 'rgba(255, 255, 255, 0.12)'
+  const fills = fillColors && fillColors.length >= 2 ? fillColors : ['rgba(255, 255, 255, 0.12)', 'rgba(255, 255, 255, 0.12)']
+  const stops = fillStops && fillStops.length === fills.length ? fillStops : fills.map((_, i) => i / (fills.length - 1))
   const fillStyle = useAnimatedStyle(() => {
     const usable = Math.max(1, widthSV.get() - LIGHT_PAD * 2 - LIGHT_THUMB_W)
     const x = LIGHT_PAD + valueSV.get() * usable
     return {
       width: Math.max(LIGHT_THUMB_W + LIGHT_PAD * 2, x + LIGHT_THUMB_W + LIGHT_PAD),
-      backgroundColor: interpolateColor(valueSV.get(), [0, 1], [fillFrom, fillTo]),
+      backgroundColor: interpolateColor(valueSV.get(), stops as number[], fills as string[]),
     }
   })
 
@@ -701,9 +706,12 @@ export function Sheet({
   header,
   darkenMs,
   keepOverCurtain = false,
+  onBack,
 }: {
   open: boolean
   onClose: () => void
+  /** A step back inside the sheet (a sheet with steps): a round back button, opposite Close. */
+  onBack?: (() => void) | null
   /**
    * Goodnight is falling: the whole sheet fades to black over this long, with
    * the screen behind it, and closing once it's dark is instant. A sheet that
@@ -711,7 +719,7 @@ export function Sheet({
    * stutter (on the phone, the sheet seemed to go down two or three times).
    */
   darkenMs?: number | null
-  /** Only SleepSheet stays up over Goodnight while its own fade-to-black runs; all other sheets yield to Goodnight/Morning. */
+  /** Only the bedtime sheet stays up over Goodnight while its own fade-to-black runs; all other sheets yield to Goodnight/Morning. */
   keepOverCurtain?: boolean
   onDismiss?: () => void
   /** Optional upward-drag callback for expandable half-sheets (e.g. Inverna Premium peek). */
@@ -726,7 +734,7 @@ export function Sheet({
   const insets = useDeviceInsets()
   const { color } = useTokenColors()
   // Sheets live in iOS FullWindowOverlay above SessionCurtain, so any sheet
-  // except SleepSheet automatically yields when Goodnight or Good morning is up.
+  // except the bedtime sheet automatically yields when Goodnight or Good morning is up.
   const curtainUp = useSession((s) => s.ended || s.morning)
   const visible = open && (keepOverCurtain || !curtainUp)
   // A half sheet grows with the text size (58% of the screen, up to 82% at the
@@ -909,7 +917,7 @@ export function Sheet({
         </Reanimated.View>
 
         {/* The frame is always the full sheet height and lets touches through; the card
-            sits on its bottom edge. So when the card changes height (a check-in step, a
+            sits on its bottom edge. So when the card changes height (a step in a sheet, a
             half sheet opening to full) only the card moves, growing up from the bottom
             edge: a frame that resized itself would jump first and lift the card's
             bottom off the screen while it caught up. */}
@@ -927,6 +935,17 @@ export function Sheet({
                 content always starts below the button and never under it. */}
             <View {...dismissResponder.panHandlers} style={styles.sheetGrabArea}>
               <View style={[styles.sheetGrab, { backgroundColor: 'rgba(255, 255, 255, 0.28)' }]} />
+              {onBack ? (
+                <Pressable
+                  onPress={onBack}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Back"
+                  style={({ pressed }) => [styles.sheetClose, styles.sheetBack, { opacity: pressed ? 0.7 : 1 }]}
+                >
+                  <ChevronLeft size={17} strokeWidth={2} color={color.ink2} />
+                </Pressable>
+              ) : null}
               <Pressable
                 onPress={onClose}
                 hitSlop={10}
@@ -1173,6 +1192,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.10)',
     zIndex: 2,
+  },
+  sheetBack: {
+    right: undefined,
+    left: 0,
   },
   sheetGrabArea: {
     width: '100%',

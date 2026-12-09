@@ -5,14 +5,15 @@
  * - 3 games: the two flagships (Kumiko, Pond) and Settle
  * - 4 core sound presets covering rain, piano, waves and deep brown noise
  * - The one sound they made in onboarding, changed in the Composer and saved again
- * - Adaptive night light, Wind-down, Evening check-in, and a sleep timer that
+ * - Adaptive night light, getting ready for bed, naps, and a sleep timer that
  *   fades at the end of their sleep time (or plays all night)
  *
  * A single non-consumable purchase unlocks all 14 games, all 12 sound presets,
  * unlimited custom sounds in the Composer, manual brightness & warmth, timer
- * lengths (15 minutes to an hour) and the bedtime's give or take.
+ * lengths (15 minutes to an hour), the bedtime's give or take, and the alarms
+ * (the morning wake-up and the nap's).
  */
-import type { GameId, NightIntent } from './games/catalog'
+import type { GameId } from './games/catalog'
 import { UNTIL_LIGHTS_OUT } from './night'
 import { DEFAULT_PRESET_ID, presetById, type CustomSound } from './sound/catalog'
 
@@ -85,6 +86,11 @@ export function allowedTimer(choice: number, unlocked: boolean): number {
 }
 
 /** Free users set their bedtime; the give or take around it (default 30 minutes) is Inverna Premium. */
+/** The wake-up alarm and the nap alarm are Premium. */
+export function canUseAlarms(unlocked: boolean): boolean {
+  return unlocked
+}
+
 export function canChangeGiveOrTake(unlocked: boolean): boolean {
   return unlocked
 }
@@ -102,17 +108,4 @@ export function tonightsSound(id: string | null | undefined, sounds: readonly Cu
   const own = id ? sounds.find((sound) => sound.id === id) : undefined
   if (own && canUseSavedSound(own.id, sounds, unlocked)) return { presetId: null, saved: own }
   return { presetId: fallbackFreePreset(id, unlocked), saved: null }
-}
-
-/** The free sound closest to what each kind of night is for. */
-const FREE_FOR_INTENT: Record<NightIntent, string> = { melt: 'deep-drift', focus: 'theta-rain', light: 'nocturne' }
-
-/**
- * The check-in's two suggestions as a free user sees them: when both picks
- * are Premium, a free sound for the same kind of night comes first, so the
- * check-in never ends on two locks. Premium sees the picks as they are.
- */
-export function playableSuggestions(sounds: readonly [string, string], intent: NightIntent, unlocked: boolean): readonly [string, string] {
-  if (unlocked || sounds.some(isPresetFree)) return sounds
-  return [FREE_FOR_INTENT[intent], sounds[0]]
 }

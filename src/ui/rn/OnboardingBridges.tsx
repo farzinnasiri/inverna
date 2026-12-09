@@ -43,7 +43,7 @@ const DROP = 34
 const CORE = 7
 const DROP_INK = '#FFE7BF'
 /** The most questions there are: hooks below are made for this many drops, always in the same order. */
-const MAX_DROPS = 7
+const MAX_DROPS = 8
 const DOT_W = STEP_DOT.width
 const PILL_W = STEP_DOT.pillWidth
 const DOT_H = STEP_DOT.height
@@ -150,7 +150,8 @@ function useDropValues(start: number): SharedValue<number>[] {
   const e = useSharedValue(start)
   const f = useSharedValue(start)
   const g = useSharedValue(start)
-  return useMemo(() => [a, b, c, d, e, f, g], [a, b, c, d, e, f, g])
+  const h = useSharedValue(start)
+  return useMemo(() => [a, b, c, d, e, f, g, h], [a, b, c, d, e, f, g, h])
 }
 
 /** A drop landing: felt and heard, softly. */

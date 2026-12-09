@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native'
 import Animated, { Easing, FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
 import { Text } from '@/ui/rn/Text'
-import { Check, ChevronUp, Clock, Crown, Gamepad2, Infinity as InfinityIcon, Lock, PenLine, Pin, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
+import { AlarmClock, Check, ChevronUp, Clock, Crown, Gamepad2, Infinity as InfinityIcon, Lock, PenLine, Pin, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
 import { canPreviewFreeTier } from '@/platform'
 import { feel } from '@/ui/feel'
 import { paywall as copy } from '@/ui/copy'
@@ -24,6 +24,7 @@ const FEATURE_ITEMS = [
   { key: 'own' as const, Icon: PenLine, ink: '#9BE3B8', bg: 'rgba(82, 204, 146, 0.14)', border: 'rgba(82, 204, 146, 0.32)' },
   { key: 'light' as const, Icon: SunMoon, ink: '#FFC88C', bg: 'rgba(240, 154, 69, 0.16)', border: 'rgba(240, 154, 69, 0.34)' },
   { key: 'timer' as const, Icon: Clock, ink: '#8EC5FF', bg: 'rgba(100, 168, 255, 0.16)', border: 'rgba(100, 168, 255, 0.34)' },
+  { key: 'alarms' as const, Icon: AlarmClock, ink: '#E8CB8E', bg: 'rgba(214, 178, 106, 0.16)', border: 'rgba(214, 178, 106, 0.34)' },
   { key: 'pins' as const, Icon: Pin, ink: '#F2B8D8', bg: 'rgba(226, 132, 186, 0.16)', border: 'rgba(226, 132, 186, 0.34)' },
 ] as const
 const CHECK_INK = '#7CE0B0'
@@ -192,6 +193,8 @@ function headingFor(ctx: PaywallContext | null, peek: boolean, freeSound?: strin
       return { title: copy.titleForGiveOrTake, body: copy.bodyForGiveOrTake }
     case 'pin':
       return { title: copy.titleForPin, body: copy.bodyForPin }
+    case 'alarm':
+      return { title: copy.titleForAlarm, body: copy.bodyForAlarm }
     default:
       return { title: copy.title, body: copy.body }
   }

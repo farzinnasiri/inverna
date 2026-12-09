@@ -4,7 +4,6 @@ import { persist } from 'zustand/middleware'
 import { isArrayOf, isBoolean, isNullable, isNumber, isOneOf, isRecord, isRecordOf, isString, pickValid } from '@/core/decode'
 import { GAMES, type GameId, type NightIntent } from '@/core/games/catalog'
 import { PHONE_HABITS, SLEEP_FACTORS, type Difficulty, type SleepProfile } from '@/core/profile'
-import { DAY_ANSWERS, NOW_ANSWERS, type DayAnswer, type NowAnswer } from '@/core/tonight'
 import {
   DEFAULT_SCHEDULE,
   effectiveSchedule,
@@ -21,9 +20,21 @@ import { learnedRange, recordSignal, type SleepSignal, type SleepSignalKind } fr
 import type { ModulationDepth } from '@/core/sound/arc'
 import { DEFAULT_PRESET_ID, isCustomSound, isMix, SILENT_MIX, type CustomSound, type Mix } from '@/core/sound/catalog'
 import { STORAGE_KEYS } from '@/core/storage'
+import { NAP_DEFAULT, NAP_MAX, NAP_MIN, type TonightFeel } from '@/core/tonight'
+import { DEFAULT_WAKE_ALARM, isWakeAlarm, type WakeAlarm } from '@/core/alarm'
 import { kvStorage } from './storage'
 
 export type { NightIntent }
+
+/** Tonight's two sliders, and the night they were set on. */
+export interface TonightFeelAnswer extends TonightFeel {
+  night: string
+}
+
+/** Tonight's feel, if they gave it tonight. */
+export function tonightFeelOf(answer: TonightFeelAnswer | null, now: Date): TonightFeel | null {
+  return answer && answer.night === nightKey(now) ? { sleepy: answer.sleepy, mind: answer.mind } : null
+}
 
 export type { Difficulty }
 
@@ -88,14 +99,23 @@ export interface SettingsState {
   /** Nights the usual range was learned from; null while it's still what they said. */
   rangeLearnedNights: number | null
 
-  // --- Check-in ---
-  /** nightKey() of the night the answers below belong to. */
-  checkInAnsweredNight: string | null
-  /** The last check-in's answers (tonight's only when checkInAnsweredNight is tonight). */
-  tonightDay: DayAnswer | null
-  tonightNow: NowAnswer | null
-  /** What Inverna decided from the check-in: which kind of games lead tonight. */
-  tonightIntent: NightIntent | null
+  // --- Tonight ---
+  /**
+   * How they said they feel, on the two sliders of getting ready for bed (or
+   * Help me pick a sound): tonight's only when `night` is tonight. Games pace
+   * to it and the moon asks sooner when they're sleepy (core/tonight).
+   */
+  tonightFeel: TonightFeelAnswer | null
+  /** How long their last nap was, in minutes: the next one starts there. */
+  napMinutes: number
+
+  // --- Alarms (Premium; core/alarm) ---
+  /** The wake-up alarm: on or off, and its time. It repeats by itself (Settings). */
+  wakeAlarm: WakeAlarm
+  /** Whether a nap rings when it ends: the nap's switch, remembered. */
+  napAlarm: boolean
+  /** When the nap alarm that's set rings (ms), or null: Play shows it so it can be turned off. */
+  napAlarmAt: number | null
 
   // --- Games ---
   /** Most recently opened game. */
@@ -158,7 +178,8 @@ export interface SettingsState {
 
 const isGameId = isOneOf(GAMES.map((g) => g.id) as GameId[])
 const isDifficulty = isOneOf(['easy', 'medium', 'hard'] as const)
-const isIntent = isOneOf(['melt', 'focus', 'light'] as const)
+const isTonightFeel = (v: unknown): v is TonightFeelAnswer =>
+  isRecord(v) && isString(v.night) && isNumber(v.sleepy) && isNumber(v.mind) && v.sleepy >= 0 && v.sleepy <= 1 && v.mind >= 0 && v.mind <= 1
 const isUnit = (v: unknown): v is number => isNumber(v) && v >= 0 && v <= 1
 
 const isProfile = (v: unknown): v is SleepProfile =>
@@ -193,10 +214,11 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   sleepTimer: isNumber,
   onboarded: isBoolean,
   lastGame: isNullable(isGameId),
-  checkInAnsweredNight: isNullable(isString),
-  tonightDay: isNullable(isOneOf(DAY_ANSWERS)),
-  tonightNow: isNullable(isOneOf(NOW_ANSWERS)),
-  tonightIntent: isNullable(isIntent),
+  tonightFeel: isNullable(isTonightFeel),
+  napMinutes: (v) => isNumber(v) && v >= NAP_MIN && v <= NAP_MAX,
+  wakeAlarm: isWakeAlarm,
+  napAlarm: isBoolean,
+  napAlarmAt: isNullable(isNumber),
   userName: isString,
   reminders: isBoolean,
   onboardedNight: isNullable(isString),
@@ -246,10 +268,11 @@ export const useSettings = create<SettingsState>()(
       sleepTimer: -1, // until lights out
       onboarded: false,
       lastGame: null,
-      checkInAnsweredNight: null,
-      tonightDay: null,
-      tonightNow: null,
-      tonightIntent: null,
+      tonightFeel: null,
+      napMinutes: NAP_DEFAULT,
+      wakeAlarm: DEFAULT_WAKE_ALARM,
+      napAlarm: false,
+      napAlarmAt: null,
       userName: '',
       reminders: false,
       onboardedNight: null,
@@ -304,9 +327,8 @@ export const useSettings = create<SettingsState>()(
       name: STORAGE_KEYS.settings,
       storage: kvStorage,
       version: 10,
-      migrate: (saved, version) => {
+      migrate: (saved) => {
         if (!isRecord(saved)) return undefined
-        if (version < 4) return { ...saved, tonightIntent: null, tonightDay: null, tonightNow: null, checkInAnsweredNight: null }
         // Keep saved fields even if a build ever reads a newer version: `pickValid` salvages everything compatible.
         return saved
       },

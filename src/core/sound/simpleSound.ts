@@ -85,11 +85,11 @@ function nearest(scale: readonly number[], gain: number): Level {
   return best as Level
 }
 
-/** Where they start: the base said in these few choices, with something of nature always on. */
+/** Where they start: the base said in these few choices, with all four sounds of nature on. */
 export function simpleFromBase(base: Mix): SimpleSound {
-  const nature = Object.fromEntries(NATURE.map((n) => [n, nearest(LEVEL_GAIN, base.layers[n] ?? 0)])) as Record<NatureId, Level>
-  // Nothing of nature in it (deep noise): start them with a little rain, the sound of the welcome.
-  if (NATURE.every((n) => nature[n] === 0)) nature.rain = 1
+  // All four on, so they hear the whole sound and take away what they don't like: what the matched
+  // sound has at its own level (louder), the rest low.
+  const nature = Object.fromEntries(NATURE.map((n) => [n, Math.max(1, nearest(LEVEL_GAIN, base.layers[n] ?? 0))])) as Record<NatureId, Level>
   const hum = nearest(HUM_GAIN, NOISE.reduce((sum, id) => sum + (base.layers[id] ?? 0), 0))
   const music = nearest(MUSIC_GAIN, base.padGain ?? 0)
   return { nature, hum, music }
