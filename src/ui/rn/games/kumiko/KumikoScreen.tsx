@@ -54,6 +54,7 @@ import { currentSchedule, tonightFeelOf, useSettings } from '@/ui/state/settings
 import { intentOf } from '@/core/tonight'
 import { useSceneSound, useSound } from '@/ui/state/sound'
 import { sleepOrNap } from '@/ui/windDown'
+import { sleepSignals } from '@/ui/sleepSignals'
 import { RoomCaption, RoomLamp } from '../RoomLamp'
 import { KumikoBoard } from './KumikoBoard'
 
@@ -153,6 +154,9 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
   // `settledBand` waits briefly for a turning tile to seat before lighting warmth & brass.
   const [settledBand, setSettledBand] = useState<KumikoBand>(activeBand)
   const kinetics = useMemo(() => kumikoKinetics(state.pacing, calm), [state.pacing, calm])
+  // Kumiko reads its player closely: its own reading stands in for the touch pace.
+  const drowsiness = sleepReading(state.pacing)
+  useEffect(() => sleepSignals.reading(drowsiness), [drowsiness])
 
   // Sound-aware Shoji Light caustic colour from the playing sound or saved night preset.
   const sceneOf = useSceneSound()
@@ -432,7 +436,6 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       }}
       readyHint={kumikoCopy.doorHint}
       immersive={immersive}
-      drowsiness={sleepReading(state.pacing)}
     >
       <View style={styles.stage}>
         <KumikoBoard

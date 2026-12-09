@@ -22,6 +22,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
 import { PaddleRail } from '@/ui/rn/games/PaddleRail'
+import { sleepSignals } from '@/ui/sleepSignals'
 import { LINE, stoneLook, stoneView } from '@/ui/rn/games/material'
 import { isNumber, isRecord } from '@/core/decode'
 import { useCalm, useDifficulty, useFeedback, useGameLoop, useGameSave, useKeys, useLatest, useResponsiveLayout } from '@/ui/rn/hooks'
@@ -155,6 +156,8 @@ export function RallyScreen({ onExit }: GameScreenProps) {
             if (next.ball.vy < 0) {
               haptic('settle')
               hitThisPointRef.current = true
+              // Each ball returned or missed, for the sleep engine: a tired player misses more.
+              sleepSignals.outcome(false)
             }
           } else if (next.event === 'scorePlayer') {
             cue('clear', 0.85)
@@ -163,6 +166,7 @@ export function RallyScreen({ onExit }: GameScreenProps) {
             hitThisPointRef.current = false
             persist(next)
           } else if (next.event === 'scoreAi') {
+            sleepSignals.outcome(true)
             hitThisPointRef.current = false
             cue('undo', 0.52)
             persist(next)

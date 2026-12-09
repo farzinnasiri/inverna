@@ -66,15 +66,16 @@ Inverna is an offline evening wind-down app: 14 games, sleep sounds synthesized 
 
 ## What to Test (per build)
 
-Build 11:
+Build 5:
 
 ```text
 Thanks for testing! Please use Inverna at night, in bed, for a few nights.
 
-• Go through the first setup.
-• In the evening, tap "Get ready for bed" on Play.
-• Play a game until you feel sleepy, then hold the moon and let go to go to sleep.
+• If you're new, go through the first setup. If your phone's volume is low, it asks you to turn it up.
+• In the evening, tap "Get ready for bed" on Play and pick a sound.
+• Play a game, or a few, until you feel sleepy. Does the moon ask you to sleep at the right time? Tell us if it asks too early or too late.
 • Lock your phone with a sound playing. Does it keep playing, and fade when it should?
+• In the daytime, take a nap from Play. Try the nap alarm.
 • If you wake up in the night, open Inverna. You can play your sound again from the dark screen.
 • In the morning, open Inverna. Does it say good morning?
 • Try Inverna Premium. In TestFlight it's a test purchase, so you won't be charged.

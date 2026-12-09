@@ -130,7 +130,6 @@ export function GameShell({
   onExit,
   controls,
   immersive,
-  drowsiness,
   progress,
   children,
 }: {
@@ -161,11 +160,6 @@ export function GameShell({
   onExit: () => void
   controls?: ReactNode
   immersive?: Immersive
-  /**
-   * The game's own reading of how drowsy they are, 0..1 (1: surely drifting off), for games that
-   * read their player more closely than touch pace can (Kumiko). It feeds the sleep prompt.
-   */
-  drowsiness?: number
   /**
    * How solved the board is, for games with a Hint button: the board's id and
    * a count that grows as it's solved (cells right, pieces lit). When they've
@@ -355,7 +349,6 @@ export function GameShell({
   const appActive = useAppActive()
   const sleep = useSleepPrompt({
     playing: appActive && ready && !paused && sheet === null && walkStep === null && !goodnight,
-    drowsiness,
   })
   const sleepOpen = useSharedValue(0)
 
@@ -442,7 +435,7 @@ export function GameShell({
       {/* Swipe in from the left edge to step out, the same as the back button (it saves first). */}
       <EdgeSwipeBack onBack={stepOut} style={styles.swipe}>
       {immersive ? (
-        <View onTouchStart={onTouch} style={[styles.immersive, { top: -padTop, bottom: -padBottom }]}>
+        <View onTouchStart={onTouch} onTouchMove={sleep.onDrag} style={[styles.immersive, { top: -padTop, bottom: -padBottom }]}>
           {immersive.backdrop({ top: padTop + TOP_BAR_HEIGHT + (showTelemetryRow ? TELEMETRY_HEIGHT : 0), bottom: padBottom })}
         </View>
       ) : null}
@@ -512,6 +505,7 @@ export function GameShell({
         <View
           pointerEvents={immersive ? 'box-none' : 'auto'}
           onTouchStart={onTouch}
+          onTouchMove={sleep.onDrag}
           style={[styles.stage, { paddingHorizontal: sideMargin }]}
         >
           {children}
@@ -519,7 +513,10 @@ export function GameShell({
         </View>
 
         {controls ? (
+          // Its buttons are play too (Settle's moves, Undo): the sleep engine hears them.
           <View
+            onTouchStart={sleep.onTouch}
+            onTouchMove={sleep.onDrag}
             style={[
               styles.controls,
               {

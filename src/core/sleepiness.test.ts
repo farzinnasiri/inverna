@@ -3,11 +3,20 @@ import { DEFAULT_SCHEDULE } from './night'
 import {
   ASK_AGAIN_MS,
   ASK_AT,
+  carriedPace,
+  gameReading,
+  leaveNight,
+  MIN_MINUTES_HERE,
   MIN_MINUTES_PLAYING,
+  nightStart,
+  noteDrag,
+  noteOutcome,
   noteTouch,
+  OUTCOMES_START,
   PACE_START,
   paceScore,
   PROMPT_START,
+  resumeNight,
   sleepiness,
   stepPrompt,
   type Pace,
@@ -73,17 +82,77 @@ describe('their pace', () => {
     expect(paceScore(pace, t + 10_000)).toBe(0)
     expect(paceScore(pace, t + 120_000)).toBe(1)
   })
+
+  it('doesn’t take a finger moving the paddle for stillness', () => {
+    let pace = noteTouch(PACE_START, 0)
+    for (let t = 1_000; t <= 120_000; t += 1_000) pace = noteDrag(pace, t)
+    expect(paceScore(pace, 120_000)).toBe(0)
+  })
+
+  it('takes a game’s own word over the touch pace, and still counts stillness', () => {
+    const { pace, t } = play([...Array(8).fill(500), ...Array(8).fill(1_500)])
+    expect(paceScore(pace, t, 0)).toBe(0)
+    expect(paceScore(pace, t + 120_000, 0)).toBe(1)
+  })
+})
+
+describe('what a game says', () => {
+  const tries = (o: typeof OUTCOMES_START, slips: boolean[]) => slips.reduce(noteOutcome, o)
+  const every = (n: number, of: number) => Array.from({ length: of }, (_, i) => i % n === 0)
+
+  it('counts missing more than at the start, not missing a lot', () => {
+    // 1 in 6 missed at first, then half: sleepy.
+    const tiring = tries(OUTCOMES_START, [...every(10, 12), ...every(2, 12)])
+    expect(gameReading(tiring, null)).toBeGreaterThan(0.7)
+    // Someone who always misses half isn't sleepy for it.
+    const steady = tries(OUTCOMES_START, every(2, 24))
+    expect(gameReading(steady, null)).toBe(0)
+  })
+
+  it('says nothing until the game has said something', () => {
+    expect(gameReading(OUTCOMES_START, null)).toBeUndefined()
+    expect(gameReading(noteOutcome(OUTCOMES_START, false), null)).toBe(0)
+    expect(gameReading(OUTCOMES_START, 0.7)).toBe(0.7)
+  })
+})
+
+describe('the night, across games', () => {
+  const minute = 60_000
+
+  it('carries how sleepy they seemed into the next game, fading after a while', () => {
+    const left = leaveNight(nightStart('n'), 0, 12, 0.8)
+    expect(left.minutes).toBe(12)
+    expect(carriedPace(left, 2 * minute)).toBe(0.8)
+    expect(carriedPace(left, 20 * minute)).toBeLessThan(0.8)
+    expect(carriedPace(left, 40 * minute)).toBe(0)
+  })
+
+  it('starts the minutes again after a long break, or a new night', () => {
+    const left = leaveNight(nightStart('n'), 0, 12, 0)
+    expect(resumeNight(left, 'n', 10 * minute).minutes).toBe(12)
+    expect(resumeNight(left, 'n', 45 * minute).minutes).toBe(0)
+    expect(resumeNight(left, 'next', minute).minutes).toBe(0)
+  })
 })
 
 describe('the sleep prompt', () => {
-  const check = (s: SleepPrompt, atMs: number, sleepy = 0.8, minutesPlaying = 10) =>
-    stepPrompt(s, { type: 'check', at: atMs, sleepiness: sleepy, minutesPlaying })
+  const check = (s: SleepPrompt, atMs: number, sleepy = 0.8, minutesPlaying = 10, minutesHere = 10) =>
+    stepPrompt(s, { type: 'check', at: atMs, sleepiness: sleepy, minutesPlaying, minutesHere })
   const touches = (s: SleepPrompt, n: number, atMs: number) =>
     Array.from({ length: n }).reduce<SleepPrompt>((p) => stepPrompt(p, { type: 'touch', at: atMs }), s)
 
-  it('never asks as a game opens', () => {
+  it('never asks as a game opens, but counts the minutes played tonight in other games', () => {
     expect(check(PROMPT_START, 0, 0.9, MIN_MINUTES_PLAYING - 1).showing).toBe(false)
     expect(check(PROMPT_START, 0, 0.9, MIN_MINUTES_PLAYING).showing).toBe(true)
+    // Twenty minutes in another game: a minute in this one is enough, and not less.
+    expect(check(PROMPT_START, 0, 0.9, 20, MIN_MINUTES_HERE - 0.5).showing).toBe(false)
+    expect(check(PROMPT_START, 0, 0.9, 20, MIN_MINUTES_HERE).showing).toBe(true)
+  })
+
+  it('takes leaving the game while it asks as a no', () => {
+    const left = stepPrompt(check(PROMPT_START, 0), { type: 'leave', at: 1_000 })
+    expect(left.showing).toBe(false)
+    expect(check(left, 1_000 + ASK_AGAIN_MS - 1).showing).toBe(false)
   })
 
   it('folds back when they play on, and waits before asking again', () => {
@@ -95,7 +164,7 @@ describe('the sleep prompt', () => {
     expect(check(folded, 1_000 + ASK_AGAIN_MS).showing).toBe(true)
   })
 
-  it('stops asking after three times in one visit', () => {
+  it('stops asking after three times in one night', () => {
     let s = PROMPT_START
     let t = 0
     for (let i = 0; i < 3; i++) {

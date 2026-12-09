@@ -48,7 +48,7 @@ const VARIANTS: Record<
     scheme: 'inverna',
     icon: './assets/images/icon.png',
     iosIcon: './assets/images/Inverna.icon',
-    buildNumber: '4',
+    buildNumber: '5',
     versionCode: 1,
   },
 }

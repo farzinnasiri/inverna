@@ -20,6 +20,7 @@ import { LINE, stoneLook } from '@/ui/rn/games/material'
 import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { Board } from '@/ui/rn/games/Board'
 import { PaddleRail } from '@/ui/rn/games/PaddleRail'
+import { sleepSignals } from '@/ui/sleepSignals'
 import { isNumber, isRecord } from '@/core/decode'
 import { useCalm, useFeedback, useGameLoop, useGameSave, useKeys, useLatest, useResponsiveLayout } from '@/ui/rn/hooks'
 
@@ -262,6 +263,10 @@ export function ChimeScreen({ onExit }: GameScreenProps) {
           saveDirty.current = true
           setWallVersion((version) => version + 1)
         }
+
+        // Each ball returned or missed, for the sleep engine: a tired player misses more.
+        if (next.resetEventId > prev.resetEventId) sleepSignals.outcome(true)
+        else if (next.paddleEventId > prev.paddleEventId) sleepSignals.outcome(false)
 
         if (next.clearEventId > prev.clearEventId) {
           cue('chime', 0.85)

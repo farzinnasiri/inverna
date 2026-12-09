@@ -354,6 +354,8 @@ export const onboarding = {
     /** The second page, still silent, the first drops already on the dark. */
     /** "+" starts a line written together with the one above (WelcomeArc writePlan). */
     tired: 'You’re tired.\nBut your head\n+won’t switch off.\n\nLet’s slow this down.',
+    /** Before the rain, only when the phone's volume is under 60% (VolumeSlider under it). */
+    volume: 'For the best experience,\nturn your volume up.',
     /** As the first drops fall; the water appears as the second line is written. */
     rain: 'Hear that?\nIt’s starting to rain.',
     /** The pull-down breath: clear up front that you pull down and hold. */
@@ -361,11 +363,12 @@ export const onboarding = {
     /** Fallback button when skipping the staged welcome (Reduce Motion, VoiceOver, or stepping back). */
     button: 'Continue',
   },
-  /** Over the first rain, only when the phone's volume is very low (VolumeNudge). */
+  /** The welcome's volume slider (VolumeSlider), under copy.intro.volume. */
   volume: {
-    line: 'Turn your volume up a little, just enough to hear the rain.',
     good: 'That’s about right.',
     label: 'Phone volume',
+    /** Goes on with the volume as it is, turned up or not. */
+    button: 'I can hear it',
   },
   /** The bridge into the questions, after the breath: a drop of light for each question. */
   ready: {

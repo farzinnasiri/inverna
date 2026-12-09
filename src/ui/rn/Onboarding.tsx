@@ -83,7 +83,6 @@ import { EXTRA_INK, NATURE_INK, SoundBuilder } from './SoundBuilder'
 import { ChordLines, NoiseGrain } from './SoundLayerPicture'
 import { SleepAround } from './SleepAround'
 import { holdPrompts } from './promptGate'
-import { VolumeNudge } from './VolumeNudge'
 import { WelcomeArc } from './WelcomeArc'
 
 /**
@@ -845,6 +844,7 @@ export function Onboarding() {
           onRainStage={(s) => setRainStage((r) => (s > r ? s : r))}
           onWorldArrive={() => setWorldLit(true)}
           onShowMe={() => go(1, { quiet: true })}
+          muted={muted}
         />
       )
     }
@@ -1234,14 +1234,6 @@ export function Onboarding() {
         </EdgeSwipeBack>
       </Animated.View>
 
-      {/* The first rain, when the phone is turned right down: a line and the phone's own volume, under the top bar. */}
-      <View
-        pointerEvents="box-none"
-        style={[styles.volumeLayer, { top: insets.top + STEP_DOT.topPad + 52, paddingHorizontal: sideMargin + 4 }]}
-      >
-        <VolumeNudge active={page === 'intro' && rainStage > 0 && !muted && !handingOff} reduced={reduced} />
-      </View>
-
       {/* "See you tonight": locked at Play's exact hero position, arriving only after chrome has cleared. */}
       {showSeeYouTonight ? (
         <Animated.View
@@ -1504,11 +1496,6 @@ const styles = StyleSheet.create({
     borderRadius: 60,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  volumeLayer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
   },
   seeYouLayer: {
     position: 'absolute',

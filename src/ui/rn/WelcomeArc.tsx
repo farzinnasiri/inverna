@@ -34,10 +34,11 @@ import { useAppActive, useTimers } from './hooks'
 import { BREATH_AT, BREATH_OUT, useIslandBreath, type IslandBreathHandle } from './IslandBreath'
 import { launchVeilRemainingMs } from './LaunchVeil'
 import { EASE_OUT, FadeSwap } from './motion'
+import { volumeTooLow, VolumeSlider } from './VolumeSlider'
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle)
 
-type WelcomeStage = 'black' | 'opening' | 'tired' | 'rain' | 'gone' | 'done'
+type WelcomeStage = 'black' | 'opening' | 'tired' | 'volume' | 'rain' | 'gone' | 'done'
 
 /**
  * The lines are written, not typed: a pen moves along each line and the ink
@@ -56,6 +57,13 @@ const HINT_AFTER_MS = 280
 /** The outgoing line fades and drifts up; the next begins as it clears. */
 const EXIT_MS = 480
 export const ENTER_DELAY_MS = 380
+/**
+ * The welcome's lines sit in the same place, so each starts only once the one
+ * before has fully gone: two at once blur into each other.
+ */
+const AFTER_CLEAR_MS = EXIT_MS + 160
+/** A tap mid-line finishes it at this many times the pen's pace: quick, but still written, never a pop. */
+const HURRY = 3
 /** Guided hold length in onboarding: calm, clear, and achievable on a first try. */
 const ONBOARDING_HOLD_SECONDS = 3
 type PlannedWord = { text: string; at: number; len: number }
@@ -119,9 +127,9 @@ export function writePlan(text: string, { together = false }: { together?: boole
 
 /** The rain page: the water arrives as "It's starting to rain." is written. */
 const RAIN_PLAN = writePlan(copy.intro.rain)
-const WATER_AFTER_MS = ENTER_DELAY_MS + (RAIN_PLAN.lineStartMs[1] ?? 0) + 280
+const WATER_AFTER_MS = AFTER_CLEAR_MS + (RAIN_PLAN.lineStartMs[1] ?? 0) + 280
 /** The moon's track appears once the rain line has been written. */
-const MOON_AFTER_MS = ENTER_DELAY_MS + RAIN_PLAN.doneMs + 500
+const MOON_AFTER_MS = AFTER_CLEAR_MS + RAIN_PLAN.doneMs + 500
 /** The island first pulses once the moon is there, then again while they haven't pulled. */
 const FIRST_INVITE_MS = MOON_AFTER_MS + 850
 const INVITE_AGAIN_MS = 5200
@@ -160,9 +168,14 @@ const MIST_MS = 2400
 
 /**
  * The welcome, a line at a time, as the night scene arrives a layer at a time:
- * 1. Crisp true black and silence, then "Hard to put the phone down?"
+ * 1. Crisp true black and silence, then "Can’t sleep?"
  * 2. Tap: still silent, faint drops gathering. "You're tired. But your head
  *    won't switch off.", a pause, "Let's slow this down."
+ * 2b. Only when the phone's volume is under 60% (and Inverna isn't muted):
+ *    the first drops start, "For the best experience, turn your volume up."
+ *    is written once the line before has gone, and a slider for the phone's
+ *    own volume rises in near the bottom with it, over an "I can hear it"
+ *    button that goes on with the volume as it is.
  * 3. Tap: rain arrives, drop by drop. "Hear that? It's starting to rain."
  * 4. Pull down anywhere (or grab the moon) and hold for 3 seconds: a luminous
  *    ring fills around the moon while light gathers under the Dynamic Island.
@@ -179,9 +192,12 @@ export function WelcomeArc({
   onRainStage,
   onWorldArrive,
   onShowMe,
+  muted = false,
 }: {
   /** Skip the staged welcome (Reduce Motion, VoiceOver, or stepping back to this page). */
   whole: boolean
+  /** Inverna's own sound is muted: no asking for the phone's volume. */
+  muted?: boolean
   reduced: boolean
   /** Follows the in-breath (0..1) so the scene brightens as they pull; held once they let go. */
   breathLift: SharedValue<number>
@@ -204,8 +220,8 @@ export function WelcomeArc({
   const [skipWriting, setSkipWriting] = useState(0)
 
   // Callbacks from the parent change every render; timers and effects read the latest.
-  const props = useRef({ onReveal, onCue, onRainStage, onWorldArrive, onShowMe })
-  props.current = { onReveal, onCue, onRainStage, onWorldArrive, onShowMe }
+  const props = useRef({ onReveal, onCue, onRainStage, onWorldArrive, onShowMe, muted })
+  props.current = { onReveal, onCue, onRainStage, onWorldArrive, onShowMe, muted }
 
   const breath = useIslandBreath(0, (volume) => props.current.onCue('exhale', volume), ONBOARDING_HOLD_SECONDS)
   const breathRef = useRef(breath)
@@ -262,14 +278,16 @@ export function WelcomeArc({
   // Track when each tapped stage finishes writing so the quiet hint fades in.
   useEffect(() => {
     if (whole) return
-    if (stage !== 'opening' && stage !== 'tired') return
+    if (stage !== 'opening' && stage !== 'tired' && stage !== 'volume') return
     stageMountedAt.current = Date.now()
     setWritten(false)
     const stopBeat = stage === 'opening' ? feelMoment('clockBeat') : () => {}
     const writeMs =
       stage === 'tired'
-        ? ENTER_DELAY_MS + writePlan(copy.intro.tired).doneMs + HINT_AFTER_MS
-        : writePlan(copy.intro.tagline).doneMs + HINT_AFTER_MS
+        ? AFTER_CLEAR_MS + writePlan(copy.intro.tired).doneMs + HINT_AFTER_MS
+        : stage === 'volume'
+          ? AFTER_CLEAR_MS + writePlan(copy.intro.volume).doneMs + HINT_AFTER_MS
+          : writePlan(copy.intro.tagline).doneMs + HINT_AFTER_MS
     const t = setTimeout(() => setWritten(true), writeMs)
     return () => {
       stopBeat()
@@ -294,9 +312,31 @@ export function WelcomeArc({
       props.current.onCue('drop', 0.66)
       props.current.onRainStage(1)
       setLeavingStage('tired')
-      setStage('rain')
+      // Turned right down, the rain would be missed: first a moment to turn it up, with the first drops to hear.
+      setStage(!props.current.muted && volumeTooLow() ? 'volume' : 'rain')
     }
   }
+
+  /** The volume page's button: on to the rain, with the volume as it is now. */
+  const leaveVolume = () => {
+    if (stage !== 'volume' || Date.now() - stageMountedAt.current < TAP_GUARD_MS) return
+    feelMoment('reveal')
+    setLeavingStage('volume')
+    setStage('rain')
+  }
+  // The button comes with the slider, as its line starts, and fades with them.
+  const volumeShown = useSharedValue(0)
+  useEffect(() => {
+    const on = stage === 'volume'
+    volumeShown.set(
+      reduced
+        ? on ? 1 : 0
+        : on
+          ? withDelay(AFTER_CLEAR_MS, withTiming(1, { duration: 900, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
+          : withTiming(0, { duration: EXIT_MS, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.System }),
+    )
+  }, [stage, reduced, volumeShown])
+  const volumeButtonStyle = useAnimatedStyle(() => ({ opacity: volumeShown.get() }))
 
   // --- The breath ------------------------------------------------------------
 
@@ -363,6 +403,7 @@ export function WelcomeArc({
   return (
     <Pressable
       style={styles.root}
+      // On the volume page the slider and its button take the touches.
       onPress={tapStage ? advance : undefined}
       disabled={!tapStage}
       accessible={tapStage}
@@ -396,10 +437,31 @@ export function WelcomeArc({
               text={copy.intro.tired}
               leaving={leavingStage === 'tired'}
               waitForClear
+              enterDelayMs={AFTER_CLEAR_MS}
               finishNow={stage === 'tired' ? skipWriting : 0}
               reduced={reduced}
               color={color.ink}
             />
+          </View>
+        ) : null}
+
+        {stage === 'volume' || leavingStage === 'volume' ? (
+          <View style={styles.centerBlock} pointerEvents="none">
+            <CleanSentence
+              text={copy.intro.volume}
+              leaving={leavingStage === 'volume'}
+              waitForClear
+              enterDelayMs={AFTER_CLEAR_MS}
+              finishNow={0}
+              reduced={reduced}
+              color={color.ink}
+            />
+          </View>
+        ) : null}
+        {stage === 'volume' || leavingStage === 'volume' ? (
+          // Low, near the thumb, just above its button; it rises in as its line starts and goes with it.
+          <View style={styles.volumeBlock} pointerEvents="box-none">
+            <VolumeSlider shown={stage === 'volume'} reduced={reduced} delayMs={AFTER_CLEAR_MS} />
           </View>
         ) : null}
 
@@ -434,6 +496,12 @@ export function WelcomeArc({
               {copy.intro.button}
             </Button>
           </View>
+        ) : stage === 'volume' || leavingStage === 'volume' ? (
+          <Animated.View style={[styles.fill, volumeButtonStyle]} pointerEvents={stage === 'volume' ? 'auto' : 'none'}>
+            <Button variant="primary" block onPress={leaveVolume}>
+              {copy.volume.button}
+            </Button>
+          </Animated.View>
         ) : (
           <Animated.View style={[styles.hintBox, hintStyle]} pointerEvents="none">
             <Text style={[styles.hintText, { color: color.ink3 }]}>{copy.tapToContinue}</Text>
@@ -583,6 +651,7 @@ function RainBreathStage({
           text={copy.intro.rain}
           leaving={leaving}
           waitForClear
+          enterDelayMs={AFTER_CLEAR_MS}
           finishNow={0}
           reduced={reduced}
           color={inkColor}
@@ -679,6 +748,7 @@ export function CleanSentence({
   together = false,
   leaving,
   waitForClear,
+  enterDelayMs = ENTER_DELAY_MS,
   finishNow,
   reduced,
   color,
@@ -688,6 +758,8 @@ export function CleanSentence({
   together?: boolean
   leaving: boolean
   waitForClear: boolean
+  /** How long `waitForClear` waits for the line before it to clear. */
+  enterDelayMs?: number
   /** Incremented when the user taps mid-write to finish the sentence smoothly right away. */
   finishNow: number
   reduced: boolean
@@ -696,7 +768,8 @@ export function CleanSentence({
   const plan = useMemo(() => writePlan(text, { together }), [text, together])
   const pen = useSharedValue(reduced ? plan.end : 0)
   const exit = useSharedValue(0)
-  const delay = waitForClear && !reduced ? ENTER_DELAY_MS : 0
+  const delay = waitForClear && !reduced ? enterDelayMs : 0
+  const mountedAt = useRef(Date.now())
 
   useEffect(() => {
     if (reduced) return
@@ -708,10 +781,15 @@ export function CleanSentence({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Only a tap on this line hurries it: a count left over from an earlier line mustn't (it would appear all at once).
+  const finishAtMount = useRef(finishNow)
   useEffect(() => {
-    if (finishNow <= 0 || reduced) return
-    pen.set(withTiming(plan.end, { duration: 180, easing: EASE_OUT, reduceMotion: ReduceMotion.System }))
-  }, [finishNow, plan.end, pen, reduced])
+    if (finishNow <= finishAtMount.current || reduced) return
+    // The rest, written quickly, and still after the line before has gone if it hasn't yet.
+    const wait = Math.max(0, delay - (Date.now() - mountedAt.current))
+    const ms = Math.min(900, Math.max(360, ((plan.end - pen.get()) / (PEN_CPS * HURRY)) * 1000))
+    pen.set(withDelay(wait, withTiming(plan.end, { duration: ms, easing: Easing.out(Easing.sin), reduceMotion: ReduceMotion.System })))
+  }, [finishNow, plan.end, pen, reduced, delay])
 
   useEffect(() => {
     if (!leaving) return
@@ -771,6 +849,12 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  volumeBlock: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 12,
   },
   rainHitArea: {
     position: 'absolute',
