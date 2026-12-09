@@ -5,8 +5,9 @@ import SwiftUI
 import AlarmKit
 #endif
 
-/// Inverna's two alarms, through AlarmKit (iOS 26+): the morning wake-up,
-/// which repeats on the chosen weekdays, and a nap's, which rings once.
+/// Inverna's alarm, through AlarmKit (iOS 26+): a nap's, which rings once.
+/// ("wake" is still cancelled when the app opens: early test builds set a
+/// repeating morning alarm under it.)
 /// AlarmKit alarms ring like the Clock app's, through silent mode and Focus,
 /// with the system's own full-screen alert and Stop.
 ///
@@ -53,22 +54,6 @@ public final class InvernaAlarmsModule: Module {
       throw AlarmsUnsupported()
     }
 
-    /// An alarm at hour:minute on each of `weekdays` (0 = Sunday … 6 = Saturday): the morning wake-up.
-    AsyncFunction("scheduleWeekly") { (key: String, hour: Int, minute: Int, weekdays: [Int], title: String, stop: String) async throws in
-      #if canImport(AlarmKit)
-      if #available(iOS 26.0, *) {
-        try await InvernaAlarmKit.schedule(
-          key: key,
-          schedule: InvernaAlarmKit.weekly(hour: hour, minute: minute, weekdays: weekdays),
-          title: title,
-          stop: stop
-        )
-        return
-      }
-      #endif
-      throw AlarmsUnsupported()
-    }
-
     Function("cancel") { (key: String) in
       #if canImport(AlarmKit)
       if #available(iOS 26.0, *) { InvernaAlarmKit.cancel(key: key) }
@@ -106,13 +91,6 @@ enum InvernaAlarmKit {
     case .notDetermined: return "notDetermined"
     @unknown default: return "denied"
     }
-  }
-
-  static func weekly(hour: Int, minute: Int, weekdays: [Int]) -> Alarm.Schedule {
-    let all: [Locale.Weekday] = [.sunday, .monday, .tuesday, .wednesday, .thursday, .friday, .saturday]
-    let days = weekdays.filter { (0...6).contains($0) }.map { all[$0] }
-    let time = Alarm.Schedule.Relative.Time(hour: hour, minute: minute)
-    return .relative(Alarm.Schedule.Relative(time: time, repeats: days.isEmpty ? .never : .weekly(days)))
   }
 
   static func schedule(key: String, schedule: Alarm.Schedule, title: String, stop: String) async throws {

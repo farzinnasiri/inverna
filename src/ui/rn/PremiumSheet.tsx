@@ -25,8 +25,8 @@ export function PremiumSheet({ open, onClose }: { open: boolean; onClose: () => 
             </Text>
           </View>
 
-          <UnlockFeatureStack checked />
           <TrustPillGrid />
+          <UnlockFeatureStack checked />
           {familyShareable ? <FamilySharingRow /> : null}
 
           <View style={styles.actions}>

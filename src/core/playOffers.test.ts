@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HINT_NIGHTS, hintDue, hintShown, hintUsed, isHintState } from './hints'
 import { nightKey } from './night'
-import { launchPaywallDue, nameOfferDue, nextPlayOffer, reminderOfferDue, type PlayOffersState } from './playOffers'
+import { calibrateOfferDue, launchPaywallDue, nameOfferDue, nextPlayOffer, reminderOfferDue, type PlayOffersState } from './playOffers'
 import { noteNightUsed, reviewDue } from './reviewPrompt'
 
 const HOUR = 3_600_000
@@ -14,6 +14,8 @@ function baseState(overrides: Partial<PlayOffersState> = {}): PlayOffersState {
     onboarded: true,
     onboardedNight: nightKey(night(1)),
     premium: { lastShownAt: null, declines: 0 },
+    // Set by default, so the other offers' tests aren't about it.
+    calibrate: { calibrated: true, adaptive: true, nightHours: true, lastOfferAt: null, declines: 0 },
     reminder: { reminders: false, lastOfferAt: null, declines: 0 },
     name: { userName: '', lastOfferAt: null, declines: 0 },
     triedSomething: true,
@@ -94,6 +96,33 @@ describe('Play offers & prompts', () => {
     expect(nameOfferDue({ ...base, lastOfferAt: d2.getTime(), declines: 2 }, night(20))).toBe(false)
     expect(nameOfferDue({ ...base, lastOfferAt: d2.getTime(), declines: 2 }, new Date(d2.getTime() + 30 * DAY))).toBe(true)
     expect(nameOfferDue({ ...base, lastOfferAt: d2.getTime(), declines: 3 }, new Date(d2.getTime() + 90 * DAY))).toBe(false)
+  })
+
+  it('offers the night light at night, never on the first night, as the night\'s only ask', () => {
+    const notSet = { calibrated: false, adaptive: true, nightHours: true, lastOfferAt: null, declines: 0 }
+    // The night they arrived: their usual first-night asks, not this.
+    expect(nextPlayOffer(baseState({ calibrate: notSet }), night(1))).toBe('reminder')
+    // A later night: first, ahead of Premium.
+    expect(nextPlayOffer(baseState({ calibrate: notSet }), night(4))).toBe('calibrate')
+    // Not in the daytime, not once set, not with manual light.
+    expect(nextPlayOffer(baseState({ calibrate: { ...notSet, nightHours: false } }), night(4))).toBe('premium')
+    expect(nextPlayOffer(baseState({ calibrate: { ...notSet, calibrated: true } }), night(4))).toBe('premium')
+    expect(nextPlayOffer(baseState({ calibrate: { ...notSet, adaptive: false } }), night(4))).toBe('premium')
+    // Asked tonight: nothing else tonight.
+    expect(nextPlayOffer(baseState({ calibrate: { ...notSet, lastOfferAt: night(4).getTime() } }), night(4, 23))).toBeNull()
+    // Something else asked tonight: it waits for another night.
+    expect(nextPlayOffer(baseState({ calibrate: notSet, premium: { lastShownAt: night(4).getTime(), declines: 1 } }), night(4, 23))).toBe('reminder')
+  })
+
+  it('spaces the night light offer: next night if left unset, 3 days after a "Not now", stops after two', () => {
+    const asked = night(4).getTime()
+    const s = { calibrated: false, adaptive: true, nightHours: true, lastOfferAt: asked, declines: 0 }
+    expect(calibrateOfferDue(s, true, night(4, 23))).toBe(false)
+    expect(calibrateOfferDue(s, true, night(5))).toBe(true)
+    expect(calibrateOfferDue({ ...s, declines: 1 }, true, night(6))).toBe(false)
+    expect(calibrateOfferDue({ ...s, declines: 1 }, true, night(7))).toBe(true)
+    expect(calibrateOfferDue({ ...s, declines: 2 }, true, night(30))).toBe(false)
+    expect(calibrateOfferDue({ ...s, lastOfferAt: null }, false, night(5))).toBe(false)
   })
 
   it('caps spotlight hints to one per night across HINT_NIGHTS and stops once used', () => {

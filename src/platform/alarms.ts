@@ -1,6 +1,6 @@
 /**
- * Inverna's alarms on the phone (modules/inverna-alarms): the morning wake-up
- * and the nap's.
+ * Inverna's alarm on the phone (modules/inverna-alarms): the one that ends a
+ * nap.
  *
  * - iOS 26 and later: a real alarm (AlarmKit). It rings like the Clock app's,
  *   through silent mode and Focus, until they stop it. iOS asks once to let
@@ -24,7 +24,6 @@ interface NativeAlarms {
   authorization(): NativeAuth
   requestAuthorization(): Promise<NativeAuth>
   scheduleAt(key: string, atMs: number, title: string, stop: string): Promise<void>
-  scheduleWeekly(key: string, hour: number, minute: number, weekdays: number[], title: string, stop: string): Promise<void>
   cancel(key: string): void
 }
 
@@ -109,34 +108,17 @@ async function cancelNotes(match: (id: string) => boolean): Promise<void> {
 }
 
 /**
- * The wake-up alarm: at hour:minute on each of `weekdays` (0 = Sunday), or
- * none. Never asks: it's only turned on from Settings, which asks first.
+ * A morning wake-up alarm, from early test builds that had one: it repeated
+ * by itself, with nothing left in the app to turn it off. Cancelled when the
+ * app opens.
  */
-export function setWakeAlarm(plan: { hour: number; minute: number; weekdays: number[] } | null, words: AlarmWords): Promise<AlarmResult> {
+export function clearWakeAlarm(): Promise<void> {
   return serially(async () => {
-    if (alarmKind === 'none') return plan ? 'failed' : 'off'
     try {
-      if (alarmKind === 'alarm') {
-        native!.cancel('wake')
-        if (!plan) return 'off'
-        if (native!.authorization() !== 'authorized') return 'denied'
-        await native!.scheduleWeekly('wake', plan.hour, plan.minute, plan.weekdays, words.title, words.stop)
-        return 'set'
-      }
-      await cancelNotes((id) => id.startsWith(`${NOTE_PREFIX}wake-`))
-      if (!plan) return 'off'
-      if ((await alarmPermission()) !== 'granted') return 'denied'
-      for (const day of plan.weekdays) {
-        await Notifications.scheduleNotificationAsync({
-          identifier: `${NOTE_PREFIX}wake-${day}`,
-          content: { title: words.title, body: words.body, sound: 'default', data: { alarm: 'wake' } },
-          // expo-notifications counts weekdays from 1 = Sunday.
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: day + 1, hour: plan.hour, minute: plan.minute },
-        })
-      }
-      return 'set'
+      if (alarmKind === 'alarm') native!.cancel('wake')
+      else if (alarmKind === 'notification') await cancelNotes((id) => id.startsWith(`${NOTE_PREFIX}wake-`))
     } catch {
-      return 'failed'
+      // Nothing scheduled.
     }
   })
 }

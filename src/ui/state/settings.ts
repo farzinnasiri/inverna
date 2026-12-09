@@ -21,7 +21,6 @@ import type { ModulationDepth } from '@/core/sound/arc'
 import { DEFAULT_PRESET_ID, isCustomSound, isMix, SILENT_MIX, type CustomSound, type Mix } from '@/core/sound/catalog'
 import { STORAGE_KEYS } from '@/core/storage'
 import { NAP_DEFAULT, NAP_MAX, NAP_MIN, type TonightFeel } from '@/core/tonight'
-import { DEFAULT_WAKE_ALARM, isWakeAlarm, type WakeAlarm } from '@/core/alarm'
 import { kvStorage } from './storage'
 
 export type { NightIntent }
@@ -109,9 +108,7 @@ export interface SettingsState {
   /** How long their last nap was, in minutes: the next one starts there. */
   napMinutes: number
 
-  // --- Alarms (Premium; core/alarm) ---
-  /** The wake-up alarm: on or off, and its time. It repeats by itself (Settings). */
-  wakeAlarm: WakeAlarm
+  // --- The nap's alarm (Premium; ui/alarms) ---
   /** Whether a nap rings when it ends: the nap's switch, remembered. */
   napAlarm: boolean
   /** When the nap alarm that's set rings (ms), or null: Play shows it so it can be turned off. */
@@ -144,6 +141,10 @@ export interface SettingsState {
   reminderOfferAt: number | null
   /** Times they said "Not now" to it. */
   reminderOfferDeclines: number
+  /** When Play last offered to set the night light (ms); see core/playOffers. */
+  calibrateOfferAt: number | null
+  /** Times they said "Not now" to it. */
+  calibrateOfferDeclines: number
   /** When the paywall last opened by itself at launch (ms); see core/playOffers. */
   launchPaywallAt: number | null
   /** Times they closed that launch paywall without buying. */
@@ -216,7 +217,6 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   lastGame: isNullable(isGameId),
   tonightFeel: isNullable(isTonightFeel),
   napMinutes: (v) => isNumber(v) && v >= NAP_MIN && v <= NAP_MAX,
-  wakeAlarm: isWakeAlarm,
   napAlarm: isBoolean,
   napAlarmAt: isNullable(isNumber),
   userName: isString,
@@ -224,6 +224,8 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   onboardedNight: isNullable(isString),
   reminderOfferAt: isNullable(isNumber),
   reminderOfferDeclines: isNumber,
+  calibrateOfferAt: isNullable(isNumber),
+  calibrateOfferDeclines: isNumber,
   launchPaywallAt: isNullable(isNumber),
   launchPaywallDeclines: isNumber,
   nameOfferAt: isNullable(isNumber),
@@ -270,7 +272,6 @@ export const useSettings = create<SettingsState>()(
       lastGame: null,
       tonightFeel: null,
       napMinutes: NAP_DEFAULT,
-      wakeAlarm: DEFAULT_WAKE_ALARM,
       napAlarm: false,
       napAlarmAt: null,
       userName: '',
@@ -278,6 +279,8 @@ export const useSettings = create<SettingsState>()(
       onboardedNight: null,
       reminderOfferAt: null,
       reminderOfferDeclines: 0,
+      calibrateOfferAt: null,
+      calibrateOfferDeclines: 0,
       launchPaywallAt: null,
       launchPaywallDeclines: 0,
       nameOfferAt: null,

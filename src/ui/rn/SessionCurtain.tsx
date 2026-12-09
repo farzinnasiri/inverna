@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AppState, Pressable, StyleSheet, View } from 'react-native'
 import { router, usePathname } from 'expo-router'
-import { Sunrise } from 'lucide-react-native'
+import { Lock, Sunrise } from 'lucide-react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, { Easing, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { sessionDone, sessionEnd, sessionLevels } from '@/core/session'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { greetingPart, hoursSlept, lineOfTheDay, minutesRested, NAP_BACK_MIN } from '@/core/goodnight'
 import { alarm as alarmCopy, goodnight as copy, morning as morningCopy, napBack } from '@/ui/copy'
-import { canUseAlarms } from '@/core/access'
-import { wakeAfter } from '@/core/alarm'
-import { alarms } from '@/platform'
-import { useIsUnlocked } from '@/ui/state/unlock'
 import { clock12 } from './play/hero'
 import { useCoverScreen } from './ambientClock'
 import { Button } from './controls'
@@ -218,18 +214,9 @@ function SessionCurtainBody({
   const playing = useSound((s) => s.playing)
   const name = useSettings((s) => s.userName.trim())
   const ambientName = useAmbientToggle().name
-  // The alarm that will wake them, when one is set: the nap's, or the morning's (Premium).
+  // The nap's alarm, when one is set (Premium).
   const napAlarmAt = useSettings((s) => s.napAlarmAt)
-  const wakeAlarm = useSettings((s) => s.wakeAlarm)
-  const schedule = useSettings((s) => s.schedule)
-  const unlocked = useIsUnlocked()
-  const alarmAt = nap
-    ? napAlarmAt !== null && napAlarmAt > Date.now()
-      ? new Date(napAlarmAt)
-      : null
-    : canUseAlarms(unlocked) && alarms.kind !== 'none'
-      ? wakeAfter(wakeAlarm, schedule, new Date(endedAt ?? Date.now()))
-      : null
+  const alarmAt = nap && napAlarmAt !== null && napAlarmAt > Date.now() ? new Date(napAlarmAt) : null
 
   if (morning) {
     const now = new Date()
@@ -310,7 +297,7 @@ function SessionCurtainBody({
         {ended && (
           <Animated.View entering={reduced ? undefined : FadeIn.delay(GOODNIGHT_FADE_MS).duration(WORDS_FADE_MS)} style={styles.restWrap}>
             <Text style={[styles.restTitle, { color: color.ink }]}>{title}</Text>
-            <Text style={[styles.restLine, { color: color.ink2 }]}>{copy.lockNow}</Text>
+            <LockLine ink={color.ink2} strong={color.ink} />
             {alarmAt ? <Text style={[styles.restLine, { color: color.ink2 }]}>{alarmCopy.ringsAt(clock12(alarmAt))}</Text> : null}
             {soundLine ? (
               <Text style={[styles.restLine, { color: color.ink2 }]}>{soundLine}</Text>
@@ -353,6 +340,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 8,
   },
+  lockLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
   restLine: {
     fontSize: 17,
     lineHeight: 23,
@@ -368,3 +361,20 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 })
+
+/** "You can lock your phone now.", with "lock" bold and a lock beside it: the one thing to do next. */
+function LockLine({ ink, strong }: { ink: string; strong: string }) {
+  const at = copy.lockNow.indexOf(copy.lockWord)
+  const before = at < 0 ? copy.lockNow : copy.lockNow.slice(0, at)
+  const after = at < 0 ? '' : copy.lockNow.slice(at + copy.lockWord.length)
+  return (
+    <View style={styles.lockLine}>
+      <Lock size={16} strokeWidth={2} color={strong} />
+      <Text style={[styles.restLine, { color: ink }]}>
+        {before}
+        {at < 0 ? null : <Text style={{ color: strong, fontWeight: '700' }}>{copy.lockWord}</Text>}
+        {after}
+      </Text>
+    </View>
+  )
+}

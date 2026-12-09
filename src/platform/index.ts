@@ -9,7 +9,7 @@ import { deviceHaptics, type HapticsAdapter } from './haptics'
 import { deviceCoreHaptics, type CoreHapticsAdapter } from './coreHaptics'
 import { createPlatformSoundEngine } from './sound'
 import { clearReminders, onReminderOpened, planReminders, reminderPermission } from './notifications'
-import { alarmKind, alarmPermission, allowAlarms, clearAlarms, setNapAlarm, setWakeAlarm } from './alarms'
+import { alarmKind, alarmPermission, allowAlarms, clearAlarms, clearWakeAlarm, setNapAlarm } from './alarms'
 import { Platform } from 'react-native'
 import Constants from 'expo-constants'
 import { createStore } from './store'
@@ -32,12 +32,12 @@ export const notifications = {
   clearReminders,
   onReminderOpened,
 }
-/** The wake-up alarm and the nap's: a real alarm from iOS 26, a notification before. */
+/** A nap's alarm: a real alarm from iOS 26, a notification before. */
 export const alarms = {
   kind: alarmKind,
   permission: alarmPermission,
   allow: allowAlarms,
-  setWake: setWakeAlarm,
+  clearWake: clearWakeAlarm,
   setNap: setNapAlarm,
   clear: clearAlarms,
 }

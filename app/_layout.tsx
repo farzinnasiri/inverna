@@ -13,6 +13,7 @@ import { BedtimeHost } from '@/ui/rn/BedtimeSheet'
 import { PaywallSheet } from '@/ui/rn/Paywall'
 import { DeviceInsetsProvider } from '@/ui/rn/insets'
 import { NameOfferSheet } from '@/ui/rn/NameOfferSheet'
+import { CalibrateOfferSheet } from '@/ui/rn/CalibrateOfferSheet'
 import { ReminderOfferSheet } from '@/ui/rn/ReminderOfferSheet'
 import { LightCalibrator } from '@/ui/rn/LightCalibrator'
 import { Spotlight } from '@/ui/rn/Spotlight'
@@ -176,6 +177,7 @@ export default function RootLayout() {
               <BedtimeHost />
               <ReminderOfferSheet />
               <NameOfferSheet />
+              <CalibrateOfferSheet />
               <PaywallSheet />
               <SessionCurtain />
               <LightCalibrator />

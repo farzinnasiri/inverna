@@ -34,7 +34,7 @@ import {
   Waves,
 } from 'lucide-react-native'
 import type { CueName } from '@/core/sound/engine'
-import { ADAPTIVE_NIGHT, BRIGHTNESS_STEPS, DEFAULT_STEP, nightKey, WARMTH_STEPS, withCalibration } from '@/core/night'
+import { ADAPTIVE_NIGHT, BRIGHTNESS_STEPS, calibrationHours, DEFAULT_STEP, nightKey, WARMTH_STEPS, withCalibration } from '@/core/night'
 import { isSilent, type Mix } from '@/core/sound/catalog'
 import {
   baseMix,
@@ -49,7 +49,7 @@ import {
   type SimpleSound,
 } from '@/core/sound/simpleSound'
 import { rgba } from '@/core/color'
-import { onboardingLightArc, type OnboardingPage } from '@/core/onboarding'
+import { onboardingLight, type OnboardingPage } from '@/core/onboarding'
 import { sound } from '@/platform'
 import { feel } from '@/ui/feel'
 import {
@@ -64,7 +64,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { onboarding as copy } from '@/ui/copy'
 import { type RecapPage } from '@/ui/onboardingRecap'
 import { easeLightPreview, releaseLightPreview, resetLightPreview } from '@/ui/state/lightPreview'
-import { saveCustomSound, useSettings } from '@/ui/state/settings'
+import { currentSchedule, saveCustomSound, useSettings } from '@/ui/state/settings'
 import { CUES_READY_ONBOARDING_S, mixMetaOf, useSound } from '@/ui/state/sound'
 import { useIsUnlocked } from '@/ui/state/unlock'
 import { AmbientBackdrop, type BackdropLayer, type BackdropReveal } from './AmbientBackdrop'
@@ -83,20 +83,24 @@ import { EXTRA_INK, NATURE_INK, SoundBuilder } from './SoundBuilder'
 import { ChordLines, NoiseGrain } from './SoundLayerPicture'
 import { SleepAround } from './SleepAround'
 import { holdPrompts } from './promptGate'
+import { VolumeNudge } from './VolumeNudge'
 import { WelcomeArc } from './WelcomeArc'
 
 /**
  * The welcome, a bridge in, the questions (then the night light's two dials,
  * and their own sound over three pages: the sounds of nature, then soft noise,
  * then soft chords), a bridge out, the sound made for them (when they kept
- * it), the finale.
+ * it), the finale. The dials come only in the evening or at night, after a
+ * page asking them to be somewhere dark (`lightAsk`): by day they'd be a
+ * guess, so they're left out and Play offers them on a later night.
  */
-const PAGES: readonly OnboardingPage[] = [
+const ALL_PAGES: readonly OnboardingPage[] = [
   'intro',
   'ready',
   'bedtime',
   'mind',
   'habits',
+  'lightAsk',
   'brightness',
   'warmth',
   'sound',
@@ -106,22 +110,25 @@ const PAGES: readonly OnboardingPage[] = [
   'yourSound',
   'night',
 ]
-/** The questions (a progress dot each); the welcome, the bridges and the finale carry no stepper. */
+/** The night light's pages, left out by day. */
+const LIGHT_PAGES: readonly OnboardingPage[] = ['lightAsk', 'brightness', 'warmth']
+/** The questions (a progress dot each) start here; the welcome, the bridges and the finale carry no stepper. */
 const SETUP_START = 2
-const SETUP_END = PAGES.indexOf('recap')
-const SOUND_PAGE = PAGES.indexOf('sound')
-/** Their sound's last page: soft chords. */
-const MUSIC_PAGE = PAGES.indexOf('music')
-const YOUR_SOUND_PAGE = PAGES.indexOf('yourSound')
-const NIGHT_PAGE = PAGES.indexOf('night')
 /**
  * The brightness dial starts a little bright: one step over Inverna's own
  * night level ("Soft"), below the two brightest. Not dim (that read as a
  * fault), not full (too bright to start a night with).
  */
 const BRIGHTNESS_START = DEFAULT_STEP + 1
-/** A slider's position (0..1) as one of its four steps, as the busy-mind page reads its own. */
-const stepOf = (p: number): Level => Math.min(3, Math.floor(p * 4)) as Level
+/** How close to an end of the soft noise and soft chords sliders counts as that end. */
+const LAYER_EDGE = 0.025
+/**
+ * A soft noise or soft chords slider's position (0..1) as one of its four
+ * steps. None only at the far left and the most only at the far right; the
+ * two steps between share the rest. In quarters, None took a fifth of the
+ * slider: still "None" well into it.
+ */
+const stepOf = (p: number): Level => (p <= LAYER_EDGE ? 0 : p >= 1 - LAYER_EDGE ? 3 : p < 0.5 ? 1 : 2)
 
 /**
  * Onboarding's rain world stays cohesive through the welcome and the three
@@ -243,7 +250,19 @@ export function Onboarding() {
   const heroY = useOnboardingOverlay((s) => s.heroY)
   const heroFontSize = useOnboardingOverlay((s) => s.heroFontSize)
 
-  const setupPages: readonly OnboardingPage[] = PAGES.slice(SETUP_START, SETUP_END)
+  // Decided once, as they arrive: the night light's dials only in the evening or at night (core/night calibrationHours).
+  const [pages] = useState<readonly OnboardingPage[]>(() => {
+    const now = new Date()
+    return calibrationHours(currentSchedule(now), now) ? ALL_PAGES : ALL_PAGES.filter((p) => !LIGHT_PAGES.includes(p))
+  })
+  const setupEnd = pages.indexOf('recap')
+  const soundPage = pages.indexOf('sound')
+  /** Their sound's last page: soft chords. */
+  const musicPage = pages.indexOf('music')
+  const yourSoundPage = pages.indexOf('yourSound')
+  const nightPage = pages.indexOf('night')
+  const lightAskPage = pages.indexOf('lightAsk')
+  const setupPages: readonly OnboardingPage[] = pages.slice(SETUP_START, setupEnd)
 
   const [index, setIndex] = useState(0)
   const [leaving, setLeaving] = useState<OnboardingPage | null>(null)
@@ -265,10 +284,14 @@ export function Onboarding() {
   const [warmthKept, setWarmthKept] = useState(false)
   const [brightnessKept, setBrightnessKept] = useState(false)
   /** iOS's screen brightness when they kept it: how light the room was. */
-  const lightDisplay = useRef<number | null>(null)
+  const [roomDisplay, setRoomDisplay] = useState<number | null>(null)
+  /** Their night calibrations before onboarding (none, unless it's run again): what the dials replace. */
+  const startCalibrations = useRef(useSettings.getState().lightCalibrations)
   /** Their own sound, in a few choices over the sound Inverna matched them (`ownFor`): set the first time they reach it. */
   const [ownSound, setOwnSound] = useState<SimpleSound | null>(null)
   const [ownFor, setOwnFor] = useState<string | null>(null)
+  /** Picks their sound's icon among the ones that fit it (core/sound simpleSoundIcon): fixed for this onboarding. */
+  const [iconSeed] = useState(() => Date.now())
   /** They kept it ("Sounds good"): it's saved as theirs on any plan. Skipped, nothing is kept. */
   const [soundKept, setSoundKept] = useState(false)
   /** Their sound's whole scene, from when they go on from a sound page; meanwhile only its colour shows (`tint`). */
@@ -293,9 +316,9 @@ export function Onboarding() {
   const completedPages = useRef(new Set<OnboardingPage>())
   const timers = useTimers()
 
-  const safeIndex = Math.min(index, PAGES.length - 1)
-  const page = PAGES[safeIndex]!
-  const inSetup = safeIndex >= SETUP_START && safeIndex < SETUP_END
+  const safeIndex = Math.min(index, pages.length - 1)
+  const page = pages[safeIndex]!
+  const inSetup = safeIndex >= SETUP_START && safeIndex < setupEnd
   /** Back is there on the questions and on the recap (to change an answer); not on the way in. */
   const canGoBack = inSetup || page === 'recap'
 
@@ -320,7 +343,7 @@ export function Onboarding() {
   const ownBase = useMemo(() => baseMix(ownFor ?? matched), [ownFor, matched])
   const onSoundPage = page === 'sound' || page === 'noise' || page === 'music'
   // Their own sound is what's heard on its pages, and after them once they've kept it.
-  const hearingOwn = ownSound !== null && (onSoundPage || (soundKept && safeIndex > MUSIC_PAGE))
+  const hearingOwn = ownSound !== null && (onSoundPage || (soundKept && safeIndex > musicPage))
   const ownMix = useMemo(() => (hearingOwn && ownSound ? simpleMix(ownBase, ownSound) : null), [hearingOwn, ownSound, ownBase])
 
   // --- Sound: silence first, then rain building drop by drop, through the sound store ---
@@ -415,8 +438,9 @@ export function Onboarding() {
   }, [showTopChrome, reduced, topBarOpacity])
   const topBarStyle = useAnimatedStyle(() => ({ opacity: topBarOpacity.get() }))
 
-  // --- Screen light: onboarding holds it neutral (their own screen, whatever the night light says) until the dials ---
-  // On a dial the screen is what they turn; kept, it's theirs to the end (a skipped dial stays neutral).
+  // --- Screen light: neutral (their own screen, whatever the night light says) until the dials ---
+  // On a dial the screen is what they turn. After the dials, it's the app's real adaptive light
+  // for this hour and this room, with what they kept (core/onboarding onboardingLight).
   const keptLight = (w: boolean, b: boolean) => ({ warmth: w ? WARMTH_STEPS[warmthStep]! : 0, dim: b ? BRIGHTNESS_STEPS[brightnessStep]! : 0 })
   const mine =
     page === 'brightness'
@@ -434,28 +458,54 @@ export function Onboarding() {
       // Instant on first mount so a late-night install never flashes sepia before clearing.
       const ms = lightInitializedRef.current ? 700 : 0
       lightInitializedRef.current = true
-      easeLightPreview({ ...onboardingLightArc('intro'), ownership: 1 }, ms)
+      easeLightPreview(onboardingLight('intro'), ms)
       return
     }
     lightInitializedRef.current = true
-    if (page === 'night') {
-      const sub = Math.min(1, nightStep)
-      easeLightPreview({ ...onboardingLightArc('night', sub, mine), ownership: 1 }, sub === 1 ? 2000 : 1000)
-      return
-    }
+    const sub = page === 'night' ? Math.min(1, nightStep) : 0
+    const target = onboardingLight(page, sub, mine)
     // Turning a dial: the screen follows the finger closely; arriving on a page, it eases.
     const turning = (page === 'warmth' || page === 'brightness') && lastLightPage.current === page
     lastLightPage.current = page
-    easeLightPreview({ ...onboardingLightArc(page, 0, mine), ownership: 1 }, turning ? 260 : 1100)
+    const ms = page === 'night' && sub === 1 ? 2000 : turning ? 260 : 1100
+    // Handing over to the real light glides from wherever the screen is now.
+    if (target.ownership === 0) releaseLightPreview(ms)
+    else easeLightPreview(target, ms)
     // `mine` is derived from these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, nightStep, warmthStep, brightnessStep, warmthKept, brightnessKept])
+
+  /** The night they set on the dials, for a room as light as this one (a skipped dial stays Inverna's). */
+  const calibrated = () =>
+    warmthKept || brightnessKept
+      ? withCalibration(startCalibrations.current, {
+          warmth: warmthKept ? WARMTH_STEPS[warmthStep]! : ADAPTIVE_NIGHT.warmth,
+          dim: brightnessKept ? BRIGHTNESS_STEPS[brightnessStep]! : ADAPTIVE_NIGHT.dim,
+          display: roomDisplay,
+          at: Date.now(),
+        })
+      : startCalibrations.current
+  // Saved as soon as they go on from the dials, so the real light on the pages after is already theirs.
+  const onDial = page === 'warmth' || page === 'brightness'
+  useEffect(() => {
+    if (finishingRef.current || onDial) return
+    set({ lightCalibrations: calibrated() })
+    // `calibrated` reads only these.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onDial, warmthKept, brightnessKept, warmthStep, brightnessStep, roomDisplay])
 
   // --- Gentle acoustic intimacy during the 3 questions, crystal clear on intro & finale ---
   useEffect(() => {
     if (finishingRef.current) return
     // Not on their own sound: that's for hearing clearly.
-    const tucked = page === 'bedtime' || page === 'mind' || page === 'habits' || page === 'warmth' || page === 'brightness' || page === 'recap'
+    const tucked =
+      page === 'bedtime' ||
+      page === 'mind' ||
+      page === 'habits' ||
+      page === 'lightAsk' ||
+      page === 'warmth' ||
+      page === 'brightness' ||
+      page === 'recap'
     useSound.getState().setMuffle(muted ? 0 : tucked ? QUESTION_MUFFLE : 0, 1.4)
   }, [page, muted])
   useEffect(() => () => useSound.getState().setMuffle(0, 0.8), [])
@@ -505,7 +555,7 @@ export function Onboarding() {
     const final = { ...profile, volume: st.volume }
     holdPrompts(5500)
     const sawBedtime =
-      (safeIndex > PAGES.indexOf('bedtime') && !skipped.current.has('bedtime')) || bedtimeTouched.current
+      (safeIndex > pages.indexOf('bedtime') && !skipped.current.has('bedtime')) || bedtimeTouched.current
     set({
       onboarded: true,
       onboardedNight: nightKey(new Date()),
@@ -518,15 +568,10 @@ export function Onboarding() {
             sessionMinutes: profileWindDownMinutes(final),
           }
         : null),
-      // The dials: their night from now on, for a room as light as this one (a skipped one stays Inverna's).
+      // The dials: their night from now on (already saved when they went on from them).
       ...(warmthKept || brightnessKept
         ? {
-            lightCalibrations: withCalibration(useSettings.getState().lightCalibrations, {
-              warmth: warmthKept ? WARMTH_STEPS[warmthStep]! : ADAPTIVE_NIGHT.warmth,
-              dim: brightnessKept ? BRIGHTNESS_STEPS[brightnessStep]! : ADAPTIVE_NIGHT.dim,
-              display: lightDisplay.current,
-              at: Date.now(),
-            }),
+            lightCalibrations: calibrated(),
           }
         : null),
     })
@@ -534,7 +579,7 @@ export function Onboarding() {
     if (soundKept && ownSound && !isSilentSound(ownSound)) {
       const mix = simpleMix(ownBase, ownSound)
       const saved = saveCustomSound(
-        { name: simpleSoundName(ownBase, ownSound), hint: ownSoundHint(ownSound), icon: simpleSoundIcon(ownBase, ownSound), mix },
+        { name: simpleSoundName(ownBase, ownSound), hint: ownSoundHint(ownSound), icon: simpleSoundIcon(ownBase, ownSound, iconSeed), mix },
         null,
         unlocked,
         { fromOnboarding: true },
@@ -584,7 +629,7 @@ export function Onboarding() {
     if (now - lastTurnRef.current < 500) return false
     lastTurnRef.current = now
     if (!quiet) tap()
-    const target = Math.max(0, Math.min(PAGES.length - 1, toIdx))
+    const target = Math.max(0, Math.min(pages.length - 1, toIdx))
     if (target === safeIndex) return false
     if (target > safeIndex) completedPages.current.add(page)
     if (!quiet) chime('tap', 0.48)
@@ -596,12 +641,10 @@ export function Onboarding() {
   }
   /** How light the room is, when they keep a dial. */
   const readRoom = () =>
-    void readDisplayBrightness().then((b) => {
-      lightDisplay.current = b
-    })
+    void readDisplayBrightness().then(setRoomDisplay)
   const next = () => {
     skipped.current.delete(page)
-    if (safeIndex === PAGES.length - 1) {
+    if (safeIndex === pages.length - 1) {
       finish({ withPhrase: true })
       return
     }
@@ -620,13 +663,17 @@ export function Onboarding() {
   }
   /** After the recap: the sound made for them, when they kept one; otherwise the finale. */
   const ownKept = soundKept && ownSound !== null && !isSilentSound(ownSound)
-  const afterRecap = ownKept ? YOUR_SOUND_PAGE : NIGHT_PAGE
-  /** Back a page; past soft noise and soft chords when they skipped the sounds of nature. */
-  const back = () => go(PAGES[safeIndex - 1] === 'music' && !soundKept ? SOUND_PAGE : safeIndex - 1)
+  const afterRecap = ownKept ? yourSoundPage : nightPage
+  /** Back a page; past soft noise and soft chords when they skipped the sounds of nature, and past the dials when they skipped those. */
+  const back = () => {
+    const prev = pages[safeIndex - 1]
+    go(prev === 'music' && !soundKept ? soundPage : prev === 'warmth' && skipped.current.has('lightAsk') ? lightAskPage : safeIndex - 1)
+  }
   /** Skip passes this page only: anything changed on it goes back to the default, and the rest carries on. */
   const skip = () => {
     // Skipping what they want to hear skips soft noise and soft chords under it too.
-    if (!go(page === 'sound' ? MUSIC_PAGE + 1 : page === 'recap' ? afterRecap : safeIndex + 1)) return
+    // Not setting the night light now skips both dials.
+    if (!go(page === 'sound' ? musicPage + 1 : page === 'lightAsk' ? soundPage : page === 'recap' ? afterRecap : safeIndex + 1)) return
     skipped.current.add(page)
     const initial = start.current
     if (page === 'intro') {
@@ -641,6 +688,12 @@ export function Onboarding() {
       setProfile((p) => ({ ...p, mind: initial.profile.mind }))
     } else if (page === 'habits') {
       setProfile((p) => ({ ...p, habits: initial.profile.habits }))
+    } else if (page === 'lightAsk') {
+      // Inverna's own night, even if they'd turned the dials and came back here; Play offers them on a later night.
+      setWarmthKept(false)
+      setWarmthStep(DEFAULT_STEP)
+      setBrightnessKept(false)
+      setBrightnessStep(BRIGHTNESS_START)
     } else if (page === 'warmth') {
       // Inverna's own night, as if they'd never turned it.
       setWarmthKept(false)
@@ -699,7 +752,7 @@ export function Onboarding() {
 
   // One rain scene through the questions. Their sound's pages bring the sound their answers matched, and its
   // scene; then what they make takes over the scene as they go on (`sceneMix`), through to Play.
-  const beforeSound = safeIndex < SOUND_PAGE
+  const beforeSound = safeIndex < soundPage
   useEffect(() => {
     if (beforeSound) setTourSound(TOUR_SOUND)
     else if (!soundKept) setTourSound(matched)
@@ -730,10 +783,18 @@ export function Onboarding() {
   const frameWidth = Math.min(FRAME_MAX_WIDTH, windowWidth) - 2 * (sideMargin + 4)
 
   const renderQuestion = (
-    pg: 'bedtime' | 'mind' | 'habits' | 'warmth' | 'brightness' | 'sound' | 'noise' | 'music',
+    pg: 'bedtime' | 'mind' | 'habits' | 'lightAsk' | 'warmth' | 'brightness' | 'sound' | 'noise' | 'music',
     body: ReactNode,
     buttonLabel: string,
-    opts?: { title?: string; subtitle?: string; centered?: boolean; flexBody?: boolean; disabled?: boolean },
+    opts?: {
+      title?: string
+      subtitle?: string
+      centered?: boolean
+      flexBody?: boolean
+      disabled?: boolean
+      /** A second way on, under the main one. */
+      secondary?: { label: string; onPress: () => void }
+    },
   ) => (
     <View style={styles.questionFrame}>
       <View style={[styles.titleBox, { marginTop: titleTop, minHeight: titleBoxH }]}>
@@ -756,10 +817,15 @@ export function Onboarding() {
           </FitScroll>
         )}
       </View>
-      <View style={styles.footer}>
+      <View style={[styles.footer, opts?.secondary ? styles.footerTwo : null]}>
         <Button variant="primary" block onPress={next} disabled={opts?.disabled}>
           {buttonLabel}
         </Button>
+        {opts?.secondary ? (
+          <Button variant="quiet" block onPress={opts.secondary.onPress}>
+            {opts.secondary.label}
+          </Button>
+        ) : null}
       </View>
     </View>
   )
@@ -784,7 +850,7 @@ export function Onboarding() {
     }
 
     if (pg === 'ready') {
-      return <ReadyBridge count={setupPages.length} reduced={whole} onCue={chime} onReady={() => go(PAGES.indexOf('bedtime'))} />
+      return <ReadyBridge count={setupPages.length} reduced={whole} onCue={chime} onReady={() => go(pages.indexOf('bedtime'))} />
     }
 
     if (pg === 'recap') {
@@ -813,13 +879,26 @@ export function Onboarding() {
         <YourSoundBridge
           name={simpleSoundName(ownBase, ownSound)}
           hint={ownSoundHint(ownSound)}
-          icon={simpleSoundIcon(ownBase, ownSound)}
+          icon={simpleSoundIcon(ownBase, ownSound, iconSeed)}
           ink={lead ? NATURE_INK[lead] : ownSound.music > 0 ? EXTRA_INK.music : EXTRA_INK.hum}
           drops={3 + (warmthKept || brightnessKept ? 1 : 0)}
           reduced={whole}
           onCue={chime}
-          onDone={() => go(NIGHT_PAGE)}
+          onDone={() => go(nightPage)}
         />
+      )
+    }
+
+    if (pg === 'lightAsk') {
+      return renderQuestion(
+        pg,
+        <View style={styles.dialBody}>
+          <View style={[styles.lightAskMoon, { backgroundColor: color.accentWash }]}>
+            <Moon size={44} strokeWidth={1.3} color={color.accent} />
+          </View>
+        </View>,
+        copy.lightAsk.dark,
+        { flexBody: true, subtitle: copy.lightAsk.subtitle, secondary: { label: copy.lightAsk.later, onPress: skip } },
       )
     }
 
@@ -886,9 +965,13 @@ export function Onboarding() {
             )}
           </View>
           <View style={styles.mindSliderWrap}>
-            <Text style={[styles.mindStageReadout, { color: at < 0.25 ? color.ink3 : ink }]} accessibilityLiveRegion="polite">
-              {stages[stepOf(at)]}
-            </Text>
+            {/* The step, and one line on what that much means for them. */}
+            <View style={styles.layerReadout} accessibilityLiveRegion="polite">
+              <Text style={[styles.mindStageReadout, { color: stepOf(at) === 0 ? color.ink3 : ink }]}>{stages[stepOf(at)]}</Text>
+              <Text style={[styles.layerMeans, { color: color.ink2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {copy[pg].means[stepOf(at)]}
+              </Text>
+            </View>
             <PillSlider
               fillColors={[rgba(ink, 0.14), rgba(ink, 0.34)]}
               value={at}
@@ -912,7 +995,6 @@ export function Onboarding() {
         {
           flexBody: true,
           title: piano ? copy.music.titlePiano : undefined,
-          subtitle: copy[pg].subtitle,
           disabled: !ownSound || isSilentSound(ownSound),
         },
       )
@@ -1152,6 +1234,14 @@ export function Onboarding() {
         </EdgeSwipeBack>
       </Animated.View>
 
+      {/* The first rain, when the phone is turned right down: a line and the phone's own volume, under the top bar. */}
+      <View
+        pointerEvents="box-none"
+        style={[styles.volumeLayer, { top: insets.top + STEP_DOT.topPad + 52, paddingHorizontal: sideMargin + 4 }]}
+      >
+        <VolumeNudge active={page === 'intro' && rainStage > 0 && !muted && !handingOff} reduced={reduced} />
+      </View>
+
       {/* "See you tonight": locked at Play's exact hero position, arriving only after chrome has cleared. */}
       {showSeeYouTonight ? (
         <Animated.View
@@ -1359,6 +1449,8 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
     textAlign: 'center',
   },
+  layerReadout: { gap: 3 },
+  layerMeans: { fontSize: 14.5, lineHeight: 19, textAlign: 'center' },
   questionScroll: {
     flexGrow: 1,
     paddingTop: 12,
@@ -1400,6 +1492,23 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingTop: 12,
     minHeight: 62,
+  },
+  footerTwo: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 8,
+  },
+  lightAskMoon: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  volumeLayer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
   },
   seeYouLayer: {
     position: 'absolute',

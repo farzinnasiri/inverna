@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import Svg, { Defs, Line, LinearGradient, Stop } from 'react-native-svg'
-import { Activity, AlarmClock, ChevronsUpDown, Eye, Lock, Minus, Moon, Play, Timer, Volume2, VolumeX, type LucideIcon } from 'lucide-react-native'
+import { Activity, AlarmClock, ChevronsUpDown, Eye, Lock, Minus, Moon, Pause, Play, Timer, Volume2, VolumeX, type LucideIcon } from 'lucide-react-native'
 import { allowedTimer, canPlayPreset, canUseAlarms, canUseSavedSound } from '@/core/access'
-import { wakeAfter } from '@/core/alarm'
 import { paletteFamily, resolveBackdrop, SCENE_PALETTES } from '@/core/backdrop/scenes'
 import { effectiveSchedule } from '@/core/night'
 import { PRESETS, presetById, type SoundIconId } from '@/core/sound/catalog'
@@ -75,7 +74,7 @@ const rgbaOf = (hex: string, a: number) => {
   const n = parseInt(hex.slice(1), 16)
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
 }
-/** The nap slider: brass while you'd wake fresh, rose through deep sleep, moonlight for a full nap. */
+/** The nap slider: green while you'd wake fresh, rose through deep sleep, moonlight for a full nap. */
 const NAP_FILLS = [rgbaOf(NAP_FRESH, 0.3), rgbaOf(NAP_FRESH, 0.3), rgbaOf(NAP_GROGGY, 0.34), rgbaOf(NAP_GROGGY, 0.34), rgbaOf(NAP_FULL, 0.34), rgbaOf(NAP_FULL, 0.34)]
 const NAP_STOPS = [0, napPositionOf(30), napPositionOf(35), napPositionOf(75), napPositionOf(80), 1]
 const NAP_INK = { fresh: NAP_FRESH, groggy: NAP_GROGGY, full: NAP_FULL } as const
@@ -168,6 +167,9 @@ function startingPoint() {
     before: {
       playing: sound.playing,
       id: sound.playing ? (sound.presetId ?? sound.mixMeta?.id ?? null) : null,
+      // A sound with no id (an unsaved mix): put back as it was, not lost to the one they tried.
+      mix: sound.playing ? sound.mix : null,
+      meta: sound.mixMeta,
       sessionPreset: st.sessionPreset,
     },
   }
@@ -239,7 +241,9 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
     if (!committed.current && previewed.current) {
       const { before } = start
       useSettings.getState().set({ sessionPreset: before.sessionPreset })
-      if (before.playing && before.id) playChosenSound(before.id, useSettings.getState().sleepTimer)
+      const timer = useSettings.getState().sleepTimer
+      if (before.playing && before.id) playChosenSound(before.id, timer)
+      else if (before.playing && before.mix) useSound.getState().playMix(before.mix, timer, before.meta)
       else if (!before.playing) useSound.getState().stop(0.6)
     }
     onClose()
@@ -260,7 +264,25 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
     if (!id) return
     feel('tick')
     setSelected(i)
+    // With a sound already playing, the one they pick takes its place, to hear. With nothing playing it
+    // stays quiet: picking a sound only chooses it, and it starts with the nap or the wind down.
+    if (!start.before.playing) return
     previewed.current = true
+    playChosenSound(id, useSettings.getState().sleepTimer)
+  }
+
+  /** A row's own play/pause: hear it (and pick it), or stop it. Closing the sheet still puts back what was playing. */
+  const playOrPause = (i: number) => {
+    const id = choice.options[i]
+    if (!id) return
+    feel('tick')
+    previewed.current = true
+    const s = useSound.getState()
+    if (s.playing && (s.presetId === id || s.mixMeta?.id === id)) {
+      s.stop(0.4)
+      return
+    }
+    setSelected(i)
     playChosenSound(id, useSettings.getState().sleepTimer)
   }
 
@@ -293,9 +315,9 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
     timers.later(() => onClose(), CLOSE_AFTER_MS)
   }
 
-  // One height for every step (the tallest, the questions), so nothing moves as they go.
+  // One height for every step, so nothing moves as they go; the buttons sit under it, on the sheet's bottom edge.
   const scale = Math.min(MAX_FONT_SCALE, Math.max(1, fontScale))
-  const bodyH = Math.round(Math.min(600, Math.max(460, screenH * 0.64)) + (scale - 1) * 150)
+  const bodyH = Math.round(Math.min(470, Math.max(410, screenH * 0.5)) + (scale - 1) * 150)
   const moving = open && appActive && !reduced
 
   const title =
@@ -310,71 +332,75 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
               ? copy.napSoundTitle
               : copy.soundTitle
             : ''
+  // Under the sound step's title, for getting ready and picking: what they said, in a line.
+  const subtitle =
+    step === 'sound' && mode !== 'nap' && answered.current ? copy.feelLine(copy.sleepyWords[stageOf(sleepy)]!, copy.mindWords[stageOf(mind)]!) : null
 
-  const group = step === 'sleepy' || step === 'mind' ? 'feel' : step
   const outNow = phase === 'out'
 
   const content = (() => {
-    if (group === 'feel') {
+    if (step === 'sleepy' || step === 'mind') {
       return (
         <View style={styles.fill}>
           <Measured style={styles.fill}>
             {(h) => <SleepyMoon sleepy={sleepyLive} mind={mindLive} height={h} active={moving} />}
           </Measured>
-          <FadeSwap swapKey={step} reduced={reduced}>
-            {step === 'sleepy' ? (
-              <PillSlider
-                value={sleepy}
-                title={copy.sleepyLabel}
-                label={copy.sleepyTitle}
-                valueLabel={(x) => copy.sleepyStages[stageOf(x)]!}
-                fillColors={SLEEPY_FILLS}
-                liveValue={sleepyLive}
-                onChange={(x) => {
-                  answered.current = true
-                  setSleepy(x)
-                }}
-                left={<Eye size={17} strokeWidth={1.8} color={color.ink3} />}
-                right={<Moon size={17} strokeWidth={1.8} color={color.ink2} />}
-              />
-            ) : (
-              <PillSlider
-                value={mind}
-                title={copy.mindLabel}
-                label={copy.mindTitle}
-                valueLabel={(x) => copy.mindStages[stageOf(x)]!}
-                fillColors={MIND_FILLS}
-                liveValue={mindLive}
-                onChange={(x) => {
-                  answered.current = true
-                  setMind(x)
-                }}
-                left={<Minus size={17} strokeWidth={1.8} color={color.ink3} />}
-                right={<Activity size={17} strokeWidth={1.8} color={color.ink2} />}
-              />
-            )}
-          </FadeSwap>
+          {step === 'sleepy' ? (
+            <PillSlider
+              value={sleepy}
+              title={copy.sleepyLabel}
+              label={copy.sleepyTitle}
+              valueLabel={(x) => copy.sleepyStages[stageOf(x)]!}
+              fillColors={SLEEPY_FILLS}
+              liveValue={sleepyLive}
+              onChange={(x) => {
+                answered.current = true
+                setSleepy(x)
+              }}
+              left={<Eye size={17} strokeWidth={1.8} color={color.ink3} />}
+              right={<Moon size={17} strokeWidth={1.8} color={color.ink2} />}
+            />
+          ) : (
+            <PillSlider
+              value={mind}
+              title={copy.mindLabel}
+              label={copy.mindTitle}
+              valueLabel={(x) => copy.mindStages[stageOf(x)]!}
+              fillColors={MIND_FILLS}
+              liveValue={mindLive}
+              onChange={(x) => {
+                answered.current = true
+                setMind(x)
+              }}
+              left={<Minus size={17} strokeWidth={1.8} color={color.ink3} />}
+              right={<Activity size={17} strokeWidth={1.8} color={color.ink2} />}
+            />
+          )}
         </View>
       )
     }
-    if (group === 'length') {
+    if (step === 'length') {
       const kind = napKind(napMinutes)
       return (
         <View style={styles.fill}>
-          <Measured style={styles.fill}>{(h) => <NapWaves length={napLive} height={h} active={moving} labels={{ awake: copy.awake, deep: copy.deepSleep }} />}</Measured>
-          {alarms.kind !== 'none' ? (
-            <NapAlarmSwitch
-              clock={clock12(new Date(Date.now() + napMinutes * 60_000))}
-              onLocked={() => {
-                // One sheet at a time: this one goes, Premium comes up (as the timer hands over).
-                cancel()
-                useNav.getState().openPaywall('alarm')
-              }}
-            />
-          ) : null}
+          <Measured style={styles.fill}>
+            {(h) => (
+              <NapWaves
+                length={napLive}
+                height={h}
+                active={moving}
+                labels={{ awake: copy.awake, deep: copy.deepSleep }}
+                onSeek={(x) => {
+                  feel('tick')
+                  napLive.set(x)
+                  setNapPos(x)
+                }}
+              />
+            )}
+          </Measured>
           <View style={styles.verdict} accessibilityLiveRegion="polite">
             <Text style={[styles.verdictTag, { color: NAP_INK[kind], borderColor: rgbaOf(NAP_INK[kind], 0.4) }]}>{copy.nap[kind].tag}</Text>
-            <Text style={[styles.verdictLine, { color: color.ink2 }]} numberOfLines={2}>
+            <Text style={[styles.verdictLine, { color: color.ink2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {copy.nap[kind].line}
             </Text>
           </View>
@@ -390,32 +416,33 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
             left={<Timer size={17} strokeWidth={1.8} color={color.ink3} />}
             right={<Moon size={17} strokeWidth={1.8} color={color.ink2} />}
           />
+          {alarms.kind !== 'none' ? (
+            <NapAlarmSwitch
+              clock={clock12(new Date(Date.now() + napMinutes * 60_000))}
+              onLocked={() => {
+                // One sheet at a time: this one goes, Premium comes up (as the timer hands over).
+                cancel()
+                useNav.getState().openPaywall('alarm')
+              }}
+            />
+          ) : null}
         </View>
       )
     }
-    if (group === 'sound') {
-      const info = selectedId ? soundInfo(selectedId) : null
-      const best = selected === 1 && choice.options.length === 3
-      const reason = !info
-        ? ''
-        : best && choice.keptPlaying
-          ? copy.playingLine
-          : best && mode !== 'nap'
-            ? `${copy.feelLine(copy.sleepyWords[stageOf(sleepy)]!, copy.mindWords[stageOf(mind)]!)} ${info.why}`
-            : info.why
+    if (step === 'sound') {
+      const three = choice.options.length === 3
       return (
         <View style={styles.fill}>
-          <Text style={[styles.reason, { color: color.ink2 }]} numberOfLines={3} accessibilityLiveRegion="polite">
-            {reason}
-          </Text>
-          <View style={styles.cards}>
+          <View style={styles.rows}>
             {choice.options.map((id, i) => (
-              <SoundCard
+              <SoundRow
                 key={id}
                 id={id}
                 picked={i === selected}
-                tag={i === 1 && choice.options.length === 3 ? (choice.keptPlaying ? copy.playingTag : copy.bestTag) : undefined}
+                // The middle one is picked for how they feel; once they try another, only what's playing is said.
+                best={i === 1 && three && !choice.keptPlaying}
                 onPress={() => pickSound(i)}
+                onPlay={() => playOrPause(i)}
               />
             ))}
           </View>
@@ -442,8 +469,7 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
         </View>
       )
     }
-    const breath = <BreathStep nap={mode === 'nap'} active={open && step === 'breath'} onPhase={setPhase} onOut={breatheOut} />
-    return multi ? <View style={[styles.fill, styles.centre]}>{breath}</View> : breath
+    return <BreathStep nap={mode === 'nap'} active={open && step === 'breath'} onPhase={setPhase} onOut={breatheOut} />
   })()
 
   const primary =
@@ -459,6 +485,31 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
 
   const label = mode === 'nap' ? goodnightCopy.readyForNap : mode === 'sleep' ? goodnightCopy.readyForSleep : mode === 'pick' ? copy.soundTitle : copy.sleepyTitle
 
+  // One row, always the same height, on the sheet's bottom edge: Skip beside Next, or the step's one button.
+  // The breath has none (the moon is the button), so the row keeps its place empty.
+  const actions = multi ? (
+    <View style={styles.actions}>
+      {primary ? (
+        <>
+          {canSkip ? (
+            <View style={styles.skip}>
+              <Button variant="quiet" block onPress={skip}>
+                {copy.skip}
+              </Button>
+            </View>
+          ) : null}
+          <View style={styles.primary}>
+            <Button variant="primary" block onPress={primary.onPress}>
+              {primary.label}
+            </Button>
+          </View>
+        </>
+      ) : (
+        <View style={styles.primarySlot} />
+      )}
+    </View>
+  ) : undefined
+
   return (
     <Sheet
       open={open}
@@ -469,39 +520,21 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
       compact={!multi}
       keepOverCurtain={step === 'breath'}
       darkenMs={outNow ? (reduced ? 200 : GOODNIGHT_FADE_MS) : null}
+      footer={actions}
     >
       {multi ? (
-        <View style={{ height: bodyH }}>
+        // A step at a time, the whole of it (title and all) fading out and the next fading in, in place.
+        <FadeSwap swapKey={step} reduced={reduced} style={{ height: bodyH }}>
           {step !== 'breath' ? (
-            <View style={styles.titleBox}>
-              <FadeSwap swapKey={title} reduced={reduced} style={StyleSheet.absoluteFill}>
-                <Text style={[styles.title, { color: color.ink }]} accessibilityRole="header" numberOfLines={2}>
-                  {title}
-                </Text>
-              </FadeSwap>
+            <View style={styles.head}>
+              <Text style={[styles.title, { color: color.ink }]} accessibilityRole="header">
+                {title}
+              </Text>
+              {subtitle ? <Text style={[styles.subtitle, { color: color.ink2 }]}>{subtitle}</Text> : null}
             </View>
           ) : null}
-          <FadeSwap swapKey={group} reduced={reduced} style={styles.fill}>
-            {content}
-          </FadeSwap>
-          {/* Two button slots, always: the sheet keeps its height whatever the step shows. */}
-          <View style={styles.actions}>
-            {primary ? (
-              <Button variant="primary" block onPress={primary.onPress}>
-                {primary.label}
-              </Button>
-            ) : (
-              <View style={styles.primarySlot} />
-            )}
-            {canSkip ? (
-              <Button variant="quiet" size="sm" block onPress={skip}>
-                {copy.skip}
-              </Button>
-            ) : (
-              <View style={styles.secondarySlot} />
-            )}
-          </View>
-        </View>
+          {content}
+        </FadeSwap>
       ) : (
         content
       )}
@@ -519,29 +552,79 @@ function Measured({ style, children }: { style: object; children: (height: numbe
   )
 }
 
-function SoundCard({ id, picked, tag, onPress }: { id: string; picked: boolean; tag?: string; onPress: () => void }) {
+/**
+ * One of the three sounds, as a row: its icon, its name and why it suits
+ * them, and a word on the right only where there's something to say (it's
+ * playing, it's the best for now, it's theirs).
+ */
+function SoundRow({
+  id,
+  picked,
+  best,
+  onPress,
+  onPlay,
+}: {
+  id: string
+  picked: boolean
+  best: boolean
+  onPress: () => void
+  onPlay: () => void
+}) {
   const { color } = useTokenColors()
   const info = soundInfo(id)
   const playing = useSound((s) => s.playing && (s.presetId === id || s.mixMeta?.id === id))
+  const tag = playing ? copy.playingTag : best ? copy.bestTag : info.own ? copy.ownTag : null
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: picked }}
-      accessibilityLabel={`${info.name}${tag ? `, ${tag}` : ''}`}
-      style={({ pressed }) => [styles.card, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+      accessibilityLabel={`${info.name}${tag ? `, ${tag}` : ''}. ${info.why}`}
+      style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.98 : 1 }] }]}
     >
-      <GlassSurface variant="card" radius={18} tint={picked ? rgbaOf(info.ink, 0.2) : undefined} interactive style={[styles.cardFace, picked ? { borderColor: rgbaOf(info.ink, 0.55) } : null]}>
-        <View style={[styles.cardIcon, { backgroundColor: rgbaOf(info.ink, picked ? 0.22 : 0.1) }]}>
-          <SoundGlyph icon={info.icon} size={20} color={picked ? info.ink : color.ink2} />
+      <GlassSurface
+        variant="card"
+        radius={18}
+        tint={picked ? rgbaOf(info.ink, 0.18) : undefined}
+        interactive
+        style={[styles.row, picked ? { borderColor: rgbaOf(info.ink, 0.55) } : null]}
+      >
+        <View style={[styles.rowIcon, { backgroundColor: rgbaOf(info.ink, picked ? 0.22 : 0.1) }]}>
+          <SoundGlyph icon={info.icon} size={19} color={picked ? info.ink : color.ink2} />
         </View>
-        <Text style={[styles.cardName, { color: color.ink }]} numberOfLines={2}>
-          {info.name}
-        </Text>
-        {/* Few words: a tag only where there's something to say (best, theirs, playing). */}
-        <Text style={[styles.cardTag, { color: info.ink }]} numberOfLines={1}>
-          {playing ? copy.playingTag : (tag ?? (info.own ? copy.ownTag : ''))}
-        </Text>
+        <View style={styles.rowWords}>
+          <View style={styles.rowTop}>
+            <Text style={[styles.rowName, { color: color.ink }]} numberOfLines={1}>
+              {info.name}
+            </Text>
+            {tag ? (
+              <Text style={[styles.rowTag, { color: info.ink, borderColor: rgbaOf(info.ink, 0.4) }]} numberOfLines={1}>
+                {tag}
+              </Text>
+            ) : null}
+          </View>
+          <Text style={[styles.rowWhy, { color: color.ink3 }]} numberOfLines={2}>
+            {info.why}
+          </Text>
+        </View>
+        {/* Its own button at the row's end, centred: the words keep their place, only a little narrower. */}
+        <Pressable
+          onPress={onPlay}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${playing ? copy.pauseSound : copy.playSound} ${info.name}`}
+          style={({ pressed }) => [
+            styles.rowPlay,
+            { backgroundColor: rgbaOf(info.ink, playing ? 0.24 : 0.12), borderColor: rgbaOf(info.ink, playing ? 0.5 : 0.28) },
+            pressed ? { transform: [{ scale: 0.92 }] } : null,
+          ]}
+        >
+          {playing ? (
+            <Pause size={15} strokeWidth={2.2} color={info.ink} fill={info.ink} />
+          ) : (
+            <Play size={15} strokeWidth={2.2} color={info.ink} fill={info.ink} style={{ marginLeft: 2 }} />
+          )}
+        </Pressable>
       </GlassSurface>
     </Pressable>
   )
@@ -554,9 +637,6 @@ function BedPlan({ length, toBedtime, onLength }: { length: number; toBedtime: b
   const now = Date.now()
   const dark = new Date(now + length * 60_000)
   const allNight = allowedTimer(timer, unlocked) === 0
-  const wakeAlarm = useSettings((s) => s.wakeAlarm)
-  const schedule = useSettings((s) => s.schedule)
-  const wake = canUseAlarms(unlocked) && alarms.kind !== 'none' ? wakeAfter(wakeAlarm, schedule, dark) : null
   return (
     <PlanRow
       items={[
@@ -571,7 +651,6 @@ function BedPlan({ length, toBedtime, onLength }: { length: number; toBedtime: b
         allNight
           ? { icon: Volume2, time: copy.allNight, caption: copy.soundStays }
           : { icon: VolumeX, time: clock12(new Date(dark.getTime() + PLAYS_PAST_LIGHTS_OUT_MIN * 60_000)), caption: copy.soundOff },
-        ...(wake ? [{ icon: AlarmClock, time: clock12(wake), caption: alarmCopy.rings }] : []),
       ]}
       span={copy.minutes(length)}
     />
@@ -617,6 +696,10 @@ function NapAlarmSwitch({ clock, onLocked }: { clock: string; onLocked: () => vo
         {denied ? (
           <Text style={[styles.alarmNote, { color: color.ink3 }]} numberOfLines={2}>
             {alarmCopy.napDenied}
+          </Text>
+        ) : on && alarms.kind === 'notification' ? (
+          <Text style={[styles.alarmNote, { color: color.ink3 }]} numberOfLines={2}>
+            {alarmCopy.notificationOnly}
           </Text>
         ) : null}
       </View>
@@ -799,6 +882,7 @@ function BreathStep({ nap, active, onPhase, onOut }: { nap: boolean; active: boo
 
   return (
     <View style={styles.breath}>
+      {/* Where every step's title is: the ask, then the breath's own words. */}
       <View style={styles.topSlot}>
         <FadeSwap swapKey={words ?? 'ask'} reduced={reduced} style={styles.slotFill}>
           {words === null ? (
@@ -848,9 +932,10 @@ const styles = StyleSheet.create({
   fill: {
     flex: 1,
   },
-  titleBox: {
-    height: 40,
+  head: {
+    gap: 4,
     marginTop: 2,
+    marginBottom: 12,
   },
   title: {
     fontSize: 24,
@@ -858,22 +943,29 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: -0.45,
   },
+  subtitle: {
+    fontSize: 15,
+    lineHeight: 20,
+  },
   actions: {
-    gap: 8,
-    paddingTop: 14,
+    flexDirection: 'row',
+    gap: 10,
+  },
+  skip: {
+    flex: 1,
+  },
+  primary: {
+    flex: 2,
   },
   primarySlot: {
     height: 52,
-  },
-  secondarySlot: {
-    height: 42,
   },
   alarmRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     minHeight: 48,
-    paddingTop: 6,
+    marginTop: 8,
   },
   alarmWords: {
     flex: 1,
@@ -888,10 +980,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   verdict: {
-    height: 86,
     justifyContent: 'center',
     gap: 6,
-    paddingBottom: 8,
+    paddingTop: 10,
+    paddingBottom: 14,
   },
   verdictTag: {
     alignSelf: 'flex-start',
@@ -907,43 +999,62 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     lineHeight: 20,
   },
-  reason: {
-    fontSize: 15.5,
-    lineHeight: 22,
-    minHeight: 66,
-    marginTop: 2,
+  rows: {
+    gap: 8,
   },
-  cards: {
+  row: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  card: {
-    flex: 1,
-  },
-  cardFace: {
-    height: 132,
-    padding: 12,
-    gap: 6,
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 70,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  cardIcon: {
+  rowIcon: {
     width: 38,
     height: 38,
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
   },
-  cardName: {
-    fontSize: 14.5,
-    lineHeight: 18,
+  rowWords: {
+    flex: 1,
+    gap: 2,
+  },
+  rowPlay: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  rowName: {
+    flexShrink: 1,
+    fontSize: 15.5,
+    lineHeight: 20,
     fontWeight: '600',
   },
-  cardTag: {
-    fontSize: 12,
-    marginTop: 'auto',
+  rowTag: {
+    marginLeft: 'auto',
+    fontSize: 11.5,
+    fontWeight: '600',
+    borderWidth: 1,
+    borderRadius: 10,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  rowWhy: {
+    fontSize: 13,
+    lineHeight: 17,
   },
   plan: {
     flexDirection: 'row',
@@ -996,19 +1107,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 11.5,
   },
-  centre: {
-    justifyContent: 'center',
-  },
   breath: {
+    flex: 1,
     alignSelf: 'stretch',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 4,
+    paddingTop: 2,
     paddingBottom: 8,
+    minHeight: 280,
   },
   topSlot: {
     alignSelf: 'stretch',
-    height: 58,
+    height: 62,
   },
   slotFill: {
     position: 'absolute',
@@ -1018,25 +1127,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   breathTitle: {
-    fontSize: 22,
-    lineHeight: 26,
+    fontSize: 24,
+    lineHeight: 30,
     fontWeight: '600',
-    letterSpacing: -0.33,
+    letterSpacing: -0.45,
     textAlign: 'center',
   },
   hint: {
-    marginTop: 8,
+    marginTop: 4,
     fontSize: 15,
     lineHeight: 20,
     textAlign: 'center',
   },
   breathWords: {
-    top: 8,
+    top: 6,
     textAlign: 'center',
   },
   lensWrap: {
-    marginTop: 24,
-    marginBottom: 12,
+    flex: 1,
+    justifyContent: 'center',
   },
   lens: {
     width: LENS,

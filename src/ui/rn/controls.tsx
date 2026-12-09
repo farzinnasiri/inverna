@@ -5,6 +5,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Reanimated, {
   Easing as REasing,
   interpolateColor,
+  FadeOut,
   LinearTransition,
   ReduceMotion,
   useAnimatedStyle,
@@ -682,6 +683,10 @@ const CLOSE_MS = 220
 /** When the sheet now sliding away will be gone; the next one waits for it. */
 let sheetClosingUntil = 0
 
+/** No height limit on the card (the frame still holds it to 86% of the screen). */
+const NO_CAP = 100000
+/** A half sheet's fade over its content: steps of the sheet's own colour, clear to solid. */
+const FADE_STEPS = [0.08, 0.2, 0.36, 0.52, 0.68, 0.82, 0.93]
 const SHEET_RESIZE = LinearTransition.duration(260).easing(REasing.bezier(0.32, 0.72, 0, 1)).reduceMotion(ReduceMotion.System)
 
 /**
@@ -722,7 +727,12 @@ export function Sheet({
   /** Only the bedtime sheet stays up over Goodnight while its own fade-to-black runs; all other sheets yield to Goodnight/Morning. */
   keepOverCurtain?: boolean
   onDismiss?: () => void
-  /** Optional upward-drag callback for expandable half-sheets (e.g. Inverna Premium peek). */
+  /**
+   * A half sheet that opens to full height (the Premium peek). While it's
+   * half, dragging up anywhere on it grows it under the finger, and letting
+   * go past a little way calls this: the parent then drops `compact`, and the
+   * sheet grows the rest of the way in one move. Its content is never swapped.
+   */
   onDragUp?: () => void
   children: ReactNode
   label: string
@@ -741,7 +751,24 @@ export function Sheet({
   // largest), so its words still show above its buttons instead of one line of them.
   const { fontScale, height: screenH } = useWindowDimensions()
   const grow = (Math.min(MAX_FONT_SCALE, Math.max(1, fontScale)) - 1) / (MAX_FONT_SCALE - 1)
-  const compactMax = `${Math.round(58 + 24 * grow)}%` as const
+  const compactPx = Math.round(screenH * ((58 + 24 * grow) / 100))
+  // The card's height limit, animated: a half sheet opening to full grows it
+  // frame by frame, so the buttons stay on the bottom edge and the list just
+  // shows more. (Resizing the card by a layout transition laid the buttons
+  // out at the full height first, and they jumped while the card caught up.)
+  const cap = useSharedValue(compact ? compactPx : NO_CAP)
+  const capStyle = useAnimatedStyle(() => ({ maxHeight: cap.get() }))
+  // The layout transition stays off while the cap moves, so the two never fight.
+  const [capMoving, setCapMoving] = useState(false)
+  const expandable = compact && Boolean(onDragUp)
+  const expandableRef = useRef(expandable)
+  expandableRef.current = expandable
+  const compactPxRef = useRef(compactPx)
+  compactPxRef.current = compactPx
+  /** The frame (the tallest the card gets), and the scroll's view and content, for how tall "full" is. */
+  const frameH = useRef(screenH * 0.86)
+  const scrollViewH = useRef(0)
+  const scrollContentH = useRef(0)
   // While open, the moving scene behind it rests (it's dimmed under the sheet anyway).
   useCoverScreen(visible)
   const [scrollLocked, setScrollLocked] = useState(false)
@@ -756,6 +783,25 @@ export function Sheet({
   // changed while it was still sliding up (the paywall's price arriving)
   // ran a resize against the slide, and the sheet bobbed up and down.
   const [settled, setSettled] = useState(false)
+
+  // Half, or open to full: from wherever a drag left it, up to all of its
+  // content (or the frame), then no limit at all.
+  useEffect(() => {
+    if (compact) {
+      cap.set(compactPx)
+      return
+    }
+    if (cap.get() >= NO_CAP) return
+    const natural = sheetHeight.current - scrollViewH.current + scrollContentH.current
+    const target = Math.min(frameH.current, Math.max(cap.get(), natural))
+    setCapMoving(true)
+    cap.set(
+      withTiming(target, { duration: 380, easing: REasing.bezier(0.32, 0.72, 0, 1), reduceMotion: ReduceMotion.System }, (finished) => {
+        if (finished) cap.set(NO_CAP)
+        scheduleOnRN(setCapMoving, false)
+      }),
+    )
+  }, [compact, compactPx, cap])
 
   // Closing shows what it showed as it closed. A sheet whose content changes
   // after that (its state reset for next time, a step's timer firing) would
@@ -859,6 +905,44 @@ export function Sheet({
   onCloseRef.current = onClose
   const onDragUpRef = useRef(onDragUp)
   onDragUpRef.current = onDragUp
+  const drag = {
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => {
+      if (expandableRef.current) setCapMoving(true)
+    },
+    onPanResponderMove: (_: unknown, g: { dy: number }) => {
+      if (!visibleRef.current) return
+      if (g.dy < 0 && expandableRef.current) {
+        // A half sheet grows under the finger; its bottom edge stays put.
+        translateY.set(0)
+        cap.set(Math.min(frameH.current, compactPxRef.current - g.dy))
+      } else {
+        if (expandableRef.current) cap.set(compactPxRef.current)
+        translateY.set(Math.max(0, g.dy))
+      }
+    },
+    onPanResponderRelease: (_: unknown, g: { dy: number; vy: number }) => {
+      if (!visibleRef.current) return
+      if (expandableRef.current && onDragUpRef.current && (g.dy < -36 || g.vy < -0.45)) {
+        onDragUpRef.current()
+      } else if (g.dy > 80 || g.vy > 0.6) {
+        onCloseRef.current()
+      } else {
+        translateY.set(withSpring(0, { duration: 260, dampingRatio: 1 }))
+        if (expandableRef.current) {
+          cap.set(withTiming(compactPxRef.current, { duration: 240, easing: REasing.out(REasing.cubic) }, () => scheduleOnRN(setCapMoving, false)))
+        }
+      }
+    },
+    onPanResponderTerminate: () => {
+      if (!visibleRef.current) return
+      translateY.set(withSpring(0, { duration: 260, dampingRatio: 1 }))
+      if (expandableRef.current) {
+        cap.set(withTiming(compactPxRef.current, { duration: 240 }, () => scheduleOnRN(setCapMoving, false)))
+      }
+    },
+  }
+  const isVerticalDrag = (g: { dx: number; dy: number }) => Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx)
   const dismissResponder = useRef(
     PanResponder.create({
       // The grab area is only for dragging, so it takes the touch at once
@@ -866,34 +950,17 @@ export function Sheet({
       // A closing sheet can't be grabbed: a drag that moved it stopped its
       // slide away, and the card stayed on screen with touches off.
       onStartShouldSetPanResponder: () => visibleRef.current,
-      onMoveShouldSetPanResponder: (_, g) =>
-        visibleRef.current &&
-        (g.dy > 6 || (Boolean(onDragUpRef.current) && g.dy < -6)) &&
-        Math.abs(g.dy) > Math.abs(g.dx),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, g) => {
-        if (!visibleRef.current) return
-        if (g.dy < 0 && onDragUpRef.current) {
-          translateY.set(Math.max(-36, g.dy * 0.38))
-        } else {
-          translateY.set(Math.max(0, g.dy))
-        }
-      },
-      onPanResponderRelease: (_, g) => {
-        if (!visibleRef.current) return
-        if (onDragUpRef.current && (g.dy < -36 || g.vy < -0.45)) {
-          translateY.set(withSpring(0, { duration: 280, dampingRatio: 0.92 }))
-          onDragUpRef.current()
-        } else if (g.dy > 80 || g.vy > 0.6) {
-          onCloseRef.current()
-        } else {
-          translateY.set(withSpring(0, { duration: 260, dampingRatio: 1 }))
-        }
-      },
-      onPanResponderTerminate: () => {
-        if (!visibleRef.current) return
-        translateY.set(withSpring(0, { duration: 260, dampingRatio: 1 }))
-      },
+      onMoveShouldSetPanResponder: (_, g) => visibleRef.current && (g.dy > 6 || (expandableRef.current && g.dy < -6)) && Math.abs(g.dy) > Math.abs(g.dx),
+      ...drag,
+    }),
+  ).current
+  // A half sheet that opens to full is dragged by its whole body, not just the
+  // handle: a drag on the list (which doesn't scroll while it's half) moves the
+  // sheet, and a tap still reaches what's under the finger.
+  const bodyResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => visibleRef.current && expandableRef.current && isVerticalDrag(g),
+      ...drag,
     }),
   ).current
 
@@ -921,13 +988,19 @@ export function Sheet({
             half sheet opening to full) only the card moves, growing up from the bottom
             edge: a frame that resized itself would jump first and lift the card's
             bottom off the screen while it caught up. */}
-        <Reanimated.View pointerEvents="box-none" style={[styles.sheetWrap, sheetStyle]}>
+        <Reanimated.View
+          pointerEvents="box-none"
+          onLayout={(e: LayoutChangeEvent) => {
+            frameH.current = e.nativeEvent.layout.height
+          }}
+          style={[styles.sheetWrap, sheetStyle]}
+        >
           <Reanimated.View
-            layout={visible && settled ? SHEET_RESIZE : undefined}
+            layout={visible && settled && !capMoving ? SHEET_RESIZE : undefined}
             onLayout={(e: LayoutChangeEvent) => {
               sheetHeight.current = e.nativeEvent.layout.height
             }}
-            style={[styles.sheetCard, compact && { maxHeight: compactMax }]}
+            style={[styles.sheetCard, capStyle]}
           >
             {/* Every sheet's top strip, the same on all of them: the handle to drag it
                 away (swipe-to-dismiss lives only here, so faders never drag the sheet)
@@ -960,20 +1033,38 @@ export function Sheet({
             {/* The home-indicator space is inside the scroll, so long sheets run to the bottom edge. */}
             {/* The bottom inset is counted once, here: "never" stops iOS adding the
                 home-indicator inset to the scroll a second time (an empty band under every sheet). */}
-            <ScrollView
-              bounces={false}
-              contentInsetAdjustmentBehavior="never"
-              automaticallyAdjustsScrollIndicatorInsets={false}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="interactive"
-              scrollEnabled={!scrollLocked}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: body.footer ? 16 : Math.max(insets.bottom, 12) + 4 }}
-            >
-              <SheetScrollLock.Provider value={setScrollLocked}>{body.children}</SheetScrollLock.Provider>
-            </ScrollView>
+            <View {...bodyResponder.panHandlers} style={styles.sheetBody}>
+              <ScrollView
+                bounces={false}
+                contentInsetAdjustmentBehavior="never"
+                automaticallyAdjustsScrollIndicatorInsets={false}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="interactive"
+                scrollEnabled={!scrollLocked && !expandable}
+                onLayout={(e: LayoutChangeEvent) => {
+                  scrollViewH.current = e.nativeEvent.layout.height
+                }}
+                onContentSizeChange={(_w: number, h: number) => {
+                  scrollContentH.current = h
+                }}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingBottom: body.footer ? 16 : Math.max(insets.bottom, 12) + 4 }}
+              >
+                <SheetScrollLock.Provider value={setScrollLocked}>{body.children}</SheetScrollLock.Provider>
+              </ScrollView>
+            </View>
             {body.footer ? (
-              <View style={[styles.sheetFooter, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>{body.footer}</View>
+              <View style={[styles.sheetFooter, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>
+                {/* A half sheet's content runs on under its buttons, fading out: there's more. */}
+                {expandable ? (
+                  <Reanimated.View exiting={FadeOut.duration(220)} pointerEvents="none" style={styles.sheetFade}>
+                    {FADE_STEPS.map((o) => (
+                      <View key={o} style={[styles.sheetFadeStep, { opacity: o }]} />
+                    ))}
+                  </Reanimated.View>
+                ) : null}
+                {body.footer}
+              </View>
             ) : null}
           </Reanimated.View>
         </Reanimated.View>
@@ -1180,6 +1271,9 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     backgroundColor: SHEET_BG,
   },
+  sheetBody: { flexShrink: 1 },
+  sheetFade: { position: 'absolute', left: 0, right: 0, bottom: '100%' },
+  sheetFadeStep: { height: 5, backgroundColor: SHEET_BG },
   sheetClose: {
     position: 'absolute',
     top: 10,

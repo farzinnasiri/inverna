@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import Animated, { useAnimatedProps, useDerivedValue, type SharedValue } from 'react-native-reanimated'
 import Svg, { Path } from 'react-native-svg'
-import { GROGGY_DEPTH, NAP_MAX, NAP_MIN, napDepth, napKind } from '@/core/tonight'
+import { GROGGY_DEPTH, NAP_MAX, NAP_MIN, NAP_STEP, napDepth, napKind } from '@/core/tonight'
 import { Text } from '@/ui/rn/Text'
 import { useAmbientTime } from './ambientClock'
 import { MOON_INK } from './SleepMoon'
@@ -19,7 +19,7 @@ const AnimatedPath = Animated.createAnimatedComponent(Path)
  *   very sleepy, they close, it yawns and a few z's drift up. How busy your
  *   mind is, is the water: flat and still, or choppy.
  * - NapWaves: how a nap goes, light, then deep, then light again, as a row of
- *   softly breathing bars. The part you'd sleep through lights up, in brass
+ *   softly breathing bars. The part you'd sleep through lights up, in green
  *   when you'd wake fresh, rose when you'd wake from deep sleep, moonlight
  *   for a full round of sleep.
  */
@@ -28,7 +28,7 @@ const AnimatedPath = Animated.createAnimatedComponent(Path)
 const FACE = '#2A3358'
 const BLUSH = '#C2A15F'
 const WATER = '#A8B8D8'
-export const NAP_FRESH = '#C2A15F'
+export const NAP_FRESH = '#8FD6A8'
 export const NAP_GROGGY = '#D99393'
 export const NAP_FULL = '#A9B9FF'
 
@@ -369,13 +369,26 @@ export function NapWaves({
   height,
   active,
   labels,
+  onSeek,
 }: {
   length: SharedValue<number>
   height: number
   active: boolean
   labels: { awake: string; deep: string }
+  /** A tap or drag on the picture: the nap's length (0..1, as the slider has it) where the finger is. */
+  onSeek?: (position: number) => void
 }) {
   const [w, onLayout] = useWidth()
+  // Where the finger is, as a length in the slider's own steps, so the picture and the slider agree.
+  const last = useRef<number | null>(null)
+  const seek = (x: number) => {
+    if (!onSeek || w <= 0) return
+    const m = ((x - PAD_X) / Math.max(1, w - PAD_X * 2)) * SPAN_MIN
+    const minutes = Math.round(Math.min(NAP_MAX, Math.max(NAP_MIN, m)) / NAP_STEP) * NAP_STEP
+    if (last.current === minutes) return
+    last.current = minutes
+    onSeek((minutes - NAP_MIN) / (NAP_MAX - NAP_MIN))
+  }
   const time = useAmbientTime(active)
   const xOf = (m: number) => PAD_X + (m / SPAN_MIN) * (w - PAD_X * 2)
   const bars = useDerivedValue(() => {
@@ -407,10 +420,24 @@ export function NapWaves({
     return { d: `M${x.toFixed(1)} 8V${(height - 6).toFixed(1)}` }
   })
   return (
-    <View style={[styles.wrap, { height }]} onLayout={onLayout} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View
+      style={[styles.wrap, { height }]}
+      onLayout={onLayout}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      // The picture moves the nap's length too: tap where you'd wake, or drag along it.
+      onStartShouldSetResponder={() => Boolean(onSeek)}
+      onMoveShouldSetResponder={() => Boolean(onSeek)}
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(e) => {
+        last.current = null
+        seek(e.nativeEvent.locationX)
+      }}
+      onResponderMove={(e) => seek(e.nativeEvent.locationX)}
+    >
       {w > 0 ? (
         <>
-          <Svg width={w} height={height}>
+          <Svg width={w} height={height} pointerEvents="none">
             <Path d={`M${xOf(DEEP.from)} 4H${xOf(DEEP.to)}V${height - 4}H${xOf(DEEP.from)}Z`} fill={NAP_GROGGY} fillOpacity={0.07} />
             <AnimatedPath animatedProps={line} stroke="#FFFFFF" strokeOpacity={0.16} strokeWidth={1} strokeDasharray="3 4" />
             <AnimatedPath animatedProps={dimProps} fill="#FFFFFF" fillOpacity={0.13} />

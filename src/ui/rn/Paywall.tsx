@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native'
 import Animated, { Easing, FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
 import { Text } from '@/ui/rn/Text'
-import { AlarmClock, Check, ChevronUp, Clock, Crown, Gamepad2, Infinity as InfinityIcon, Lock, PenLine, Pin, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
+import { AlarmClock, Check, Clock, Crown, Gamepad2, Infinity as InfinityIcon, Lock, PenLine, Pin, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
 import { canPreviewFreeTier } from '@/platform'
 import { feel } from '@/ui/feel'
 import { paywall as copy } from '@/ui/copy'
@@ -293,13 +293,15 @@ function PaywallContent({
   onExpand,
 }: {
   context: PaywallContext | null
+  /** Still the half sheet: the list runs on under the buttons, and a tap on it opens the sheet. */
   peek: boolean
   onExpand: () => void
 }) {
   const { color } = useTokenColors()
   const devPreviewFree = useUnlock((s) => s.devPreviewFree)
   const freeSound = useSettings((s) => s.customSounds[0]?.name)
-  const { title, body } = headingFor(context, peek, freeSound)
+  // The words a half sheet opened with stay when it opens to full.
+  const { title, body } = headingFor(context, Boolean(context?.peek), freeSound)
   const inDevPreview = canPreviewFreeTier && devPreviewFree
 
   return (
@@ -312,32 +314,26 @@ function PaywallContent({
         <Text style={[styles.body, { color: color.ink2 }]}>{body}</Text>
       </View>
 
-      {peek ? (
-        // The sheet's own drag up (from its handle) expands it too.
-        <Pressable
-          onPress={onExpand}
-          accessibilityRole="button"
-          accessibilityLabel={copy.peekExpand}
-          style={({ pressed }) => [{ opacity: pressed ? 0.72 : 1 }]}
-        >
-          <GlassSurface variant="pill" radius={16} interactive style={styles.peekExpandPill}>
-            <ChevronUp size={15} strokeWidth={2} color={UPGRADE_INK} />
-            <Text style={[styles.peekExpandText, { color: color.ink2 }]}>{copy.peekExpand}</Text>
-          </GlassSurface>
-        </Pressable>
-      ) : (
-        <>
-          <UnlockFeatureStack />
-          <TrustPillGrid />
-          {inDevPreview ? <Text style={[styles.note, { color: UPGRADE_INK }]}>{copy.devPreviewNote}</Text> : null}
-        </>
-      )}
+      {/* Offline, pay once, no ads, no data: right under the heading, seen without scrolling at either height. */}
+      <TrustPillGrid />
+      {/* The same content at both heights, so opening the sheet only shows more of it. */}
+      <Pressable
+        onPress={onExpand}
+        disabled={!peek}
+        accessible={peek}
+        accessibilityRole={peek ? 'button' : undefined}
+        accessibilityLabel={peek ? copy.peekExpand : undefined}
+        style={({ pressed }) => [{ opacity: peek && pressed ? 0.8 : 1 }]}
+      >
+        <UnlockFeatureStack />
+      </Pressable>
+      {inDevPreview ? <Text style={[styles.note, { color: UPGRADE_INK }]}>{copy.devPreviewNote}</Text> : null}
     </View>
   )
 }
 
 /** Buy and "Not now", pinned under the content so they're in reach at any height. */
-function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismiss: () => void; purchase: Purchase }) {
+function PaywallActions({ onDismiss, purchase }: { onDismiss: () => void; purchase: Purchase }) {
   const { color } = useTokenColors()
   const price = useUnlock((s) => s.price)
   const loadingProduct = useUnlock((s) => s.loadingProduct)
@@ -367,7 +363,7 @@ function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismis
       <Button variant="upgrade" block disabled={busy !== null || !price} onPress={() => void purchase.buy()}>
         {busy === 'buy' || (loadingProduct && !price) ? <ActivityIndicator color="#FFFFFF" /> : copy.cta(price)}
       </Button>
-      {!peek && familyShareable ? <FamilySharingRow /> : null}
+      {familyShareable ? <FamilySharingRow /> : null}
       <Button variant="quiet" size="sm" block onPress={onDismiss}>
         {copy.notNow}
       </Button>
@@ -391,8 +387,9 @@ function PaywallActions({ peek, onDismiss, purchase }: { peek: boolean; onDismis
 
 /**
  * Global dismissible Inverna Premium sheet, mounted in RootLayout. The launch
- * paywall opens as a half-height peek (`compact`) that expands in place, by
- * the pill or by dragging the sheet up. Closing a launch paywall without
+ * paywall opens as a half-height peek (`compact`): the same content as the
+ * full sheet, its list running on under the buttons. A drag up anywhere on it,
+ * or a tap on the list, grows it to full height in place. Closing a launch paywall without
  * buying counts as a "Not now" (core/launchPaywall).
  */
 export function PaywallSheet() {
@@ -476,7 +473,7 @@ function PaywallSheetBody({
       onDragUp={peek ? expand : undefined}
       compact={peek}
       label={copy.title}
-      footer={<PaywallActions peek={peek} onDismiss={dismiss} purchase={purchase} />}
+      footer={<PaywallActions onDismiss={dismiss} purchase={purchase} />}
     >
       <PaywallContent context={paywall} peek={peek} onExpand={expand} />
     </Sheet>
@@ -557,13 +554,4 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 8, rowGap: 4 },
   link: { fontSize: 13 },
   dot: { fontSize: 13 },
-  peekExpandPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-  },
-  peekExpandText: { fontSize: 13.5, fontWeight: '500', letterSpacing: -0.1 },
 })

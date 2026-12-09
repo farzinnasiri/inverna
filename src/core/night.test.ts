@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   ADAPTIVE_NIGHT,
   adaptiveFilter,
+  calibrationHours,
   DEFAULT_SCHEDULE,
   easeAdaptiveDimming,
   effectiveSchedule,
@@ -126,5 +127,27 @@ describe('night schedule, phases & adaptive light', () => {
     expect(mid.dim).toBeLessThan(0.3)
     expect(nightLevel(list, null)).toEqual({ warmth: 0.9, dim: 0.3 })
     expect(adaptiveFilter(sched, new Date(2026, 10, 23, 23, 30), { warmth: 0.35, dim: 0.08 })).toEqual({ warmth: 0.35, dim: 0.08 })
+  })
+})
+
+describe('calibrationHours', () => {
+  const at = (h: number, m = 0) => new Date(2026, 10, 4, h, m)
+
+  it('opens two hours before wind down and lasts the night', () => {
+    // Bedtime 23:00, wind down from 22:00: from 20:00 until 6 AM.
+    const sched: Schedule = { ...DEFAULT_SCHEDULE, bedtime: '23:00', leadMinutes: 60 }
+    expect(calibrationHours(sched, at(15))).toBe(false)
+    expect(calibrationHours(sched, at(19, 50))).toBe(false)
+    expect(calibrationHours(sched, at(20))).toBe(true)
+    expect(calibrationHours(sched, at(23, 30))).toBe(true)
+    expect(calibrationHours(sched, new Date(2026, 10, 5, 2))).toBe(true)
+    expect(calibrationHours(sched, new Date(2026, 10, 5, 7))).toBe(false)
+  })
+
+  it('without a schedule, 8 PM to 6 AM', () => {
+    const off: Schedule = { ...DEFAULT_SCHEDULE, enabled: false }
+    expect(calibrationHours(off, at(19))).toBe(false)
+    expect(calibrationHours(off, at(21))).toBe(true)
+    expect(calibrationHours(off, at(5))).toBe(true)
   })
 })

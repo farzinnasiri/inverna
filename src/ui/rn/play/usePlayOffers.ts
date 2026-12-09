@@ -4,7 +4,8 @@ import { useIsFocused, usePathname } from 'expo-router'
 import { useShallow } from 'zustand/react/shallow'
 import { GAMES } from '@/core/games/catalog'
 import { hintDue } from '@/core/hints'
-import { nightKey, nightPhase } from '@/core/night'
+import { canUseManualLight } from '@/core/access'
+import { calibrationHours, nightKey, nightPhase } from '@/core/night'
 import { nextPlayOffer, type PlayOffer } from '@/core/playOffers'
 import { presetById } from '@/core/sound/catalog'
 import { openWhenQuiet } from '@/ui/rn/promptGate'
@@ -18,11 +19,11 @@ import { isAppUnlocked, useUnlock } from '@/ui/state/unlock'
 /** On the night they onboard, sitting on Play this long with nothing open brings the Inverna Premium sheet. */
 const WAIT_ON_PLAY_MS = 25_000
 /** How long Play settles before an offer comes up: longer for Inverna Premium at launch, so Play is seen first. */
-const OPEN_DELAY_MS: Record<PlayOffer, number> = { premium: 2300, reminder: 1500, name: 1500, windDownHint: 2600 }
+const OPEN_DELAY_MS: Record<PlayOffer, number> = { calibrate: 2000, premium: 2300, reminder: 1500, name: 1500, windDownHint: 2600 }
 
 /**
- * Play's offers, one at a time (core/playOffers decides which): Inverna
- * Premium, the bedtime reminder, their first name. Each waits until Play is in
+ * Play's offers, one at a time (core/playOffers decides which): setting the
+ * night light, Inverna Premium, the bedtime reminder, their first name. Each waits until Play is in
  * front, nothing else is open and nothing is being touched (`openWhenQuiet`),
  * and only one comes per visit to Play. Everything here reacts to what the
  * person did (came back from a game, from Sounds, sat still), not to a clock,
@@ -35,7 +36,10 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
   const goodnight = useSession((s) => s.ended || s.morning)
   const hintShowing = useHints((s) => s.active !== null)
   const anySheetOpen =
-    useNav((s) => s.bedtime !== null || s.mixOpen || s.reminderOffer || s.nameOffer || s.paywall !== null || s.calibrating) ||
+    useNav(
+      (s) =>
+        s.bedtime !== null || s.mixOpen || s.reminderOffer || s.nameOffer || s.calibrateOffer || s.paywall !== null || s.calibrating,
+    ) ||
     sheetOpen ||
     goodnight ||
     hintShowing
@@ -43,6 +47,7 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
   // Free only once StoreKit has answered that it isn't bought: never offer it
   // to a buyer while it's still being asked, or when StoreKit couldn't say.
   const free = useUnlock((s) => s.status !== 'checking' && !s.ownershipUnknown && !isAppUnlocked(s))
+  const manualAllowed = useUnlock((s) => canUseManualLight(isAppUnlocked(s)))
 
   const settings = useSettings(
     useShallow((s) => ({
@@ -56,6 +61,10 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
       nameOfferDeclines: s.nameOfferDeclines,
       launchPaywallAt: s.launchPaywallAt,
       launchPaywallDeclines: s.launchPaywallDeclines,
+      calibrated: s.lightCalibrations.length > 0,
+      adaptiveLight: s.adaptiveLight,
+      calibrateOfferAt: s.calibrateOfferAt,
+      calibrateOfferDeclines: s.calibrateOfferDeclines,
       playedEver: Object.values(s.plays).some((n) => (n ?? 0) > 0),
       windDownHint: s.hints.windDown,
     })),
@@ -109,6 +118,13 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
       onboarded: settings.onboarded,
       onboardedNight: settings.onboardedNight,
       premium: { lastShownAt: settings.launchPaywallAt, declines: settings.launchPaywallDeclines },
+      calibrate: {
+        calibrated: settings.calibrated,
+        adaptive: manualAllowed ? settings.adaptiveLight : true,
+        nightHours: calibrationHours(currentSchedule(now), now),
+        lastOfferAt: settings.calibrateOfferAt,
+        declines: settings.calibrateOfferDeclines,
+      },
       reminder: {
         reminders: settings.reminders || Platform.OS === 'web',
         lastOfferAt: settings.reminderOfferAt,
@@ -133,7 +149,10 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
     return openWhenQuiet(() => {
       setAskedThisVisit(true)
       const set = useSettings.getState().set
-      if (offer === 'premium') {
+      if (offer === 'calibrate') {
+        set({ calibrateOfferAt: Date.now() })
+        useNav.getState().setCalibrateOffer(true)
+      } else if (offer === 'premium') {
         set({ launchPaywallAt: Date.now() })
         const lead = whatTheyJustEnjoyed(awayFrom.current)
         useNav.getState().openPaywall('launch', lead?.name, { peek: true, ...(lead ? { after: lead.kind } : null) })

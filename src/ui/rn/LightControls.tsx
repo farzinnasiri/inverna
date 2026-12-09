@@ -101,6 +101,12 @@ export function LightControls({ inGame = false }: { inGame?: boolean } = {}) {
         <Toggle label={settingsCopy.adaptiveLabel} checked={effectiveAdaptive} onChange={setAdaptive} />
       </View>
       {/* Adaptive follows what they set on the dial: here they set it again, in the light they're in. */}
+      {effectiveAdaptive && !inGame && !calibrated ? (
+        <View style={styles.lockLine}>
+          <View style={[styles.dot, { backgroundColor: color.accent }]} />
+          <Text style={[styles.rowNote, styles.statusNote, { color: color.accent }]}>{settingsCopy.uncalibrated}</Text>
+        </View>
+      ) : null}
       {effectiveAdaptive && !inGame ? (
         <Button
           variant="quiet"
@@ -181,5 +187,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginBottom: -8,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+  },
+  statusNote: {
+    flex: 1,
+    marginTop: 0,
+    lineHeight: 17,
   },
 })

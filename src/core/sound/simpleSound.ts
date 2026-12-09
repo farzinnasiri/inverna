@@ -172,9 +172,43 @@ export function simpleSoundName(base: Mix, s: SimpleSound): string {
   return 'My night'
 }
 
-/** Its icon: the sound that leads, else the piano or the moon. */
-export function simpleSoundIcon(base: Mix, s: SimpleSound): SoundIconId {
-  const lead = leading(s)
-  if (lead) return lead
-  return s.music > 0 && base.classicalMotif ? 'piano' : 'moon'
+/** Icons that fit each part of a sound (all from CUSTOM_ICONS, so they can be changed later like any other). */
+const NATURE_ICONS: Record<NatureId, readonly SoundIconId[]> = {
+  rain: ['rain', 'cloud-moon'],
+  waves: ['waves', 'shell'],
+  fire: ['fire', 'heart'],
+  wind: ['wind', 'leaf', 'trees', 'mountain'],
+}
+const HUM_ICONS: readonly SoundIconId[] = ['moon', 'bed', 'feather']
+const CHORD_ICONS: readonly SoundIconId[] = ['star', 'moon']
+
+/**
+ * The icons that fit a sound: those of every part at its loudest (two sounds
+ * at the same level both count: a tie used to go to rain, as it's listed
+ * first), and the piano, chords or noise when they're as loud as that.
+ * Nothing at all: the moon.
+ */
+export function simpleSoundIcons(base: Mix, s: SimpleSound): SoundIconId[] {
+  const top = Math.max(...NATURE.map((id) => s.nature[id]), s.hum, s.music)
+  if (top === 0) return ['moon']
+  const out: SoundIconId[] = []
+  for (const id of NATURE) if (s.nature[id] === top) out.push(...NATURE_ICONS[id])
+  if (s.music === top) out.push(...(base.classicalMotif ? (['piano'] as const) : CHORD_ICONS))
+  if (s.hum === top) out.push(...HUM_ICONS)
+  return [...new Set(out)]
+}
+
+/**
+ * Its icon: one of the icons that fit it (simpleSoundIcons), picked by
+ * `seed` (onboarding uses the time they arrived), so the same sound doesn't
+ * always get the same icon, and one person's sound keeps the one it got.
+ */
+export function simpleSoundIcon(base: Mix, s: SimpleSound, seed = 0): SoundIconId {
+  const icons = simpleSoundIcons(base, s)
+  // A small integer hash (mulberry-style mix) of the seed: neighbouring seeds land far apart.
+  let h = Math.floor(Math.abs(seed)) >>> 0
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0
+  h = (h ^ (h >>> 16)) >>> 0
+  return icons[h % icons.length]!
 }

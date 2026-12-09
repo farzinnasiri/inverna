@@ -5,14 +5,12 @@ import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { Text, TextInput } from '@/ui/rn/Text'
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated'
 import { router } from 'expo-router'
-import { ChevronDown, ChevronRight, ChevronUp, Crown, ExternalLink, Lock, LockOpen, Trash2 } from 'lucide-react-native'
+import { ChevronDown, ChevronRight, ChevronUp, Crown, ExternalLink, LockOpen, Trash2 } from 'lucide-react-native'
 import { canChangeGiveOrTake, canUseManualLight } from '@/core/access'
-import { wakeDays } from '@/core/alarm'
-import { formatBedtime12h, formatRange } from '@/core/night'
+import { formatRange } from '@/core/night'
 import { feel } from '@/ui/feel'
-import { alarms, canPreviewFreeTier } from '@/platform'
-import { about, alarm as alarmCopy, paywall as paywallCopy, settingsCopy } from '@/ui/copy'
-import { setWakeAlarmOn, setWakeAlarmTime, useAlarmPermission, wakeDaysPhrase } from '@/ui/alarms'
+import { canPreviewFreeTier } from '@/platform'
+import { about, paywall as paywallCopy, settingsCopy } from '@/ui/copy'
 import { planRemindersNow, useReminderPermission } from '@/ui/rn/reminders'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Button, FRAME_MAX_WIDTH, HoldButton, Sheet, Toggle } from '@/ui/rn/controls'
@@ -22,7 +20,6 @@ import { UPGRADE_INK } from '@/ui/rn/Paywall'
 import { PremiumSheet } from '@/ui/rn/PremiumSheet'
 import { scrollEndClearance, useResponsiveLayout } from '@/ui/rn/hooks'
 import { SleepAround } from '@/ui/rn/SleepAround'
-import { TimeWheel } from '@/ui/rn/TimeWheel'
 import { IslandBreath, useIslandBreath } from '@/ui/rn/IslandBreath'
 import { LightControls } from '@/ui/rn/LightControls'
 import { ScienceSheet } from '@/ui/rn/ScienceSheet'
@@ -279,8 +276,6 @@ function SettingsScreen() {
                 <Toggle label={settingsCopy.reminderLabel} checked={reminders && !blocked} onChange={(v) => void setReminders(v)} />
               </View>
             ) : null}
-
-            {alarms.kind !== 'none' ? <WakeAlarmRow /> : null}
 
             <View style={[styles.row, styles.rowDiv, { borderTopColor: color.line }]}>
               <Text style={[styles.rowLabel, { color: color.ink }]}>Game sounds</Text>
@@ -596,12 +591,6 @@ const styles = StyleSheet.create({
   rowDiv: {
     borderTopWidth: 1,
   },
-  lockLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 3,
-  },
   /** Rows with a note under the label grow with it instead of overflowing. */
   rowTall: {
     height: undefined,
@@ -639,6 +628,11 @@ const styles = StyleSheet.create({
   lightSummary: {
     fontSize: 14,
     fontWeight: '500',
+  },
+  lightDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   wheelWrap: {
     paddingHorizontal: 16,
@@ -706,96 +700,26 @@ const styles = StyleSheet.create({
  * adaptive is on the sliders are locked and follow what it's doing now; turning
  * it off leaves them where adaptive had them, so nothing jumps.
  */
-/**
- * The wake-up alarm (Premium): a switch, and when it's on, its time and the
- * mornings it rings; tap to change the time. Turning it on asks iOS first.
- */
-function WakeAlarmRow() {
-  const { color } = useTokenColors()
-  const unlocked = useIsUnlocked()
-  const wake = useSettings((s) => s.wakeAlarm)
-  const schedule = useSettings((s) => s.schedule)
-  const permission = useAlarmPermission()
-  const [open, setOpen] = useState(false)
-  const [status, setStatus] = useState<string | null>(null)
-  const blocked = permission === 'denied'
-  const on = wake.on && unlocked && !blocked
-  const when = alarmCopy.wakeWhen(formatBedtime12h(wake.time), wakeDaysPhrase(wakeDays(schedule)))
-
-  const toggle = async (next: boolean) => {
-    setStatus(null)
-    if (!unlocked) {
-      feel('tick')
-      useNav.getState().openPaywall('alarm')
-      return
-    }
-    if (next && blocked) {
-      void Linking.openSettings()
-      return
-    }
-    const res = await setWakeAlarmOn(next)
-    if (res === 'blocked') setStatus(alarmCopy.denied)
-    else if (res === 'failed') setStatus(alarmCopy.failed)
-    if (!next) setOpen(false)
-  }
-
-  const note = status ?? (!unlocked ? null : blocked ? alarmCopy.denied : on ? when : alarmCopy.wakeOffNote)
-  return (
-    <>
-      <View style={[styles.row, styles.rowTall, styles.rowDiv, { borderTopColor: color.line }]}>
-        <Pressable
-          disabled={!on}
-          onPress={() => setOpen((o) => !o)}
-          accessibilityRole={on ? 'button' : undefined}
-          accessibilityState={on ? { expanded: open } : undefined}
-          accessibilityLabel={on ? `${alarmCopy.timeLabel}, ${when}` : undefined}
-          style={styles.rowText}
-        >
-          <Text style={[styles.rowLabel, { color: color.ink }]}>{alarmCopy.wakeLabel}</Text>
-          {!unlocked ? (
-            <View style={styles.lockLine}>
-              <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
-              <Text style={[styles.rowNote, { color: UPGRADE_INK, marginTop: 0 }]}>{alarmCopy.locked}</Text>
-            </View>
-          ) : on && !status ? (
-            <View style={styles.lockLine}>
-              <Text style={[styles.bedValue, { color: color.accent }]}>{formatBedtime12h(wake.time)}</Text>
-              <Text style={[styles.rowNote, { color: color.ink3, marginTop: 0 }]} numberOfLines={1}>
-                {wakeDaysPhrase(wakeDays(schedule))}
-              </Text>
-              {open ? <ChevronUp size={14} strokeWidth={1.65} color={color.ink3} /> : <ChevronDown size={14} strokeWidth={1.65} color={color.ink3} />}
-            </View>
-          ) : (
-            <Text style={[styles.rowNote, { color: color.ink3 }]}>{note}</Text>
-          )}
-          {on && alarms.kind === 'notification' ? (
-            <Text style={[styles.rowNote, { color: color.ink3 }]}>{alarmCopy.notificationOnly}</Text>
-          ) : null}
-        </Pressable>
-        <Toggle label={alarmCopy.wakeLabel} checked={on} onChange={(v) => void toggle(v)} />
-      </View>
-      {on && open ? (
-        <View style={[styles.wheelWrap, { borderTopColor: color.line }]}>
-          <TimeWheel compact value={wake.time} onChange={(hhmm) => void setWakeAlarmTime(hhmm)} />
-        </View>
-      ) : null}
-    </>
-  )
-}
-
 function LightAndColour({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { color } = useTokenColors()
   const unlocked = useIsUnlocked()
   const adaptive = useSettings((s) => s.adaptiveLight)
   const effectiveAdaptive = canUseManualLight(unlocked) ? adaptive : true
+  // Adaptive light that's never been set for their nights says so, folded or not (LightControls says how).
+  const uncalibrated = useSettings((s) => s.lightCalibrations.length === 0) && effectiveAdaptive
 
   return (
     <GlassSurface variant="card" radius={22} style={styles.card}>
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.row}>
         <Text style={[styles.rowLabel, { color: color.ink }]}>{settingsCopy.lightLabel}</Text>
         <View style={styles.bedRight}>
+          {uncalibrated ? <View style={[styles.lightDot, { backgroundColor: color.accent }]} /> : null}
           <Text style={[styles.lightSummary, { color: effectiveAdaptive ? color.accent : color.ink2 }]}>
-            {effectiveAdaptive ? settingsCopy.lightAdaptiveSummary : settingsCopy.lightManualSummary}
+            {uncalibrated
+              ? settingsCopy.lightUncalibratedSummary
+              : effectiveAdaptive
+                ? settingsCopy.lightAdaptiveSummary
+                : settingsCopy.lightManualSummary}
           </Text>
           {open ? (
             <ChevronUp size={16} strokeWidth={1.65} color={color.ink3} />

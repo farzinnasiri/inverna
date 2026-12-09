@@ -130,7 +130,9 @@ export const bedtimeSheet = {
   bestTag: 'Best for now',
   ownTag: 'Your sound',
   playingTag: 'Playing now',
-  playingLine: 'It’s playing now. Keep it, or try one of the others.',
+  /** A sound row's own button, for VoiceOver (with the sound's name). */
+  playSound: 'Play',
+  pauseSound: 'Pause',
   /** Help me pick a sound: the last step's button. */
   play: 'Play',
   done: 'Done',
@@ -153,9 +155,10 @@ export const bedtimeSheet = {
   deepSleep: 'Deep sleep',
   /** What waking at that length is like: a tag, then one plain line. */
   nap: {
-    fresh: { tag: 'Good for a quick rest', line: 'You wake up before deep sleep, so you feel fresh.' },
-    groggy: { tag: 'Not suggested', line: 'You may wake up from deep sleep. That can leave you groggy for a while.' },
-    full: { tag: 'A full nap', line: 'One full round of sleep. You wake up from light sleep.' },
+    /** One line each: it never wraps. */
+    fresh: { tag: 'Good for a quick rest', line: 'You wake up before deep sleep, feeling fresh.' },
+    groggy: { tag: 'Not suggested', line: 'Waking in deep sleep can leave you tired and slow.' },
+    full: { tag: 'A full nap', line: 'A full round of sleep, ending in light sleep.' },
   },
   /** Why each sound, in one line (the one in the middle also gets the line about how they feel). */
   why: {
@@ -349,13 +352,20 @@ export const onboarding = {
     /** The first page, on black. Rows don't wrap: "\n" breaks a line, a blank line is a pause before the rest. */
     tagline: 'Can’t sleep?',
     /** The second page, still silent, the first drops already on the dark. */
-    tired: 'You’re tired.\nBut your head\nwon’t switch off.\n\nLet’s slow this down.',
+    /** "+" starts a line written together with the one above (WelcomeArc writePlan). */
+    tired: 'You’re tired.\nBut your head\n+won’t switch off.\n\nLet’s slow this down.',
     /** As the first drops fall; the water appears as the second line is written. */
     rain: 'Hear that?\nIt’s starting to rain.',
     /** The pull-down breath: clear up front that you pull down and hold. */
     pullMoon: 'Pull down and hold',
     /** Fallback button when skipping the staged welcome (Reduce Motion, VoiceOver, or stepping back). */
     button: 'Continue',
+  },
+  /** Over the first rain, only when the phone's volume is very low (VolumeNudge). */
+  volume: {
+    line: 'Turn your volume up a little, just enough to hear the rain.',
+    good: 'That’s about right.',
+    label: 'Phone volume',
   },
   /** The bridge into the questions, after the breath: a drop of light for each question. */
   ready: {
@@ -386,6 +396,16 @@ export const onboarding = {
     button: 'That’s what I do',
     none: 'None of these',
   },
+  /**
+   * Before the night light's dials, only when onboarding is in the evening or
+   * at night (core/night calibrationHours): set in daylight they'd be a guess.
+   */
+  lightAsk: {
+    title: 'Let’s set your screen\nfor the night',
+    subtitle: 'Do it somewhere dark, like your room at bedtime.',
+    dark: 'I’m somewhere dark',
+    later: 'Skip for now',
+  },
   /** The night light's dial: the screen changes as they turn it. Inverna's own night is where it starts. */
   /** The night light, one dial a page: how bright, then how warm. */
   warmth: {
@@ -415,20 +435,32 @@ export const onboarding = {
    * The line under the title says what more and less do, in the plainest words.
    */
   noise: {
-    title: 'Add soft noise\nto your sound?',
-    subtitle: 'More hides the sounds around you.\nLess keeps your sound clear.',
+    title: 'Add some\nsoft noise',
     label: 'Soft noise',
     stages: ['None', 'A little', 'Some', 'A lot'],
+    /** Under the step, one line each: what that much soft noise does for them in bed. */
+    means: [
+      'Only your sound, nothing under it.',
+      'Softens small sounds around you.',
+      'Covers most sounds in the house.',
+      'Covers traffic, snoring and loud rooms.',
+    ],
     button: 'Just right',
   },
   /** How much of the matched sound's music: its soft chords, or soft piano when it has a piano in it. */
   music: {
-    title: 'Add soft chords\nto your sound?',
-    titlePiano: 'Add soft piano\nto your sound?',
-    subtitle: 'More makes it feel warm and full.\nLess gives your mind less to follow.',
+    title: 'Add some\nsoft chords',
+    titlePiano: 'Add some\nsoft piano',
     label: 'Soft chords',
     labelPiano: 'Soft piano',
     stages: ['None', 'A little', 'Some', 'A lot'],
+    /** Under the step, one line each: what that much music does for a mind settling to sleep. */
+    means: [
+      'Nothing for your mind to follow.',
+      'A hint of warmth in the background.',
+      'Something soft to follow as you drift.',
+      'Warm and full, for a busy mind.',
+    ],
     button: 'I like it',
   },
   /** After the recap: the sound made for them, named, before the finale. */
@@ -512,11 +544,15 @@ export const settingsCopy = {
   lightLabel: 'Light & colour',
   lightAdaptiveSummary: 'Adaptive',
   lightManualSummary: 'Manual',
+  /** Adaptive, never set for their nights (Settings' folded row). */
+  lightUncalibratedSummary: 'Not calibrated',
   adaptiveLabel: 'Adaptive light & colour',
   /** Opens the night light's dial; before they've ever set it, the first time. */
   recalibrate: 'Recalibrate',
   calibrate: 'Calibrate',
   calibrateNote: 'Set how your screen looks at night, in the light you’re in now',
+  /** Under adaptive light while they've never set it. */
+  uncalibrated: 'Not calibrated yet. Adaptive light fits you best once you set it at night, somewhere dark.',
   close: 'Close',
   adaptiveNote: 'Dims and warms the screen by itself as bedtime gets closer, whatever time that is. Normal colours the rest of the time.',
   brightness: 'Brightness',
@@ -536,7 +572,7 @@ export const settingsCopy = {
   erase: 'Erase all data',
   eraseHold: 'Hold to erase everything',
   unlockTitle: 'Inverna Premium',
-  unlockNote: 'All 14 games, 12 sounds, alarms, unlimited mixes & manual light',
+  unlockNote: 'All 14 games, 12 sounds, a nap alarm, unlimited mixes & manual light',
   unlockedBadge: 'Premium',
   unlockedTitle: 'All yours, for life',
   unlockedDone: 'Done',
@@ -700,28 +736,12 @@ export const reminders: readonly { title: string; named?: string; body: string }
   { title: 'Ready to call it a day?', named: 'Ready to call it a day, {name}?', body: 'There’s no wrong way to spend the last hour.' },
 ]
 
-/** The alarms (Premium): the morning wake-up in Settings, and a nap's. */
+/** A nap's alarm (Premium). */
 export const alarm = {
   /** What the alarm itself says. `body` shows only on a notification (before iOS 26). */
-  wakeWords: { title: 'Good morning', body: 'Time to wake up.', stop: 'Stop' },
   napWords: { title: 'Time to wake up', body: 'Your nap is over.', stop: 'Stop' },
-  // Settings
-  wakeLabel: 'Wake-up alarm',
-  /** When it rings, under the switch. */
-  wakeWhen: (clock: string, days: string) => `${clock}, ${days}`,
-  everyMorning: 'every morning',
-  /** The mornings after their bedtime nights, by name. */
-  dayNames: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const,
-  dayShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const,
-  dayRange: (from: string, to: string) => `${from} to ${to}`,
-  wakeOffNote: 'Rings the morning after each bedtime night.',
-  locked: 'Alarms · Inverna Premium',
-  denied: 'Alarms are off for Inverna. Tap to allow them in iPhone Settings.',
   /** Before iOS 26 there's no real alarm for apps: what they get instead, said plainly. */
   notificationOnly: 'On this iPhone, the alarm is a notification. It sounds once and follows silent mode.',
-  failed: 'The alarm couldn’t be set. Try again.',
-  timeLabel: 'Wake-up time',
-  // The nap
   napSwitch: (clock: string) => `Wake me up at ${clock}`,
   napLocked: (clock: string) => `Wake me up at ${clock} · Premium`,
   napDenied: 'Alarms are off for Inverna. Allow them in iPhone Settings.',
@@ -769,7 +789,7 @@ export const paywall = {
   titleForPin: 'Pin games and sounds',
   bodyForPin: 'With Premium, pin the games and sounds you like best, and they come first.',
   titleForAlarm: 'Wake up on time',
-  bodyForAlarm: 'With Premium, Inverna can wake you in the morning and at the end of a nap.',
+  bodyForAlarm: 'With Premium, Inverna can wake you with an alarm at the end of a nap.',
   titleForGiveOrTake: 'Set your give or take',
   bodyForGiveOrTake: 'Changing your bedtime is always free. With Premium, you choose how much give or take it has.',
   /** What Premium gives, one plain line each; the same list on the paywall and the Premium sheet. */
@@ -779,7 +799,7 @@ export const paywall = {
     own: 'Make and save your own sounds',
     light: 'Choose brightness and warmth',
     timer: 'Choose when your sound stops',
-    alarms: 'Wake-up and nap alarms',
+    alarms: 'An alarm to end your nap',
     pins: 'Pin your top games and sounds',
   },
   pills: {
@@ -819,6 +839,14 @@ export const reminderOffer = {
   openSettings: 'Open Settings',
   failed: 'I couldn’t set it just now. You can turn it on in Settings.',
   okay: 'OK',
+}
+
+/** Play's offer to set the night light, at night, while it isn't set (core/playOffers). */
+export const calibrateOffer = {
+  title: 'Set your screen for the night',
+  body: 'Now is a good time to choose how bright and warm your screen gets at bedtime. Do it somewhere dark, the way your room is then.',
+  yes: 'I’m somewhere dark',
+  notNow: 'Not now',
 }
 
 /** Asked on a later visit, never during onboarding (core/nameOffer decides when). */
@@ -861,6 +889,8 @@ export const goodnight = {
   napTitleFor: (name: string) => (name ? `Have a good rest, ${name}` : 'Have a good rest'),
   /** What to do now: the phone can go down, the sound doesn't need the screen. */
   lockNow: 'You can lock your phone now.',
+  /** The word in it that's bold, with a lock beside it. */
+  lockWord: 'lock',
   /** When the sound stops. Not its name: they chose it, they know. "Keep playing" says locking won't stop it. */
   playsUntil: (clock: string) => `Your sound will keep playing until ${clock}.`,
   playsAllNight: 'Your sound will keep playing all night.',

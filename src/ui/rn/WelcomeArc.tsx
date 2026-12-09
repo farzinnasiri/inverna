@@ -68,14 +68,19 @@ export function writePlan(text: string, { together = false }: { together?: boole
   let longest = 0
   let t = 0
   let pause = 0
-  for (const line of text.split('\n')) {
-    if (line === '') {
+  /** Where the last written line started, for a line written with it (`+`). */
+  let lastStart = 0
+  for (const raw of text.split('\n')) {
+    if (raw === '') {
       rows.push(null)
       pause += STANZA_PAUSE_MS
       continue
     }
+    // A line starting with "+" is written at the same time as the one above it: one thought, one stroke.
+    const joined = !together && raw.startsWith('+') && moves.length > 0
+    const line = raw.startsWith('+') ? raw.slice(1) : raw
     const words: PlannedWord[] = []
-    let c = together ? 0 : pos
+    let c = together ? 0 : joined ? lastStart : pos
     for (const w of line.split(' ')) {
       words.push({ text: w, at: c, len: w.length })
       c += w.length + 1
@@ -84,7 +89,16 @@ export function writePlan(text: string, { together = false }: { together?: boole
     if (together) {
       longest = Math.max(longest, line.length)
       lineStartMs.push(0)
+    } else if (joined) {
+      const last = moves[moves.length - 1]!
+      const end = Math.max(last.to, lastStart + line.length + PEN_SOFT)
+      const extra = ((end - last.to) / PEN_CPS) * 1000
+      last.ms += extra
+      t += extra
+      lineStartMs.push(lineStartMs[lineStartMs.length - 1] ?? 0)
+      pos = end
     } else {
+      lastStart = pos
       const delay = moves.length === 0 ? 0 : LINE_GAP_MS + pause
       const ms = ((line.length + PEN_SOFT) / PEN_CPS) * 1000
       t += delay
@@ -357,7 +371,7 @@ export function WelcomeArc({
         stage === 'opening'
           ? copy.intro.tagline.replace(/\n+/g, ' ')
           : stage === 'tired'
-            ? copy.intro.tired.replace(/\n+/g, ' ')
+            ? copy.intro.tired.replace(/\n\+?/g, ' ').replace(/  +/g, ' ')
             : undefined
       }
       accessibilityHint={tapStage ? copy.tapToContinue : undefined}

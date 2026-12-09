@@ -35,7 +35,7 @@ vi.mock('react-native', () => ({
 }))
 const setNap = vi.hoisted(() => vi.fn(async (at: Date | null) => (at ? 'set' : 'off')))
 vi.mock('@/platform', () => ({
-  alarms: { kind: 'alarm', setNap, setWake: async () => 'off' },
+  alarms: { kind: 'alarm', setNap, clearWake: async () => {} },
   sound: engine.sound,
   haptics: { play: () => {} },
   bootPlatform: () => {},

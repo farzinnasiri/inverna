@@ -387,6 +387,26 @@ export function nightLevel(list: readonly LightCalibration[], display: number | 
   return { warmth: dark.warmth + (lit.warmth - dark.warmth) * t, dim: dark.dim + (lit.dim - dark.dim) * t }
 }
 
+/** How long before wind down it's late enough to set the night light. */
+const CALIBRATE_LEAD_MIN = 120
+
+/**
+ * Late enough to set the night light: from two hours before wind down until
+ * the night is over (nightPhase). Set in the afternoon, the dials are a guess:
+ * eyes used to daylight want a far brighter, cooler screen than they will at
+ * bedtime. Without a schedule, 8 PM to 6 AM.
+ */
+export function calibrationHours(schedule: Schedule, now: Date): boolean {
+  if (!schedule.enabled || schedule.days.length === 0) {
+    const h = now.getHours()
+    return h >= 20 || h < 6
+  }
+  if (nightPhase(schedule, now).phase !== 'day') return true
+  const toBedtime = minutesUntilBedtime(schedule, now)
+  if (toBedtime === null) return false
+  return toBedtime - schedule.leadMinutes <= CALIBRATE_LEAD_MIN
+}
+
 /** The dial step nearest a value (for starting the dials where the light is now). */
 export function nearestStep(steps: readonly number[], value: number): number {
   let best = 0

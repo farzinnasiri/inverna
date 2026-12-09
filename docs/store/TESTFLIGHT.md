@@ -58,9 +58,9 @@ In TestFlight, Inverna Premium is a test purchase: you won't be charged.
 ```text
 Inverna is an offline evening wind-down app: 14 games, sleep sounds synthesized live on the device, and a warm night light. No account or login is needed.
 
-- In-app purchase: one non-consumable, com.oooflabs.inverna.unlock ("Inverna Premium"), unlocks all games and sounds, more saved sounds, manual light, Sound timer lengths, alarms (wake-up and nap) and pins. Free: Kumiko, Pond and Settle, 4 sounds, one saved sound. Tap any locked game, or Settings → Inverna Premium. The sheet has Buy, Restore, Redeem and Privacy.
+- In-app purchase: one non-consumable, com.oooflabs.inverna.unlock ("Inverna Premium"), unlocks all games and sounds, more saved sounds, manual light, Sound timer lengths, a nap alarm and pins. Free: Kumiko, Pond and Settle, 4 sounds, one saved sound. Tap any locked game, or Settings → Inverna Premium. The sheet has Buy, Restore, Redeem and Privacy.
 - Background audio: on Sounds, play a sound and lock the device; it keeps playing and fades with the Sound timer.
-- Alarms (Premium): Settings → Wake-up alarm, or Play → Take a nap → "Wake me up at …". On iOS 26 and later they are AlarmKit alarms (iOS asks permission the first time); before iOS 26 they are local notifications.
+- Nap alarm (Premium): Play → Take a nap → "Wake me up at …". On iOS 26 and later it is an AlarmKit alarm (iOS asks permission the first time); before iOS 26 it is a local notification.
 - Notifications are local bedtime reminders, off until the user turns them on. The microphone is never used or requested.
 ```
 

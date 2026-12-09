@@ -8,6 +8,7 @@ import {
   simpleFromBase,
   simpleMix,
   simpleSoundIcon,
+  simpleSoundIcons,
   simpleSoundName,
   type Level,
   type SimpleSound,
@@ -95,5 +96,21 @@ describe('onboarding sound', () => {
     const s = make({ waves: 3 }, 0, 2)
     expect(simpleSoundName(base, s)).toBe(simpleSoundName(base, { ...s, nature: { ...s.nature } }))
     expect(['harbour', 'shore', 'bay', 'pier', 'cove', 'coast']).toContain(simpleSoundName(base, s).split(' ')[1])
+  })
+
+  it('gives a sound one of the icons that fit it, by seed, not always rain', () => {
+    const base = PRESETS[0]!.mix
+    // A tie between rain and waves: both kinds of icon can come up.
+    const tie = make({ rain: 2, waves: 2 })
+    const fits = simpleSoundIcons(base, tie)
+    expect(fits).toEqual(expect.arrayContaining(['rain', 'waves']))
+    const seen = new Set(Array.from({ length: 40 }, (_, i) => simpleSoundIcon(base, tie, 1_765_000_000_000 + i * 997)))
+    expect(seen.size).toBeGreaterThan(2)
+    for (const icon of seen) expect(fits).toContain(icon)
+    // The same seed, the same icon.
+    expect(simpleSoundIcon(base, tie, 42)).toBe(simpleSoundIcon(base, tie, 42))
+    // Fire alone never gets rain's icons; nothing at all is the moon.
+    expect(simpleSoundIcons(base, make({ fire: 3, rain: 1 }))).toEqual(['fire', 'heart'])
+    expect(simpleSoundIcons(base, quiet)).toEqual(['moon'])
   })
 })

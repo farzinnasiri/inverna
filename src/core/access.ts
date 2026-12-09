@@ -10,8 +10,7 @@
  *
  * A single non-consumable purchase unlocks all 14 games, all 12 sound presets,
  * unlimited custom sounds in the Composer, manual brightness & warmth, timer
- * lengths (15 minutes to an hour), the bedtime's give or take, and the alarms
- * (the morning wake-up and the nap's).
+ * lengths (15 minutes to an hour), the bedtime's give or take, and the nap's alarm.
  */
 import type { GameId } from './games/catalog'
 import { UNTIL_LIGHTS_OUT } from './night'
@@ -86,7 +85,7 @@ export function allowedTimer(choice: number, unlocked: boolean): number {
 }
 
 /** Free users set their bedtime; the give or take around it (default 30 minutes) is Inverna Premium. */
-/** The wake-up alarm and the nap alarm are Premium. */
+/** A nap's alarm is Premium. */
 export function canUseAlarms(unlocked: boolean): boolean {
   return unlocked
 }

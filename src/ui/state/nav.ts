@@ -38,15 +38,18 @@ interface NavState {
   reminderOffer: boolean
   /** The "what should I call you?" offer is up. */
   nameOffer: boolean
+  /** Play's offer to set the night light is up. */
+  calibrateOffer: boolean
   /** Contextual Inverna Premium sheet (null when closed). */
   paywall: PaywallContext | null
-  /** Settings → Recalibrate: the night light's dial is up. */
+  /** The night light's dials are up (Settings → Calibrate, or Play's offer). */
   calibrating: boolean
   setCalibrating: (open: boolean) => void
   setMixOpen: (open: boolean) => void
   setBedtime: (mode: BedtimeMode | null) => void
   setReminderOffer: (open: boolean) => void
   setNameOffer: (open: boolean) => void
+  setCalibrateOffer: (open: boolean) => void
   openPaywall: (reason: PaywallReason, label?: string, opts?: { peek?: boolean; after?: 'game' | 'sound' }) => void
   closePaywall: () => void
 }
@@ -56,6 +59,7 @@ export const useNav = create<NavState>()((set) => ({
   bedtime: null,
   reminderOffer: false,
   nameOffer: false,
+  calibrateOffer: false,
   paywall: null,
   calibrating: false,
   setCalibrating: (calibrating) => set({ calibrating }),
@@ -63,6 +67,7 @@ export const useNav = create<NavState>()((set) => ({
   setBedtime: (bedtime) => set({ bedtime }),
   setReminderOffer: (reminderOffer) => set({ reminderOffer }),
   setNameOffer: (nameOffer) => set({ nameOffer }),
+  setCalibrateOffer: (calibrateOffer) => set({ calibrateOffer }),
   openPaywall: (reason, label, opts) =>
     set({
       paywall: {

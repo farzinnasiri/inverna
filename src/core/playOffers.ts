@@ -1,15 +1,19 @@
 import { nightKey } from './night'
 
 /**
- * What Play may ask, one at a time: Inverna Premium, the bedtime reminder,
- * their first name, and the hint that lights "Get ready for bed" (core/hints).
+ * What Play may ask, one at a time: setting the night light (when they
+ * haven't), Inverna Premium, the bedtime reminder, their first name, and the
+ * hint that lights "Get ready for bed" (core/hints).
  */
-export type PlayOffer = 'premium' | 'reminder' | 'name' | 'windDownHint'
+export type PlayOffer = 'calibrate' | 'premium' | 'reminder' | 'name' | 'windDownHint'
 
 const LAUNCH_PAYWALL_MAX_DECLINES = 2
 const REMINDER_EVERY_DAYS = 3
 const REMINDER_MAX_DECLINES = 2
 const NAME_WAIT_DAYS = [3, 30] as const
+/** Opened but not kept (they closed the dials), the next night; after a "Not now", 3 days; a second "Not now" and it stops. */
+const CALIBRATE_WAIT_DAYS = [1, 3] as const
+const CALIBRATE_MAX_DECLINES = 2
 
 /** Enough days have passed since `lastAt`, allowing a 2-hour evening jitter and never twice on the same night. */
 function waitedDays(lastAt: number, days: number, now: Date): boolean {
@@ -66,12 +70,37 @@ export function nameOfferDue(s: NameOfferState, now: Date): boolean {
   return waitedDays(s.lastOfferAt, NAME_WAIT_DAYS[Math.max(0, s.declines - 1)]!, now)
 }
 
+export interface CalibrateOfferState {
+  /** They've set the night light (onboarding's dials, the offer, or Settings). */
+  calibrated: boolean
+  /** The light follows the night (adaptive); with manual light the night level isn't used. */
+  adaptive: boolean
+  /** Late enough to judge the screen at night (core/night calibrationHours). */
+  nightHours: boolean
+  /** When it was last offered (ms). */
+  lastOfferAt: number | null
+  declines: number
+}
+
+/**
+ * Only in the evening or the night, when the screen can be judged as it will
+ * be at bedtime; never when it's set; spaced out, and it stops after two
+ * "Not now"s (Settings still shows it isn't set). Play also keeps it off the
+ * night they arrived (nextPlayOffer): that night has its own asks.
+ */
+export function calibrateOfferDue(s: CalibrateOfferState, onboarded: boolean, now: Date): boolean {
+  if (s.calibrated || !s.adaptive || !onboarded || !s.nightHours || s.declines >= CALIBRATE_MAX_DECLINES) return false
+  if (s.lastOfferAt === null) return true
+  return waitedDays(s.lastOfferAt, CALIBRATE_WAIT_DAYS[Math.min(s.declines, CALIBRATE_WAIT_DAYS.length - 1)]!, now)
+}
+
 export interface PlayOffersState {
   /** Known to be on the free tier (not while StoreKit is still being asked). */
   free: boolean
   onboarded: boolean
   onboardedNight: string | null
   premium: LaunchPaywallState
+  calibrate: CalibrateOfferState
   reminder: {
     reminders: boolean
     lastOfferAt: number | null
@@ -100,6 +129,12 @@ export function nextPlayOffer(s: PlayOffersState, now: Date): PlayOffer | null {
   if (s.askedThisVisit) return null
   const tonight = nightKey(now)
   const firstNight = s.onboardedNight === tonight
+  const isTonight = (at: number | null) => at !== null && nightKey(new Date(at)) === tonight
+  // Setting the night light is a night's only ask: it comes first, never on the night they arrived
+  // (they'd skipped it, or it was day), and only on a night nothing else was asked.
+  if (isTonight(s.calibrate.lastOfferAt)) return null
+  const askedTonight = isTonight(s.premium.lastShownAt) || isTonight(s.reminder.lastOfferAt) || isTonight(s.name.lastOfferAt)
+  if (!firstNight && !askedTonight && calibrateOfferDue(s.calibrate, s.onboarded, now)) return 'calibrate'
   const reminderDue = reminderOfferDue(
     { ...s.reminder, onboarded: s.onboarded, onboardedNight: s.onboardedNight, triedSomething: s.triedSomething },
     now,
@@ -110,7 +145,7 @@ export function nextPlayOffer(s: PlayOffersState, now: Date): PlayOffer | null {
     return 'premium'
   }
   if (reminderDue) return 'reminder'
-  const premiumTonight = s.premium.lastShownAt !== null && nightKey(new Date(s.premium.lastShownAt)) === tonight
+  const premiumTonight = isTonight(s.premium.lastShownAt)
   if (
     !premiumTonight &&
     nameOfferDue(
