@@ -36,6 +36,15 @@ People whose problem is the phone itself: evening scrollers, racing minds that n
 - **Money:** free to start, then one Full Unlock purchase for everything. Apple's own rating prompt, asked rarely and only of regular users.
 - **Personal touches** (Farzin's own story, a breath gesture at the Dynamic Island) are there for delight and have to cost nothing in stability.
 
+## Later: ideas not built yet
+
+Parked on purpose, not rejected. Each waits for real use to show it's needed. Anything here learns on the phone only (principle 7).
+
+- **Sound picks that learn.** The bedtime sheet's three sounds come from a fixed rule today (`chooseSounds` and `fitScore` in `src/core/tonight.ts`): each sound's traits, read from its mix (steady, music, slow pulse), are scored against the two sliders. Three gaps, for when there's enough use to learn from:
+  - **It doesn't learn from choices.** It never notices that someone always picks Rain, or always skips the middle one. Next step: lean the ranking toward the sounds they keep, and away from the ones they pass over.
+  - **It doesn't use how their nights went.** Nights after a sound that came before a quick lights out, or a good morning, could count in that sound's favour.
+  - **The traits are a rough reading of the mix,** not checked against how people actually sleep with each sound. They should be tuned against what people actually choose and keep.
+
 ## Tried and dropped
 
 Each of these was proposed or built, then rejected. Don't bring one back without new evidence.
