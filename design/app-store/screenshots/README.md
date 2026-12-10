@@ -1,6 +1,6 @@
 # App Store screenshots
 
-Inverna's App Store screenshots: 8 slides for iPhone 6.9" (1320×2868), designed as one panorama so they read as a single strip in the store. This is version 10, agreed with Farzin on 2026-12-07. Nothing here has been uploaded to App Store Connect yet.
+Inverna's App Store screenshots: 8 slides for iPhone 6.9" (1320×2868), designed as one panorama so they read as a single strip in the store. This is version 11 (2026-12-10): version 10's design, agreed with Farzin on 2026-12-07, with real night-time captures in place of the stand-ins, slide 4 turned into "Made for you" (Help me pick a sound and Take a nap, with adaptive light in its line), the nap on slide 7, new sounds on slide 5, and the nap alarm in slide 8's Premium list. Slide 6 shows the Composer with its separate Noise section. Nothing here has been uploaded to App Store Connect yet.
 
 The finished slides are in `out/`: `inverna-1.png` to `inverna-8.png`. Also in `out/`:
 - `inverna.png`: the whole strip.
@@ -14,11 +14,11 @@ The finished slides are in `out/`: `inverna-1.png` to `inverna-8.png`. Also in `
 | 1 | Tired, but your head **won't switch off?** | Answer line, the four promises (No ads, Pay once, Plays offline, No data collected), Sounds and Lanterns |
 | 2 | Sounds that carry you **off to sleep.** | The ribbon splits into the Composer's nine sound rows, then braids into the Theta rain orb |
 | 3 | Play yourself **to sleep.** | Kumiko, Pond, and Lanterns (marked Premium) |
-| 4 | Screen too bright in bed? **Inverna dims it for you.** | Adaptive light: before bed, then Goodnight |
-| 5 | Can't sleep in silence? **Pick a sound for tonight.** | Hearth & drift, Mist & pine, Nocturne (marked With Premium) |
+| 4 | What do you need tonight? **Inverna asks how you feel.** | "Made for you": Help me pick a sound ("How busy is your mind?", Very busy) and Take a nap ("How long do you want to rest?", 80 min). Adaptive light is in the line under the title. The nap's alarm is marked "Alarm with Premium" |
+| 5 | Can't sleep in silence? **Pick a sound for tonight.** | Hearth & drift in the middle; Help me pick a sound's "Sounds for you" on the left and Your mix (purple) on the right, for colour (marked With Premium) |
 | 6 | Make a sleep sound **just for you.** | The Composer, with strands running from the ribbon into its sliders |
-| 7 | How is it 1 AM already? **Inverna keeps track for you.** | The sleep prompt, plus four things Inverna does on its own at night |
-| 8 | Start free. **Pay once, keep it for life.** | Free and Premium, and "Made with ❤️ by someone who couldn't sleep either." |
+| 7 | How is it 1 AM already? **Inverna keeps track for you.** | Three phones: Lanterns asking "Sleepy? Let's sleep." (marked Premium), the bedtime sheet's "How sleepy are you?", and the nap sheet's "How long do you want to rest?" (30 min, wake-up alarm on). Below, four things Inverna does for you; the nap row says the alarm is Premium |
+| 8 | Start free. **Pay once, keep it for life.** | Free and Premium (Premium ends with the paywall's "An alarm to end your nap"), and "Made with ❤️ by someone who couldn't sleep either." |
 
 ## Rules these slides follow
 
@@ -34,28 +34,14 @@ Each rule was learned the hard way. Keep to them when you change anything.
 - **Improve what's there; don't rebuild it.**
 - **Colour is sRGB end to end.** iOS tags vivid captures (the sound orbs) Display P3. `prep_iphone.py` converts those to sRGB rather than dropping the tag, and the slides are saved as RGB with no alpha and an sRGB profile, which is what App Store Connect expects.
 
-## Before upload: replace three stand-ins
-
-`build.py` prints these on every run:
-
-| Screen | Slide | Problem | Take on the phone |
-|---|---|---|---|
-| `screens/v9-pond-sleepy.png` | 7 | Web build capture | Pond with "Sleepy? Let's sleep." showing. Play late, after your usual bedtime, for about 3 minutes. |
-| `screens/12-wind-down.png` | 4 | Older capture with free-tier padlocks | The Play tab partway through a wind down ("Get ready for bed") |
-| `screens/21-sounds-nocturne.png` | 5 | Older capture with padlocks, mostly off the slide's edge | The Sounds page with Nocturne playing |
-
-Once you have them:
-1. Put the new shots in a new dated folder under `captures/`.
-2. Run `prep_iphone.py` on that folder.
-3. Point `SCREENS` in `build.py` at the new files.
-4. Rebuild.
-
 ## Build
 
 These need macOS with SF Pro (the system font), Python with Pillow and numpy, and Playwright's headless Chrome. To use another Chrome binary, set `CHROME`.
 
 ```sh
 uv run --with pillow --with numpy python prep_iphone.py captures/2026-12-07-iphone screens   # status bar → 9:41, full signal and battery
+# new captures and screens: lossless recompression, keeps the colour profile (about 40% smaller)
+uv run --with pyoxipng python -c "import oxipng,sys; [oxipng.optimize(f, level=4, strip=oxipng.StripChunks.safe()) for f in sys.argv[1:]]" captures/<day>/*.png screens/p7-*.png
 uv run --with pillow --with numpy python background.py   # background.png from scenes/ (only if the order changes)
 uv run --with pillow python build.py                     # → out/
 ```
@@ -66,7 +52,7 @@ uv run --with pillow python build.py                     # → out/
 |---|---|
 | `build.py` | Lays out the slides and draws the ribbon, the sound rows and the Composer strands. |
 | `lib.py` | Phone frame, text helpers, Chrome rendering, previews. |
-| `prep_iphone.py` | Cleans the status bar of 1206×2622 iPhone captures. |
+| `prep_iphone.py` | Cleans the status bar of 1206×2622 iPhone captures, including ones with Inverna's live activity in the Dynamic Island. |
 | `background.py` | Builds `background.png` from the app's own sound scenes in `scenes/`, cross-faded at each seam. |
 | `captures/` | Raw phone screenshots, one folder per day (see `captures/README.md`). Take new ones when the app's look changes. |
 | `screens/` | The prepared screens `build.py` uses. |

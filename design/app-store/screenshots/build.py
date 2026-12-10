@@ -14,27 +14,32 @@ ICONS['bell'] = [['path', {'d': 'M10.268 21a2 2 0 0 0 3.464 0'}],
 ICONS['gamepad'] = [['line', {'x1': '6', 'x2': '10', 'y1': '11', 'y2': '11'}], ['line', {'x1': '8', 'x2': '8', 'y1': '9', 'y2': '13'}],
                     ['line', {'x1': '15', 'x2': '15.01', 'y1': '12', 'y2': '12'}], ['line', {'x1': '18', 'x2': '18.01', 'y1': '10', 'y2': '10'}],
                     ['path', {'d': 'M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z'}]]
+ICONS['sliders'] = [['line', {'x1': x1, 'x2': x2, 'y1': y, 'y2': y}] for x1, x2, y in (('21', '14', '4'), ('10', '3', '4'), ('21', '12', '12'), ('8', '3', '12'), ('21', '16', '20'), ('12', '3', '20'))] + \
+                   [['line', {'x1': x, 'x2': x, 'y1': y1, 'y2': y2}] for x, y1, y2 in (('14', '2', '6'), ('8', '10', '14'), ('16', '18', '22'))]
+ICONS['alarm'] = [['circle', {'cx': '12', 'cy': '13', 'r': '8'}], ['path', {'d': 'M12 9v4l2 2'}], ['path', {'d': 'M5 3 2 6'}],
+                 ['path', {'d': 'm22 6-3-3'}], ['path', {'d': 'M6.38 18.7 4 21'}], ['path', {'d': 'M17.64 18.67 20 21'}]]
 ICONS['hand'] = [['path', {'d': 'M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2'}], ['path', {'d': 'M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2'}],
                  ['path', {'d': 'M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8'}],
                  ['path', {'d': 'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'}]]
 N = 8
 
 # Screens: real iPhone captures (captures/; prep_iphone.py cleans the status bar -> screens/p7-*).
-# Marked ones are stand-ins until the night-time captures exist.
 SCREENS = {
     'sounds': 'p7-sounds-theta-rain.png',
     'kumiko': 'p7-kumiko-mid.png',
     'lanterns': 'p7-lanterns-mid.png',
     'pond': 'p7-pond-families.png',
     'hearth': 'p7-sounds-hearth-and-drift.png',
-    'mist': 'p7-sounds-mist-and-pine.png',
-    'nocturne': '21-sounds-nocturne.png',    # 2026-12-06 iPhone; free-tier padlocks, mostly off the slide edge -> retake
+    'mix': 'p7-sounds-your-mix.png',
+    'busy-mind': 'p7-pick-a-sound-busy-mind.png',          # Help me pick a sound, first step
+    'for-you': 'p7-pick-a-sound-sounds-for-you.png',      # Help me pick a sound, the answer
     'composer': 'p7-composer-new-sound.png',
-    'winddown': '12-wind-down.png',          # 2026-12-06 iPhone; shows padlocks -> retake tonight
-    'goodnight': '31-goodnight.png',         # 2026-12-06 iPhone
-    'pond-sleepy': 'v9-pond-sleepy.png',     # WEB capture -> retake tonight on the phone
+    'nap-full': 'p7-nap-sheet-80-min-full-nap.png',
+    'sleepy-prompt': 'p7-lanterns-sleepy-prompt.png',
+    'sleepy-sheet': 'p7-bedtime-sheet-very-sleepy.png',
+    'nap-sheet': 'p7-nap-sheet-30-min-quick-rest.png',
 }
-STANDIN = {'nocturne': 'real, older, free-tier padlocks at its right edge', 'winddown': 'real, but shows padlocks', 'pond-sleepy': 'web build capture'}
+STANDIN = {}
 
 
 def s(name): return scr(SCREENS[name])
@@ -75,7 +80,7 @@ def chips(items, x, y, size=42, gap=20):
 
 def tag(t, cx, y, z=12):
     return f'''<div style="position:absolute;left:{cx-200}px;top:{y}px;width:400px;z-index:{z};display:flex;justify-content:center">
-      <span style="padding:14px 34px;border-radius:999px;font-size:40px;font-weight:650;letter-spacing:.02em;color:{BRASS};
+      <span style="white-space:nowrap;padding:14px 34px;border-radius:999px;font-size:40px;font-weight:650;letter-spacing:.02em;color:{BRASS};
       background:rgba(20,16,10,.8);box-shadow:inset 0 0 0 2px rgba(210,176,106,.55)">{t}</span></div>'''
 
 
@@ -230,30 +235,31 @@ B.append(slide(2,
     phone(s('kumiko'), 300, 330, 720, rot=0, z=8) +
     scrim(2050, 2868, .75, top=False) + head('Play yourself', 'to sleep.', y=2280, z=12)))
 
-# ------------------------------------------------------------- S4 adaptive light
+# ------------------------------------------------------------- S4 made for you: it asks, then picks (adaptive light in the line)
 B.append(slide(3,
     scrim(0, 900, .5) +
-    text('Adaptive light', 110, 120, 1100, size=44, weight=650, color=BRASS, ls='.14em', extra='text-transform:uppercase') +
-    head('Screen too bright in bed?', 'Inverna dims it for you.', y=200, size=100) +
-    text('Its adaptive light sets brightness and warmth for the time of day and your bedtime.', 110, 470, 1080, size=52, weight=500,
+    text('Made for you', 110, 120, 1100, size=44, weight=650, color=BRASS, ls='.14em', extra='text-transform:uppercase') +
+    head('What do you need tonight?', 'Inverna asks how you feel.', y=200, size=92) +
+    text('Tell it how busy your mind is, or how long you want to nap. It picks your sound and timer, '
+         'and dims the screen as bedtime gets close.', 110, 470, 1080, size=52, weight=500,
          color='rgba(245,245,247,.8)', lh=1.22, ls='-0.005em') +
-    label('sunset', 'Before bed', '#F2CF9A', 40, 900, 640) + label('moon', 'Goodnight', '#E9A866', 620, 1010, 640) +
-    phone(s('winddown'), 40, 1000, 640, rot=-4, z=2) +
-    phone(s('goodnight'), 620, 1110, 640, rot=4, z=6)))
+    label('compass', 'Help me pick a sound', '#F2CF9A', 40, 900, 640) + label('moon', 'Take a nap', '#E9A866', 620, 1010, 640) +
+    phone(s('busy-mind'), 40, 1000, 640, rot=-4, z=2) +
+    phone(s('nap-full'), 620, 1110, 640, rot=4, z=6) + tag('Alarm with Premium', 940, 2440, z=13)))
 
 # ------------------------------------------------------- S5 the sounds (new)
 B.append(slide(4,
     scrim(0, 800, .5) +
     head('Can’t sleep in silence?', 'Pick a sound for tonight.', size=100) +
-    phone(s('mist'), -120, 1080, 600, rot=-8, z=4) +
-    phone(s('nocturne'), 840, 1080, 600, rot=8, z=4) +
+    phone(s('for-you'), -120, 1080, 600, rot=-8, z=4) +
+    phone(s('mix'), 840, 1080, 600, rot=8, z=4) +
     phone(s('hearth'), 320, 900, 680, rot=0, z=6) + tag('With Premium', 660, 2340)))
 
 # ------------------------------------------------------- S6 a sound of your own
 CP = (430, 200, 760)                       # composer phone x, y, width (upright)
-# The Composer's slider rows on the 1320x2868 screen (Rain .. White, then Soft chords), from composer-new-sound.
+# The Composer's slider rows on the 1320x2868 screen (Rain .. White, then the Soft chords heading), from composer-new-sound.
 K7 = 1320 / 1206
-CROWS = [y * K7 for y in (1474, 1606, 1738, 1870, 2030, 2162, 2294, 2448)]
+CROWS = [y * K7 for y in (1353, 1485, 1617, 1749, 1988, 2120, 2252, 2384)]
 CCOL = ['#8DB0D8', '#69B3AC', '#E0925C', '#AFC0D2', '#B5835A', '#D99BAA', '#E9E4D8', BRASS]
 
 
@@ -275,22 +281,33 @@ B.append(slide(5, feed() + phone(s('composer'), *CP, rot=0, z=6) +
     scrim(2000, 2868, .7, top=False) + head('Make a sleep sound', 'just for you.', y=2230, z=12)))
 
 # ------------------------------------------------------- S7 it keeps track of the night for you
-PP = (350, 600, 620)                       # pond phone
-PROMPT = (207, 207, 750, 132)              # the prompt pill on the 1320x2868 screen; refit to the phone capture
-px0, py0 = screen_pt(PROMPT[0], PROMPT[1], *PP)
-px1, py1 = screen_pt(PROMPT[0] + PROMPT[2], PROMPT[1] + PROMPT[3], *PP)
-ring = (f'<div style="position:absolute;left:{px0-14}px;top:{py0-14}px;width:{px1-px0+28}px;height:{py1-py0+28}px;border-radius:999px;z-index:9;'
-        f'box-shadow:0 0 0 3px rgba(210,176,106,.9),0 0 60px 10px rgba(210,176,106,.45)"></div>')
-# What it does on its own through the night (notifications.ts reminder, games' calm, sleepiness.ts, the sound timer)
-rows6 = [('bell', 'Reminds you when it’s time to get ready for bed.'), ('gamepad', 'The games get slower and gentler as bedtime gets close.'),
-         ('moon', 'If you start to slow down, it asks if you’re sleepy.'), ('music-2', 'Your sound plays on as you fall asleep, then fades out.')]
-r6 = ('<div style="position:absolute;left:110px;top:1990px;width:1100px;z-index:12;display:flex;flex-direction:column;gap:34px">' + ''.join(
+PL = (-10, 660, 560, -4)                   # the game asking (Lanterns with its prompt): x, y, width, rotation
+PC = (390, 780, 560, 0)                    # the bedtime sheet: "How sleepy are you?"
+PR = (820, 900, 560, 4)                    # the nap sheet: "How long do you want to rest?"
+PROMPT = (232, 228, 685, 142)              # the prompt pill on the 1320x2868 screen (lanterns-sleepy-prompt)
+
+
+def ring_on(rect, x, y, w, rot):
+    """A gold ring round a rect on a phone's screen, turned with the phone (phone() rotates about its centre)."""
+    k = w / FW
+    px, py, pw, ph = rect
+    return (f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{FH*k}px;transform:rotate({rot}deg);z-index:9">'
+            f'<div style="position:absolute;left:{(SX+px)*k-14}px;top:{(SY+py)*k-14}px;width:{pw*k+28}px;height:{ph*k+28}px;border-radius:999px;'
+            f'box-shadow:0 0 0 3px rgba(210,176,106,.9),0 0 60px 10px rgba(210,176,106,.45)"></div></div>')
+
+
+# What it does on its own through the night (notifications.ts reminder, sleepiness.ts, the bedtime sheet, the sound timer)
+rows6 = [('bell', 'Reminds you when it’s time to get ready for bed.'), ('moon', 'If you start to slow down, it asks if you’re sleepy.'),
+         ('sliders', 'Tell it how sleepy you are, and it picks your sound and timer.'), ('alarm', 'For naps, pick how long.<br>With Premium, it wakes you up.')]
+r6 = ('<div style="position:absolute;left:110px;top:2140px;width:1100px;z-index:12;display:flex;flex-direction:column;gap:34px">' + ''.join(
     f'''<div style="display:flex;align-items:flex-start;gap:28px"><div style="flex:none;margin-top:2px">{icon(ic,56,BRASS,1.8)}</div>
       <span style="font-size:46px;font-weight:600;line-height:1.22;color:{WHITE};letter-spacing:-0.01em;text-wrap:balance">{t}</span></div>''' for ic, t in rows6) + '</div>')
 B.append(slide(6,
     head('How is it 1 AM already?', 'Inverna keeps track for you.', size=92) +
-    phone(s('pond-sleepy'), *PP, rot=0, z=6) + ring +
-    scrim(1950, 2868, .9, top=False) + r6))
+    phone(s('sleepy-prompt'), *PL[:3], rot=PL[3], z=5) + ring_on(PROMPT, *PL) + tag('Premium', PL[0] + PL[2] / 2, 1780, z=13) +
+    phone(s('sleepy-sheet'), *PC[:3], rot=PC[3], z=6) +
+    phone(s('nap-sheet'), *PR[:3], rot=PR[3], z=7) +
+    scrim(2060, 2868, .9, top=False) + r6))
 
 # ------------------------------------------------------------- S8 free / premium
 def lines(items): return ''.join(f'<div style="display:flex;gap:22px;align-items:flex-start"><span style="color:{BRASS}">✓</span><span>{t}</span></div>' for t in items)
@@ -300,7 +317,7 @@ card7 = f'''<div style="position:absolute;left:110px;top:900px;width:1100px;z-in
     {eyebrow('Free')}<div style="display:flex;flex-direction:column;gap:20px">{lines(['3 games', '4 sleep sounds'])}</div>
     <div style="height:2px;background:rgba(255,255,255,.12);margin:46px 0 40px"></div>
     {eyebrow('Premium')}<div style="display:flex;flex-direction:column;gap:20px">{lines(['14 games crafted for bedtime', '12 sounds designed for sleep',
-        'Make and save your own sounds', 'Customize brightness and warmth'])}</div></div>'''
+        'Save as many sounds as you like', 'Customize brightness and warmth', 'An alarm to end your nap'])}</div></div>'''
 B.append(slide(7,
     head('Start free.', 'Pay once,<br>keep it for life.') + card7 +
     logo(660, 2330, 230) +

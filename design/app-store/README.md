@@ -1,12 +1,25 @@
-# App Store
+# App Store, version 1.0
 
-Everything we make for Inverna's App Store page, and the research behind it.
+Everything for Inverna's 1.0 App Store page: the files to upload, the scripts that make them, and the research behind them. Inverna is iPhone only (`supportsTablet: false`), so there are no iPad screenshots.
 
-| Folder | What's in it | Status |
+## What to upload
+
+| App Store Connect slot | File | Status |
 |---|---|---|
-| [`screenshots/`](screenshots/README.md) | The 8 iPhone screenshots (1320×2868), the script that builds them, and the raw phone captures, one folder per day. | Version 10 approved 2026-12-07. Three stand-in screens need retaking before upload. |
-| `creative-assets/` | Header (21:9) and search-result (3:2) assets for iOS 27. | Not started. First drafts were rejected; see the research. |
-| [`research/`](research/) | Dated studies, one folder each, with a `README.md` holding the conclusions. | |
+| iPhone 6.9" screenshots (1320×2868) | [`screenshots/out/inverna-1.png`](screenshots/out/) … `inverna-8.png` | Version 11, 2026-12-10: real night captures, "Made for you" on slide 4, naps and the nap alarm. |
+| Product page header, video (3840×1646, 21:9) | [`header/header.mp4`](header/header.mp4) | Approved 2026-12-09. 20 s loop, 30 fps, H.264, BT.709, with the app's own sound (`header/sound/`). |
+| Search results, video (2880×1920, 3:2) | [`search/search.mp4`](search/search.mp4) | Approved 2026-12-09. 10 s loop, 30 fps, H.264, muted. |
+
+Apple's sizes and rules for the header and search slots are on its [creative assets specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications/) page.
+
+## Folders
+
+| Folder | What's in it |
+|---|---|
+| [`screenshots/`](screenshots/README.md) | The 8 screenshots, `build.py` that renders them, and the raw phone captures, one folder per day. |
+| [`header/`](header/notes.md) | The header video and its poster, `build.py` + `art.py` that draw it frame by frame, `phone.py` for a phone mock-up, and `notes.md` (the story, what's ported from the app, format, re-render commands). |
+| [`search/`](search/README.md) | The search-result video, `build.py` that draws it (reusing the header's `art.py`). |
+| [`research/`](research/) | Dated studies, one folder each, with a `README.md` holding the conclusions. |
 
 ## Research so far
 
@@ -19,5 +32,6 @@ Everything we make for Inverna's App Store page, and the research behind it.
 - **Real app, real phone:** iPhone captures only. Never the web build.
 - **Mark paid content:** anything that needs Premium is marked (guideline 2.3.2).
 - **Banned from store art:** prices, URLs, ©, awards or Apple recognitions, other platforms.
-- **Files:** RGB, no alpha, sRGB profile embedded.
+- **Files:** RGB, no alpha, sRGB profile embedded. Video in BT.709.
+- **Heavy renders are memory-bounded:** the header's `render()` caps frames in flight and stops if memory runs low. An unbounded render once crashed the 16 GB Mac.
 - **Improve, don't redo:** change what's there rather than starting again.
