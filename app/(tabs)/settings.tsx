@@ -105,17 +105,28 @@ function SettingsScreen() {
   }
 
   // Erase everything and start again from the first onboarding page (the sheet has already felt it).
-  const eraseAll = async () => {
-    if (nameTimer.current) {
-      clearTimeout(nameTimer.current)
-      nameTimer.current = null
-    }
-    setConfirmWipe(false)
+  // The sheet slides down first and the erase waits for it: erasing under a
+  // sliding sheet re-rendered the whole app mid-slide, and the sheet dropped
+  // and hung part way. The timer makes sure it erases even if the slide never reports back.
+  const erasePending = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const eraseNow = async () => {
+    if (!erasePending.current) return
+    clearTimeout(erasePending.current)
+    erasePending.current = null
     setEditingBedtime(false)
     setLightOpen(false)
     setSheet(null)
     await eraseAllData()
     router.replace('/')
+  }
+  const eraseAll = () => {
+    if (erasePending.current) return
+    if (nameTimer.current) {
+      clearTimeout(nameTimer.current)
+      nameTimer.current = null
+    }
+    erasePending.current = setTimeout(() => void eraseNow(), 1500)
+    setConfirmWipe(false)
   }
 
   // Pull past the top to breathe in, hold, let go (IslandBreath).
@@ -418,7 +429,7 @@ function SettingsScreen() {
 
       <ScienceSheet open={sheet === 'science'} onClose={() => setSheet(null)} />
       <PremiumSheet open={sheet === 'premium'} onClose={() => setSheet(null)} />
-      <EraseSheet open={confirmWipe} onClose={() => setConfirmWipe(false)} onErase={() => void eraseAll()} />
+      <EraseSheet open={confirmWipe} onClose={() => setConfirmWipe(false)} onErase={eraseAll} onClosed={() => void eraseNow()} />
 
       {/* The notices of the libraries Inverna is built with (scripts/licenses.mjs). */}
       <Sheet open={sheet === 'licenses'} onClose={() => setSheet(null)} label={settingsCopy.licenses}>

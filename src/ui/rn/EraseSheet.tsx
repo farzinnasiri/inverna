@@ -39,7 +39,18 @@ const WHAT: readonly { icon: LucideIcon; text: string }[] = [
  * on the phone is erased (`onErase`). VoiceOver can't hold: its double tap on
  * the mark erases, the step before having asked.
  */
-export function EraseSheet({ open, onClose, onErase }: { open: boolean; onClose: () => void; onErase: () => void }) {
+export function EraseSheet({
+  open,
+  onClose,
+  onErase,
+  onClosed,
+}: {
+  open: boolean
+  onClose: () => void
+  onErase: () => void
+  /** The sheet has finished sliding down (after any close). */
+  onClosed?: () => void
+}) {
   const { color } = useTokenColors()
   const unlocked = useIsUnlocked()
   const [step, setStep] = useState<'ask' | 'hold'>('ask')
@@ -48,7 +59,7 @@ export function EraseSheet({ open, onClose, onErase }: { open: boolean; onClose:
   }, [open])
 
   return (
-    <Sheet open={open} onClose={onClose} onBack={step === 'hold' ? () => setStep('ask') : null} label={copy.eraseTitle}>
+    <Sheet open={open} onClose={onClose} onDismiss={onClosed} onBack={step === 'hold' ? () => setStep('ask') : null} label={copy.eraseTitle}>
       {step === 'ask' ? (
         <View>
           <View style={[styles.icon, { backgroundColor: 'rgba(226, 122, 118, 0.14)' }]}>
