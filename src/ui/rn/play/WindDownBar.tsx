@@ -100,7 +100,13 @@ export function WindDownBar({
     sideW.set(reduced ? sideTo : withSpring(sideTo, MORPH))
   }, [sideTo, reduced, sideW])
   // The gap closes with the moon, so the bar runs to the edge when it's gone.
-  const sideStyle = useAnimatedStyle(() => ({ width: sideW.get(), marginLeft: Math.min(GAP, sideW.get()) }))
+  // Never below 0: the spring dips just under it as the moon leaves, and a
+  // negative width means no width at all to the layout, so the moon popped
+  // back at full size until the spring settled.
+  const sideStyle = useAnimatedStyle(() => {
+    const w = Math.max(0, sideW.get())
+    return { width: w, marginLeft: Math.min(GAP, w) }
+  })
 
   return (
     <View style={styles.windRow}>
