@@ -326,6 +326,8 @@ export function LanternsScreen({ onExit }: GameScreenProps) {
   const lampColor = [scene.mid, scene.horizon, scene.canopy][landing % 3]!
   const immersive = useMemo(
     () => ({
+      // The row under the top bar: floors lit and the best, like every scored game.
+      telemetry: true,
       backdrop: (chrome: { top: number }) => (
         <RoomLamp color={lampColor}>
           {landing > 0 ? (

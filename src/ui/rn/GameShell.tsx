@@ -39,6 +39,7 @@ import { SoundSwitchMenu } from './SoundSwitchMenu'
 import { useAppActive, useBackgroundPause, useDifficulty, useHighScore, useKeys, useLatest, useReducedMotion, useResponsiveLayout } from './hooks'
 import { EASE_OUT, EdgeSwipeBack } from './motion'
 import { maybeAskForReview } from './reviewPrompt'
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 
 export interface GameScreenProps {
   onExit: () => void
@@ -295,7 +296,7 @@ export function GameShell({
   const ambientPlaying = ambient.playing
   const activeSoundName = ambientPlaying ? ambient.name : null
 
-  const { formattedBest, isNewBest } = useHighScore(
+  const { best, formattedBest, isNewBest } = useHighScore(
     gameId,
     hideBest ? null : score,
     !hideBest && commitScore,
@@ -404,7 +405,18 @@ export function GameShell({
   const titleStyle = useAnimatedStyle(() => ({ opacity: 1 - sleepOpen.get() }))
 
   const showBestPill = !hideBest && Boolean(formattedBest)
-  const hasStats = Boolean(stats && stats.length > 0)
+  // A game with a score of its own (a record to beat, not a running total of
+  // puzzles) shows it in the row, with the best beside it: the best means
+  // little without the score it's set against.
+  const scoreStats: Stat[] =
+    !hideBest && spec.kind === 'record' && score != null
+      ? [
+          { label: spec.unit === 'points' ? 'score' : spec.unit, value: score },
+          ...(best !== null ? [{ label: 'best', value: best }] : []),
+        ]
+      : []
+  const rowStats = [...(stats ?? []), ...scoreStats]
+  const hasStats = rowStats.length > 0
   const showTelemetryRow = (!immersive || immersive.telemetry) && hasStats
   const fullOpacity = useSharedValue(1)
   const chromeOpacity = immersive?.chromeOpacity ?? fullOpacity
@@ -493,7 +505,7 @@ export function GameShell({
             ]}
           >
             <View style={styles.statsGroup}>
-              {stats?.map((s, i) => (
+              {rowStats.map((s, i) => (
                 <Fragment key={s.label}>
                   {i > 0 && <View style={[styles.statDot, { backgroundColor: color.ink4 }]} />}
                   <View style={styles.statPair}>
@@ -893,7 +905,19 @@ export function Completion({
   const bestText = gameId && best !== null ? describeBest(gameId, best, isNewBest) : null
 
   return (
-    <View style={styles.completion}>
+    <Animated.View entering={FadeIn.duration(260)} style={styles.completion}>
+      {/* The board dims around the card and fades back in toward the stage's
+          edges: a flat dark sheet stopped hard at the top bar and the buttons. */}
+      <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Defs>
+          <RadialGradient id="completionDim" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor="#000000" stopOpacity={0.82} />
+            <Stop offset="0.55" stopColor="#000000" stopOpacity={0.7} />
+            <Stop offset="1" stopColor="#000000" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#completionDim)" />
+      </Svg>
       <GlassSurface variant="elevated" radius={28} accent={isNewBest} style={styles.completionCard}>
         <Text style={[styles.completionTitle, { color: color.ink }]}>{title}</Text>
         {line ? <Text style={[styles.completionLine, { color: color.ink2 }]}>{line}</Text> : null}
@@ -919,7 +943,7 @@ export function Completion({
           {actionLabel}
         </Button>
       </GlassSurface>
-    </View>
+    </Animated.View>
   )
 }
 
@@ -1272,7 +1296,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     zIndex: 30,
-    backgroundColor: 'rgba(0,0,0,0.78)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
