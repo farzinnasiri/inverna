@@ -1,108 +1,93 @@
+// The site's sound: a small live mix in the spirit of the app's presets.
+// Each sound is a blend of layers (recorded rain, pink and brown noise, surf,
+// wind, fire) under four soft chords. Switching sounds glides every layer and
+// chord note to the new mix instead of cutting, like the app does.
 import { cues } from './notes.js';
+
+// Layer levels from src/core/sound/catalog.ts; chords are each preset's key.
+export const SOUNDS = {
+  'theta-rain': { mix: { rain: 0.56, pink: 0.16 }, chord: [146.83, 220.0, 261.63, 329.63], pad: 0.36 },
+  nocturne: { mix: { pink: 0.14, rain: 0.14 }, chord: [164.81, 246.94, 293.66, 392.0], pad: 0.46 },
+  hearth: { mix: { fire: 0.76, brown: 0.06 }, chord: [174.61, 220.0, 261.63, 329.63], pad: 0.26 },
+  'low-tide': { mix: { waves: 0.68, wind: 0.15 }, chord: [130.81, 196.0, 246.94, 293.66], pad: 0.4 },
+  'deep-drift': { mix: { brown: 0.54, pink: 0.22 }, chord: [98.0, 146.83, 233.08, 349.23], pad: 0.42 },
+  'mist-pine': { mix: { wind: 0.48, rain: 0.38 }, chord: [110.0, 164.81, 261.63, 392.0], pad: 0.36 },
+  starfield: { mix: { brown: 0.44, wind: 0.18 }, chord: [98.0, 146.83, 233.08, 349.23], pad: 0.48 },
+  'midnight-cove': { mix: { waves: 0.62, brown: 0.16 }, chord: [130.81, 196.0, 246.94, 293.66], pad: 0.42 },
+  'adagio-dusk': { mix: { pink: 0.16, wind: 0.12 }, chord: [174.61, 220.0, 261.63, 329.63], pad: 0.56 },
+};
+
+// How loud each layer sits at mix level 1 (by ear, so no layer jumps out).
+const TRIM = { rain: 3.0, pink: 1.0, brown: 1.1, waves: 1.8, wind: 2.4, fire: 0.95 };
+const LAYERS = Object.keys(TRIM);
 
 let ctx;
 let master;
-let active;
+let graph;
+let current = 'theta-rain';
+let playing = false;
 let tapIndex = 0;
-const decodedBuffers = new Map();
+let crackleTimer = 0;
+let analyser;
+let spectrum;
 
-// Soft harmonic chords in D Dorian (Nocturne/Rain calm midnight voicing)
-const PAD_CHORDS = {
-  rain: [146.83, 220.0, 261.63, 329.63],
-  hearth: [174.61, 220.0, 261.63, 329.63],
-};
+// How loud the sound is right now in a few bands, 0..1 each, for the sound buttons' bars.
+export function levels(out) {
+  if (!analyser || !playing) return out.fill(0);
+  analyser.getByteFrequencyData(spectrum);
+  const n = out.length;
+  for (let i = 0; i < n; i++) {
+    // Bands spread roughly log-wise over the low half of the spectrum, where the sound lives.
+    const a = Math.floor(2 + (Math.pow(2, i) - 1) * 3);
+    const b = Math.min(spectrum.length, Math.floor(2 + (Math.pow(2, i + 1) - 1) * 3));
+    let sum = 0;
+    for (let k = a; k < b; k++) sum += spectrum[k];
+    out[i] = Math.min(1, sum / Math.max(1, b - a) / 170);
+  }
+  return out;
+}
 
-export async function unlockAudio() {
+async function unlock() {
   if (!ctx) {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     ctx = new AudioCtx();
     master = ctx.createGain();
-    master.gain.value = 0.95;
-    master.connect(ctx.destination);
+    master.gain.value = 0.9;
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.82;
+    master.connect(analyser);
+    analyser.connect(ctx.destination);
+    spectrum = new Uint8Array(analyser.frequencyBinCount);
   }
-  if (ctx.state !== 'running') {
-    await ctx.resume();
-  }
+  if (ctx.state !== 'running') await ctx.resume();
 }
 
-function loadTexture(name) {
-  if (!decodedBuffers.has(name)) {
-    const promise = fetch(`/assets/${name}.m4a`)
-      .then((res) => {
-        if (!res.ok) throw new Error('Audio unavailable');
-        return res.arrayBuffer();
-      })
-      .then((buf) => ctx.decodeAudioData(buf))
-      .catch((err) => {
-        decodedBuffers.delete(name);
-        throw err;
-      });
-    decodedBuffers.set(name, promise);
-  }
-  return decodedBuffers.get(name);
-}
-
-const smoothstep = (t) => t * t * (3 - 2 * t);
-
-export function setDescent(progress) {
-  if (!active || !ctx) return;
-  const p = Math.max(0, Math.min(1, progress));
-  const now = ctx.currentTime;
-  const firstHalf = p < 0.5;
-  const startHz = firstHalf ? 7.8 : 5.0;
-  const endHz = firstHalf ? 5.0 : 2.4;
-  const frac = smoothstep(firstHalf ? p * 2 : p * 2 - 1);
-  const modHz = startHz + (endHz - startHz) * frac;
-  const cutoff = 3200 - 2450 * smoothstep(p);
-  const depthVal = (0.12 + 0.14 * smoothstep(p)) * 0.5;
-
-  active.pulse.frequency.setTargetAtTime(modHz, now, 0.15);
-  active.filter.frequency.setTargetAtTime(cutoff, now, 0.15);
-  active.depth.gain.setTargetAtTime(depthVal, now, 0.15);
-  active.padFilter.frequency.setTargetAtTime(580 - 260 * smoothstep(p), now, 0.16);
-}
-
-export function setAmbientLevel(level, tau = 0.35) {
-  if (!active || !ctx) return;
-  active.fade.gain.setTargetAtTime(Math.max(0.0001, level), ctx.currentTime, tau);
-}
-
-export function stopTexture() {
-  if (!active || !ctx) return;
-  const prev = active;
-  active = undefined;
-  const now = ctx.currentTime;
-  prev.fade.gain.setTargetAtTime(0, now, 0.1);
-  const stopAt = now + 0.48;
-  try {
-    prev.source.stop(stopAt);
-    prev.pulse.stop(stopAt);
-    prev.breathLfo.stop(stopAt);
-    for (const osc of prev.padOscs) osc.stop(stopAt);
-  } catch {}
-}
-
-// Generate an instant seamless 6-second 1/f pink-brown ambient rain buffer on-device (0ms latency!)
-function buildSynthRainBuffer() {
-  const sr = ctx.sampleRate || 44100;
-  const len = Math.floor(sr * 6);
+function noiseBuffer(kind, seconds = 8) {
+  const sr = ctx.sampleRate;
+  const len = Math.floor(sr * seconds);
   const buf = ctx.createBuffer(2, len, sr);
   for (let ch = 0; ch < 2; ch++) {
     const out = buf.getChannelData(ch);
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
     for (let i = 0; i < len; i++) {
       const white = Math.random() * 2 - 1;
-      b0 = 0.99886 * b0 + white * 0.0555179;
-      b1 = 0.99332 * b1 + white * 0.0750759;
-      b2 = 0.96900 * b2 + white * 0.1538520;
-      b3 = 0.86650 * b3 + white * 0.3104856;
-      b4 = 0.55000 * b4 + white * 0.5329522;
-      b5 = -0.7616 * b5 - white * 0.0168980;
-      out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
-      b6 = white * 0.115926;
+      if (kind === 'brown') {
+        last = (last + 0.02 * white) / 1.02;
+        out[i] = last * 3.2;
+      } else {
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.969 * b2 + white * 0.153852;
+        b3 = 0.8665 * b3 + white * 0.3104856;
+        b4 = 0.55 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.016898;
+        out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+        b6 = white * 0.115926;
+      }
     }
-    // Cross-fade ends so loop is 100% seamless
-    const xf = Math.floor(sr * 0.25);
+    // Cross-fade the ends so the loop has no seam.
+    const xf = Math.floor(sr * 0.4);
     for (let i = 0; i < xf; i++) {
       const w = i / xf;
       out[i] = out[i] * w + out[len - xf + i] * (1 - w);
@@ -111,157 +96,209 @@ function buildSynthRainBuffer() {
   return buf;
 }
 
-export function isAudioRunning() {
-  return Boolean(active && ctx && ctx.state === 'running');
+function loop(buffer, offset = 0) {
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.loop = true;
+  src.start(ctx.currentTime, offset % buffer.duration);
+  return src;
 }
 
-export async function playAmbient(targetLevel = 0.78, fadeTau = 0.85, isCurrent = () => true, getDescent = () => null) {
-  await unlockAudio();
-  if (!isCurrent()) return;
+function lfo(hz, depth, target) {
+  const osc = ctx.createOscillator();
+  osc.frequency.value = hz;
+  const gain = ctx.createGain();
+  gain.gain.value = depth;
+  osc.connect(gain).connect(target);
+  osc.start();
+  return osc;
+}
 
-  // Prefer pre-decoded rain.m4a if ready; otherwise use instant zero-latency 1/f synth buffer so sound ALWAYS starts immediately!
-  let buffer = null;
-  let isRecorded = false;
-  try {
-    buffer = await Promise.race([
-      loadTexture('rain'),
-      new Promise((res) => setTimeout(() => res(null), 350)),
-    ]);
-    isRecorded = Boolean(buffer);
-  } catch {
-    buffer = null;
+function filter(type, hz, q = 0.7) {
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = hz;
+  f.Q.value = q;
+  return f;
+}
+
+function build() {
+  const pink = noiseBuffer('pink');
+  const brown = noiseBuffer('brown');
+  const bus = ctx.createGain();
+  bus.gain.value = 0.0001;
+  bus.connect(master);
+
+  const level = {};
+  for (const name of LAYERS) {
+    level[name] = ctx.createGain();
+    level[name].gain.value = 0;
+    level[name].connect(bus);
   }
-  if (!isCurrent()) return;
-  if (!buffer) buffer = buildSynthRainBuffer();
-  stopTexture();
 
-  const now = ctx.currentTime;
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  source.loop = true;
+  // Rain starts as soft pink noise and swaps to the recording once it loads.
+  const rainIn = ctx.createGain();
+  rainIn.connect(filter('lowpass', 3000)).connect(level.rain);
+  const stand = loop(pink, 2.1);
+  stand.connect(rainIn);
+  fetch('/assets/rain.m4a')
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('rain'))))
+    .then((b) => ctx.decodeAudioData(b))
+    .then((buf) => {
+      const rec = ctx.createBufferSource();
+      rec.buffer = buf;
+      rec.loop = true;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      rec.connect(g).connect(rainIn);
+      rec.start();
+      const now = ctx.currentTime;
+      g.gain.setTargetAtTime(1, now, 0.6);
+      stand.stop(now + 3);
+    })
+    .catch(() => {});
 
-  // rain.m4a is mastered very softly (-26.4 dB RMS / -10.2 dB peak); apply clean +7.6 dB makeup gain so it is warmly audible
-  const rainGain = ctx.createGain();
-  rainGain.gain.value = isRecorded ? 2.4 : 1.0;
+  loop(pink).connect(filter('lowpass', 2400)).connect(level.pink);
+  loop(brown).connect(filter('lowpass', 520)).connect(level.brown);
 
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 3000;
+  // Surf: brown noise whose brightness and loudness rise and fall like slow waves.
+  const surfTone = filter('lowpass', 720);
+  const surfSwell = ctx.createGain();
+  surfSwell.gain.value = 0.62;
+  loop(brown, 3.3).connect(surfTone).connect(surfSwell).connect(level.waves);
+  lfo(0.085, 520, surfTone.frequency);
+  lfo(0.085, 0.36, surfSwell.gain);
 
-  const modulation = ctx.createGain();
-  modulation.gain.value = 1;
+  // Wind: pink noise through a band that slowly wanders.
+  const gust = filter('bandpass', 560, 0.9);
+  loop(pink, 5.7).connect(gust).connect(level.wind);
+  lfo(0.047, 300, gust.frequency);
 
-  const pulse = ctx.createOscillator();
-  pulse.type = 'sine';
-  pulse.frequency.value = 5.0;
+  // Fire: a low roar plus scattered crackles.
+  loop(brown, 1.1).connect(filter('lowpass', 900)).connect(level.fire);
+  const crackle = filter('highpass', 1700);
+  crackle.connect(level.fire);
 
-  const depth = ctx.createGain();
-  depth.gain.value = 0.05;
-  pulse.connect(depth).connect(modulation.gain);
-
-  const padFilter = ctx.createBiquadFilter();
-  padFilter.type = 'lowpass';
-  padFilter.frequency.value = 540;
-
-  const padGain = ctx.createGain();
-  padGain.gain.value = 0.16;
-
-  const breathLfo = ctx.createOscillator();
-  breathLfo.type = 'sine';
-  breathLfo.frequency.value = 0.1;
-  const breathDepth = ctx.createGain();
-  breathDepth.gain.value = 0.035;
-  breathLfo.connect(breathDepth).connect(padGain.gain);
-
-  const padOscs = PAD_CHORDS.rain.map((freq, idx) => {
+  // Four soft chord notes, breathing at about six breaths a minute.
+  const padTone = filter('lowpass', 560);
+  const pad = ctx.createGain();
+  pad.gain.value = 0;
+  padTone.connect(pad).connect(bus);
+  lfo(0.1, 0.03, pad.gain);
+  const notes = SOUNDS[current].chord.map((hz, i) => {
     const osc = ctx.createOscillator();
-    osc.type = idx === 0 ? 'sine' : 'triangle';
-    osc.frequency.value = freq;
-    const voiceGain = ctx.createGain();
-    voiceGain.gain.value = idx === 0 ? 0.36 : 0.16;
-    osc.connect(voiceGain).connect(padFilter);
+    osc.type = i === 0 ? 'sine' : 'triangle';
+    osc.frequency.value = hz;
+    const v = ctx.createGain();
+    v.gain.value = i === 0 ? 0.36 : 0.15;
+    osc.connect(v).connect(padTone);
+    osc.start();
     return osc;
   });
 
-  const fade = ctx.createGain();
-  fade.gain.setValueAtTime(0.0001, now);
-
-  source.connect(rainGain).connect(filter).connect(modulation).connect(fade);
-  padFilter.connect(padGain).connect(fade);
-  fade.connect(master);
-
-  active = { source, rainGain, filter, modulation, pulse, depth, padFilter, padGain, breathLfo, padOscs, fade };
-
-  const d = getDescent?.();
-  if (typeof d === 'number') setDescent(d);
-
-  fade.gain.setTargetAtTime(targetLevel, now, fadeTau);
-  source.start(now);
-  pulse.start(now);
-  breathLfo.start(now);
-  for (const osc of padOscs) osc.start(now);
-
-  source.onended = () => {
-    for (const node of [source, rainGain, filter, modulation, pulse, depth, padFilter, padGain, breathLfo, breathDepth, fade, ...padOscs]) {
-      try { node.disconnect(); } catch {}
-    }
-  };
+  return { bus, level, pad, notes, crackle, pinkBuf: pink };
 }
 
-export async function playCue(cueName) {
-  await unlockAudio();
-  const bank = cues.rain;
-  const variations = bank[cueName];
-  if (!variations || !variations.length) return;
-  const notes = variations[cueName === 'tap' ? tapIndex++ % variations.length : 0];
-  const now = ctx.currentTime;
+function crackles() {
+  clearInterval(crackleTimer);
+  crackleTimer = setInterval(() => {
+    if (!playing || !graph) return;
+    const fire = SOUNDS[current].mix.fire || 0;
+    if (!fire || Math.random() > 0.55) return;
+    const now = ctx.currentTime + Math.random() * 0.12;
+    const src = ctx.createBufferSource();
+    src.buffer = graph.pinkBuf;
+    const env = ctx.createGain();
+    const peak = 0.4 + Math.random() * 1.1;
+    const len = 0.006 + Math.random() * 0.022;
+    env.gain.setValueAtTime(0, now);
+    env.gain.linearRampToValueAtTime(peak, now + 0.002);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + len);
+    src.connect(env).connect(graph.crackle);
+    src.start(now, Math.random() * 6, len + 0.01);
+  }, 140);
+}
 
-  for (const [frequency, delay, attack, decay, level, cutoff, overtone, pan] of notes) {
+function applyMix(tau) {
+  const now = ctx.currentTime;
+  const s = SOUNDS[current];
+  for (const name of LAYERS) {
+    graph.level[name].gain.setTargetAtTime((s.mix[name] || 0) * TRIM[name], now, tau);
+  }
+  graph.pad.gain.setTargetAtTime(s.pad * 0.34, now, tau);
+  s.chord.forEach((hz, i) => graph.notes[i].frequency.setTargetAtTime(hz, now, tau * 0.8));
+}
+
+export function isPlaying() {
+  return playing;
+}
+
+export function currentSound() {
+  return current;
+}
+
+export async function play() {
+  await unlock();
+  if (!graph) graph = build();
+  playing = true;
+  applyMix(0.05);
+  graph.bus.gain.cancelScheduledValues(ctx.currentTime);
+  graph.bus.gain.setTargetAtTime(0.85, ctx.currentTime, 0.9);
+  crackles();
+}
+
+export function pause() {
+  if (!ctx || !graph) return;
+  playing = false;
+  clearInterval(crackleTimer);
+  graph.bus.gain.cancelScheduledValues(ctx.currentTime);
+  graph.bus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.35);
+}
+
+export function setSound(id) {
+  if (!SOUNDS[id]) return;
+  current = id;
+  if (graph && ctx) applyMix(0.9);
+}
+
+// Fade toward silence as the night ends (0 = full, 1 = almost gone).
+export function setFade(amount) {
+  if (!graph || !ctx || !playing) return;
+  graph.bus.gain.setTargetAtTime(0.85 * (1 - 0.7 * amount), ctx.currentTime, 0.5);
+}
+
+export async function playCue(name) {
+  await unlock();
+  const bank = cues.rain[name];
+  if (!bank || !bank.length) return;
+  const notes = bank[name === 'tap' ? tapIndex++ % bank.length : 0];
+  const now = ctx.currentTime;
+  for (const [hz, delay, attack, decay, gain, cutoff, overtone, pan] of notes) {
     const start = now + delay;
     const end = start + attack + decay;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = cutoff;
-    filter.Q.value = 0.7;
-
+    const lp = filter('lowpass', cutoff);
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, start);
-    env.gain.linearRampToValueAtTime(level * 1.05, start + attack);
+    env.gain.linearRampToValueAtTime(gain * 1.05, start + attack);
     env.gain.exponentialRampToValueAtTime(0.0001, end);
-
-    filter.connect(env);
-    const panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    lp.connect(env);
+    const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     if (panner) {
       panner.pan.value = pan;
       env.connect(panner).connect(master);
-    } else {
-      env.connect(master);
-    }
-
+    } else env.connect(master);
     const fund = ctx.createOscillator();
-    fund.type = 'sine';
-    fund.frequency.value = frequency;
-
+    fund.frequency.value = hz;
     const harm = ctx.createOscillator();
     harm.type = 'triangle';
-    harm.frequency.value = frequency * 2;
-
-    const harmGain = ctx.createGain();
-    harmGain.gain.value = overtone;
-
-    fund.connect(filter);
-    harm.connect(harmGain).connect(filter);
-
+    harm.frequency.value = hz * 2;
+    const hg = ctx.createGain();
+    hg.gain.value = overtone;
+    fund.connect(lp);
+    harm.connect(hg).connect(lp);
     fund.start(start);
     harm.start(start);
-    fund.stop(end + 0.04);
-    harm.stop(end + 0.04);
-
-    harm.onended = () => {
-      for (const n of [fund, harm, harmGain, filter, env, panner]) {
-        try { n?.disconnect(); } catch {}
-      }
-    };
+    fund.stop(end + 0.05);
+    harm.stop(end + 0.05);
   }
 }
