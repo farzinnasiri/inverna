@@ -168,6 +168,22 @@ export function clearReminders({ delivered = false }: { delivered?: boolean } = 
   })
 }
 
+/**
+ * While Inverna is open, its bedtime reminders stay silent: they only ask
+ * someone to come back, and they're already here. Everything else, like a
+ * nap's alarm before iOS 26, shows and rings as usual: it may be the open
+ * app's dark Goodnight screen that it has to wake them from.
+ */
+export function quietRemindersInApp(): void {
+  if (Platform.OS === 'web') return
+  Notifications.setNotificationHandler({
+    handleNotification: async (n) => {
+      const reminder = Boolean((n.request.content.data as { reminder?: boolean } | undefined)?.reminder)
+      return { shouldShowBanner: !reminder, shouldShowList: !reminder, shouldPlaySound: !reminder, shouldSetBadge: false }
+    },
+  })
+}
+
 const handledTaps = new Set<string>()
 
 /** Calls `onOpen` when the user taps a bedtime reminder (also the one that launched the app). */

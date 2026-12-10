@@ -8,7 +8,7 @@ import { deviceStorage } from './storage'
 import { deviceHaptics, type HapticsAdapter } from './haptics'
 import { deviceCoreHaptics, type CoreHapticsAdapter } from './coreHaptics'
 import { createPlatformSoundEngine } from './sound'
-import { clearReminders, onReminderOpened, planReminders, reminderPermission } from './notifications'
+import { clearReminders, onReminderOpened, planReminders, quietRemindersInApp, reminderPermission } from './notifications'
 import { alarmKind, alarmPermission, allowAlarms, clearAlarms, clearWakeAlarm, setNapAlarm } from './alarms'
 import { Platform } from 'react-native'
 import Constants from 'expo-constants'
@@ -21,6 +21,7 @@ export function bootPlatform(): void {
   if (booted) return
   booted = true
   installKeyValueStore(deviceStorage())
+  quietRemindersInApp()
 }
 
 export const sound: SoundEngine = createPlatformSoundEngine()
