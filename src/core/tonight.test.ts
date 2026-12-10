@@ -4,12 +4,20 @@ import { DEFAULT_SCHEDULE } from './night'
 import { PRESETS, SILENT_MIX } from './sound/catalog'
 import {
   chooseSounds,
+  dayHour,
+  dayLevel,
+  dayPartsSoFar,
+  defaultBody,
   defaultMind,
   defaultSleepy,
   intentOf,
   napKind,
   napMinutesAt,
   napPositionOf,
+  pickSpotOf,
+  sleepyOfBody,
+  soundSpot,
+  spotOf,
   stageOf,
   windDownLength,
   type SoundCandidate,
@@ -49,31 +57,75 @@ describe('tonight: three sounds to choose from', () => {
     for (const sleepy of [0, 0.3, 0.6, 1]) {
       for (const mind of [0, 0.3, 0.6, 1]) {
         for (const pool of [all, free]) {
-          const { options, selected } = chooseSounds({ sleepy, mind }, pool)
+          const { options, selected } = chooseSounds(spotOf({ sleepy, mind }), pool)
           expect(options).toHaveLength(3)
           expect(selected).toBe(1)
           expect(new Set(options).size).toBe(3)
           expect(options.every((id) => pool.some((c) => c.id === id))).toBe(true)
         }
-        const families = chooseSounds({ sleepy, mind }, all).options.map((id) => all.find((c) => c.id === id)!.family)
+        const families = chooseSounds(spotOf({ sleepy, mind }), all).options.map((id) => all.find((c) => c.id === id)!.family)
         expect(new Set(families).size).toBe(3)
       }
     }
   })
 
   it('gives a busy, sleepy mind a deep steady sound and a quiet, awake one music', () => {
-    const sleepyBusy = chooseSounds({ sleepy: 0.9, mind: 0.9 }, all)
+    const sleepyBusy = chooseSounds(spotOf({ sleepy: 0.9, mind: 0.9 }), all)
     expect(['delta', 'waves']).toContain(all.find((c) => c.id === sleepyBusy.options[1])!.family)
-    const awakeCalm = chooseSounds({ sleepy: 0.1, mind: 0.1 }, all)
+    const awakeCalm = chooseSounds(spotOf({ sleepy: 0.1, mind: 0.1 }), all)
     expect(PRESETS.find((p) => p.id === awakeCalm.options[1])!.mix.classicalMotif).toBeTruthy()
   })
 
   it('always includes their own sound, and keeps a playing sound in the middle', () => {
     const mine: SoundCandidate = { id: 'mine', family: 'own', mix: { ...SILENT_MIX, layers: { rain: 0.4 } } }
-    expect(chooseSounds({ sleepy: 0.5, mind: 0.5 }, [...free, mine], { own: 'mine' }).options).toContain('mine')
-    const kept = chooseSounds({ sleepy: 0.1, mind: 0.1 }, all, { playing: 'deep-drift' })
+    expect(chooseSounds(spotOf({ sleepy: 0.5, mind: 0.5 }), [...free, mine], { own: 'mine' }).options).toContain('mine')
+    const kept = chooseSounds(spotOf({ sleepy: 0.1, mind: 0.1 }), all, { playing: 'deep-drift' })
     expect(kept.options[1]).toBe('deep-drift')
     expect(kept.keptPlaying).toBe(true)
+  })
+
+  it('puts the middle one nearest to where they are on the map', () => {
+    for (const spot of [{ x: 0.2, y: 0.8 }, { x: 0.8, y: 0.2 }, { x: 0.5, y: 0.5 }]) {
+      const { options } = chooseSounds(spot, all)
+      const away = (id: string) => {
+        const p = soundSpot(all.find((c) => c.id === id)!)
+        return Math.hypot(p.x - spot.x, p.y - spot.y)
+      }
+      expect(Math.min(...all.map((c) => away(c.id)))).toBeCloseTo(away(options[1]!))
+    }
+    // Their own sound sits on the map too, from its mix.
+    const mine = soundSpot({ id: 'mine', family: 'own', mix: { ...SILENT_MIX, layers: { rain: 0.4 } } })
+    expect(mine.x).toBeGreaterThanOrEqual(0)
+    expect(mine.y).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('tonight: help me pick (mind, body, day)', () => {
+  it('counts only the parts of the day so far, and 2 AM as the same day', () => {
+    expect(dayHour(at(9))).toBe(9)
+    expect(dayHour(at(2, 0, 11))).toBe(26)
+    expect(dayPartsSoFar(dayHour(at(9)))).toBe(1)
+    expect(dayPartsSoFar(dayHour(at(15)))).toBe(2)
+    expect(dayPartsSoFar(dayHour(at(22)))).toBe(3)
+    expect(dayPartsSoFar(dayHour(at(2, 0, 11)))).toBe(3)
+    // A hard evening doesn't count before the evening.
+    expect(dayLevel([0.2, 0.4, 1], 15)).toBeCloseTo(0.3)
+    expect(dayLevel([0.2, 0.4, 1], 22)).toBeCloseTo(0.5333, 3)
+  })
+
+  it('reads the body as sleepiness and back', () => {
+    for (const s of [0, 0.3, 0.7, 1]) expect(sleepyOfBody(defaultBody(s))).toBeCloseTo(s)
+    // Wide awake starts calm, not restless.
+    expect(defaultBody(0.05)).toBeLessThan(0.5)
+  })
+
+  it('takes a busy mind and a heavy body to steady, deep sounds, and a quiet, restless evening to music', () => {
+    const tired = pickSpotOf({ mind: 0.9, body: 0.05, day: [0.8, 0.8, 0.8] }, 22)
+    expect(tired.x).toBeLessThan(0.3)
+    expect(tired.y).toBeGreaterThan(0.7)
+    const easy = pickSpotOf({ mind: 0.05, body: 0.5, day: [0.1, 0.1, 0.1] }, 22)
+    expect(easy.x).toBeGreaterThan(0.7)
+    expect(easy.y).toBeLessThan(0.5)
   })
 })
 

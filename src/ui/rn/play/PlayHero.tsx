@@ -22,7 +22,12 @@ import { EASE_OUT, FadeSwap, Rise } from '@/ui/rn/motion'
 import { holdPrompts } from '@/ui/rn/promptGate'
 import { SoundGlyph } from '@/ui/rn/SoundGlyph'
 import { SoundRibbon } from '@/ui/rn/sound/SoundRibbon'
-import { useAmbientToggle, useSceneSound, useSound } from '@/ui/state/sound'
+import { resolveTimer, UNTIL_LIGHTS_OUT, useAmbientToggle, useSceneSound, useSound } from '@/ui/state/sound'
+import { useSettings } from '@/ui/state/settings'
+import { useIsUnlocked } from '@/ui/state/unlock'
+import { HoldMenu } from '@/ui/rn/HoldMenu'
+import { SoundSwitchMenu } from '@/ui/rn/SoundSwitchMenu'
+import { timerMenu } from '@/ui/rn/TimerSheet'
 import { clock12, type Hero } from './hero'
 
 /** How far the sound pill's words follow the text size: the pill doesn't grow. */
@@ -78,6 +83,9 @@ export function PlayHero({
   const ambient = useAmbientToggle()
   // While a sound plays, its pill says when it fades.
   const stopAt = useSound((s) => s.stopAt)
+  const soundTimerChoice = useSound((s) => s.timer)
+  const sleepTimer = useSettings((s) => s.sleepTimer)
+  const unlocked = useIsUnlocked()
   const fadeClock = ambient.playing && stopAt ? clock12(new Date(stopAt)) : null
   const fadeLine = ambient.playing ? (fadeClock ? copy.untilShort(fadeClock) : copy.playsAllNightShort) : null
 
@@ -216,17 +224,19 @@ export function PlayHero({
         {/* The sound, right by its ribbon: what plays and when it fades (tap to open Sounds), play or pause, and its timer. */}
         <Animated.View style={[styles.soundRow, aroundStyle]}>
           {/* No scale on press: scaling iOS glass makes it resample and flicker. */}
+          {/* A tap opens Sounds; a hold opens the sounds right here, to switch without going there. */}
+          <SoundSwitchMenu
+            fill
+            style={styles.soundSlot}
+            onPress={() => {
+              holdPrompts(4000)
+              router.push('/sounds')
+            }}
+            accessibilityLabel={`${ambient.name}${fadeLine ? `, ${stopAt ? copy.fadesAt(fadeClock ?? '') : copy.playsAllNight}` : ''}`}
+            accessibilityHint={copy.soundOpenHint}
+          >
           <GlassSurface variant="pill" radius={SOUND_ROW_H / 2} accent={ambient.playing} style={[styles.soundSlot, styles.soundPill]}>
-            <Pressable
-              onPress={() => {
-                holdPrompts(4000)
-                router.push('/sounds')
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={`${ambient.name}${fadeLine ? `, ${stopAt ? copy.fadesAt(fadeClock ?? '') : copy.playsAllNight}` : ''}`}
-              accessibilityHint={copy.soundOpenHint}
-              style={({ pressed }) => [styles.soundOpen, { opacity: pressed ? 0.6 : 1 }]}
-            >
+            <View style={styles.soundOpen}>
               <View
                 style={[
                   styles.soundIcon,
@@ -256,8 +266,9 @@ export function PlayHero({
               >
                 {fadeLine ?? ''}
               </Text>
-            </Pressable>
+            </View>
           </GlassSurface>
+          </SoundSwitchMenu>
           {/* Play or pause, and the timer: round glass buttons together at the right. */}
           <Pressable
             onPress={() => {
@@ -276,20 +287,25 @@ export function PlayHero({
               )}
             </GlassSurface>
           </Pressable>
-          <Pressable
+          {/* A tap opens the timer sheet; a hold picks a time right here. */}
+          <HoldMenu
             onPress={() => {
               holdPrompts(4000)
               onTimer()
             }}
-            accessibilityRole="button"
             accessibilityLabel={copy.timerLabel}
             accessibilityHint={copy.timerHint}
-            style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
+            sections={timerMenu({
+              value: ambient.playing ? soundTimerChoice : sleepTimer,
+              endClock: clock12(new Date(Date.now() + resolveTimer(UNTIL_LIGHTS_OUT) * 60_000)),
+              unlocked,
+              onSelect: (m) => useSound.getState().setTimer(m),
+            })}
           >
-            <GlassSurface variant="pill" radius={SOUND_ROW_H / 2} interactive style={styles.roundBtn}>
+            <GlassSurface variant="pill" radius={SOUND_ROW_H / 2} style={styles.roundBtn}>
               <Timer size={18} strokeWidth={1.7} color={stopAt && ambient.playing ? color.accent : color.ink2} />
             </GlassSurface>
-          </Pressable>
+          </HoldMenu>
         </Animated.View>
       </Rise>
     </WaveLift>

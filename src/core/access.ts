@@ -84,6 +84,21 @@ export function allowedTimer(choice: number, unlocked: boolean): number {
   return canUseTimer(choice, unlocked) ? choice : UNTIL_LIGHTS_OUT
 }
 
+/** Help me pick a sound's timer: half an hour, the first time. */
+export const PICK_TIMER_DEFAULT = 30
+/** Its choices: lengths up to an hour and a half, then 0, playing until they stop it. */
+export const PICK_TIMERS: readonly number[] = [15, 30, 45, 60, 75, 90, 0]
+
+/**
+ * The pick's timer in force: what they chose last, if it's still a choice
+ * (an older "until the end of the sleep time" isn't). The lengths are
+ * Premium, as every set length is, so the free plan plays until they stop it.
+ */
+export function pickTimerFor(saved: number, unlocked: boolean): number {
+  if (!unlocked) return 0
+  return PICK_TIMERS.includes(saved) ? saved : PICK_TIMER_DEFAULT
+}
+
 /** Free users set their bedtime; the give or take around it (default 30 minutes) is Inverna Premium. */
 /** A nap's alarm is Premium. */
 export function canUseAlarms(unlocked: boolean): boolean {

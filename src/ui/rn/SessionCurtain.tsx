@@ -11,7 +11,6 @@ import { alarm as alarmCopy, goodnight as copy, morning as morningCopy, napBack 
 import { clock12 } from './play/hero'
 import { useCoverScreen } from './ambientClock'
 import { Button } from './controls'
-import { feel } from '@/ui/feel'
 import { useReducedMotion, useTimers } from './hooks'
 import { maybeAskForReview } from './reviewPrompt'
 import { useSession } from '@/ui/state/session'
@@ -56,15 +55,22 @@ const EVEN = Easing.inOut(Easing.quad)
  * the tap returns to where they were; later, never to the game (Sounds at
  * night, Play in the day); and the first visit the morning after a night's
  * sleep is good morning instead, on the same dark.
+ *
+ * While their sound still plays, the tap only lifts it for a moment (`lifted`
+ * in state/session): Play offers "Back to sleep" (Play, not Sounds, since
+ * that's where it is), leaving the app brings Goodnight straight back, and
+ * it's over only once the sound stops with the app in front.
  */
 export function SessionCurtain() {
   const reduced = useReducedMotion()
   const session = useSession((s) => s.session)
   const ended = useSession((s) => s.ended)
   const morning = useSession((s) => s.morning)
+  const lifted = useSession((s) => s.lifted)
 
   const stopAt = useSound((s) => s.stopAt)
   const playing = useSound((s) => s.playing)
+  const interrupted = useSound((s) => s.interrupted)
   const syncSessionPlayback = useSound((s) => s.syncSessionPlayback)
 
   const [fading, setFading] = useState(false)
@@ -143,9 +149,22 @@ export function SessionCurtain() {
     wake()
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') wake()
+      // Up for a moment, then the phone locked (or another app): back to sleep,
+      // already dark when they look again, with no fade to watch.
+      if (state === 'background' && useSession.getState().lifted) {
+        fadedToGoodnight.current = true
+        opacity.set(1)
+        useSession.getState().resume()
+      }
     })
     return () => sub.remove()
-  }, [wake])
+  }, [wake, opacity])
+
+  // Up for a moment and the sound stopped (it faded, or they stopped it) with
+  // the app in front: they're up, so it's over like any return from Goodnight.
+  useEffect(() => {
+    if (lifted && !playing && !interrupted && AppState.currentState === 'active') dismissGoodnight()
+  }, [lifted, playing, interrupted])
 
   const timers = useTimers()
 
@@ -154,7 +173,10 @@ export function SessionCurtain() {
     if (lifting) return
     setLifting(true)
     const wasMorning = useSession.getState().morning
-    const to = wasMorning ? null : useSession.getState().wake(Date.now())
+    // Their sound still plays: up for a moment, not done sleeping.
+    const staying = !wasMorning && useSound.getState().playing
+    const landing = wasMorning ? null : useSession.getState().wake(Date.now())
+    const to = staying && landing === 'sounds' ? 'play' : landing
     if (to) goTo(to, pathRef.current)
     // The night ran into the morning with the app open: good morning takes the tap's place.
     if (!wasMorning && useSession.getState().morning) {
@@ -169,10 +191,11 @@ export function SessionCurtain() {
     }, settle)
     timers.later(() => {
       if (wasMorning) useSession.getState().greeted()
+      else if (staying && useSession.getState().ended) useSession.getState().lift(Date.now())
       else dismissGoodnight()
       setLifting(false)
-      // Back from Goodnight: a good moment, now and then, to ask for a rating.
-      if (!wasMorning) maybeAskForReview(2200)
+      // Back from Goodnight for good: a good moment, now and then, to ask for a rating.
+      if (!wasMorning && !staying) maybeAskForReview(2200)
     }, settle + lift)
   }
   const curtainStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }))
@@ -274,7 +297,6 @@ function SessionCurtainBody({
   // the same half hour as lights out, and the screen stays dark. Not a lights
   // out (nothing recorded, bedtime unmoved).
   const playAgain = () => {
-    feel('tick')
     playTonightsSound(useSettings.getState().sleepTimer)
     useSound.getState().lightsOut(Date.now())
   }

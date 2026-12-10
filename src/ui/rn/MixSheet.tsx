@@ -25,7 +25,9 @@ import { useNav } from '@/ui/state/nav'
 import { useSettings } from '@/ui/state/settings'
 import { useSound } from '@/ui/state/sound'
 import { useIsUnlocked } from '@/ui/state/unlock'
-import { Button, HoldButton, PillSlider, Sheet, useSheetScrollLock } from './controls'
+import { Button, PillSlider, Sheet, useSheetScrollLock } from './controls'
+import { confirmDestructive } from './confirm'
+import { ERASE_INK } from './EraseSheet'
 import { GLASS_TINT, GlassSurface } from './Glass'
 import { useAppActive, useReducedMotion } from './hooks'
 import { ROW_CHORDS, ROW_COUNT, ROW_H, ROW_PULSE, SCOPE_H, StudioScope } from './sound/StudioScope'
@@ -58,6 +60,10 @@ const LAYER_COLORS: Record<LayerId, string> = {
   white: '#E9E4D8',
 }
 const LAYER_ORDER = LAYERS.map((l) => l.id)
+/** Where an amount is for haptics: off, between, or full. */
+const endOf = (v: number) => (v <= 0 ? 0 : v >= 1 ? 2 : 1)
+/** The chords' loudness: felt as it turns on ("Off" to a percentage) and at full. */
+const LOUDNESS_TICKS = [0.02, 0.995] as const
 const NATURE: LayerId[] = ['rain', 'waves', 'fire', 'wind']
 const NOISE: LayerId[] = ['brown', 'pink', 'white']
 const LAYER_WORDS: Record<LayerId, string> = {
@@ -240,7 +246,7 @@ function Fader({ id, label, sub, value, onChange }: { id: LayerId; label: string
   const widthRef = useRef(100)
   const startX = useRef(0)
   const lastEmit = useRef(0)
-  const lastTick = useRef(Math.round(value * 10))
+  const lastTick = useRef(endOf(value))
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
   const lockRef = useRef(lockScroll)
@@ -253,7 +259,8 @@ function Fader({ id, label, sub, value, onChange }: { id: LayerId; label: string
   const fromX = (x: number, force: boolean) => {
     const v = Math.round(Math.min(1, Math.max(0, x / Math.max(1, widthRef.current))) * 50) / 50
     setLocal(v)
-    const tick = Math.round(v * 10)
+    // An amount has no steps: felt only as it reaches off or full.
+    const tick = endOf(v)
     if (tick !== lastTick.current) {
       lastTick.current = tick
       feel('tick')
@@ -485,7 +492,6 @@ function MixSheetBody({
   const canSave = name.trim().length > 0
   const save = (asNew: boolean) => {
     if (!canSave) return
-    feel('commit')
     onSave({ name: name.trim(), hint: hint.trim(), icon }, asNew)
   }
 
@@ -500,7 +506,6 @@ function MixSheetBody({
         {target.kind === 'current' ? (
           <Pressable
             onPress={() => {
-              feel('tick')
               onReset()
             }}
             accessibilityRole="button"
@@ -514,7 +519,6 @@ function MixSheetBody({
         ) : null}
         <Pressable
           onPress={() => {
-            feel('settle')
             onTogglePlay()
           }}
           accessibilityRole="button"
@@ -617,6 +621,7 @@ function MixSheetBody({
           title="Loudness"
           label={copy.chords}
           valueLabel={(p) => (p < 0.02 ? 'Off' : `${Math.round(p * 100)}%`)}
+          ticks={LOUDNESS_TICKS}
           fillColors={['rgba(194, 161, 95, 0.16)', 'rgba(194, 161, 95, 0.42)']}
         />
         <View style={styles.chipGrid}>
@@ -820,7 +825,21 @@ function MixSheetBody({
             {!canCreateNew ? <Lock size={14} strokeWidth={2} color={UPGRADE_INK} /> : null}
             {copy.saveAsNew}
           </Button>
-          <HoldButton label={copy.deleteHold} onConfirm={() => onDelete(saved.id)} />
+          <Button
+            variant="ghost"
+            block
+            onPress={() =>
+              confirmDestructive({
+                title: copy.deleteTitle(saved.name),
+                message: copy.deleteBody,
+                action: copy.delete,
+                cancel: copy.deleteCancel,
+                onConfirm: () => onDelete(saved.id),
+              })
+            }
+          >
+            <Text style={[styles.deleteText, { color: ERASE_INK }]}>{copy.deleteSound}</Text>
+          </Button>
         </>
       ) : null}
     </View>
@@ -837,6 +856,10 @@ function MixSheetBody({
 }
 
 const styles = StyleSheet.create({
+  deleteText: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
   body: {
     gap: 18,
   },

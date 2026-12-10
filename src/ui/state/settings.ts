@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { canCreateCustomSound, canUseSavedSound } from '@/core/access'
+import { canCreateCustomSound, canUseSavedSound, PICK_TIMER_DEFAULT } from '@/core/access'
 import { persist } from 'zustand/middleware'
 import { isArrayOf, isBoolean, isNullable, isNumber, isOneOf, isRecord, isRecordOf, isString, pickValid } from '@/core/decode'
 import { GAMES, type GameId, type NightIntent } from '@/core/games/catalog'
@@ -107,6 +107,12 @@ export interface SettingsState {
   tonightFeel: TonightFeelAnswer | null
   /** How long their last nap was, in minutes: the next one starts there. */
   napMinutes: number
+  /**
+   * Help me pick a sound's own timer, as the sound timer counts it (minutes,
+   * 0 = all night, -1 = end of their sleep time): half an hour at first, then
+   * what they chose last. Playing from there makes it the sound timer.
+   */
+  pickTimer: number
 
   // --- The nap's alarm (Premium; ui/alarms) ---
   /** Whether a nap rings when it ends: the nap's switch, remembered. */
@@ -177,6 +183,7 @@ export interface SettingsState {
   recordSleep: (kind: SleepSignalKind, at?: Date) => void
 }
 
+
 const isGameId = isOneOf(GAMES.map((g) => g.id) as GameId[])
 const isDifficulty = isOneOf(['easy', 'medium', 'hard'] as const)
 const isTonightFeel = (v: unknown): v is TonightFeelAnswer =>
@@ -217,6 +224,7 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   lastGame: isNullable(isGameId),
   tonightFeel: isNullable(isTonightFeel),
   napMinutes: (v) => isNumber(v) && v >= NAP_MIN && v <= NAP_MAX,
+  pickTimer: isNumber,
   napAlarm: isBoolean,
   napAlarmAt: isNullable(isNumber),
   userName: isString,
@@ -272,6 +280,7 @@ export const useSettings = create<SettingsState>()(
       lastGame: null,
       tonightFeel: null,
       napMinutes: NAP_DEFAULT,
+      pickTimer: PICK_TIMER_DEFAULT,
       napAlarm: false,
       napAlarmAt: null,
       userName: '',

@@ -121,6 +121,10 @@ const SETUP_START = 2
 const BRIGHTNESS_START = DEFAULT_STEP + 1
 /** How close to an end of the soft noise and soft chords sliders counts as that end. */
 const LAYER_EDGE = 0.025
+/** Where stepOf changes, for the slider's haptic ticks. */
+const LAYER_TICKS = [LAYER_EDGE + 0.0001, 0.5, 1 - LAYER_EDGE] as const
+/** Where the busy-mind slider's word changes (four words, evenly). */
+const MIND_TICKS = [0.25, 0.5, 0.75] as const
 /**
  * A soft noise or soft chords slider's position (0..1) as one of its four
  * steps. None only at the far left and the most only at the far right; the
@@ -381,7 +385,6 @@ export function Onboarding() {
   }, [])
 
   const toggleMuted = () => {
-    tap()
     if (!muted) stopSound(0.8)
     setMuted(!muted)
   }
@@ -986,6 +989,7 @@ export function Onboarding() {
                 setOwnSound({ ...ownSound, [part]: step })
               }}
               valueLabel={(v) => stages[stepOf(v)]!}
+              ticks={LAYER_TICKS}
               left={<Icon size={15} strokeWidth={1.7} color={color.ink3} />}
               right={<Icon size={17} strokeWidth={1.7} color={ink} />}
             />
@@ -1045,6 +1049,7 @@ export function Onboarding() {
                 update({ mind: v })
               }}
               valueLabel={mindStage}
+              ticks={MIND_TICKS}
               left={<Moon size={16} strokeWidth={1.7} color={color.ink2} />}
               right={<Waves size={17} strokeWidth={1.7} color={color.accent} />}
             />

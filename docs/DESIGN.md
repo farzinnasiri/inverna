@@ -34,7 +34,7 @@ every primary screen fits in one viewport with zero scroll.
 | `--c-accent` | `#C2A15F` | Antique brass (at most one per screen) |
 | `--c-accent-ink` | `#14110D` | Text on accent |
 | `--c-accent-dim` | `#7D6A51` | Horizon disc, session rim arc |
-| `--c-accent-wash` | `rgb(196 165 124 / 0.12)` | Hold-to-confirm fill |
+| `--c-accent-wash` | `rgb(196 165 124 / 0.12)` | Soft brass behind a live icon |
 
 **Light & colour:** Warmth shifts ink, accent, and piece tokens in OKLab via
 `applyTokens({ warmth })`, and a multiply layer over the whole app takes blue
@@ -79,6 +79,14 @@ sheet's content starts below it. Sheets don't draw their own close button.
 When a screen that stays put changes state (Play when getting ready starts or
 stops), nothing below the change moves: slots keep one height, and what's in
 them fades out and the new content fades in (`FadeSwap` in `motion.tsx`).
+
+**Hold menus.** Where holding a control saves a trip (a quick choice that
+would otherwise take a sheet or another tab), it opens iOS's own menu out of
+the control: `HoldMenu` (Expo UI's SwiftUI `Menu` with a primary action), so
+it morphs out of the glass as Photos' buttons do, and a tap still does what it
+did. The control is drawn in React Native and never touched; the menu takes
+the touch. Use it sparingly: the sound timer, switching sounds, a sound's
+Fine-tune and Pin. Play's games keep their own hold (their card).
 
 ## Games: light on ink
 
@@ -163,7 +171,15 @@ breath let out (`settle` for one let out early). Play's invitation to try it is
 never felt: nothing they didn't do.
 
 `Segmented`, `Toggle`, `PillSlider` and `TimeWheel` already tick, so don't add
-another in their `onChange`. A gate (`core/hapticGate.ts`) drops repeats of the
+another in their `onChange`. A slider ticks where its word changes (`ticks` on
+`PillSlider`: "Quiet" to "A little busy", 20 to 25 minutes); a slider of an
+amount (volume, a percentage) has no steps, so it ticks only as it reaches
+either end. A picture that moves with a slider (the bedtime sheet's) ticks
+at the same places. A button that opens something, even the Premium sheet, is
+silent, and so are play, save, reset and the buttons in offer sheets: none of
+them is a value stepping or an action that changes the night. A pin on or off
+is a toggle (`tick`); a long press caught is `settle` (a hold menu's opening is iOS's own, so add nothing). Dragging onto a place that holds you (the sound map's Suggested) is `settle`; a hold that counts out its seconds (erasing) ticks each second and `commit`s when full. Something that moves on
+its own (a drop landing in onboarding) is heard, not felt. A gate (`core/hapticGate.ts`) drops repeats of the
 same event that come too fast and doubles from one action, but always lets a
 heavier event through, so a solve on the last move is still felt. Haptics are
 always optional: Settings → Haptics turns them off, and nothing may depend on

@@ -7,7 +7,7 @@ import { useIsFocused } from 'expo-router'
 import { sceneFocus } from '@/ui/rn/backdrop/breath'
 import { Compass, Lock, PenLine, Plus, Timer, Volume2 } from 'lucide-react-native'
 import { FREE_CUSTOM_SOUND_LIMIT, allowedTimer, canUseSavedSound, canCreateCustomSound, canPlayPreset, fallbackFreePreset, tonightsSound } from '@/core/access'
-import { soundPeek, soundsHelp, soundTimer, studioCopy } from '@/ui/copy'
+import { play as playCopy, soundPeek, soundsHelp, soundTimer, studioCopy } from '@/ui/copy'
 import { feel } from '@/ui/feel'
 import { soundOrder } from '@/core/profile'
 import {
@@ -21,16 +21,17 @@ import {
   type SoundIconId,
 } from '@/core/sound/catalog'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { FRAME_MAX_WIDTH, Sheet, Slider } from '@/ui/rn/controls'
-import { TimerSheet } from '@/ui/rn/TimerSheet'
+import { FRAME_MAX_WIDTH, Slider } from '@/ui/rn/controls'
+import { TimerSheet, timerMenu } from '@/ui/rn/TimerSheet'
 import { IslandBreath, useIslandBreath } from '@/ui/rn/IslandBreath'
 import { GlassGroup, GlassSurface } from '@/ui/rn/Glass'
-import { scrollEndClearance, tabBarClearance, useDeferredSheet, useResponsiveLayout } from '@/ui/rn/hooks'
+import { scrollEndClearance, tabBarClearance, useResponsiveLayout } from '@/ui/rn/hooks'
 import { clock12 } from '@/ui/rn/play/hero'
 import { describeMix, MixSheet, type SoundMeta, type StudioTarget } from '@/ui/rn/MixSheet'
 import { SoundField } from '@/ui/rn/SoundField'
 import { SoundGlyph } from '@/ui/rn/SoundGlyph'
-import { SoundPeek } from '@/ui/rn/SoundPeek'
+import { confirmDestructive } from '@/ui/rn/confirm'
+import { HoldMenu, type HoldMenuSection } from '@/ui/rn/HoldMenu'
 import { PageDots } from '@/ui/rn/play/PageDots'
 import { UPGRADE_INK } from '@/ui/rn/Paywall'
 import { useEraseEpoch } from '@/ui/state/eraseAll'
@@ -200,7 +201,6 @@ function SoundsScreen() {
   const selectSound = (id: string, autoPlay = true) => {
     const mine = customSounds.find((c) => c.id === id)
     if (!mine && !canPlayPreset(id, unlocked)) {
-      feel('tick')
       useNav.getState().openPaywall('sound', presetById(id)?.name)
       return
     }
@@ -220,7 +220,6 @@ function SoundsScreen() {
   }
 
   const togglePlayback = () => {
-    feel('settle')
     if (playing) {
       stopSound(1.0)
     } else if (currentCustom) {
@@ -325,7 +324,6 @@ function SoundsScreen() {
     // An edit of what's loaded: it takes the saved name, and the sleep timer runs on as it was.
     if (playing || useSound.getState().mixMeta?.id === saved.id) updateMix(mix, mixMetaOf(saved))
     setMixOpen(false)
-    feel('complete')
     // Show its tile (on the pages as they are once it's in them).
     setTimeout(() => goToPage(Math.max(0, pagesRef.current.findIndex((pg) => pg.some((it) => it.id === saved.id)))), 320)
   }
@@ -341,18 +339,9 @@ function SoundsScreen() {
     if (pageIdx > lastPage) goToPage(lastPage)
   }
 
-  // Holding a sound (or the orb, for what's playing) brings up its card:
-  // Fine-tune and Pin, as holding a game does on Play. What it asked for
-  // happens once the card has slid away.
-  const peekSheet = useDeferredSheet<string>()
-  const peek = peekSheet.item
-  const openPeek = (id: string) => {
-    if (peek !== null) return
-    feel('commit')
-    peekSheet.open(id)
-  }
-  const closePeek = peekSheet.close
-  // Read when the card has gone, so it sees the sound it picked (openStudio reads what's on screen).
+  // Holding a sound opens iOS's own menu out of its card: Fine-tune and Pin
+  // (Premium, if it isn't theirs yet). Holding the orb fine-tunes what's on it.
+  // What the Composer opens on is read a moment later, once the pick has drawn.
   const latest = useRef({ openStudio, customSounds })
   latest.current = { openStudio, customSounds }
 
@@ -361,18 +350,14 @@ function SoundsScreen() {
     allItems.map((it) => it.id),
     pinnedSounds.filter((id) => customSounds.some((c) => c.id === id) || canPlayPreset(id, unlocked)),
   )
-  const peekItem = peek === null ? null : (allItems.find((it) => it.id === peek) ?? null)
-  const peekName = peekItem?.name ?? currentName
-  const peekLocked = peekItem !== null && !peekItem.custom && !canPlayPreset(peekItem.id, unlocked)
 
   const fineTune = (id: string) => {
-    const mine = customSounds.find((c) => c.id === id)
     // Not the one on screen: make it so first (playing on, if something was playing).
     if (id !== 'custom' && id !== currentId) selectSound(id, playing)
-    closePeek(() => {
+    setTimeout(() => {
       const own = latest.current.customSounds.find((c) => c.id === id)
-      latest.current.openStudio(mine && own ? { kind: 'saved', sound: own } : { kind: 'current' })
-    })
+      latest.current.openStudio(own ? { kind: 'saved', sound: own } : { kind: 'current' })
+    }, 220)
   }
   const togglePin = (id: string, name: string) => {
     const all = useSettings.getState().pinnedSounds
@@ -380,15 +365,61 @@ function SoundsScreen() {
       // Taking a pin off is always theirs to do; putting one on is Premium.
       setSettings({ pinnedSounds: all.filter((pin) => pin !== id) })
     } else if (!unlocked) {
-      closePeek(() => useNav.getState().openPaywall('pin', name))
+      useNav.getState().openPaywall('pin', name)
       return
     } else if (pins.length < SOUND_PIN_LIMIT) {
       setSettings({ pinnedSounds: [...pins, id] })
     } else {
       return
     }
-    feel('settle')
-    closePeek()
+    // A pin on or off is a toggle.
+    feel('tick')
+  }
+  /** What holding a sound's card offers. */
+  const holdItems = (item: SoundItem, locked: boolean): HoldMenuSection[] => {
+    if (locked) {
+      return [{ key: 'premium', items: [{ key: 'premium', title: soundPeek.premium, symbol: 'lock', onSelect: () => useNav.getState().openPaywall('sound', item.name) }] }]
+    }
+    const pinned = pins.includes(item.id)
+    const pinsFull = !pinned && unlocked && pins.length >= SOUND_PIN_LIMIT
+    return [
+      { key: 'tune', items: [{ key: 'tune', title: soundPeek.fineTune, symbol: 'slider.horizontal.3', onSelect: () => fineTune(item.id) }] },
+      {
+        key: 'pin',
+        items: pinsFull
+          ? []
+          : [
+              {
+                key: 'pin',
+                title: pinned ? playCopy.unpin : soundPeek.pin,
+                symbol: pinned ? 'pin.slash' : unlocked ? 'pin' : 'lock',
+                onSelect: () => togglePin(item.id, item.name),
+              },
+            ],
+      },
+      // Their own sound can go, after iOS asks.
+      {
+        key: 'delete',
+        items: item.custom
+          ? [
+              {
+                key: 'delete',
+                title: studioCopy.delete,
+                symbol: 'trash',
+                destructive: true,
+                onSelect: () =>
+                  confirmDestructive({
+                    title: studioCopy.deleteTitle(item.name),
+                    message: studioCopy.deleteBody,
+                    action: studioCopy.delete,
+                    cancel: studioCopy.deleteCancel,
+                    onConfirm: () => deleteSound(item.id),
+                  }),
+              },
+            ]
+          : [],
+      },
+    ].filter((sec) => sec.items.length > 0)
   }
 
   // The chip says what the timer does: the clock time it stops, a length, or all night.
@@ -482,7 +513,11 @@ function SoundsScreen() {
               breathHz={descent.breathHz}
               onToggle={togglePlayback}
               onSwipe={swipePreset}
-              onHold={() => openPeek(currentId)}
+              onHold={() => {
+                // A long press caught: the Composer, on what's on the orb.
+                feel('settle')
+                fineTune(currentId)
+              }}
             />
             </View>
 
@@ -532,20 +567,18 @@ function SoundsScreen() {
                         const selected = !locked && item.id === currentId
                         const live = !locked && playing && selected
                         return (
-                          <Pressable
+                          <HoldMenu
                             key={item.id}
                             onPress={() => selectSound(item.id, true)}
-                            onLongPress={() => openPeek(item.id)}
-                            accessibilityRole="button"
+                            sections={holdItems(item, locked)}
                             accessibilityLabel={`${item.name}${locked ? ', locked' : ''}${pins.includes(item.id) ? `, ${soundPeek.pinnedLabel}` : ''}`}
                             accessibilityHint={studioCopy.editHint}
-                            style={({ pressed }) => [
+                            fill
+                            style={[
                               styles.cardWrap,
                               // Exactly half a row, alone or not: six to a page, always.
                               pagerWidth > 0 ? { width: (pagerWidth - (isCompact ? 9 : 10)) / 2 } : null,
-                              {
-                                opacity: pressed ? 0.78 : 1,
-                              },
+                              { height: rowH },
                             ]}
                           >
                             <GlassSurface
@@ -595,7 +628,7 @@ function SoundsScreen() {
                                 {item.hint}
                               </Text>
                             </GlassSurface>
-                          </Pressable>
+                          </HoldMenu>
                         )
                       })}
                     </GlassGroup>
@@ -617,16 +650,16 @@ function SoundsScreen() {
           {/* The volume, and beside it the sound timer, where a thumb reaches it. */}
           <View style={styles.volumeRow}>
             <VolumeBar />
-            <Pressable
+            {/* A tap opens the timer sheet; a hold picks a time right here. */}
+            <HoldMenu
               onPress={() => setTimerOpen(true)}
-              accessibilityRole="button"
               accessibilityLabel={soundTimer.label(timerSummary)}
-              style={({ pressed }) => [{ opacity: pressed ? 0.78 : 1 }]}
+              sections={timerMenu({ value: shownTimer, endClock, unlocked, onSelect: setSoundTimer })}
             >
-              <GlassSurface variant="card" radius={20} interactive style={styles.timerButton}>
+              <GlassSurface variant="card" radius={20} style={styles.timerButton}>
                 <Timer size={18} strokeWidth={1.7} color={shownTimer !== 0 ? color.accent : color.ink2} />
               </GlassSurface>
-            </Pressable>
+            </HoldMenu>
           </View>
 
           {/* Two ways to a sound you'll like: be asked (two questions), or make your own. */}
@@ -672,25 +705,6 @@ function SoundsScreen() {
         </View>
       </Animated.ScrollView>
       <IslandBreath breath={breath} />
-
-      <Sheet open={peekSheet.isOpen} onClose={() => closePeek()} onDismiss={peekSheet.finish} label={peekName}>
-        {peek !== null && (
-          <SoundPeek
-            name={peekName}
-            hint={peekItem?.hint ?? describeMix(displayMix)}
-            icon={peekItem?.icon ?? currentIcon}
-            mine={Boolean(peekItem?.custom)}
-            locked={peekLocked}
-            canPin={peekItem !== null}
-            pinned={pins.includes(peek)}
-            pinLocked={!unlocked}
-            pinsFull={pins.length >= SOUND_PIN_LIMIT}
-            onFineTune={() => fineTune(peek)}
-            onPin={() => togglePin(peek, peekName)}
-            onUnlock={() => closePeek(() => useNav.getState().openPaywall('sound', peekName))}
-          />
-        )}
-      </Sheet>
 
       <TimerSheet
         open={timerOpen}

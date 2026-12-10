@@ -32,8 +32,8 @@ const OPEN_DELAY_MS: Record<PlayOffer, number> = { calibrate: 2000, premium: 230
 export function usePlayOffers(now: Date, sheetOpen: boolean): void {
   const playFocused = useIsFocused()
   const pathname = usePathname()
-  // Anything else up (a sheet, the light calibrator, a hint) or Goodnight: no offer, and a pending one is cancelled.
-  const goodnight = useSession((s) => s.ended || s.morning)
+  // Anything else up (a sheet, the light calibrator, a hint) or Goodnight (lifted for a moment too): no offer, and a pending one is cancelled.
+  const goodnight = useSession((s) => s.ended || s.morning || s.lifted)
   const hintShowing = useHints((s) => s.active !== null)
   const anySheetOpen =
     useNav(

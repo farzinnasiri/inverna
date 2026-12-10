@@ -4,6 +4,9 @@
  * Getting ready for bed asks two things on sliders (how sleepy, how busy the
  * mind is), and Inverna decides the rest: three sounds to choose from with
  * the best in the middle, how Kumiko paces itself, how soon the moon asks.
+ * "Help me pick a sound" asks three (mind, body, how the day went). Either
+ * way the answers are a place on the sound map, and the three nearest sounds
+ * are offered.
  * The sliders start where they most likely are, so a tap on Next is often
  * enough: sleepiness from the clock against their bedtime, the mind from what
  * they said in onboarding (or earlier tonight).
@@ -82,21 +85,56 @@ export function traitsOf(mix: Mix): SoundTraits {
   }
 }
 
-/**
- * How well a sound fits how they feel. A busy mind wants something steady and
- * few notes to follow; a quiet one can have music. The slow pulse counts
- * only away from the middle: very sleepy wants it, wide awake a lighter one.
- */
-export function fitScore(t: SoundTraits, feel: TonightFeel): number {
-  const { sleepy, mind } = feel
-  return mind * (t.steady - 0.7 * t.music) + (1 - mind) * 0.5 * t.music + (sleepy - 0.5) * 0.8 * (t.deep - 0.5)
-}
-
 /** A sound that could be offered: `family` keeps the three different from each other (a preset's scene; "own" for theirs). */
 export interface SoundCandidate {
   id: string
   family: string
   mix: Mix
+}
+
+/* --- The sound map ---------------------------------------------------------- */
+
+/**
+ * Every sound has a place on one map, and so does how they feel; the three
+ * offered are the nearest. Across: steady (one simple thing to follow) to
+ * music (notes to follow). Down: light to deep (a slow pulse, a dark hum).
+ * Both 0..1. The sheet draws this map, so what's offered is what they see.
+ */
+export interface MapSpot {
+  x: number
+  y: number
+}
+
+/** The presets, placed by hand from how they sound (traitsOf is too rough to place them well). */
+const PRESET_SPOTS: Record<string, MapSpot> = {
+  'low-tide': { x: 0.14, y: 0.14 },
+  'ink-reverie': { x: 0.86, y: 0.14 },
+  'amber-study': { x: 0.64, y: 0.24 },
+  'still-horizon': { x: 0.32, y: 0.34 },
+  'theta-rain': { x: 0.5, y: 0.44 },
+  'mist-pine': { x: 0.1, y: 0.48 },
+  nocturne: { x: 0.9, y: 0.46 },
+  hearth: { x: 0.3, y: 0.62 },
+  'adagio-dusk': { x: 0.72, y: 0.62 },
+  'midnight-cove': { x: 0.12, y: 0.8 },
+  'deep-drift': { x: 0.3, y: 0.9 },
+  starfield: { x: 0.55, y: 0.84 },
+}
+
+/** Where a sound sits: a preset where it was placed, their own from its mix. */
+export function soundSpot(c: SoundCandidate): MapSpot {
+  const placed = PRESET_SPOTS[c.id]
+  if (placed) return placed
+  const t = traitsOf(c.mix)
+  return { x: 0.12 + 0.76 * clamp01(t.music * (1 - 0.4 * t.steady)), y: 0.14 + 0.72 * t.deep }
+}
+
+/**
+ * Where getting ready (or a nap) puts them: a busy mind wants something
+ * steady to follow, a quiet one can have music; the sleepier, the deeper.
+ */
+export function spotOf(feel: TonightFeel): MapSpot {
+  return { x: 0.1 + 0.82 * (1 - clamp01(feel.mind)), y: 0.12 + 0.76 * clamp01(feel.sleepy) }
 }
 
 export interface SoundChoice {
@@ -109,25 +147,29 @@ export interface SoundChoice {
 }
 
 /**
- * Three sounds to choose from, the best for how they feel in the middle and
- * selected. The other two are the next best of other kinds, so it's a real
- * choice (not three deep hums). Their own sound, if they have one, is always
- * one of the three; a sound already playing stays in the middle (they chose
- * it), with the two best beside it.
+ * Three sounds to choose from, the nearest to where they are in the middle
+ * and selected. The other two are the next nearest of other kinds, so it's a
+ * real choice (not three deep hums). Their own sound, if they have one, is
+ * always one of the three; a sound already playing stays in the middle (they
+ * chose it), with the two nearest beside it.
  */
 export function chooseSounds(
-  feel: TonightFeel,
+  spot: MapSpot,
   candidates: readonly SoundCandidate[],
   { own, playing }: { own?: string | null; playing?: string | null } = {},
 ): SoundChoice {
-  const ranked = [...candidates].sort((a, b) => fitScore(traitsOf(b.mix), feel) - fitScore(traitsOf(a.mix), feel))
+  const away = (c: SoundCandidate) => {
+    const p = soundSpot(c)
+    return Math.hypot(p.x - spot.x, p.y - spot.y)
+  }
+  const ranked = [...candidates].sort((a, b) => away(a) - away(b))
   const picked: SoundCandidate[] = []
   const take = (c: SoundCandidate | undefined) => {
     if (c && !picked.includes(c)) picked.push(c)
   }
   const first = playing ? ranked.find((c) => c.id === playing) : undefined
   take(first)
-  // Next best of a kind not shown yet, else simply the next best.
+  // Next nearest of a kind not shown yet, else simply the next nearest.
   for (let i = picked.length; i < 3; i++) take(ranked.find((c) => !picked.includes(c) && !picked.some((p) => p.family === c.family)) ?? ranked.find((c) => !picked.includes(c)))
   if (own && !picked.some((c) => c.id === own)) {
     const mine = candidates.find((c) => c.id === own)
@@ -135,8 +177,78 @@ export function chooseSounds(
   }
   const ids = picked.map((c) => c.id)
   if (ids.length < 3) return { options: ids, selected: 0, keptPlaying: Boolean(first) }
-  // The best (or the one playing) goes in the middle.
+  // The nearest (or the one playing) goes in the middle.
   return { options: [ids[1]!, ids[0]!, ids[2]!], selected: 1, keptPlaying: Boolean(first) }
+}
+
+/* --- Help me pick a sound: mind, body, day ----------------------------------- */
+
+/**
+ * "Help me pick a sound" asks three things, each 0..1: how busy the mind is
+ * (as getting ready asks it), how the body feels (heavy to restless), and how
+ * hard each part of the day was (easy to hard), for the parts it's been so far.
+ */
+export interface PickFeel {
+  mind: number
+  body: number
+  /** Morning, afternoon, evening. */
+  day: readonly [number, number, number]
+}
+
+/** The parts of a day, in hours (past 24 is after midnight, the same day still). */
+export const DAY_PARTS = [
+  { id: 'morning', from: 6, to: 12, at: 9.5 },
+  { id: 'afternoon', from: 12, to: 17, at: 14.5 },
+  { id: 'evening', from: 17, to: 21, at: 19 },
+] as const
+export type DayPartId = (typeof DAY_PARTS)[number]['id']
+/** After the evening, until they sleep. */
+export const NIGHT_FROM = 21
+
+/** The hour of their day, 6 to 29: before 5 AM it's still yesterday's day (2 AM is 26). */
+export function dayHour(now: Date): number {
+  const h = now.getHours() + now.getMinutes() / 60
+  return h < 5 ? h + 24 : h
+}
+
+/** How many parts of the day there have been so far: the morning always, the others once they've begun. */
+export function dayPartsSoFar(hour: number): number {
+  return DAY_PARTS.filter((p, i) => i === 0 || hour >= p.from).length
+}
+
+/** The day so far, 0..1: the parts that have begun, evened out. */
+export function dayLevel(day: PickFeel['day'], hour: number): number {
+  const n = dayPartsSoFar(hour)
+  let sum = 0
+  for (let i = 0; i < n; i++) sum += day[i]!
+  return sum / n
+}
+
+/**
+ * Where the body slider starts: from how sleepy they likely are (the clock
+ * against their bedtime). Wide awake is calm, not restless; very sleepy is heavy.
+ */
+export function defaultBody(sleepy: number): number {
+  return clamp01(0.48 - 0.4 * sleepy)
+}
+
+/** The body, read back as sleepiness for tonight's games (defaultBody turned around). */
+export function sleepyOfBody(body: number): number {
+  return clamp01((0.48 - body) / 0.4)
+}
+
+/**
+ * Where picking puts them: a busy mind, a restless body or a hard day pull
+ * towards steady sounds; a heavy body pulls deep, and a hard day a little too.
+ */
+export function pickSpotOf(feel: PickFeel, hour: number): MapSpot {
+  const day = dayLevel(feel.day, hour)
+  const mind = clamp01(feel.mind)
+  const body = clamp01(feel.body)
+  return {
+    x: clamp01(0.1 + 0.82 * (1 - mind) * (1 - 0.35 * day) * (1 - 0.35 * Math.max(0, body - 0.55))),
+    y: clamp01(0.12 + 0.62 * (1 - body) + 0.22 * day),
+  }
 }
 
 /* --- Getting ready: how long ------------------------------------------------ */

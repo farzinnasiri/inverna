@@ -41,10 +41,13 @@ const MORPH = { duration: 700, dampingRatio: 0.82, reduceMotion: ReduceMotion.Sy
  * - Daytime (not while getting ready): "Take a nap", which opens the same
  *   sheet for a nap: how long, a sound, one breath.
  * - A nap's alarm is set (and getting ready isn't running): "Alarm at 3:15 PM ·
- *   Turn off". Tapping it turns that alarm off; it's the one place to.
- * - Getting ready: the bar says so (tap it to stop; the countdown above says
- *   when the screen goes dark), and a round moon opens beside it: "I'm going
- *   to sleep".
+ *   Turn off". Tapping it asks, then turns that alarm off; it's the one place to.
+ * - Up for a moment after lights out (Goodnight lifted while the sound plays):
+ *   "Back to sleep" and how long the sound plays (or the nap's alarm). One tap
+ *   and it's Goodnight again: no sheet, no breath.
+ * - Getting ready: the bar says so and when the screen goes dark; tapping it
+ *   asks before stopping (StopSheet, with the timeline). A round moon opens
+ *   beside it: "I'm going to sleep".
  *
  * The moon is always the way to sleep, and it's never under the thumb that
  * just started getting ready, so a double tap can't send anyone to sleep.
@@ -61,6 +64,8 @@ export function WindDownBar({
   onEnd,
   alarm,
   onAlarmOff,
+  rest,
+  onBackToSleep,
 }: {
   running: boolean
   /** The daytime: "Take a nap" instead of "Get ready for bed" (only when not getting ready). */
@@ -75,15 +80,19 @@ export function WindDownBar({
   /** A nap's alarm that's set, as a clock ("3:15 PM"), or '' for none. */
   alarm: string
   onAlarmOff: () => void
+  /** Goodnight lifted for a moment: the bar's words for going back, or null. */
+  rest: { label: string; line: string } | null
+  onBackToSleep: () => void
 }) {
   const { color } = useTokenColors()
   const barH = useWindH()
   const large = barH > WIND_H
-  // The hint can light "Get ready for bed" (not while getting ready: then it's Getting ready · Stop).
+  // The hint can light "Get ready for bed" (not while getting ready: then the bar says so, and Stop).
   const mainRef = useRef<ComponentRef<typeof View>>(null)
-  const ringing = !running && alarm !== ''
-  const napping = nap && !running && !ringing
-  useHintTarget('windDown', mainRef, onStart, !running && !napping && !ringing)
+  const resting = !running && rest !== null
+  const ringing = !running && !resting && alarm !== ''
+  const napping = nap && !running && !resting && !ringing
+  useHintTarget('windDown', mainRef, onStart, !running && !resting && !napping && !ringing)
 
   const sideTo = running ? barH : 0
   const sideW = useSharedValue(sideTo)
@@ -98,15 +107,45 @@ export function WindDownBar({
       <View ref={mainRef} style={styles.windMain} collapsable={false}>
         {/* No scale on press: scaling iOS glass makes it resample and flicker. */}
         <Pressable
-          onPress={running ? onEnd : ringing ? onAlarmOff : napping ? onNap : onStart}
+          onPress={running ? onEnd : resting ? onBackToSleep : ringing ? onAlarmOff : napping ? onNap : onStart}
           accessibilityRole="button"
-          accessibilityLabel={running ? copy.gettingReadyLabel(lightsOut) : ringing ? alarmCopy.napPill(alarm) : napping ? copy.takeANap : copy.windDown}
-          accessibilityHint={running ? copy.endWindDownHint : ringing ? alarmCopy.turnOff : napping ? copy.takeANapHint : copy.windDownHint}
+          accessibilityLabel={
+            running
+              ? copy.gettingReadyLabel(lightsOut)
+              : rest && resting
+                ? `${rest.label}. ${rest.line}`
+                : ringing
+                  ? alarmCopy.napPill(alarm)
+                  : napping
+                    ? copy.takeANap
+                    : copy.windDown
+          }
+          accessibilityHint={
+            running ? copy.endWindDownHint : resting ? copy.backToSleepHint : ringing ? alarmCopy.turnOff : napping ? copy.takeANapHint : copy.windDownHint
+          }
           style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1 })}
         >
           <GlassSurface variant="pill" radius={barH / 2} interactive style={[styles.windBar, { height: barH }]}>
-            <FadeSwap swapKey={running ? 'running' : ringing ? 'alarm' : napping ? 'nap' : 'ready'} reduced={reduced} style={styles.windContent}>
-              {ringing ? (
+            <FadeSwap
+              swapKey={running ? 'running' : resting ? 'rest' : ringing ? 'alarm' : napping ? 'nap' : 'ready'}
+              reduced={reduced}
+              style={styles.windContent}
+            >
+              {rest && resting ? (
+                <>
+                  {large ? null : <Moon size={17} strokeWidth={1.7} color={color.ink2} />}
+                  <View style={styles.windWords}>
+                    <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={1}>
+                      {rest.label}
+                    </Text>
+                    {large ? null : (
+                      <Text style={[styles.windSub, { color: color.ink2 }]} numberOfLines={1}>
+                        {rest.line}
+                      </Text>
+                    )}
+                  </View>
+                </>
+              ) : ringing ? (
                 <>
                   {large ? null : <AlarmClock size={17} strokeWidth={1.7} color={color.accent} />}
                   <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={large ? 2 : 1}>
@@ -116,10 +155,17 @@ export function WindDownBar({
                 </>
               ) : running ? (
                 <>
-                  <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={large ? 2 : 1}>
-                    {copy.gettingReady}
-                  </Text>
-                  <Text style={[styles.windStop, { color: color.ink3 }]}>· {copy.stopWindDown}</Text>
+                  <View style={styles.windWords}>
+                    <Text style={[styles.windLabel, { color: color.ink }]} numberOfLines={1}>
+                      {copy.gettingReady}
+                    </Text>
+                    {large ? null : (
+                      <Text style={[styles.windSub, { color: color.ink2 }]} numberOfLines={1}>
+                        {copy.gettingReadyDark(lightsOut)}
+                      </Text>
+                    )}
+                  </View>
+                  <Text style={[styles.windStop, { color: color.ink3 }]}>{copy.stopWindDown}</Text>
                 </>
               ) : (
                 <>
@@ -178,6 +224,15 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     letterSpacing: -0.1,
+  },
+  windWords: {
+    flexShrink: 1,
+    alignItems: 'center',
+  },
+  windSub: {
+    fontSize: 13,
+    fontWeight: '500',
+    marginTop: 1,
   },
   windStop: {
     fontSize: 14,

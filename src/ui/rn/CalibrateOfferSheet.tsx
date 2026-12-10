@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import { SunMoon } from 'lucide-react-native'
-import { feel } from '@/ui/feel'
 import { calibrateOffer as copy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav } from '@/ui/state/nav'
@@ -33,7 +32,6 @@ function CalibrateOfferBody({ open, onDismiss }: { open: boolean; onDismiss: () 
   }
 
   const start = () => {
-    feel('commit')
     const nav = useNav.getState()
     nav.setCalibrateOffer(false)
     nav.setCalibrating(true)

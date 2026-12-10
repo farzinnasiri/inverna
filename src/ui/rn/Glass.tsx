@@ -172,6 +172,8 @@ export const GLASS_TINT = {
   suggested: 'rgba(194, 161, 95, 0.2)',
   /** Inverna Premium / upgrade surfaces: twilight indigo so brass stays reserved for selections. */
   upgrade: 'rgba(130, 114, 245, 0.18)',
+  /** Premium that's theirs (bought, restored): green, like the checks on what it gives. */
+  owned: 'rgba(82, 204, 146, 0.16)',
   /**
    * A second action ("Just play"). iOS's own glass on a dark sheet is dark on
    * dark: without a little light in it the button reads as plain words.

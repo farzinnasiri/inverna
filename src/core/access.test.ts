@@ -10,6 +10,8 @@ import {
   FREE_GAMES,
   FREE_PRESETS,
   isPresetFree,
+  PICK_TIMER_DEFAULT,
+  pickTimerFor,
   tonightsSound,
 } from './access'
 import { GAMES } from './games/catalog'
@@ -49,5 +51,15 @@ describe('free tier & Inverna Premium access boundaries', () => {
     const locked = PRESETS.find((p) => !isPresetFree(p.id))!
     expect(tonightsSound(locked.id, sounds, false)).toEqual({ presetId: DEFAULT_PRESET_ID, saved: null })
     expect(tonightsSound(locked.id, sounds, true)).toEqual({ presetId: locked.id, saved: null })
+  })
+
+  // The pick's timer offered "until the end of your sleep time", which made no
+  // sense picking a sound in the morning; a choice kept from then must not stick.
+  it("keeps the pick's timer to its lengths and until-I-stop, remembered, and Premium's lengths", () => {
+    expect(pickTimerFor(60, true)).toBe(60)
+    expect(pickTimerFor(90, true)).toBe(90)
+    expect(pickTimerFor(0, true)).toBe(0)
+    expect(pickTimerFor(UNTIL_LIGHTS_OUT, true)).toBe(PICK_TIMER_DEFAULT)
+    expect(pickTimerFor(60, false)).toBe(0)
   })
 })

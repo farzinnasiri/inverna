@@ -1,5 +1,5 @@
 import { useCallback, Children, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Animated, Easing, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
+import { KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
 import { MAX_FONT_SCALE, Text } from '@/ui/rn/Text'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Reanimated, {
@@ -154,77 +154,20 @@ export function IconButton({
   )
 }
 
-/* --- HoldButton (1.6s deliberate destructive confirm) ------------------- */
-
-export function HoldButton({ label, onConfirm }: { label: string; onConfirm: () => void }) {
-  const { color } = useTokenColors()
-  const progress = useRef(new Animated.Value(0)).current
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const animRef = useRef<Animated.CompositeAnimation | null>(null)
-
-  const start = () => {
-    animRef.current?.stop()
-    progress.setValue(0)
-    animRef.current = Animated.timing(progress, {
-      toValue: 1,
-      duration: 1600,
-      easing: Easing.linear,
-      useNativeDriver: false,
-    })
-    animRef.current.start()
-    timerRef.current = setTimeout(() => {
-      onConfirm()
-    }, 1600)
-  }
-
-  const cancel = () => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
-    animRef.current?.stop()
-    Animated.timing(progress, {
-      toValue: 0,
-      duration: 200,
-      useNativeDriver: false,
-    }).start()
-  }
-
-  // Leaving: stop the timer and the fill (no need to animate it back).
-  useEffect(
-    () => () => {
-      if (timerRef.current) clearTimeout(timerRef.current)
-      animRef.current?.stop()
-    },
-    [],
-  )
-
-  const fillWidth = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] })
-
-  return (
-    <Pressable
-      onPressIn={start}
-      onPressOut={cancel}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      // VoiceOver can't hold: its double tap confirms (the step before already asked).
-      accessibilityHint="Double tap to confirm"
-      accessibilityActions={[{ name: 'activate' }]}
-      onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'activate') onConfirm()
-      }}
-      style={[
-        styles.holdBtn,
-        { backgroundColor: color.surface2, borderColor: color.line },
-      ]}
-    >
-      <Animated.View style={[styles.holdFill, { backgroundColor: color.accentWash, width: fillWidth }]} />
-      <Text style={[styles.btnText, { color: color.ink2, fontSize: 15 }]}>{label}</Text>
-    </Pressable>
-  )
-}
-
 /* --- Shared UI-thread horizontal slider track ---------------------------- */
+
+/**
+ * Which step of a slider a value is on, for its haptic tick (docs/DESIGN.md,
+ * Haptics: a tick is a value stepping). With `steps`, the places its word
+ * changes; without, an amount, felt only as it reaches either end.
+ */
+function stepOfTrack(v: number, steps: readonly number[] | undefined): number {
+  'worklet'
+  if (!steps) return v <= 0.005 ? 0 : v >= 0.995 ? 2 : 1
+  let k = 0
+  for (let i = 0; i < steps.length; i++) if (v >= steps[i]!) k++
+  return k
+}
 
 function useHorizontalTrack({
   value,
@@ -235,6 +178,7 @@ function useHorizontalTrack({
   initialWidth,
   throttleMs,
   hapticTicks = false,
+  tickSteps,
   liveValue,
 }: {
   value: number
@@ -245,6 +189,8 @@ function useHorizontalTrack({
   initialWidth: number
   throttleMs: number
   hapticTicks?: boolean
+  /** Where its word changes (0..1), each felt as a tick; none: only the ends. Pass a constant. */
+  tickSteps?: readonly number[]
   liveValue?: SharedValue<number>
 }) {
   const hapticsOn = useSettings((s) => s.haptics)
@@ -254,7 +200,7 @@ function useHorizontalTrack({
   hapticsRef.current = hapticsOn
   /** The last value sent out: when it comes back as `value`, it isn't news. */
   const lastEmittedRef = useRef<number | null>(null)
-  const lastHapticTickRef = useRef(Math.round(value * 10))
+  const lastHapticTickRef = useRef(stepOfTrack(Math.min(1, Math.max(0, value)), tickSteps))
 
   const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
   const valueSV = useSharedValue(clamp01(value))
@@ -262,7 +208,7 @@ function useHorizontalTrack({
   const draggingSV = useSharedValue(0)
   // UI-thread throttle timestamp so 120Hz drags don't flood the JS bridge only to drop ~90% of calls.
   const lastEmitSV = useSharedValue(0)
-  const lastTickSV = useSharedValue(Math.round(clamp01(value) * 10))
+  const lastTickSV = useSharedValue(stepOfTrack(clamp01(value), tickSteps))
   const [live, setLive] = useState(() => clamp01(value))
 
   useEffect(() => {
@@ -277,9 +223,9 @@ function useHorizontalTrack({
     (next: number, emitValue: boolean) => {
       const clamped = Math.min(1, Math.max(0, next))
       if (hapticTicks) {
-        const tick10 = Math.round(clamped * 10)
-        if (tick10 !== lastHapticTickRef.current) {
-          lastHapticTickRef.current = tick10
+        const step = stepOfTrack(clamped, tickSteps)
+        if (step !== lastHapticTickRef.current) {
+          lastHapticTickRef.current = step
           if (hapticsRef.current) haptics.play('tick')
         }
       }
@@ -289,7 +235,7 @@ function useHorizontalTrack({
       setLive(emitted)
       onChangeRef.current(emitted)
     },
-    [hapticTicks],
+    [hapticTicks, tickSteps],
   )
 
   const stepBy = useCallback(
@@ -316,7 +262,7 @@ function useHorizontalTrack({
           valueSV.set(next)
           if (liveValue) liveValue.set(next)
           lastEmitSV.set(Date.now())
-          lastTickSV.set(Math.round(next * 10))
+          lastTickSV.set(stepOfTrack(next, tickSteps))
           scheduleOnRN(emit, next, true)
         })
         .onUpdate((e) => {
@@ -327,7 +273,7 @@ function useHorizontalTrack({
           if (liveValue) liveValue.set(next)
           const now = Date.now()
           const due = now - lastEmitSV.get() >= throttleMs
-          const tick = Math.round(next * 10)
+          const tick = stepOfTrack(next, tickSteps)
           const tickMoved = hapticTicks && tick !== lastTickSV.get()
           if (due || tickMoved) {
             if (due) lastEmitSV.set(now)
@@ -343,7 +289,7 @@ function useHorizontalTrack({
           lastEmitSV.set(Date.now())
           scheduleOnRN(emit, finalV, true)
         }),
-    [valueSV, widthSV, draggingSV, lastEmitSV, lastTickSV, disabled, inset, thumbWidth, throttleMs, hapticTicks, liveValue, emit],
+    [valueSV, widthSV, draggingSV, lastEmitSV, lastTickSV, disabled, inset, thumbWidth, throttleMs, hapticTicks, tickSteps, liveValue, emit],
   )
 
   return { valueSV, widthSV, draggingSV, live, pan, stepBy }
@@ -372,6 +318,7 @@ export function PillSlider({
   fillStops,
   liveValue,
   hideHeader = false,
+  ticks,
 }: {
   value: number
   onChange: (position: number) => void
@@ -392,6 +339,12 @@ export function PillSlider({
   liveValue?: SharedValue<number>
   /** Omit the meta row above the slider when the screen renders its own stage display. */
   hideHeader?: boolean
+  /**
+   * Where `valueLabel`'s word changes (0..1), each felt as a tick. Leave it out
+   * for an amount (volume, a percentage): then it's felt only at either end.
+   * Pass a constant: a new array each render rebuilds the drag.
+   */
+  ticks?: readonly number[]
 }) {
   const { color } = useTokenColors()
   const { valueSV, widthSV, draggingSV, live, pan, stepBy } = useHorizontalTrack({
@@ -403,6 +356,7 @@ export function PillSlider({
     initialWidth: 300,
     throttleMs: 90,
     hapticTicks: true,
+    tickSteps: ticks,
     liveValue,
   })
 
@@ -769,8 +723,6 @@ export function Sheet({
   const frameH = useRef(screenH * 0.86)
   const scrollViewH = useRef(0)
   const scrollContentH = useRef(0)
-  // While open, the moving scene behind it rests (it's dimmed under the sheet anyway).
-  useCoverScreen(visible)
   const [scrollLocked, setScrollLocked] = useState(false)
   // Reanimated, like the rest of the app (RN's Animated warned "onAnimatedValueUpdate with no listeners").
   // Starts below the screen, so even a tall sheet slides in from off the bottom edge.
@@ -778,6 +730,11 @@ export function Sheet({
   const backdropOpacity = useSharedValue(0)
   // Stays mounted through the exit so closing slides down instead of vanishing.
   const [mounted, setMounted] = useState(visible)
+  // While open, the moving scene behind it rests (it's dimmed under the sheet anyway),
+  // and it wakes once the card has gone, not as it starts down: waking the scene
+  // (a new sound's scene, built afresh) took the frames the slide needed, and the
+  // card stopped a fifth of the way off the screen for a second or two.
+  useCoverScreen(visible || mounted)
   const sheetHeight = useRef(360)
   // Resizes animate only once the opening slide has landed. Content that
   // changed while it was still sliding up (the paywall's price arriving)
@@ -1101,21 +1058,6 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  holdBtn: {
-    width: '100%',
-    height: 46,
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  holdFill: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
   },
   lightOuter: {
     width: '100%',

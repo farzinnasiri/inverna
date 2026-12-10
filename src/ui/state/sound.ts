@@ -53,7 +53,11 @@ interface SoundState {
   setLevel: (level: number, rampSeconds?: number) => void
   /** 0..1: the sound heard as if from under water (onboarding's way in); 0 is as it was. */
   setMuffle: (amount: number, rampSeconds?: number) => void
-  setTimer: (minutes: number) => void
+  /**
+   * When what's playing fades, by the sound timer's rules. It becomes their
+   * sound timer, unless `remember` is false (Help me pick a sound keeps its own).
+   */
+  setTimer: (minutes: number, opts?: { remember?: boolean }) => void
   /**
    * Lights out happened at `at` (a wind down reached it, or they said they're
    * going to sleep): what's playing fades half an hour later, unless it's All
@@ -472,8 +476,8 @@ export const useSound = create<SoundState>()((set, get) => {
     // The choice always sticks to what's loaded, so Play on the lock screen
     // (or the end of a call) uses it too. Only a sound that's playing, or
     // paused by a call, has a deadline to move.
-    setTimer: (choice) => {
-      if (useSettings.getState().sleepTimer !== choice) useSettings.setState({ sleepTimer: choice })
+    setTimer: (choice, opts) => {
+      if (opts?.remember !== false && useSettings.getState().sleepTimer !== choice) useSettings.setState({ sleepTimer: choice })
       const st = get()
       if (!st.playing && !st.interrupted) {
         set({ timer: choice })

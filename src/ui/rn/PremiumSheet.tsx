@@ -19,7 +19,7 @@ export function PremiumSheet({ open, onClose }: { open: boolean; onClose: () => 
       {open ? (
         <View style={styles.column}>
           <View style={styles.header}>
-            <PremiumBadge />
+            <PremiumBadge owned />
             <Text accessibilityRole="header" style={[styles.title, { color: color.ink }]}>
               {settingsCopy.unlockedTitle}
             </Text>

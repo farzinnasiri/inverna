@@ -5,6 +5,7 @@ import type { SoundIconId } from '@/core/sound/catalog'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { AmbientBackdrop } from '@/ui/rn/AmbientBackdrop'
 import { useOnboardingOverlay } from '@/ui/rn/arrival'
+import { useAppActive } from '@/ui/rn/hooks'
 import { useAmbientIcon } from '@/ui/state/sound'
 import { useUnlock } from '@/ui/state/unlock'
 
@@ -46,6 +47,27 @@ const SOUND_TAB_ICON: Record<SoundIconId, ImageSourcePropType> = {
   mix: require('../../assets/tab-sounds/mix.png'),
 }
 
+/** A new Sounds tab icon waits this long, so coming back the app is fully in front first. */
+const TAB_ICON_SETTLE_MS = 400
+
+/**
+ * The Sounds tab's icon, changed only while the app is in front. iOS loads a
+ * tab image on its own time, and one changed in the background (the sound
+ * stopping in the night) came back blank in the morning; so it holds the last
+ * icon while the app is away and takes the new one on coming back.
+ */
+function useTabIcon(): SoundIconId {
+  const live = useAmbientIcon()
+  const active = useAppActive()
+  const [shown, setShown] = useState(live)
+  useEffect(() => {
+    if (!active) return
+    const t = setTimeout(() => setShown(live), TAB_ICON_SETTLE_MS)
+    return () => clearTimeout(t)
+  }, [active, live])
+  return shown
+}
+
 /** How long launch waits for StoreKit before opening as free. */
 const CHECK_GRACE_MS = 1200
 
@@ -61,7 +83,7 @@ export default function TabsLayout() {
   const { color } = useTokenColors()
   const checking = useUnlock((s) => s.status === 'checking')
   const overlayPhase = useOnboardingOverlay((s) => s.phase)
-  const ambientIcon = useAmbientIcon()
+  const ambientIcon = useTabIcon()
   // StoreKit usually answers in a moment; give it that (black, under the launch
   // veil), so a buyer doesn't see locks flash. If it's slow, open as free and
   // unlock in place when it answers: there's nothing to hold back.

@@ -139,12 +139,12 @@ describe('Play offers & prompts', () => {
     expect(isHintState({ shown: [123], used: false })).toBe(false)
   })
 
-  it('asks for an App Store rating only after 5 distinct nights and spaces asks by 120 days', () => {
+  it('asks for an App Store rating only after 3 distinct nights and spaces asks by 120 days', () => {
     let nights: string[] = []
     for (let i = 1; i <= 35; i++) nights = noteNightUsed(nights, `2026-11-${String(i).padStart(2, '0')}`)
     expect(nights).toHaveLength(30)
-    expect(reviewDue({ nightsUsed: nights.slice(0, 4), lastAskAt: null }, night(5))).toBe(false)
-    expect(reviewDue({ nightsUsed: nights.slice(0, 5), lastAskAt: null }, night(5))).toBe(true)
+    expect(reviewDue({ nightsUsed: nights.slice(0, 2), lastAskAt: null }, night(5))).toBe(false)
+    expect(reviewDue({ nightsUsed: nights.slice(0, 3), lastAskAt: null }, night(5))).toBe(true)
     const asked = night(5).getTime()
     expect(reviewDue({ nightsUsed: nights, lastAskAt: asked }, new Date(asked + 119 * DAY))).toBe(false)
     expect(reviewDue({ nightsUsed: nights, lastAskAt: asked }, new Date(asked + 120 * DAY))).toBe(true)

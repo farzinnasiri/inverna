@@ -21,6 +21,7 @@
     "postinstall": "setup-skia-web public"
   },
   "dependencies": {
+    "@expo/ui": "~58.1.1",
     "@shopify/react-native-skia": "2.14.0",
     "expo": "~58.0.23",
     "expo-blur": "~58.0.6",

@@ -43,7 +43,7 @@ vi.mock('@/platform', () => ({
   canPreviewFreeTier: false,
 }))
 
-const { dismissGoodnight, endWindDown, goToSleep, isSleepTime, lightsOut, sleepOrNap, startWindDown, takeANap } =
+const { backToSleep, dismissGoodnight, endWindDown, goToSleep, isSleepTime, lightsOut, sleepOrNap, startWindDown, takeANap } =
   await import('./windDown')
 const { useSession } = await import('./state/session')
 const { saveCustomSound, useSettings } = await import('./state/settings')
@@ -124,6 +124,66 @@ describe('windDown orchestration', () => {
     dismissGoodnight()
     expect(useSettings.getState().lastLightsOutNight).toBe('2026-11-04')
     expect(useSession.getState().sleptAt).toBe(new Date(2026, 10, 4, 23, 15).getTime())
+  })
+
+  it('up for a moment after lights out: the night is kept, Back to sleep is Goodnight again with a fresh half hour', () => {
+    useSettings.setState({ sessionPreset: PRESETS[0]!.id, sleepTimer: 30 })
+    vi.setSystemTime(new Date(2026, 10, 4, 23, 0))
+    goToSleep()
+    const firstLightsOut = new Date(2026, 10, 4, 23, 0).getTime()
+    const signals = useSettings.getState().sleepSignals.length
+
+    // Up five minutes later (something remembered): lifted, nothing undone.
+    vi.setSystemTime(new Date(2026, 10, 4, 23, 5))
+    useSession.getState().lift(Date.now())
+    expect(useSession.getState()).toMatchObject({ ended: false, lifted: true, sleptAt: firstLightsOut })
+    expect(useSettings.getState().lastLightsOutNight).toBe('2026-11-04')
+
+    // Back to sleep (the moon in a game says the same): Goodnight again, no second lights out recorded.
+    vi.setSystemTime(new Date(2026, 10, 4, 23, 10))
+    goToSleep()
+    expect(useSession.getState()).toMatchObject({ ended: true, lifted: false, endedAt: firstLightsOut, sleptAt: firstLightsOut })
+    expect(useSettings.getState().sleepSignals).toHaveLength(signals)
+    expect(useSettings.getState().unplugLightsOut).toEqual({ night: '2026-11-04', bedtime: '23:00' })
+    expect(useSound.getState().stopAt).toBe(Date.now() + PLAYS_PAST_LIGHTS_OUT_MIN * 60_000)
+
+    // Leaving the app while lifted brings Goodnight back the same way.
+    useSession.getState().lift(Date.now())
+    useSession.getState().resume()
+    expect(useSession.getState()).toMatchObject({ ended: true, lifted: false })
+  })
+
+  it('up for a moment, then awake for good: a quick one still undoes tonight’s lights out; a nap keeps its time', () => {
+    useSettings.setState({ sessionPreset: PRESETS[0]!.id })
+    vi.setSystemTime(new Date(2026, 10, 4, 23, 0))
+    goToSleep()
+    vi.setSystemTime(new Date(2026, 10, 4, 23, 5))
+    useSession.getState().lift(Date.now())
+    // Their sound ran out half an hour later with the app open: it counts from when they got up.
+    vi.setSystemTime(new Date(2026, 10, 4, 23, 30))
+    dismissGoodnight()
+    expect(useSession.getState()).toMatchObject({ ended: false, lifted: false, sleptAt: null })
+    expect(useSettings.getState()).toMatchObject({ lastLightsOutNight: null, unplugLightsOut: null })
+
+    // Starting over from a lifted Goodnight ends it the same way.
+    vi.setSystemTime(new Date(2026, 10, 4, 23, 40))
+    goToSleep()
+    vi.setSystemTime(new Date(2026, 10, 4, 23, 42))
+    useSession.getState().lift(Date.now())
+    startWindDown(15)
+    expect(useSession.getState()).toMatchObject({ lifted: false, sleptAt: null })
+    expect(useSession.getState().session?.minutes).toBe(15)
+    endWindDown()
+
+    // A nap: back to it keeps the nap's own end.
+    vi.setSystemTime(new Date(2026, 10, 5, 14, 0))
+    takeANap(30)
+    const napEnd = useSound.getState().stopAt
+    vi.setSystemTime(new Date(2026, 10, 5, 14, 10))
+    useSession.getState().lift(Date.now())
+    backToSleep()
+    expect(useSession.getState()).toMatchObject({ ended: true, nap: true, lifted: false })
+    expect(useSound.getState().stopAt).toBe(napEnd)
   })
 
   it('catches up a stale lights out from last night into Good morning without showing stale Goodnight', () => {

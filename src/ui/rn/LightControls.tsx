@@ -5,7 +5,6 @@ import { Flame, Lock, Moon, Snowflake, Sun } from 'lucide-react-native'
 import { canUseManualLight } from '@/core/access'
 import { brightnessForDim, manualFilter } from '@/core/night'
 import { settingsCopy } from '@/ui/copy'
-import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useLightPreview } from '@/ui/state/lightPreview'
 import { useNav } from '@/ui/state/nav'
@@ -80,6 +79,7 @@ export function LightControls({ inGame = false }: { inGame?: boolean } = {}) {
       value={liveBrightness}
       onChange={(b) => previewManual({ brightness: b })}
       valueLabel={settingsCopy.brightnessStage}
+      ticks={settingsCopy.brightnessSteps}
       disabled={effectiveAdaptive}
       fillColors={['rgba(255, 255, 255, 0.04)', 'rgba(255, 255, 255, 0.30)']}
       left={<Moon size={16} strokeWidth={1.65} color={color.ink3} />}
@@ -125,7 +125,6 @@ export function LightControls({ inGame = false }: { inGame?: boolean } = {}) {
         <Pressable
           disabled={manualAllowed}
           onPress={() => {
-            feel('tick')
             useNav.getState().openPaywall('manual-light')
           }}
           accessibilityRole={manualAllowed ? undefined : 'button'}
@@ -145,6 +144,7 @@ export function LightControls({ inGame = false }: { inGame?: boolean } = {}) {
               value={liveWarmth}
               onChange={(w) => previewManual({ warmth: w })}
               valueLabel={settingsCopy.warmthStage}
+              ticks={settingsCopy.warmthSteps}
               disabled={effectiveAdaptive}
               fillColors={['rgba(150, 185, 255, 0.16)', 'rgba(255, 140, 50, 0.48)']}
               left={<Snowflake size={16} strokeWidth={1.65} color={color.ink3} />}

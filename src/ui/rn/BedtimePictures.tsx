@@ -32,7 +32,8 @@ export const NAP_FRESH = '#8FD6A8'
 export const NAP_GROGGY = '#D99393'
 export const NAP_FULL = '#A9B9FF'
 
-function useWidth() {
+/** The width a picture was laid out at: they draw edge to edge, to a number. */
+export function useWidth() {
   const [w, setW] = useState(0)
   return [w, (e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width))] as const
 }
@@ -44,7 +45,7 @@ function smooth(a: number, b: number, x: number): number {
 }
 
 /** A circle as path commands (filled), at (x, y). */
-function dot(x: number, y: number, r: number): string {
+export function dot(x: number, y: number, r: number): string {
   'worklet'
   if (r <= 0.05) return ''
   return `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0`

@@ -37,12 +37,20 @@ export const play = {
   /** The moon beside the bar while getting ready: sleep now, without waiting for the end (no breath here). */
   goingToSleep: 'I’m going to sleep',
   goingToSleepHint: 'The screen goes dark now. Your sound keeps playing for half an hour.',
-  /** On the bar while getting ready: tapping it stops. */
+  /** The bar after Goodnight was lifted for a moment while the sound plays: one tap back to the dark. */
+  backToSleep: 'Back to sleep',
+  backToNap: 'Back to your nap',
+  backToSleepHint: 'The screen goes dark again. Your sound keeps playing.',
+  soundUntil: (clock: string) => `Your sound plays until ${clock}`,
+  soundAllNight: 'Your sound plays all night',
+  /** On the bar while getting ready: tapping it asks first (StopSheet). */
   stopWindDown: 'Stop',
-  endWindDownHint: 'Stops getting ready for bed',
+  endWindDownHint: 'Shows what happens next, and lets you stop',
   windDownHint: 'Asks how you feel and picks a sound. Then the screen dims and the sound slows down, then the screen goes dark.',
   /** The bar while a wind-down runs (tapping it stops); the time is in the countdown above. */
-  gettingReady: 'Getting ready',
+  gettingReady: 'Getting ready for bed',
+  /** Under it, on the bar. */
+  gettingReadyDark: (clock: string) => `Screen goes dark at ${clock}`,
   gettingReadyLabel: (clock: string) => `Getting ready for bed. The screen goes dark at ${clock}.`,
   /**
    * Under the countdown while getting ready: first what it's doing, then when
@@ -59,12 +67,14 @@ export const play = {
   /** Beside the sound on Play's pill: when it fades. */
   untilShort: (clock: string) => `until ${clock}`,
   /** Tapping the sound pill (not its play button) opens Sounds. */
-  soundOpenHint: 'Opens Sounds, to choose another sound',
+  soundOpenHint: 'Opens Sounds. Touch and hold to switch sounds here.',
+  /** A game's Sound & light button: a hold lists the sounds. */
+  soundHoldHint: 'Opens Sound & light. Touch and hold to switch sounds.',
   /** Top corner of Play whenever they're on the free tier: the way back to Inverna Premium. */
   freeBadge: 'Free',
   freeBadgeLabel: 'Free version. Opens Inverna Premium.',
   timerLabel: 'Sound timer',
-  timerHint: 'When the sound fades out',
+  timerHint: 'When the sound fades out. Touch and hold to pick a time here.',
   /** In a game's peek: put it on Play's first page, or take it off. */
   pin: 'Pin',
   unpin: 'Unpin',
@@ -123,12 +133,42 @@ export const bedtimeSheet = {
   /** Lowercased into "You're sleepy and your mind is busy." */
   sleepyWords: ['wide awake', 'a little sleepy', 'sleepy', 'very sleepy'],
   mindWords: ['quiet', 'a little busy', 'busy', 'very busy'],
+  /** Help me pick a sound: under each picture, the word in colour and one plain line. */
+  mindLines: ['Nothing much on your mind.', 'A few thoughts drifting by.', 'Lots going round in your head.', 'Your thoughts won’t slow down.'],
+  bodyTitle: 'How does your body feel?',
+  bodyLabel: 'Your body',
+  bodyStages: ['Heavy', 'Calm', 'Fidgety', 'Restless'],
+  bodyWords: ['heavy', 'calm', 'fidgety', 'restless'],
+  bodyLines: ['Heavy, ready to sink into bed.', 'Calm and comfortable.', 'A bit fidgety.', 'You can’t keep still.'],
+  /** The day so far: in the morning only the morning. */
+  dayTitle: (hour: number) => (hour < 12 ? 'How’s your morning been?' : hour < 17 ? 'How’s your day been?' : 'How was your day?'),
+  dayStages: ['Easy', 'Okay', 'Busy', 'Hard'],
+  dayWords: ['easy', 'okay', 'busy', 'hard'],
+  dayParts: { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Night' },
+  /** Lowercased into the line under the day. */
+  dayPartWords: ['morning', 'afternoon', 'evening'],
+  /** A part of the day that hasn't come yet. */
+  later: 'Later',
+  dayMorning: 'Your morning so far.',
+  daySame: 'About the same all day.',
+  dayHardest: (part: string) => `Hardest in the ${part}.`,
+  dayEasiest: (part: string) => `Easiest in the ${part}.`,
+  /** Under "Sounds for you", once they've answered. */
+  pickLine: (mind: string, body: string, day: string) => `${mind.charAt(0).toUpperCase()}${mind.slice(1)} mind, ${body} body, ${day} day.`,
+  pickTitle: 'Sounds for you',
+  /** The sound map: across, then down, and where they are on it. */
+  map: { steady: 'Steady', music: 'Music', light: 'Light', deep: 'Deep', you: 'You', suggested: 'Suggested' },
+  /** Help me pick a sound's timer, beside the sounds; remembered for next time. */
+  timer: 'Sound timer',
+  /** The pick's timer with no length: it plays until they stop it, at any hour. */
+  untilStopped: 'Until I stop',
+  timerLabel: (value: string) => `Sound timer, ${value}`,
+  timerHint: 'Changes when the sound fades out',
   feelLine: (sleepy: string, mind: string) => `You’re ${sleepy} and your mind is ${mind}.`,
   soundTitle: 'A sound for tonight',
   napSoundTitle: 'A sound for your nap',
   /** Under the sound in the middle, picked for how they feel. */
   bestTag: 'Best for now',
-  ownTag: 'Your sound',
   playingTag: 'Playing now',
   /** A sound row's own button, for VoiceOver (with the sound's name). */
   playSound: 'Play',
@@ -221,18 +261,23 @@ export const studioCopy = {
   hintPlaceholder: 'Rain on the roof, low hum',
   iconLabel: 'Icon',
   back: 'Back',
-  deleteHold: 'Hold to delete this sound',
+  /** Deleting one of their sounds: from its menu in Sounds or the Composer, then iOS's own alert. */
+  delete: 'Delete',
+  deleteSound: 'Delete sound',
+  deleteTitle: (name: string) => `Delete “${name}”?`,
+  deleteBody: 'It’s gone from this phone. This can’t be undone.',
+  deleteCancel: 'Cancel',
   yourMix: 'Your mix',
-  editHint: 'Touch and hold to fine-tune or pin',
+  editHint: 'Touch and hold to fine-tune, pin or delete',
 }
 
-/** Holding a sound in Sounds (SoundPeek): the Composer on it, and pinning it. */
+/** Holding a sound in Sounds (its menu): the Composer on it, and pinning it. */
 export const soundPeek = {
   fineTune: 'Fine-tune',
   pin: 'Pin',
   pinnedLabel: 'pinned',
   premium: 'Inverna Premium',
-  /** On the orb: hold it for the same card, for what's playing. */
+  /** On the orb: hold it for the Composer, on what's playing. */
   orbHint: 'Touch and hold to fine-tune',
 }
 
@@ -561,7 +606,10 @@ export const settingsCopy = {
   brightness: 'Brightness',
   warmth: 'Warmth',
   brightnessStage: (b: number) => (b < 0.25 ? 'Dimmest' : b < 0.5 ? 'Low' : b < 0.85 ? 'Soft' : 'Full'),
+  /** Where brightnessStage changes word: each one a haptic tick on the slider. */
+  brightnessSteps: [0.25, 0.5, 0.85] as const,
   warmthStage: (w: number) => (w < 0.15 ? 'Neutral' : w < 0.45 ? 'Soft warm' : w < 0.75 ? 'Candlelight' : 'Ember'),
+  warmthSteps: [0.15, 0.45, 0.75] as const,
   rangeLearned: (nights: number) => `Learned from your last ${nights} nights`,
   reminderLabel: 'Bedtime reminder notification',
   reminderNote: 'Sends a reminder an hour before bed.',
@@ -573,7 +621,21 @@ export const settingsCopy = {
   support: 'Help and support',
   howItWorks: 'How Inverna works',
   erase: 'Erase all data',
-  eraseHold: 'Hold to erase everything',
+  /** The erase sheet: first it asks, saying what goes; then a hold of five seconds. */
+  eraseTitle: 'Erase everything?',
+  eraseBody: 'Inverna starts again from the beginning, as if new. This can’t be undone.',
+  eraseSounds: 'The sounds you made',
+  eraseNights: 'Your bedtime and your nights',
+  eraseGames: 'Your games and their progress',
+  eraseLight: 'Your night light and reminders',
+  erasePremium: 'Inverna Premium stays yours: your Apple Account keeps it.',
+  eraseGo: 'Erase',
+  eraseKeep: 'Keep everything',
+  eraseHoldTitle: 'Hold to erase',
+  eraseHoldSub: 'Keep your finger on the moon until it fills. Let go to stop.',
+  eraseHoldA11y: 'Double tap to erase everything',
+  eraseLeft: (seconds: number) => `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`,
+  erasing: 'Erasing',
   unlockTitle: 'Inverna Premium',
   unlockNote: 'All 14 games, 12 sounds, a nap alarm, unlimited mixes & manual light',
   unlockedBadge: 'Premium',
@@ -755,6 +817,25 @@ export const alarm = {
   napPill: (clock: string) => `Alarm at ${clock}`,
   turnOff: 'Turn off the alarm',
   turnOffShort: 'Turn off',
+}
+
+/**
+ * Tapping the bar to stop asks first, and says what's going on: one tap
+ * shouldn't undo a wind-down or an alarm by accident.
+ */
+export const stopSheet = {
+  readyTitle: 'Stop getting ready for bed?',
+  readyBody: 'Your screen is dimming and your sound is slowing down. If you stop, the screen stops dimming and your sound fades out.',
+  /** No sound playing. */
+  readyBodyNoSound: 'Your screen is dimming until it goes dark. If you stop, it stops dimming.',
+  started: 'Started',
+  left: (m: number) => `${m} min left`,
+  keepGoing: 'Keep going',
+  stop: 'Stop',
+  alarmTitle: 'Turn off your alarm?',
+  alarmBody: (clock: string) => `It will ring at ${clock}. If you turn it off, it won’t wake you.`,
+  keepAlarm: 'Keep it on',
+  turnOff: 'Turn it off',
 }
 
 /** Contextual Inverna Premium sheet & half-sheet teaser. */

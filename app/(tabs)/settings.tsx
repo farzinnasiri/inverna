@@ -8,15 +8,15 @@ import { router } from 'expo-router'
 import { ChevronDown, ChevronRight, ChevronUp, Crown, ExternalLink, LockOpen, Trash2 } from 'lucide-react-native'
 import { canChangeGiveOrTake, canUseManualLight } from '@/core/access'
 import { formatRange } from '@/core/night'
-import { feel } from '@/ui/feel'
 import { canPreviewFreeTier } from '@/platform'
 import { about, paywall as paywallCopy, settingsCopy } from '@/ui/copy'
 import { planRemindersNow, useReminderPermission } from '@/ui/rn/reminders'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { Button, FRAME_MAX_WIDTH, HoldButton, Sheet, Toggle } from '@/ui/rn/controls'
+import { Button, FRAME_MAX_WIDTH, Sheet, Toggle } from '@/ui/rn/controls'
+import { ERASE_INK, EraseSheet } from '@/ui/rn/EraseSheet'
 import { GLASS_TINT, GlassSurface, glassKind, useReduceTransparency } from '@/ui/rn/Glass'
 import { easeScene, useDeviceState } from '@/platform/deviceState'
-import { UPGRADE_INK } from '@/ui/rn/Paywall'
+import { OWNED_INK, UPGRADE_INK } from '@/ui/rn/Paywall'
 import { PremiumSheet } from '@/ui/rn/PremiumSheet'
 import { scrollEndClearance, useResponsiveLayout } from '@/ui/rn/hooks'
 import { SleepAround } from '@/ui/rn/SleepAround'
@@ -104,9 +104,8 @@ function SettingsScreen() {
     router.replace('/')
   }
 
-  // Erase everything and start again from the first onboarding page.
+  // Erase everything and start again from the first onboarding page (the sheet has already felt it).
   const eraseAll = async () => {
-    feel('commit')
     if (nameTimer.current) {
       clearTimeout(nameTimer.current)
       nameTimer.current = null
@@ -164,12 +163,12 @@ function SettingsScreen() {
                 <GlassSurface
                   variant="pill"
                   radius={999}
-                  tint={GLASS_TINT.upgrade}
+                  tint={GLASS_TINT.owned}
                   interactive
                   style={styles.premiumPill}
                 >
-                  <Crown size={13.5} strokeWidth={1.95} color={UPGRADE_INK} />
-                  <Text style={[styles.premiumPillText, { color: UPGRADE_INK }]}>{settingsCopy.unlockedBadge}</Text>
+                  <Crown size={13.5} strokeWidth={1.95} color={OWNED_INK} />
+                  <Text style={[styles.premiumPillText, { color: OWNED_INK }]}>{settingsCopy.unlockedBadge}</Text>
                 </GlassSurface>
               </Pressable>
             ) : null}
@@ -312,33 +311,18 @@ function SettingsScreen() {
             </Pressable>
           </GlassSurface>
 
-          {confirmWipe ? (
-            <View style={styles.wipeConfirm}>
-              <HoldButton label={settingsCopy.eraseHold} onConfirm={() => void eraseAll()} />
-              <Button variant="quiet" size="sm" block onPress={() => setConfirmWipe(false)}>
-                Cancel
-              </Button>
-            </View>
-          ) : (
+          {/* Erasing asks first, then asks for a long hold (EraseSheet). */}
+          <GlassSurface variant="card" radius={22} style={styles.card}>
             <Pressable
-              onPress={() => {
-                setConfirmWipe(true)
-              }}
+              onPress={() => setConfirmWipe(true)}
               accessibilityRole="button"
               accessibilityLabel={settingsCopy.erase}
-              style={({ pressed }) => [
-                styles.wipeRow,
-                {
-                  borderColor: 'rgba(226, 122, 118, 0.28)',
-                  backgroundColor: 'rgba(226, 122, 118, 0.08)',
-                  opacity: pressed ? 0.8 : 1,
-                },
-              ]}
+              style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
             >
-              <Trash2 size={15} strokeWidth={1.65} color="#E27A76" />
-              <Text style={styles.wipeText}>{settingsCopy.erase}</Text>
+              <Text style={[styles.rowLabel, { color: ERASE_INK }]}>{settingsCopy.erase}</Text>
+              <Trash2 size={16} strokeWidth={1.65} color={ERASE_INK} />
             </Pressable>
-          )}
+          </GlassSurface>
 
           {/* The version sits beside the privacy link: one line instead of two. */}
           <View style={styles.privacyLine}>
@@ -425,6 +409,7 @@ function SettingsScreen() {
 
       <ScienceSheet open={sheet === 'science'} onClose={() => setSheet(null)} />
       <PremiumSheet open={sheet === 'premium'} onClose={() => setSheet(null)} />
+      <EraseSheet open={confirmWipe} onClose={() => setConfirmWipe(false)} onErase={() => void eraseAll()} />
 
       {/* The notices of the libraries Inverna is built with (scripts/licenses.mjs). */}
       <Sheet open={sheet === 'licenses'} onClose={() => setSheet(null)} label={settingsCopy.licenses}>
@@ -639,24 +624,6 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 12,
     borderTopWidth: 1,
-  },
-  wipeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 46,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderCurve: 'continuous',
-  },
-  wipeText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#E27A76',
-  },
-  wipeConfirm: {
-    gap: 6,
   },
   privacyLine: {
     flexDirection: 'row',

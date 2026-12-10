@@ -21,7 +21,7 @@ import { describeBest, HIGH_SCORE_SPECS } from '@/core/highscores'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useHighScores } from '@/ui/state/highscores'
 import { useSettings, type Difficulty } from '@/ui/state/settings'
-import { gameDoor as doorCopy, walkthroughCopy } from '@/ui/copy'
+import { gameDoor as doorCopy, play as playCopy, walkthroughCopy } from '@/ui/copy'
 import { isSleepTime } from '@/ui/windDown'
 import { hintDue } from '@/core/hints'
 import { isStuck, notePause, noteProgress, noteTouch, STUCK_PACE, STUCK_START, type StuckPace } from '@/core/stuck'
@@ -35,6 +35,7 @@ import { GameControlsSheet } from './GameControlsSheet'
 import { AmbientBackdrop } from './AmbientBackdrop'
 import { Button, FRAME_MAX_WIDTH, Segmented, Sheet, SHEET_BG } from './controls'
 import { GlassSurface } from './Glass'
+import { SoundSwitchMenu } from './SoundSwitchMenu'
 import { useAppActive, useBackgroundPause, useDifficulty, useHighScore, useKeys, useLatest, useReducedMotion, useResponsiveLayout } from './hooks'
 import { EASE_OUT, EdgeSwipeBack } from './motion'
 import { maybeAskForReview } from './reviewPrompt'
@@ -463,13 +464,16 @@ export function GameShell({
           </Animated.View>
 
           <View style={styles.rightActions}>
-            <TopGlassButton
-              label={activeSoundName ? `Sound & light, playing ${activeSoundName}` : 'Sound & light'}
-              accent={ambientPlaying}
+            {/* A tap opens Sound & light; a hold lists the sounds, to switch without leaving the game. */}
+            <SoundSwitchMenu
               onPress={() => openSheet('audio')}
+              accessibilityLabel={activeSoundName ? `Sound & light, playing ${activeSoundName}` : 'Sound & light'}
+              accessibilityHint={playCopy.soundHoldHint}
             >
-              <AudioLines size={19} strokeWidth={1.75} color={ambientPlaying ? color.accent : color.ink2} />
-            </TopGlassButton>
+              <GlassSurface variant="chrome" radius={22} accent={ambientPlaying} style={styles.topCircleBtn}>
+                <AudioLines size={19} strokeWidth={1.75} color={ambientPlaying ? color.accent : color.ink2} />
+              </GlassSurface>
+            </SoundSwitchMenu>
 
             <TopGlassButton label="Game menu" onPress={() => onPauseChange(true)}>
               <Ellipsis size={20} strokeWidth={1.75} color={color.ink} />

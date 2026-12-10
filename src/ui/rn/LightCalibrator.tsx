@@ -113,7 +113,6 @@ function Calibrate({ reduced }: { reduced: boolean }) {
       easeLightPreview({ warmth: WARMTH_STEPS[steps.warmth]!, dim: BRIGHTNESS_STEPS[steps.brightness]!, ownership: 1 }, 700)
       return
     }
-    feel('commit')
     const { lightCalibrations, set } = useSettings.getState()
     set({
       lightCalibrations: withCalibration(lightCalibrations, {

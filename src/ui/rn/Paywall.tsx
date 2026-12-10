@@ -4,7 +4,6 @@ import Animated, { Easing, FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, u
 import { Text } from '@/ui/rn/Text'
 import { AlarmClock, Check, Clock, Crown, Gamepad2, Infinity as InfinityIcon, Lock, PenLine, Pin, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
 import { canPreviewFreeTier } from '@/platform'
-import { feel } from '@/ui/feel'
 import { paywall as copy } from '@/ui/copy'
 import { PRIVACY_URL } from '@/ui/links'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -16,6 +15,8 @@ import { GLASS_TINT, GlassSurface } from './Glass'
 
 /** Twilight Indigo accent dedicated to Inverna Premium (brass stays reserved for selections). */
 export const UPGRADE_INK = '#BFB5FF'
+/** Premium once it's theirs: green, the colour of "unlocked" (indigo stays for what's still to get). */
+export const OWNED_INK = '#7CE0B0'
 
 /** What Premium gives: the paywall and the Premium sheet show this same list. */
 const FEATURE_ITEMS = [
@@ -27,7 +28,7 @@ const FEATURE_ITEMS = [
   { key: 'alarms' as const, Icon: AlarmClock, ink: '#E8CB8E', bg: 'rgba(214, 178, 106, 0.16)', border: 'rgba(214, 178, 106, 0.34)' },
   { key: 'pins' as const, Icon: Pin, ink: '#F2B8D8', bg: 'rgba(226, 132, 186, 0.16)', border: 'rgba(226, 132, 186, 0.34)' },
 ] as const
-const CHECK_INK = '#7CE0B0'
+const CHECK_INK = OWNED_INK
 
 const TRUST_PILLS = [
   {
@@ -105,8 +106,9 @@ const REVEAL_FROM_MS = 420
 const REVEAL_STEP_MS = 110
 
 /**
- * The crown, landing: a glass disc that springs in, and one ring of indigo
- * light that widens and fades behind it. Once, never on a loop.
+ * The crown, landing: a glass disc that springs in, and one ring of green
+ * light (it's theirs now) that widens and fades behind it. Once, never on a loop.
+ * The wrap leaves room above for the ring, so the sheet's top edge never cuts it.
  */
 function CrownMoment() {
   const scale = useSharedValue(0.6)
@@ -116,19 +118,22 @@ function CrownMoment() {
     ring.set(withDelay(160, withTiming(1, { duration: 1100, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System })))
   }, [scale, ring])
   const disc = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }))
-  const glow = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - ring.get()), transform: [{ scale: 1 + 0.9 * ring.get() }] }))
+  const glow = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - ring.get()), transform: [{ scale: 1 + CROWN_RING_GROW * ring.get() }] }))
   return (
     <View style={styles.crownWrap} accessible={false}>
       <Animated.View pointerEvents="none" style={[styles.crownRing, glow]} />
       <Animated.View style={disc}>
-        <GlassSurface variant="pill" radius={CROWN / 2} tint={GLASS_TINT.upgrade} style={styles.crownDisc}>
-          <Crown size={30} strokeWidth={1.8} color={UPGRADE_INK} />
+        <GlassSurface variant="pill" radius={CROWN / 2} tint={GLASS_TINT.owned} style={styles.crownDisc}>
+          <Crown size={30} strokeWidth={1.8} color={OWNED_INK} />
         </GlassSurface>
       </Animated.View>
     </View>
   )
 }
 const CROWN = 72
+/** How far the ring widens: it reaches this much past the disc on every side. */
+const CROWN_RING_GROW = 0.7
+const CROWN_ROOM = Math.ceil((CROWN * CROWN_RING_GROW) / 2) + 2
 
 /**
  * What the paywall becomes once Premium arrives from it: thanks, and what's
@@ -231,7 +236,6 @@ function usePurchase(context: PaywallContext | null) {
 
   const buy = async () => {
     if (busy) return
-    feel('commit')
     setNote(null)
     const asked = showing.current
     const res = await useUnlock.getState().buy()
@@ -266,12 +270,13 @@ function usePurchase(context: PaywallContext | null) {
 
 type Purchase = ReturnType<typeof usePurchase>
 
-/** Twilight Indigo pill badge ("Inverna Premium") shared by Paywall and Premium sheets. */
-export function PremiumBadge() {
+/** The "Inverna Premium" pill: indigo on the paywall, green on the Premium sheet once it's theirs. */
+export function PremiumBadge({ owned = false }: { owned?: boolean }) {
+  const ink = owned ? OWNED_INK : UPGRADE_INK
   return (
-    <GlassSurface variant="pill" radius={999} tint={GLASS_TINT.upgrade} style={styles.badge}>
-      <Crown size={13} strokeWidth={2} color={UPGRADE_INK} />
-      <Text style={[styles.badgeText, { color: UPGRADE_INK }]}>{copy.badge}</Text>
+    <GlassSurface variant="pill" radius={999} tint={owned ? GLASS_TINT.owned : GLASS_TINT.upgrade} style={styles.badge}>
+      <Crown size={13} strokeWidth={2} color={ink} />
+      <Text style={[styles.badgeText, { color: ink }]}>{copy.badge}</Text>
     </GlassSurface>
   )
 }
@@ -485,14 +490,14 @@ const styles = StyleSheet.create({
   header: { gap: 6 },
   welcomeHeader: { gap: 6, alignItems: 'center' },
   centered: { textAlign: 'center' },
-  crownWrap: { alignSelf: 'center', width: CROWN, height: CROWN, marginTop: 4, alignItems: 'center', justifyContent: 'center' },
+  crownWrap: { alignSelf: 'center', width: CROWN, height: CROWN, marginTop: CROWN_ROOM, alignItems: 'center', justifyContent: 'center' },
   crownRing: {
     position: 'absolute',
     width: CROWN,
     height: CROWN,
     borderRadius: CROWN / 2,
     borderWidth: 1.5,
-    borderColor: UPGRADE_INK,
+    borderColor: OWNED_INK,
   },
   crownDisc: { width: CROWN, height: CROWN, alignItems: 'center', justifyContent: 'center' },
   badge: {

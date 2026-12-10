@@ -10,6 +10,8 @@
  *   lights out, and the sound plays for the nap, then fades.
  * - `lightsOut`: what lights out does, however it came: it's recorded,
  *   the sound plays half an hour more (All night stays), and Goodnight shows.
+ * - `backToSleep`: up for a moment after lights out (Goodnight lifted while the
+ *   sound plays): the same Goodnight again, the night's lights out kept.
  *
  * So there is one rule for the sound after lights out, not one per button.
  */
@@ -46,6 +48,8 @@ function startSound(soundId: string | null | undefined): void {
 export function startWindDown(minutes: number, soundId?: string | null): void {
   feel('commit')
   markHintUsed('windDown')
+  // Up from Goodnight and starting over: that lights out is over (and undone, if they'd only just gone).
+  if (useSession.getState().lifted) dismissGoodnight()
   const now = new Date()
   const end = new Date(now.getTime() + minutes * 60_000)
   useSettings.getState().set({
@@ -95,12 +99,33 @@ export function dismissGoodnight(now: Date = new Date()): void {
  * brings sound: with nothing playing, tonight's sound starts first.
  */
 export function goToSleep(): void {
+  // Up for a moment after lights out: it's the same night's sleep, not a new lights out.
+  if (useSession.getState().lifted) {
+    backToSleep()
+    return
+  }
   feel('commit')
   const sound = useSound.getState()
   if (!sound.playing) {
     playTonightsSound(useSettings.getState().sleepTimer)
   }
   lightsOut(new Date())
+}
+
+/**
+ * "Back to sleep", after Goodnight was lifted for a moment: Goodnight again,
+ * with no sheet and no breath. Nothing is recorded again: the night still
+ * began at the first lights out. At night the sound gets a fresh half hour
+ * (All night stays); a nap's sound keeps its time, the nap hasn't moved.
+ */
+export function backToSleep(): void {
+  feel('commit')
+  const { nap } = useSession.getState()
+  if (!nap) {
+    if (!useSound.getState().playing) playTonightsSound(useSettings.getState().sleepTimer)
+    useSound.getState().lightsOut(Date.now())
+  }
+  useSession.getState().resume()
 }
 
 /**

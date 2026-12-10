@@ -24,6 +24,31 @@ import {
 } from 'lucide-react-native'
 import { presetById, type SoundIconId } from '@/core/sound/catalog'
 
+/** The same icons as SF Symbols, for iOS's own menus (HoldMenu). */
+export const SOUND_SYMBOLS: Record<SoundIconId, string> = {
+  rain: 'cloud.rain',
+  piano: 'music.note',
+  fire: 'flame',
+  waves: 'water.waves',
+  moon: 'moon',
+  wind: 'wind',
+  feather: 'scribble',
+  disc: 'opticaldisc',
+  orbit: 'circle.dashed',
+  book: 'book',
+  trees: 'tree',
+  compass: 'safari',
+  leaf: 'leaf',
+  mountain: 'mountain.2',
+  snow: 'snowflake',
+  'cloud-moon': 'cloud.moon',
+  star: 'star',
+  heart: 'heart',
+  shell: 'fossil.shell',
+  bed: 'bed.double',
+  mix: 'slider.horizontal.3',
+}
+
 const ICONS: Record<SoundIconId, ComponentType<{ size?: number; strokeWidth?: number; color?: string }>> = {
   rain: CloudRain,
   piano: Music2,

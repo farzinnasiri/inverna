@@ -1,5 +1,5 @@
 /** Nights of use before Inverna ever asks for a rating. */
-export const REVIEW_AFTER_NIGHTS = 5
+export const REVIEW_AFTER_NIGHTS = 3
 /** At least this long between asks (Apple also caps it at three a year). */
 export const REVIEW_GAP_DAYS = 120
 const DAY_MS = 86_400_000
@@ -13,7 +13,7 @@ export interface ReviewState {
 
 /**
  * Whether to ask for a rating right after something good: only someone who
- * keeps coming back (five different nights), never on their first nights,
+ * keeps coming back (three different nights), never on their first nights,
  * and months apart.
  */
 export function reviewDue(s: ReviewState, now: Date): boolean {

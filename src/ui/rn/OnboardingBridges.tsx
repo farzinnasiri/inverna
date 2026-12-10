@@ -18,7 +18,6 @@ import type { Schedule } from '@/core/night'
 import type { SleepProfile } from '@/core/profile'
 import type { CueName } from '@/core/sound/engine'
 import { onboarding as copy } from '@/ui/copy'
-import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import type { SoundIconId } from '@/core/sound/catalog'
 import { composeRecap, type RecapExtras, type RecapLine } from '@/ui/onboardingRecap'
@@ -154,12 +153,11 @@ function useDropValues(start: number): SharedValue<number>[] {
   return useMemo(() => [a, b, c, d, e, f, g, h], [a, b, c, d, e, f, g, h])
 }
 
-/** A drop landing: felt and heard, softly. */
+/** A drop landing: heard, softly. Not felt: it lands on its own, not under their finger. */
 function useLanding(reduced: boolean, onCue: (name: CueName, volume?: number) => void) {
   const cue = useRef(onCue)
   cue.current = onCue
   return (ring: SharedValue<number>) => {
-    feel('tick')
     cue.current('drop', 0.3)
     ring.set(0)
     ring.set(reduced ? 1 : withTiming(1, ease(1100, Easing.out(Easing.quad))))
@@ -486,8 +484,8 @@ export function YourSoundBridge({
   useEffect(() => {
     if (reduced) return
     comes.slice(0, n).forEach((c, i) => c.set(withDelay(gatherAt + i * STEP_MS, withTiming(1, ease(GATHER_MS, Easing.inOut(Easing.cubic))))))
+    // Heard, not felt: it opens on its own.
     const opened = () => {
-      feel('commit')
       cue.current('resolve', 0.4)
     }
     merge.set(withDelay(mergedAt - 120, withTiming(1, ease(420, EASE_OUT))))

@@ -22,7 +22,7 @@ import { nightKey, overrideActive } from '@/core/night'
 import { sessionEnd } from '@/core/session'
 import { clamp } from '@/core/math'
 import { feel } from '@/ui/feel'
-import { play as copy } from '@/ui/copy'
+import { alarm as alarmCopy, play as copy } from '@/ui/copy'
 import { FRAME_MAX_WIDTH, Sheet } from '@/ui/rn/controls'
 import { IslandBreath, useBreathInvite, useIslandBreath, WaveLift } from '@/ui/rn/IslandBreath'
 import { HANDOFF_EXHALE_DELAY_MS, useOnboardingOverlay, type OverlayPhase } from '@/ui/rn/arrival'
@@ -38,6 +38,7 @@ import { useGameOrder } from '@/ui/rn/play/useGameOrder'
 import { usePlayOffers } from '@/ui/rn/play/usePlayOffers'
 import { FreeDoor } from '@/ui/rn/play/FreeDoor'
 import { holdPrompts } from '@/ui/rn/promptGate'
+import { StopSheet, type StopAsk } from '@/ui/rn/play/StopSheet'
 import { WindDownBar, useWindH } from '@/ui/rn/play/WindDownBar'
 import { TimerSheet } from '@/ui/rn/TimerSheet'
 import { TonightSheet } from '@/ui/rn/TonightSheet'
@@ -49,7 +50,7 @@ import { useCurrentSchedule, useSettings } from '@/ui/state/settings'
 import { resolveTimer, UNTIL_LIGHTS_OUT, useSound } from '@/ui/state/sound'
 import { useIsUnlocked } from '@/ui/state/unlock'
 import { clearNapAlarm } from '@/ui/alarms'
-import { endWindDown, goToSleep, isSleepTime } from '@/ui/windDown'
+import { backToSleep, endWindDown, goToSleep, isSleepTime } from '@/ui/windDown'
 
 /** The wind-down's default once it's already bedtime or later, in minutes. */
 
@@ -78,6 +79,9 @@ function HomeScreen() {
   const setSettings = useSettings((s) => s.set)
 
   const session = useSession((s) => s.session)
+  const lifted = useSession((s) => s.lifted)
+  const liftedNap = useSession((s) => s.nap)
+  const soundStopAt = useSound((s) => s.stopAt)
   const adaptiveLight = useSettings((s) => s.adaptiveLight)
   const soundPlaying = useSound((s) => s.playing)
   const { color } = useTokenColors()
@@ -133,10 +137,18 @@ function HomeScreen() {
 
   // The sound timer, opened from the button beside the sound.
   const [timerOpen, setTimerOpen] = useState(false)
+  // Tapping the bar to stop getting ready, or to turn off a nap's alarm, asks first.
+  const [stopAsk, setStopAsk] = useState<StopAsk | null>(null)
+  const alarmAt = napAlarmAt !== null && napAlarmAt > now.getTime() ? new Date(napAlarmAt) : null
+  // Gone on its own (lights out, the alarm's time passed): the question goes with it, never left to pop up next time.
+  const stopGone = (stopAsk === 'ready' && !session) || (stopAsk === 'alarm' && !alarmAt)
+  useEffect(() => {
+    if (stopGone) setStopAsk(null)
+  }, [stopGone])
   const overlayPhase = useOnboardingOverlay((s) => s.phase)
   const holdHeroPhrase = useOnboardingOverlay((s) => s.holdHeroPhrase)
   const handoffId = useOnboardingOverlay((s) => s.handoffId)
-  const offersBusy = timerOpen || tonightOpen || gameSheet !== null || overlayPhase !== 'idle' || holdHeroPhrase || reordering
+  const offersBusy = timerOpen || stopAsk !== null || tonightOpen || gameSheet !== null || overlayPhase !== 'idle' || holdHeroPhrase || reordering
 
   const { placed, pageCount, livePins } = useGameOrder(now, unlocked)
   const [pinReturn, setPinReturn] = useState<{ tiles: typeof placed; pins: typeof livePins } | null>(null)
@@ -152,7 +164,6 @@ function HomeScreen() {
 
   const launchGame = (id: GameId) => {
     if (!canPlayGame(id, unlocked)) {
-      feel('tick')
       useNav.getState().openPaywall('game', gameMeta(id).name)
       return
     }
@@ -170,7 +181,6 @@ function HomeScreen() {
       // Taking a pin off is always theirs to do; putting one on is Premium.
       setSettings({ pinnedGames: useSettings.getState().pinnedGames.filter((pin) => pin !== id) })
     } else if (!unlocked) {
-      feel('tick')
       useNav.getState().openPaywall('pin', gameMeta(id).name)
       return
     } else if (livePins.length < PIN_LIMIT) {
@@ -182,7 +192,8 @@ function HomeScreen() {
     } else {
       return
     }
-    feel('settle')
+    // A pin on or off is a toggle.
+    feel('tick')
   }
   /** While reordering: the pin takes spot `to` among the pins, and the others make room. */
   const movePinTo = (id: GameId, to: number) => {
@@ -200,7 +211,6 @@ function HomeScreen() {
     setReordering(true)
   }
   const endReorder = () => {
-    feel('tick')
     setReordering(false)
   }
 
@@ -389,6 +399,18 @@ function HomeScreen() {
 
   // When lights out is, said on the bar while getting ready.
   const lightsOut = session ? new Date(sessionEnd(session)) : null
+  // Up for a moment after lights out: the bar's way back, and how long the sound plays on (a nap's alarm, if it has one).
+  const rest = lifted
+    ? {
+        label: liftedNap ? copy.backToNap : copy.backToSleep,
+        line:
+          liftedNap && alarmAt
+            ? alarmCopy.napPill(clock12(alarmAt))
+            : soundStopAt !== null
+              ? copy.soundUntil(clock12(new Date(soundStopAt)))
+              : copy.soundAllNight,
+      }
+    : null
 
   return (
     <View style={styles.root}>
@@ -504,7 +526,7 @@ function HomeScreen() {
                           mode={!reordering ? 'normal' : pinIndex >= 0 ? 'drag' : 'dim'}
                           pinSlots={pinSlots}
                           pinIndex={pinIndex}
-                          onLift={() => feel('tick')}
+                          onLift={() => feel('settle')}
                           onMoveTo={(to) => movePinTo(p.id, to)}
                           onDrop={() => feel('settle')}
                           accessibilityLabel={`${game.name}${locked ? ', locked' : ''}${pinned ? `, ${copy.pinnedLabel}` : ''}`}
@@ -558,12 +580,15 @@ function HomeScreen() {
                     onStart={() => useNav.getState().setBedtime('bed')}
                     onNap={() => useNav.getState().setBedtime('nap')}
                     onSleep={goToSleep}
-                    onEnd={endWindDown}
-                    alarm={napAlarmAt !== null && napAlarmAt > now.getTime() ? clock12(new Date(napAlarmAt)) : ''}
-                    onAlarmOff={() => {
-                      feel('commit')
-                      void clearNapAlarm()
+                    onEnd={() => {
+                      setStopAsk('ready')
                     }}
+                    alarm={alarmAt ? clock12(alarmAt) : ''}
+                    onAlarmOff={() => {
+                      setStopAsk('alarm')
+                    }}
+                    rest={rest}
+                    onBackToSleep={backToSleep}
                   />
                 )}
               </Rise>
@@ -575,6 +600,22 @@ function HomeScreen() {
       <IslandBreath breath={breath} />
       <TonightSheet open={tonightOpen} onClose={() => setTonightOpen(false)} />
       <PlayTimerSheet open={timerOpen} onClose={() => setTimerOpen(false)} unlocked={unlocked} />
+      <StopSheet
+        ask={stopAsk}
+        session={session}
+        alarmAt={alarmAt}
+        now={now}
+        onClose={() => setStopAsk(null)}
+        onStop={(ask) => {
+          setStopAsk(null)
+          if (ask === 'ready') {
+            endWindDown()
+          } else {
+            feel('commit')
+            void clearNapAlarm()
+          }
+        }}
+      />
 
       <Sheet
         open={gamePeek.isOpen}

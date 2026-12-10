@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Text, TextInput } from '@/ui/rn/Text'
 import { UserRound } from 'lucide-react-native'
-import { feel } from '@/ui/feel'
 import { nameOffer as copy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav } from '@/ui/state/nav'
@@ -43,7 +42,6 @@ function NameOfferBody({ open, onDismiss }: { open: boolean; onDismiss: () => vo
   const save = () => {
     const first = name.trim()
     if (!first) return
-    feel('commit')
     useSettings.getState().set({ userName: first.slice(0, 24) })
     setSaved(first)
     timers.later(() => close(false), 1400)

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
-import { GripHorizontal, Lock, Play } from 'lucide-react-native'
+import { GripHorizontal, Lock, Pin, PinOff, Play } from 'lucide-react-native'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { describeBest, latestBest } from '@/core/highscores'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
@@ -8,7 +8,7 @@ import { play as copy } from '@/ui/copy'
 import { Button } from '@/ui/rn/controls'
 import { GameGlyph } from '@/ui/rn/GameGlyph'
 import { GlassSurface } from '@/ui/rn/Glass'
-import { PinButton } from '@/ui/rn/SoundPeek'
+import { UPGRADE_INK } from '@/ui/rn/Paywall'
 import { useHighScores } from '@/ui/state/highscores'
 import { useSettings } from '@/ui/state/settings'
 
@@ -96,7 +96,43 @@ export function GamePeek({
   )
 }
 
+/** Pin / Unpin, in a game's card. */
+export function PinButton({
+  pinned,
+  pinLocked,
+  pinsFull,
+  label,
+  onPress,
+}: {
+  pinned: boolean
+  pinLocked: boolean
+  pinsFull: boolean
+  label: string
+  onPress: () => void
+}) {
+  const { color } = useTokenColors()
+  const enabled = pinned || pinLocked || !pinsFull
+  return (
+    <Button variant="quiet" block onPress={onPress} disabled={!enabled}>
+      {pinned ? (
+        <PinOff size={15} strokeWidth={1.8} color={color.ink} />
+      ) : pinLocked ? (
+        <Lock size={14} strokeWidth={1.9} color={UPGRADE_INK} />
+      ) : (
+        <Pin size={15} strokeWidth={1.8} color={enabled ? color.ink : color.ink3} />
+      )}
+      <Text style={[styles.pinLabel, { color: enabled ? color.ink : color.ink3 }]}>
+        {pinned ? copy.unpin : pinsFull && !pinLocked ? copy.pinsFull : label}
+      </Text>
+    </Button>
+  )
+}
+
 const styles = StyleSheet.create({
+  pinLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
   peek: {
     gap: 12,
     paddingTop: 2,

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import { BellRing } from 'lucide-react-native'
-import { feel } from '@/ui/feel'
 import { reminderOffer as copy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav } from '@/ui/state/nav'
@@ -57,7 +56,6 @@ function ReminderOfferBody({ open, onDismiss }: { open: boolean; onDismiss: () =
     if (asking.current) return
     asking.current = true
     setBusy(true)
-    feel('commit')
     const asked = showing.current
     // Stays on when iOS says no: allowing it in iPhone Settings later is enough.
     useSettings.getState().set({ reminders: true })

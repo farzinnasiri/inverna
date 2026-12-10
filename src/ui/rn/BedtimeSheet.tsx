@@ -1,21 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import Svg, { Defs, Line, LinearGradient, Stop } from 'react-native-svg'
-import { Activity, AlarmClock, ChevronsUpDown, Eye, Lock, Minus, Moon, Pause, Play, Timer, Volume2, VolumeX, type LucideIcon } from 'lucide-react-native'
-import { allowedTimer, canPlayPreset, canUseAlarms, canUseSavedSound } from '@/core/access'
+import { Activity, AlarmClock, ChevronsUpDown, Eye, Lock, Minus, Moon, Pause, Play, Rabbit, Snail, Timer, Volume2, VolumeX, type LucideIcon } from 'lucide-react-native'
+import { allowedTimer, canPlayPreset, canUseAlarms, canUseSavedSound, canUseTimer, PICK_TIMERS, pickTimerFor } from '@/core/access'
 import { paletteFamily, resolveBackdrop, SCENE_PALETTES } from '@/core/backdrop/scenes'
 import { effectiveSchedule } from '@/core/night'
 import { PRESETS, presetById, type SoundIconId } from '@/core/sound/catalog'
 import {
   chooseSounds,
+  dayHour,
+  dayLevel,
+  dayPartsSoFar,
+  defaultBody,
   defaultMind,
   defaultSleepy,
+  NAP_MAX,
+  NAP_MIN,
+  NAP_STEP,
   napKind,
   napMinutesAt,
   napPositionOf,
+  pickSpotOf,
+  sleepyOfBody,
+  soundSpot,
+  spotOf,
   stageOf,
   windDownLength,
+  type MapSpot,
+  type PickFeel,
   type SoundCandidate,
   type TonightFeel,
 } from '@/core/tonight'
@@ -32,8 +45,10 @@ import { useIsUnlocked } from '@/ui/state/unlock'
 import { allowAlarms } from '@/ui/alarms'
 import { goToSleep, rememberTonight, startWindDown, takeANap } from '@/ui/windDown'
 import { NAP_FRESH, NAP_FULL, NAP_GROGGY, NapWaves, SleepyMoon } from './BedtimePictures'
+import { BODY_INKS, BodyPulse, DAY_INKS, DayGlasses, inkAt, MIND_INKS, MindThread, SoundMap, type MapStar } from './PickPictures'
 import { Button, PillSlider, Sheet, Toggle } from './controls'
 import { GlassLens, GlassSurface, GLASS_TINT, RadialGlow } from './Glass'
+import { HoldMenu } from './HoldMenu'
 import { useAppActive, useFeedback, useLatest, useReducedMotion, useTimers } from './hooks'
 import { FadeSwap } from './motion'
 import { GOODNIGHT_FADE_MS } from './SessionCurtain'
@@ -47,22 +62,25 @@ import { SoundGlyph } from './SoundGlyph'
  *
  * - bed ("Get ready for bed"): how sleepy, how busy the mind, then the sound
  *   picked for that and what will happen. Start begins getting ready.
- * - pick ("Help me pick a sound" on Sounds): the same two sliders, then the
- *   sounds; it plays the one they keep.
+ * - pick ("Help me pick a sound" on Sounds): how busy the mind is, how the
+ *   body feels, how the day went, each a picture joined to its slider (see
+ *   PickPictures); then the sounds, with a timer remembered for next time.
  * - nap ("Take a nap", or a game's moon in the daytime): how long, the sound,
  *   then one breath and the screen goes dark.
  * - sleep (a game's moon at night): only the breath.
  *
  * The sliders start where they most likely are (core/tonight), so Next is
- * often all it takes; Skip goes straight to the sound. The sheet keeps one
+ * often all it takes; Skip goes straight to the sound. The sound step is the
+ * same for all three: the sound map (where they are, the three nearest lit),
+ * the three to play, and what happens next (or the pick's timer). The sheet keeps one
  * height through every step: what changes fades in place, and nothing moves.
  */
 
-type Step = 'sleepy' | 'mind' | 'length' | 'sound' | 'breath'
+type Step = 'sleepy' | 'mind' | 'body' | 'day' | 'length' | 'sound' | 'breath'
 
 const STEPS: Record<BedtimeMode, readonly Step[]> = {
   bed: ['sleepy', 'mind', 'sound'],
-  pick: ['sleepy', 'mind', 'sound'],
+  pick: ['mind', 'body', 'day', 'sound'],
   nap: ['length', 'sound', 'breath'],
   sleep: ['breath'],
 }
@@ -78,6 +96,17 @@ const rgbaOf = (hex: string, a: number) => {
 const NAP_FILLS = [rgbaOf(NAP_FRESH, 0.3), rgbaOf(NAP_FRESH, 0.3), rgbaOf(NAP_GROGGY, 0.34), rgbaOf(NAP_GROGGY, 0.34), rgbaOf(NAP_FULL, 0.34), rgbaOf(NAP_FULL, 0.34)]
 const NAP_STOPS = [0, napPositionOf(30), napPositionOf(35), napPositionOf(75), napPositionOf(80), 1]
 const NAP_INK = { fresh: NAP_FRESH, groggy: NAP_GROGGY, full: NAP_FULL } as const
+/** Help me pick: each slider fills in its picture's colours. */
+const PICK_FILLS = (inks: readonly string[]) => inks.map((c, i) => rgbaOf(c, 0.24 + (0.12 * i) / (inks.length - 1)))
+const PICK_MIND_FILLS = PICK_FILLS(MIND_INKS)
+const PICK_BODY_FILLS = PICK_FILLS(BODY_INKS)
+/** How the day felt, before they say: a little below the middle. */
+const DAY_START = 0.4
+
+/** Where the four words of a feeling slider change (core stageOf): a haptic tick at each. */
+const FEEL_TICKS = [0.25, 0.5, 0.75] as const
+/** Where the nap slider's minutes change (napMinutesAt rounds to five): a tick at each. */
+const NAP_TICKS = Array.from({ length: (NAP_MAX - NAP_MIN) / NAP_STEP }, (_, i) => napPositionOf(NAP_MIN + NAP_STEP * (i + 0.5)))
 
 /** A nap's sound is picked as for someone sleepy, with the mind they told onboarding. */
 const NAP_SLEEPY = 0.7
@@ -131,13 +160,15 @@ interface SoundInfo {
   icon: SoundIconId
   ink: string
   why: string
+  /** A few words: what's in it. */
+  hint: string
   own: boolean
 }
 
 function soundInfo(id: string): SoundInfo {
   const preset = presetById(id)
   if (preset) {
-    return { name: preset.name, icon: preset.icon, ink: SCENE_PALETTES[preset.scene].caustic, why: copy.why[id] ?? preset.hint, own: false }
+    return { name: preset.name, icon: preset.icon, ink: SCENE_PALETTES[preset.scene].caustic, why: copy.why[id] ?? preset.hint, hint: preset.hint, own: false }
   }
   const mine = useSettings.getState().customSounds.find((s) => s.id === id)
   const mix = mine?.mix ?? null
@@ -146,6 +177,7 @@ function soundInfo(id: string): SoundInfo {
     icon: mine?.icon ?? 'mix',
     ink: SCENE_PALETTES[paletteFamily(resolveBackdrop(null, mix))].caustic,
     why: copy.ownWhy,
+    hint: mine?.hint || copy.ownWhy,
     own: true,
   }
 }
@@ -158,9 +190,12 @@ function startingPoint() {
   const schedule = effectiveSchedule(st.schedule, st.tonightBedtime, now)
   const tonight = tonightFeelOf(st.tonightFeel, now)
   const sound = useSound.getState()
+  const sleepy = tonight?.sleepy ?? defaultSleepy(schedule, now)
   return {
-    sleepy: tonight?.sleepy ?? defaultSleepy(schedule, now),
+    sleepy,
     mind: tonight?.mind ?? defaultMind(st.profile?.mind),
+    body: defaultBody(sleepy),
+    hour: dayHour(now),
     profileMind: defaultMind(st.profile?.mind),
     length: windDownLength(schedule, now, st.sessionMinutes),
     napMinutes: st.napMinutes,
@@ -188,6 +223,10 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
   const [index, setIndex] = useState(0)
   const [sleepy, setSleepy] = useState(start.sleepy)
   const [mind, setMind] = useState(start.mind)
+  const [body, setBody] = useState(start.body)
+  const [day, setDay] = useState<PickFeel['day']>([DAY_START, DAY_START, DAY_START])
+  /** Where they put themselves on the sound map, instead of where their answers put them. */
+  const [moved, setMoved] = useState<MapSpot | null>(null)
   const [napPos, setNapPos] = useState(napPositionOf(start.napMinutes))
   const [lengthAt, setLengthAt] = useState(0)
   const [selected, setSelected] = useState(1)
@@ -195,6 +234,7 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
   const sleepyLive = useSharedValue(start.sleepy)
   const mindLive = useSharedValue(start.mind)
   const napLive = useSharedValue(napPositionOf(start.napMinutes))
+  const bodyLive = useSharedValue(start.body)
   const answered = useRef(false)
   const previewed = useRef(false)
   const committed = useRef(false)
@@ -209,32 +249,50 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
     setIndex(0)
     setSleepy(s.sleepy)
     setMind(s.mind)
+    setBody(s.body)
+    setDay([DAY_START, DAY_START, DAY_START])
+    setMoved(null)
     setNapPos(napPositionOf(s.napMinutes))
     setLengthAt(0)
     setPhase('idle')
     sleepyLive.set(s.sleepy)
     mindLive.set(s.mind)
     napLive.set(napPositionOf(s.napMinutes))
+    bodyLive.set(s.body)
     answered.current = false
     previewed.current = false
     committed.current = false
-  }, [open, timers, sleepyLive, mindLive, napLive])
+  }, [open, timers, sleepyLive, mindLive, napLive, bodyLive])
 
   const step = steps[Math.min(index, steps.length - 1)]!
   const napMinutes = napMinutesAt(napPos)
   const feelNow: TonightFeel = mode === 'nap' ? { sleepy: NAP_SLEEPY, mind: start.profileMind } : { sleepy, mind }
+  const dayNow = dayLevel(day, start.hour)
+  // Where their answers put them on the sound map, unless they moved themselves.
+  const answeredSpot = mode === 'pick' ? pickSpotOf({ mind, body, day }, start.hour) : spotOf(feelNow)
+  const spot = moved ?? answeredSpot
 
-  // The three sounds, worked out again only when what they said changes.
-  const choice = useMemo(() => {
-    const { list, own } = candidatesFor(unlocked)
-    return chooseSounds(feelNow, list, { own, playing: start.before.id })
+  // Every sound they could have, and the three nearest, worked out again only when where they are changes.
+  // Read again each time it opens (`start`), so a sound they made since is on the map.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const candidates = useMemo(() => candidatesFor(unlocked), [unlocked, start])
+  const stars = useMemo<MapStar[]>(() => candidates.list.map((c) => ({ id: c.id, spot: soundSpot(c), ink: soundInfo(c.id).ink })), [candidates])
+  const choice = useMemo(
+    // A sound already playing stays in the middle, until they move themselves on the map.
+    () => chooseSounds(spot, candidates.list, { own: candidates.own, playing: moved ? null : start.before.id }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feelNow.sleepy, feelNow.mind, unlocked, start])
+    [spot.x, spot.y, candidates, moved === null, start],
+  )
   useEffect(() => setSelected(choice.selected), [choice])
   const selectedId = choice.options[selected] ?? choice.options[0] ?? null
   const napAlarmOn = useSettings((s) => s.napAlarm)
   const napRings = napAlarmOn && canUseAlarms(unlocked) && alarms.kind !== 'none'
   const selectedPlaying = useSound((s) => s.playing && selectedId !== null && (s.presetId === selectedId || s.mixMeta?.id === selectedId))
+  const playingId = useSound((s) => (s.playing ? (s.presetId ?? s.mixMeta?.id ?? null) : null))
+  const pickTimerSaved = useSettings((s) => s.pickTimer)
+  const pickTimer = pickTimerFor(pickTimerSaved, unlocked)
+  /** What a sound tried here plays with: the pick's own timer, else their sound timer. */
+  const timerNow = () => (mode === 'pick' ? pickTimer : useSettings.getState().sleepTimer)
 
   /** Closed without starting: a sound they tried here goes back to what it was. */
   const cancel = () => {
@@ -253,11 +311,17 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
     feel('tick')
     setIndex(Math.max(0, Math.min(steps.length - 1, i)))
   }
+  const asking = step === 'sleepy' || step === 'mind' || step === 'body' || step === 'day'
   const next = () => {
-    if (step === 'sleepy' || step === 'mind') answered.current = true
+    if (asking) answered.current = true
+    // Answers changed since they moved themselves on the map: the answers decide again.
+    setMoved(null)
     goTo(index + 1)
   }
-  const skip = () => goTo(steps.indexOf('sound'))
+  const skip = () => {
+    setMoved(null)
+    goTo(steps.indexOf('sound'))
+  }
 
   const pickSound = (i: number) => {
     const id = choice.options[i]
@@ -268,14 +332,13 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
     // stays quiet: picking a sound only chooses it, and it starts with the nap or the wind down.
     if (!start.before.playing) return
     previewed.current = true
-    playChosenSound(id, useSettings.getState().sleepTimer)
+    playChosenSound(id, timerNow())
   }
 
   /** A row's own play/pause: hear it (and pick it), or stop it. Closing the sheet still puts back what was playing. */
   const playOrPause = (i: number) => {
     const id = choice.options[i]
     if (!id) return
-    feel('tick')
     previewed.current = true
     const s = useSound.getState()
     if (s.playing && (s.presetId === id || s.mixMeta?.id === id)) {
@@ -283,14 +346,35 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
       return
     }
     setSelected(i)
-    playChosenSound(id, useSettings.getState().sleepTimer)
+    playChosenSound(id, timerNow())
+  }
+
+  /**
+   * The pick's timer, remembered for next time: a tap steps to the next
+   * choice, a hold lists them all. Its lengths are Premium: on the free plan
+   * a length opens Premium instead.
+   */
+  const setPickTimer = (choice: number) => {
+    if (!canUseTimer(choice, unlocked)) {
+      useNav.getState().openPaywall('timer')
+      return
+    }
+    feel('tick')
+    useSettings.getState().set({ pickTimer: choice })
+  }
+  const stepTimer = () => {
+    if (!unlocked) {
+      useNav.getState().openPaywall('timer')
+      return
+    }
+    setPickTimer(PICK_TIMERS[(PICK_TIMERS.indexOf(pickTimer) + 1) % PICK_TIMERS.length]!)
   }
 
   const commit = () => {
     if (!selectedId) return
-    if (mode === 'bed' || mode === 'pick') {
-      if (answered.current) rememberTonight({ sleepy, mind })
-    }
+    if (mode === 'bed' && answered.current) rememberTonight({ sleepy, mind })
+    // The body stands in for how sleepy they are, for tonight's games.
+    if (mode === 'pick' && answered.current) rememberTonight({ sleepy: sleepyOfBody(body), mind })
     if (mode === 'bed') {
       committed.current = true
       startWindDown(start.length.options[lengthAt] ?? start.length.minutes, selectedId)
@@ -300,7 +384,9 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
     if (mode === 'pick') {
       committed.current = true
       feel('commit')
-      playChosenSound(selectedId, useSettings.getState().sleepTimer)
+      playChosenSound(selectedId, pickTimer)
+      // Already playing (they tried it here): it still fades on the pick's timer, which stays the pick's own.
+      useSound.getState().setTimer(pickTimer, { remember: false })
       onClose()
       return
     }
@@ -317,7 +403,7 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
 
   // One height for every step, so nothing moves as they go; the buttons sit under it, on the sheet's bottom edge.
   const scale = Math.min(MAX_FONT_SCALE, Math.max(1, fontScale))
-  const bodyH = Math.round(Math.min(470, Math.max(410, screenH * 0.5)) + (scale - 1) * 150)
+  const bodyH = Math.round(Math.min(540, Math.max(440, screenH * 0.6)) + (scale - 1) * 150)
   const moving = open && appActive && !reduced
 
   const title =
@@ -325,20 +411,136 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
       ? copy.sleepyTitle
       : step === 'mind'
         ? copy.mindTitle
-        : step === 'length'
-          ? copy.napTitle
-          : step === 'sound'
-            ? mode === 'nap'
-              ? copy.napSoundTitle
-              : copy.soundTitle
-            : ''
+        : step === 'body'
+          ? copy.bodyTitle
+          : step === 'day'
+            ? copy.dayTitle(start.hour)
+            : step === 'length'
+              ? copy.napTitle
+              : step === 'sound'
+                ? mode === 'nap'
+                  ? copy.napSoundTitle
+                  : mode === 'pick'
+                    ? copy.pickTitle
+                    : copy.soundTitle
+                : ''
   // Under the sound step's title, for getting ready and picking: what they said, in a line.
   const subtitle =
-    step === 'sound' && mode !== 'nap' && answered.current ? copy.feelLine(copy.sleepyWords[stageOf(sleepy)]!, copy.mindWords[stageOf(mind)]!) : null
+    step !== 'sound' || mode === 'nap' || !answered.current
+      ? null
+      : mode === 'pick'
+        ? copy.pickLine(copy.mindWords[stageOf(mind)]!, copy.bodyWords[stageOf(body)]!, copy.dayWords[stageOf(dayNow)]!)
+        : copy.feelLine(copy.sleepyWords[stageOf(sleepy)]!, copy.mindWords[stageOf(mind)]!)
 
   const outNow = phase === 'out'
 
   const content = (() => {
+    if (mode === 'pick' && (step === 'mind' || step === 'body' || step === 'day')) {
+      const ask = (() => {
+        if (step === 'mind') {
+          const k = stageOf(mind)
+          return {
+            picture: (h: number) => (
+              <MindThread
+                mind={mindLive}
+                height={h}
+                active={moving}
+                onSeek={(x) => {
+                  answered.current = true
+                  if (stageOf(x) !== stageOf(mindLive.get())) feel('tick')
+                  mindLive.set(x)
+                  setMind(x)
+                }}
+              />
+            ),
+            verdict: { ink: inkAt(MIND_INKS, (k + 0.5) / 4), tag: copy.mindStages[k]!, line: copy.mindLines[k]! },
+            slider: (
+              <PillSlider
+                value={mind}
+                title={copy.mindLabel}
+                label={copy.mindTitle}
+                valueLabel={(x) => copy.mindStages[stageOf(x)]!}
+                fillColors={PICK_MIND_FILLS}
+                ticks={FEEL_TICKS}
+                liveValue={mindLive}
+                onChange={(x) => {
+                  answered.current = true
+                  setMind(x)
+                }}
+                left={<Minus size={17} strokeWidth={1.8} color={color.ink3} />}
+                right={<Activity size={17} strokeWidth={1.8} color={color.ink2} />}
+              />
+            ),
+          }
+        }
+        if (step === 'body') {
+          const k = stageOf(body)
+          return {
+            picture: (h: number) => (
+              <BodyPulse
+                body={bodyLive}
+                height={h}
+                active={moving}
+                onSeek={(x) => {
+                  answered.current = true
+                  if (stageOf(x) !== stageOf(bodyLive.get())) feel('tick')
+                  bodyLive.set(x)
+                  setBody(x)
+                }}
+              />
+            ),
+            verdict: { ink: inkAt(BODY_INKS, (k + 0.5) / 4), tag: copy.bodyStages[k]!, line: copy.bodyLines[k]! },
+            slider: (
+              <PillSlider
+                value={body}
+                title={copy.bodyLabel}
+                label={copy.bodyTitle}
+                valueLabel={(x) => copy.bodyStages[stageOf(x)]!}
+                fillColors={PICK_BODY_FILLS}
+                ticks={FEEL_TICKS}
+                liveValue={bodyLive}
+                onChange={(x) => {
+                  answered.current = true
+                  setBody(x)
+                }}
+                left={<Snail size={17} strokeWidth={1.8} color={color.ink3} />}
+                right={<Rabbit size={17} strokeWidth={1.8} color={color.ink2} />}
+              />
+            ),
+          }
+        }
+        const k = stageOf(dayNow)
+        // No slider: the glasses are the control, one per part of the day so far.
+        return {
+          picture: (h: number) => (
+            <DayGlasses
+              values={day}
+              hour={start.hour}
+              height={h}
+              active={moving}
+              names={copy.dayParts}
+              words={(v) => copy.dayStages[stageOf(v)]!}
+              later={copy.later}
+              onPart={(i, v) => {
+                answered.current = true
+                // A tick as the part's word changes, like a slider's.
+                if (stageOf(v) !== stageOf(day[i])) feel('tick')
+                setDay(day.map((was, j) => (j === i ? v : was)) as unknown as PickFeel['day'])
+              }}
+            />
+          ),
+          verdict: { ink: inkAt(DAY_INKS, (k + 0.5) / 4), tag: copy.dayStages[k]!, line: dayLineOf(day, start.hour) },
+          slider: null,
+        }
+      })()
+      return (
+        <View style={styles.fill}>
+          <Measured style={styles.fill}>{ask.picture}</Measured>
+          <Verdict {...ask.verdict} />
+          {ask.slider}
+        </View>
+      )
+    }
     if (step === 'sleepy' || step === 'mind') {
       return (
         <View style={styles.fill}>
@@ -352,6 +554,7 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
               label={copy.sleepyTitle}
               valueLabel={(x) => copy.sleepyStages[stageOf(x)]!}
               fillColors={SLEEPY_FILLS}
+              ticks={FEEL_TICKS}
               liveValue={sleepyLive}
               onChange={(x) => {
                 answered.current = true
@@ -367,6 +570,7 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
               label={copy.mindTitle}
               valueLabel={(x) => copy.mindStages[stageOf(x)]!}
               fillColors={MIND_FILLS}
+              ticks={FEEL_TICKS}
               liveValue={mindLive}
               onChange={(x) => {
                 answered.current = true
@@ -398,12 +602,7 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
               />
             )}
           </Measured>
-          <View style={styles.verdict} accessibilityLiveRegion="polite">
-            <Text style={[styles.verdictTag, { color: NAP_INK[kind], borderColor: rgbaOf(NAP_INK[kind], 0.4) }]}>{copy.nap[kind].tag}</Text>
-            <Text style={[styles.verdictLine, { color: color.ink2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-              {copy.nap[kind].line}
-            </Text>
-          </View>
+          <Verdict ink={NAP_INK[kind]} tag={copy.nap[kind].tag} line={copy.nap[kind].line} />
           <PillSlider
             value={napPos}
             title={copy.napLabel}
@@ -411,6 +610,7 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
             valueLabel={(x) => copy.minutes(napMinutesAt(x))}
             fillColors={NAP_FILLS}
             fillStops={NAP_STOPS}
+            ticks={NAP_TICKS}
             liveValue={napLive}
             onChange={setNapPos}
             left={<Timer size={17} strokeWidth={1.8} color={color.ink3} />}
@@ -446,7 +646,38 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
               />
             ))}
           </View>
-          {mode === 'pick' ? null : mode === 'nap' ? (
+          {/* The map under the sounds, near the thumb: drag "You", or tap one of the three. */}
+          <Measured style={[styles.fill, styles.map]}>
+            {(h) => (
+              <SoundMap
+                stars={stars}
+                lit={choice.options}
+                selected={selectedId}
+                playing={playingId}
+                you={spot}
+                home={answeredSpot}
+                away={moved !== null}
+                height={h}
+                active={moving}
+                labels={copy.map}
+                onMove={(p) => {
+                  // A tick as the three change under the finger, like a slider's step.
+                  const next = chooseSounds(p, candidates.list, { own: candidates.own })
+                  if (next.options.join() !== choice.options.join()) feel('tick')
+                  setMoved(p)
+                }}
+                onSelect={(id) => pickSound(choice.options.indexOf(id))}
+                onBack={() => {
+                  // Coming to rest on Suggested, under the finger.
+                  feel('settle')
+                  setMoved(null)
+                }}
+              />
+            )}
+          </Measured>
+          {mode === 'pick' ? (
+            <PickTimer value={pickTimer} unlocked={unlocked} onStep={stepTimer} onChoose={setPickTimer} />
+          ) : mode === 'nap' ? (
             <PlanRow
               items={[
                 { icon: Moon, time: copy.now, caption: copy.napDark },
@@ -473,7 +704,7 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
   })()
 
   const primary =
-    step === 'sleepy' || step === 'mind' || step === 'length'
+    asking || step === 'length'
       ? { label: copy.next, onPress: next }
       : step === 'sound'
         ? {
@@ -481,9 +712,9 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
             onPress: commit,
           }
         : null
-  const canSkip = step === 'sleepy' || step === 'mind' || step === 'length'
+  const canSkip = asking || step === 'length'
 
-  const label = mode === 'nap' ? goodnightCopy.readyForNap : mode === 'sleep' ? goodnightCopy.readyForSleep : mode === 'pick' ? copy.soundTitle : copy.sleepyTitle
+  const label = mode === 'nap' ? goodnightCopy.readyForNap : mode === 'sleep' ? goodnightCopy.readyForSleep : mode === 'pick' ? copy.pickTitle : copy.sleepyTitle
 
   // One row, always the same height, on the sheet's bottom edge: Skip beside Next, or the step's one button.
   // The breath has none (the moon is the button), so the row keeps its place empty.
@@ -543,11 +774,86 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
 }
 
 /** Gives its child the height it was laid out at (the pictures draw to a number). */
-function Measured({ style, children }: { style: object; children: (height: number) => React.ReactNode }) {
+function Measured({ style, children }: { style: StyleProp<ViewStyle>; children: (height: number) => React.ReactNode }) {
   const [h, setH] = useState(0)
   return (
     <View style={style} onLayout={(e: LayoutChangeEvent) => setH(Math.round(e.nativeEvent.layout.height))}>
       {h > 0 ? children(h) : null}
+    </View>
+  )
+}
+
+/** Under a question's picture: the slider's word in its colour, and one plain line. */
+function Verdict({ ink, tag, line }: { ink: string; tag: string; line: string }) {
+  const { color } = useTokenColors()
+  return (
+    <View style={styles.verdict} accessibilityLiveRegion="polite">
+      <Text style={[styles.verdictTag, { color: ink, borderColor: rgbaOf(ink, 0.4) }]}>{tag}</Text>
+      <Text style={[styles.verdictLine, { color: color.ink2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+        {line}
+      </Text>
+    </View>
+  )
+}
+
+/** The line under the day: only the morning so far, the same all day, or which part stood out. */
+function dayLineOf(day: PickFeel['day'], hour: number): string {
+  const n = dayPartsSoFar(hour)
+  if (n === 1) return copy.dayMorning
+  const so = day.slice(0, n)
+  const hi = so.indexOf(Math.max(...so))
+  const lo = so.indexOf(Math.min(...so))
+  if (so[hi]! - so[lo]! < 0.18) return copy.daySame
+  return so[hi]! >= 0.5 ? copy.dayHardest(copy.dayPartWords[hi]!) : copy.dayEasiest(copy.dayPartWords[lo]!)
+}
+
+/** Help me pick a sound's timer: what it's set to, as a button that steps to the next. Kept for next time. */
+function PickTimer({
+  value,
+  unlocked,
+  onStep,
+  onChoose,
+}: {
+  value: number
+  unlocked: boolean
+  onStep: () => void
+  onChoose: (choice: number) => void
+}) {
+  const { color } = useTokenColors()
+  const nameOf = (m: number) => (m === 0 ? copy.untilStopped : copy.minutes(m))
+  const shown = nameOf(value)
+  const lengths = PICK_TIMERS.filter((m) => m > 0)
+  return (
+    <View style={styles.timerRow}>
+      <Timer size={17} strokeWidth={1.8} color={color.ink2} />
+      <Text style={[styles.timerText, { color: color.ink }]} numberOfLines={1}>
+        {copy.timer}
+      </Text>
+      <HoldMenu
+        onPress={onStep}
+        accessibilityLabel={copy.timerLabel(shown)}
+        accessibilityHint={copy.timerHint}
+        sections={[
+          {
+            key: 'lengths',
+            items: lengths.map((m) => ({
+              key: String(m),
+              title: nameOf(m),
+              checked: value === m,
+              symbol: unlocked ? undefined : 'lock',
+              onSelect: () => onChoose(m),
+            })),
+          },
+          { key: 'open', items: [{ key: '0', title: nameOf(0), checked: value === 0, symbol: 'infinity', onSelect: () => onChoose(0) }] },
+        ]}
+      >
+        <GlassSurface variant="pill" radius={15} tint={GLASS_TINT.selected} style={styles.timerButton}>
+          <Text style={[styles.planTime, { color: color.ink }]} numberOfLines={1}>
+            {shown}
+          </Text>
+          <ChevronsUpDown size={12} strokeWidth={2} color={color.ink2} />
+        </GlassSurface>
+      </HoldMenu>
     </View>
   )
 }
@@ -573,7 +879,7 @@ function SoundRow({
   const { color } = useTokenColors()
   const info = soundInfo(id)
   const playing = useSound((s) => s.playing && (s.presetId === id || s.mixMeta?.id === id))
-  const tag = playing ? copy.playingTag : best ? copy.bestTag : info.own ? copy.ownTag : null
+  const tag = playing ? copy.playingTag : best ? copy.bestTag : null
   return (
     <Pressable
       onPress={onPress}
@@ -590,7 +896,7 @@ function SoundRow({
         style={[styles.row, picked ? { borderColor: rgbaOf(info.ink, 0.55) } : null]}
       >
         <View style={[styles.rowIcon, { backgroundColor: rgbaOf(info.ink, picked ? 0.22 : 0.1) }]}>
-          <SoundGlyph icon={info.icon} size={19} color={picked ? info.ink : color.ink2} />
+          <SoundGlyph icon={info.icon} size={17} color={picked ? info.ink : color.ink2} />
         </View>
         <View style={styles.rowWords}>
           <View style={styles.rowTop}>
@@ -603,8 +909,8 @@ function SoundRow({
               </Text>
             ) : null}
           </View>
-          <Text style={[styles.rowWhy, { color: color.ink3 }]} numberOfLines={2}>
-            {info.why}
+          <Text style={[styles.rowWhy, { color: color.ink3 }]} numberOfLines={1}>
+            {info.hint}
           </Text>
         </View>
         {/* Its own button at the row's end, centred: the words keep their place, only a little narrower. */}
@@ -708,7 +1014,7 @@ function NapAlarmSwitch({ clock, onLocked }: { clock: string; onLocked: () => vo
   )
 }
 
-interface PlanItem {
+export interface PlanItem {
   icon: LucideIcon
   time: string
   caption: string
@@ -721,7 +1027,7 @@ interface PlanItem {
  * few words each. The first stretch says how long, and fades from light to
  * moonlight like the screen does.
  */
-function PlanRow({ items, span }: { items: PlanItem[]; span: string }) {
+export function PlanRow({ items, span }: { items: PlanItem[]; span: string }) {
   const { color } = useTokenColors()
   const [w, setW] = useState(0)
   const n = items.length
@@ -960,6 +1266,26 @@ const styles = StyleSheet.create({
   primarySlot: {
     height: 52,
   },
+  timerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    marginTop: 'auto',
+    paddingTop: 8,
+  },
+  timerText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  timerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 30,
+    paddingHorizontal: 12,
+  },
   alarmRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -999,6 +1325,9 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     lineHeight: 20,
   },
+  map: {
+    marginTop: 16,
+  },
   rows: {
     gap: 8,
   },
@@ -1006,16 +1335,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 70,
+    minHeight: 54,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 7,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   rowIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
