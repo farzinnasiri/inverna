@@ -157,7 +157,7 @@ function GuideSheet({ topic, onClose }: { topic: GuideTopic | null; onClose: () 
   const guide = studioGuides[shown]
 
   const lead = (row: GuideRow) => {
-    if (shown === 'sounds') return <WaveGlyph kind={row.id as LayerId} color={LAYER_COLORS[row.id as LayerId]} width={34} height={16} />
+    if (shown === 'sounds' || shown === 'noise') return <WaveGlyph kind={row.id as LayerId} color={LAYER_COLORS[row.id as LayerId]} width={34} height={16} />
     if (shown === 'pulse') {
       const kind: WaveKind = row.id === 'subtle' ? 'gentle' : row.id === 'deep' ? 'strong' : (row.id as WaveKind)
       return <WaveGlyph kind={kind} color={color.accent} width={34} height={16} />
@@ -587,28 +587,30 @@ function MixSheetBody({
 
   const mixStep = (
     <View style={styles.body}>
-      {/* Sounds: nature and the three noises. */}
+      {/* Sounds: the four from nature. */}
       <View style={styles.section}>
         <SectionHead title={copy.sounds} onInfo={() => setGuide('sounds')} />
-        <View style={styles.faderGroups}>
-          <View style={styles.faderGroup}>
-            {NATURE.map((id) => (
-              <Fader key={id} id={id} label={LAYERS.find((l) => l.id === id)!.short} value={layerValue(id)} onChange={(v) => setLayer(id, v)} />
-            ))}
-          </View>
-          <View style={[styles.groupRule, { backgroundColor: color.line }]} />
-          <View style={styles.faderGroup}>
-            {NOISE.map((id) => (
-              <Fader
-                key={id}
-                id={id}
-                label={LAYERS.find((l) => l.id === id)!.short}
-                sub={copy.noiseWords[id]}
-                value={layerValue(id)}
-                onChange={(v) => setLayer(id, v)}
-              />
-            ))}
-          </View>
+        <View style={styles.faderGroup}>
+          {NATURE.map((id) => (
+            <Fader key={id} id={id} label={LAYERS.find((l) => l.id === id)!.short} value={layerValue(id)} onChange={(v) => setLayer(id, v)} />
+          ))}
+        </View>
+      </View>
+
+      {/* Noise: the three, with a guide of their own. */}
+      <View style={styles.section}>
+        <SectionHead title={copy.noise} onInfo={() => setGuide('noise')} />
+        <View style={styles.faderGroup}>
+          {NOISE.map((id) => (
+            <Fader
+              key={id}
+              id={id}
+              label={LAYERS.find((l) => l.id === id)!.short}
+              sub={copy.noiseWords[id]}
+              value={layerValue(id)}
+              onChange={(v) => setLayer(id, v)}
+            />
+          ))}
         </View>
       </View>
 
@@ -937,14 +939,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  faderGroups: {
-    gap: 12,
-  },
   faderGroup: {
     gap: 8,
-  },
-  groupRule: {
-    height: StyleSheet.hairlineWidth,
   },
   faderRow: {
     flexDirection: 'row',

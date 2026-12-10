@@ -21,6 +21,7 @@ export function SoundSwitchMenu({
   accessibilityLabel,
   accessibilityHint,
   fill,
+  shape,
   style,
   children,
 }: {
@@ -28,6 +29,8 @@ export function SoundSwitchMenu({
   accessibilityLabel: string
   accessibilityHint?: string
   fill?: boolean
+  /** The control's corner radius, or 'capsule' (HoldMenu). */
+  shape?: number | 'capsule'
   style?: StyleProp<ViewStyle>
   children: ReactNode
 }) {
@@ -71,6 +74,7 @@ export function SoundSwitchMenu({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       fill={fill}
+      shape={shape}
       style={style}
     >
       {children}

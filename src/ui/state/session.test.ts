@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { greetingPart, hoursSlept, landingAfter, lineOfTheDay, minutesRested, morningDue } from '@/core/goodnight'
+import { greetingPart, landingAfter, lineOfTheDay, minutesRested, morningDue } from '@/core/goodnight'
 import { goodnight, napBack } from '@/ui/copy'
 import { FADE_SECONDS, sessionDone, sessionLevels, sessionProgress, type Session } from '@/core/session'
 
@@ -77,7 +77,6 @@ describe('wind-down session curve & Goodnight/Good morning lifecycle', () => {
     expect(morningDue(lightsOut, new Date('2026-12-05T05:30:00'))).toBe(false) // still night
     expect(morningDue(lightsOut, new Date('2026-12-05T07:00:00'))).toBe(true)
     expect(morningDue(lightsOut, new Date('2026-12-05T16:30:00'))).toBe(false) // >16h
-    expect(hoursSlept(lightsOut, new Date('2026-12-05T06:20:00'))).toBe(7.5)
     expect(greetingPart(new Date('2026-12-05T11:59:00'))).toBe('morning')
     expect(greetingPart(new Date('2026-12-05T12:00:00'))).toBe('afternoon')
     expect(greetingPart(new Date('2026-12-05T17:00:00'))).toBe('evening')

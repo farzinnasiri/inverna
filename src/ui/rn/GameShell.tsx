@@ -481,6 +481,7 @@ export function GameShell({
               onPress={() => openSheet('audio')}
               accessibilityLabel={activeSoundName ? `Sound & light, playing ${activeSoundName}` : 'Sound & light'}
               accessibilityHint={playCopy.soundHoldHint}
+              shape="capsule"
             >
               <GlassSurface variant="chrome" radius={22} accent={ambientPlaying} style={styles.topCircleBtn}>
                 <AudioLines size={19} strokeWidth={1.75} color={ambientPlaying ? color.accent : color.ink2} />

@@ -34,6 +34,8 @@ export interface HoldMenuProps {
    * to it. Otherwise it takes the size of its label.
    */
   fill?: boolean
+  /** The control's corner radius, or 'capsule': the menu grows out of that shape. */
+  shape?: number | 'capsule'
   style?: StyleProp<ViewStyle>
   /** The control as it looks: drawn, never touched (the menu takes the touch). */
   children: ReactNode

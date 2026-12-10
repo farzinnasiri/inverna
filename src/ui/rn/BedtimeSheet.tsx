@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
+import { Linking, Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import Svg, { Defs, Line, LinearGradient, Stop } from 'react-native-svg'
 import { Activity, AlarmClock, ChevronsUpDown, Eye, Lock, Minus, Moon, Pause, Play, Rabbit, Snail, Timer, Volume2, VolumeX, type LucideIcon } from 'lucide-react-native'
@@ -42,13 +42,12 @@ import { tonightFeelOf, useSettings } from '@/ui/state/settings'
 import { PLAYS_PAST_LIGHTS_OUT_MIN, playChosenSound, useSound } from '@/ui/state/sound'
 import { useNav, type BedtimeMode } from '@/ui/state/nav'
 import { useIsUnlocked } from '@/ui/state/unlock'
-import { allowAlarms } from '@/ui/alarms'
+import { allowAlarms, useAlarmPermission } from '@/ui/alarms'
 import { goToSleep, rememberTonight, startWindDown, takeANap } from '@/ui/windDown'
 import { NAP_FRESH, NAP_FULL, NAP_GROGGY, NapWaves, SleepyMoon } from './BedtimePictures'
 import { BODY_INKS, BodyPulse, DAY_INKS, DayGlasses, inkAt, MIND_INKS, MindThread, SoundMap, type MapStar } from './PickPictures'
 import { Button, PillSlider, Sheet, Toggle } from './controls'
 import { GlassLens, GlassSurface, GLASS_TINT, RadialGlow } from './Glass'
-import { HoldMenu } from './HoldMenu'
 import { useAppActive, useFeedback, useLatest, useReducedMotion, useTimers } from './hooks'
 import { FadeSwap } from './motion'
 import { GOODNIGHT_FADE_MS } from './SessionCurtain'
@@ -286,7 +285,9 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
   useEffect(() => setSelected(choice.selected), [choice])
   const selectedId = choice.options[selected] ?? choice.options[0] ?? null
   const napAlarmOn = useSettings((s) => s.napAlarm)
-  const napRings = napAlarmOn && canUseAlarms(unlocked) && alarms.kind !== 'none'
+  // Turned off in iPhone Settings since they switched it on: no alarm, and the plan says so.
+  const alarmPermission = useAlarmPermission()
+  const napRings = napAlarmOn && canUseAlarms(unlocked) && alarms.kind !== 'none' && alarmPermission !== 'denied'
   const selectedPlaying = useSound((s) => s.playing && selectedId !== null && (s.presetId === selectedId || s.mixMeta?.id === selectedId))
   const playingId = useSound((s) => (s.playing ? (s.presetId ?? s.mixMeta?.id ?? null) : null))
   const pickTimerSaved = useSettings((s) => s.pickTimer)
@@ -619,6 +620,7 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
           {alarms.kind !== 'none' ? (
             <NapAlarmSwitch
               clock={clock12(new Date(Date.now() + napMinutes * 60_000))}
+              permission={alarmPermission}
               onLocked={() => {
                 // One sheet at a time: this one goes, Premium comes up (as the timer hands over).
                 cancel()
@@ -676,7 +678,7 @@ function BedtimeBody({ open, mode, onClose, onDismiss }: Props & { onDismiss: ()
             )}
           </Measured>
           {mode === 'pick' ? (
-            <PickTimer value={pickTimer} unlocked={unlocked} onStep={stepTimer} onChoose={setPickTimer} />
+            <PickTimer value={pickTimer} onStep={stepTimer} />
           ) : mode === 'nap' ? (
             <PlanRow
               items={[
@@ -807,49 +809,27 @@ function dayLineOf(day: PickFeel['day'], hour: number): string {
   return so[hi]! >= 0.5 ? copy.dayHardest(copy.dayPartWords[hi]!) : copy.dayEasiest(copy.dayPartWords[lo]!)
 }
 
-/** Help me pick a sound's timer: what it's set to, as a button that steps to the next. Kept for next time. */
-function PickTimer({
-  value,
-  unlocked,
-  onStep,
-  onChoose,
-}: {
-  value: number
-  unlocked: boolean
-  onStep: () => void
-  onChoose: (choice: number) => void
-}) {
+/**
+ * Help me pick a sound's timer: what it's set to, as a button that steps to
+ * the next length (15 min … 90 min, then Until I stop). Kept for next time.
+ * A plain button: a hold menu (Expo UI's Host) never drew inside this sheet.
+ */
+function PickTimer({ value, onStep }: { value: number; onStep: () => void }) {
   const { color } = useTokenColors()
-  const nameOf = (m: number) => (m === 0 ? copy.untilStopped : copy.minutes(m))
-  const shown = nameOf(value)
-  const lengths = PICK_TIMERS.filter((m) => m > 0)
+  const shown = value === 0 ? copy.untilStopped : copy.minutes(value)
   return (
     <View style={styles.timerRow}>
       <Timer size={17} strokeWidth={1.8} color={color.ink2} />
       <Text style={[styles.timerText, { color: color.ink }]} numberOfLines={1}>
         {copy.timer}
       </Text>
-      <HoldMenu
+      <Pressable
         onPress={onStep}
-        // A set size, as every hold menu's control has: beside a flex:1 label a
-        // size-to-content one measured to nothing and the button never showed.
-        style={styles.timerHold}
-        fill
+        accessibilityRole="button"
         accessibilityLabel={copy.timerLabel(shown)}
         accessibilityHint={copy.timerHint}
-        sections={[
-          {
-            key: 'lengths',
-            items: lengths.map((m) => ({
-              key: String(m),
-              title: nameOf(m),
-              checked: value === m,
-              symbol: unlocked ? undefined : 'lock',
-              onSelect: () => onChoose(m),
-            })),
-          },
-          { key: 'open', items: [{ key: '0', title: nameOf(0), checked: value === 0, symbol: 'infinity', onSelect: () => onChoose(0) }] },
-        ]}
+        hitSlop={8}
+        style={({ pressed }) => [styles.timerHold, { opacity: pressed ? 0.7 : 1 }]}
       >
         <GlassSurface variant="pill" radius={15} tint={GLASS_TINT.selected} style={styles.timerButton}>
           <Text style={[styles.planTime, { color: color.ink, flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
@@ -857,7 +837,7 @@ function PickTimer({
           </Text>
           <ChevronsUpDown size={12} strokeWidth={2} color={color.ink2} />
         </GlassSurface>
-      </HoldMenu>
+      </Pressable>
     </View>
   )
 }
@@ -913,7 +893,8 @@ function SoundRow({
               </Text>
             ) : null}
           </View>
-          <Text style={[styles.rowWhy, { color: color.ink3 }]} numberOfLines={1}>
+          {/* Cut in the middle, never shrunk: their own sound's list of parts can run long. */}
+          <Text style={[styles.rowWhy, { color: color.ink3 }]} numberOfLines={1} adjustsFontSizeToFit={false} ellipsizeMode="middle">
             {info.hint}
           </Text>
         </View>
@@ -970,12 +951,20 @@ function BedPlan({ length, toBedtime, onLength }: { length: number; toBedtime: b
 /**
  * A nap's alarm (Premium): "Wake me up at 3:15 PM", the time following the
  * slider. Turning it on asks iOS the first time; it's remembered for the next nap.
+ * If iOS says no (then, or later in iPhone Settings), the switch shows off and
+ * a button opens Settings; once they allow it there, the switch is back on.
  */
-function NapAlarmSwitch({ clock, onLocked }: { clock: string; onLocked: () => void }) {
+function NapAlarmSwitch({ clock, permission, onLocked }: { clock: string; permission: 'granted' | 'denied' | 'undetermined'; onLocked: () => void }) {
   const { color } = useTokenColors()
   const unlocked = useIsUnlocked()
   const on = useSettings((s) => s.napAlarm)
   const [denied, setDenied] = useState(false)
+  // They asked for it here, then allowed it in Settings: it's on when they come back.
+  useEffect(() => {
+    if (!denied || permission !== 'granted') return
+    setDenied(false)
+    useSettings.getState().set({ napAlarm: true })
+  }, [denied, permission])
   if (!unlocked) {
     return (
       <Pressable onPress={onLocked} accessibilityRole="button" style={({ pressed }) => [styles.alarmRow, { opacity: pressed ? 0.75 : 1 }]}>
@@ -996,14 +985,16 @@ function NapAlarmSwitch({ clock, onLocked }: { clock: string; onLocked: () => vo
     setDenied(false)
     useSettings.getState().set({ napAlarm: next })
   }
+  // Asked for, but iOS won't let it ring. Someone who never turned it on isn't told.
+  const off = (on && permission === 'denied') || (denied && permission !== 'granted')
   return (
     <View style={styles.alarmRow}>
-      <AlarmClock size={17} strokeWidth={1.8} color={on ? color.accent : color.ink2} />
+      <AlarmClock size={17} strokeWidth={1.8} color={on && !off ? color.accent : color.ink2} />
       <View style={styles.alarmWords}>
         <Text style={[styles.alarmText, { color: color.ink }]} numberOfLines={1}>
           {alarmCopy.napSwitch(clock)}
         </Text>
-        {denied ? (
+        {off ? (
           <Text style={[styles.alarmNote, { color: color.ink3 }]} numberOfLines={2}>
             {alarmCopy.napDenied}
           </Text>
@@ -1013,7 +1004,13 @@ function NapAlarmSwitch({ clock, onLocked }: { clock: string; onLocked: () => vo
           </Text>
         ) : null}
       </View>
-      <Toggle label={alarmCopy.napSwitch(clock)} checked={on} onChange={(v) => void toggle(v)} />
+      {off ? (
+        <Button size="sm" onPress={() => void Linking.openSettings()}>
+          {alarmCopy.allow}
+        </Button>
+      ) : (
+        <Toggle label={alarmCopy.napSwitch(clock)} checked={on} onChange={(v) => void toggle(v)} />
+      )}
     </View>
   )
 }

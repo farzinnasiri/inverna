@@ -39,11 +39,6 @@ export function morningPast(sleptAt: number, now: Date): boolean {
   return now.getTime() - sleptAt > MORNING_MAX_H * H
 }
 
-/** The hours since lights out, to the nearest half hour. */
-export function hoursSlept(sleptAt: number, now: Date): number {
-  return Math.round(((now.getTime() - sleptAt) / H) * 2) / 2
-}
-
 /** "Good morning" until noon, "Good afternoon" until 5 PM, then "Good evening" (a nap, a late sleeper, someone who works nights). */
 export function greetingPart(now: Date): 'morning' | 'afternoon' | 'evening' {
   const h = now.getHours()

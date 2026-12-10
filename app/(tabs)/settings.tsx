@@ -25,7 +25,7 @@ import { LightControls } from '@/ui/rn/LightControls'
 import { ScienceSheet } from '@/ui/rn/ScienceSheet'
 import { LICENSE_GROUPS } from '@/ui/licenses.generated'
 import { MakerPortrait } from '@/ui/rn/portrait/MakerPortrait'
-import { PRIVACY_URL, SUPPORT_URL } from '@/ui/links'
+import { PRIVACY_URL, SUPPORT_URL, TERMS_URL } from '@/ui/links'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { eraseAllData } from '@/ui/state/eraseAll'
 import { useNav } from '@/ui/state/nav'
@@ -334,6 +334,15 @@ function SettingsScreen() {
               style={({ pressed }) => [styles.privacyLink, { opacity: pressed ? 0.6 : 1 }]}
             >
               <Text style={[styles.privacyLinkText, { color: color.ink3 }]}>{settingsCopy.privacy}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void Linking.openURL(TERMS_URL).catch(() => {})}
+              accessibilityRole="link"
+              accessibilityLabel={settingsCopy.terms}
+              hitSlop={8}
+              style={({ pressed }) => [styles.privacyLink, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text style={[styles.privacyLinkText, { color: color.ink3 }]}>{settingsCopy.terms}</Text>
             </Pressable>
             <Pressable
               onPress={() => setSheet('licenses')}

@@ -227,6 +227,7 @@ export function PlayHero({
           {/* A tap opens Sounds; a hold opens the sounds right here, to switch without going there. */}
           <SoundSwitchMenu
             fill
+            shape="capsule"
             style={styles.soundSlot}
             onPress={() => {
               holdPrompts(4000)
@@ -294,6 +295,7 @@ export function PlayHero({
               onTimer()
             }}
             accessibilityLabel={copy.timerLabel}
+            shape="capsule"
             accessibilityHint={copy.timerHint}
             sections={timerMenu({
               value: ambient.playing ? soundTimerChoice : sleepTimer,

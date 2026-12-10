@@ -230,7 +230,8 @@ export const studioCopy = {
   silence: 'Silence. Raise a slider to begin.',
   rowChords: 'Chords',
   sounds: 'Sounds',
-  noiseWords: { brown: 'Low', pink: 'Even', white: 'Bright' } as Record<string, string>,
+  noise: 'Noise',
+  noiseWords: { brown: 'Low', pink: 'Middle', white: 'High' } as Record<string, string>,
   chords: 'Soft chords',
   pulse: 'Pulse',
   pulseStrength: 'Strength',
@@ -303,81 +304,88 @@ interface StudioGuide {
   tip?: string
 }
 
-/** The (i) guides in the Mix studio: when to use what, in plain words. */
-export const studioGuides: Record<'sounds' | 'chords' | 'pulse', StudioGuide> = {
+/**
+ * The (i) guides in the Composer, one per section. Every guide has the same
+ * shape: a title, a one-line intro, short rows (what it is, then when it
+ * helps), and a tip. Plain, short words.
+ */
+export const studioGuides: Record<'sounds' | 'noise' | 'chords' | 'pulse', StudioGuide> = {
   sounds: {
-    title: 'Which sounds?',
-    intro:
-      'Each slider is one sound, and so is each line in the picture at the top: taller is louder, slower waves are lower sounds. Mix a nature sound with a noise, or use either on its own.',
+    title: 'Sounds',
+    intro: 'Sounds from nature. Use one, or mix a few.',
     sections: [
       {
-        title: 'Nature',
         rows: [
-          { id: 'rain', name: 'Rain', use: 'Steady and familiar. For a busy mind that wants something gentle to follow.' },
-          { id: 'waves', name: 'Waves', use: 'Slow swells to breathe along with. For when you feel tense or restless.' },
-          { id: 'fire', name: 'Fire', use: 'Warm and close, with soft crackles. For cold nights and feeling cosy.' },
-          { id: 'wind', name: 'Wind', use: 'Soft and airy, with very little going on. For when other sounds feel like too much.' },
-        ],
-      },
-      {
-        title: 'Noise',
-        note: 'One steady hiss with its weight moved from low to high. It covers the sounds that would wake you.',
-        rows: [
-          { id: 'brown', name: 'Brown', tag: 'Low', use: 'Deep, like distant thunder. Covers low sounds: traffic, a TV next door, snoring. The calmest for most people.' },
-          { id: 'pink', name: 'Pink', tag: 'Even', use: 'Balanced, like steady rain. Covers a bit of everything. Try it if brown feels muffled.' },
-          { id: 'white', name: 'White', tag: 'Bright', use: 'Like a fan. Covers sharp sounds: voices, doors, a dog barking. Keep it low; it can feel harsh.' },
+          { id: 'rain', name: 'Rain', use: 'Steady and calm. Good when your mind is busy.' },
+          { id: 'waves', name: 'Waves', use: 'Slow and rolling. Good when your body feels tense.' },
+          { id: 'fire', name: 'Fire', use: 'Warm, with soft crackles. Good on cold nights.' },
+          { id: 'wind', name: 'Wind', use: 'Soft, with very little going on. Good when other sounds feel like too much.' },
         ],
       },
     ],
-    tip: 'Start with one noise at about half, then add a nature sound on top.',
+    tip: 'Start with one sound. Add another if it feels empty.',
   },
-  chords: {
-    title: 'Soft chords',
-    intro: 'Four soft notes held under everything, slowly shifting. Their colour also sets the notes games play, so a game always fits your sound.',
+  noise: {
+    title: 'Noise',
+    intro: 'A steady hiss that hides the sounds that could wake you.',
     sections: [
       {
         rows: [
-          { id: 'up', name: 'Bring it up', use: 'When silence makes you listen for things, or a little music helps you let go.' },
-          { id: 'down', name: 'Bring it down', use: 'When any music keeps you thinking, or you only want noise. All the way down turns it off.' },
+          { id: 'brown', name: 'Brown', tag: 'Low', use: 'Deep and soft. Hides traffic, snoring and a TV next door. Most people like this one best.' },
+          { id: 'pink', name: 'Pink', tag: 'Middle', use: 'Hides a bit of everything. Try it if brown sounds muffled.' },
+          { id: 'white', name: 'White', tag: 'High', use: 'Like a fan. Hides voices, doors and barking. Keep it low.' },
+        ],
+      },
+    ],
+    tip: 'Start with one noise at about half. Then add a sound from nature on top.',
+  },
+  chords: {
+    title: 'Soft chords',
+    intro: 'Soft music under your sound. Games play in the same key, so they always fit.',
+    sections: [
+      {
+        title: 'Loudness',
+        rows: [
+          { id: 'up', name: 'Turn it up', use: 'If silence feels too empty, or music helps you relax.' },
+          { id: 'down', name: 'Turn it down', use: 'If music keeps you thinking. All the way down turns it off.' },
         ],
       },
       {
         title: 'Colour',
         rows: [
-          { id: 'd-dorian', name: 'Wistful', use: 'Thoughtful and a little bittersweet. For rainy nights.' },
-          { id: 'e-min-classical', name: 'Nocturne', use: 'Calm and classical, like piano at night. A safe first choice.' },
-          { id: 'f-lydian', name: 'Glow', use: 'Warm and bright, like lamplight. For a cosy, content mood.' },
-          { id: 'c-maj9', name: 'Open', use: 'Spacious and simple, with nothing to follow. Clear, like the sea at night.' },
-          { id: 'g-min9', name: 'Velvet', use: 'Dark and deep, the lowest notes. For the deepest calm.' },
-          { id: 'a-min9', name: 'Air', use: 'Light and floating. For when you want it barely there.' },
+          { id: 'd-dorian', name: 'Wistful', use: 'A little sad and dreamy. Nice on rainy nights.' },
+          { id: 'e-min-classical', name: 'Nocturne', use: 'Calm, like piano at night. A good first pick.' },
+          { id: 'f-lydian', name: 'Glow', use: 'Warm and bright, like a lamp. For a happy, cosy mood.' },
+          { id: 'c-maj9', name: 'Open', use: 'Simple, with lots of space. Easy to forget it’s there.' },
+          { id: 'g-min9', name: 'Velvet', use: 'Dark and low. The calmest one.' },
+          { id: 'a-min9', name: 'Air', use: 'Light and floating. Barely there.' },
         ],
       },
     ],
+    tip: 'Not sure? Start with Nocturne.',
   },
   pulse: {
     title: 'Pulse',
-    intro:
-      'A slow rhythm woven into the sound. Studies suggest the brain can fall in step with a steady rhythm, so a slower one may help you settle. ' +
-      'The evidence is promising but still modest. With headphones it is a soft beat between your ears; on a speaker, a gentle sway.',
+    intro: 'Pulse adds a slow, soft beat to your sound, to give you something steady to settle into. It works best with headphones.',
     sections: [
       {
-        title: 'Which rhythm',
+        title: 'Speed',
         rows: [
-          { id: 'off', name: 'Off', use: 'Just the sound. For when any pulse distracts you.' },
-          { id: 'alpha', name: 'Evening', tag: 'α 8–12 Hz', use: 'The fastest of the three. For the evening: reading, a game, tidying up.' },
-          { id: 'theta', name: 'In bed', tag: 'θ 4–8 Hz', use: 'Slower. For lying in bed when you’re ready to sleep. A good place to start.' },
-          { id: 'delta', name: 'Asleep', tag: 'δ 1–4 Hz', use: 'The slowest. For lying in the dark once you’re ready to sleep, and for a sound that plays all night.' },
+          { id: 'off', name: 'Off', use: 'Just your sound, with no beat.' },
+          { id: 'alpha', name: 'Evening', tag: 'α', use: 'The fastest. For the evening, while you read or play.' },
+          { id: 'theta', name: 'In bed', tag: 'θ', use: 'Slower. For when you get into bed. A good place to start.' },
+          { id: 'delta', name: 'Asleep', tag: 'δ', use: 'The slowest. For lying in the dark, and for sound that plays all night.' },
         ],
       },
       {
-        title: 'How strong',
+        title: 'Strength',
         rows: [
-          { id: 'subtle', name: 'Gentle', use: 'Barely there. Start here; most people never need more.' },
-          { id: 'deep', name: 'Strong', use: 'A clearer beat. Try it with headphones, or if Gentle does nothing for you.' },
+          { id: 'subtle', name: 'Gentle', use: 'You can barely hear it. Start here.' },
+          { id: 'deep', name: 'Strong', use: 'Easier to hear. Try it with headphones.' },
         ],
       },
     ],
-    tip: 'While you get ready for bed, the pulse slows down by itself.',
+    tip: 'As you get ready for bed, the beat slows down by itself.',
   },
 }
 
@@ -618,6 +626,7 @@ export const settingsCopy = {
   reminderDenied: 'Notifications are off for Inverna. Tap to allow them in iPhone Settings.',
   reminderFailed: 'Couldn’t set the reminder just now. Try again in a moment.',
   privacy: 'Privacy policy',
+  terms: 'Terms of use',
   licenses: 'Licences',
   licensesIntro: 'Inverna is built with these open-source libraries. Their notices are below.',
   support: 'Help and support',
@@ -673,24 +682,24 @@ interface WaveBandInfo {
 export const scienceSheet = {
   title: 'How Inverna works',
   intro:
-    'Three quiet things work together in the hour before bed: something easy to hold, a sound that slows down, and light that warms. Here’s the thinking behind each.',
+    'Three things work together in the hour before bed: something easy to think about, a sound that slows down, and light that warms. Here’s the idea behind each one.',
   attention: {
     kicker: 'Attention',
-    title: 'Working memory over empty silence',
+    title: 'Something easy to think about',
     compare: {
       emptyLabel: 'Empty silence',
-      emptyTag: 'Rumination loop',
-      playLabel: 'Quiet play',
-      playTag: 'Visuospatial groove',
+      emptyTag: 'Thoughts go round',
+      playLabel: 'Gentle play',
+      playTag: 'Eyes and hands busy',
     },
     points: [
       {
-        label: 'Mechanism',
-        text: 'Studies suggest verbal overthinking and visuospatial tasks compete for the same limited working memory. Gentle spatial puzzles can occupy that bandwidth, similar to cognitive shuffling, leaving less room for anxious loops.',
+        label: 'The idea',
+        text: 'Worrying in words and playing with shapes both use your working memory, and it only holds so much. A gentle puzzle can take up some of that room, a bit like the “cognitive shuffle” trick, so the same thoughts have less space to go round.',
       },
       {
-        label: 'Effect',
-        text: 'Takes the effort out of trying to fall asleep: no timers, streaks or failure states pushing you to keep going.',
+        label: 'In Inverna',
+        text: 'The games are easy. They have no timers or streaks and you can’t lose, so nothing pushes you to keep going.',
       },
     ],
     sources: [
@@ -702,49 +711,49 @@ export const scienceSheet = {
   sound: {
     kicker: 'Sound',
     title: 'A sound that slows down',
-    lead: 'As you get sleepy, brain activity slows from fast and busy to slow and even. Inverna’s sound has a soft pulse. When you get ready for bed, it slows down too, until you go to sleep. Tap a band to see what it is.',
+    lead: 'As you fall asleep, your brain waves slow down, from fast and busy to slow and even. Inverna’s sound has a soft pulse that follows the same path: it starts at the pace of a relaxed, awake mind and slows down as bedtime comes. It’s a gentle rhythm to settle into, not a treatment. Tap a band to see what it is.',
     bands: [
       {
         key: 'beta',
         symbol: 'β',
         name: 'Beta',
         hz: '13–30 Hz',
-        state: 'Active thinking, problem-solving, late-night racing thoughts.',
-        role: 'Where most busy minds start at bedtime. Inverna meets you here instead of demanding instant stillness.',
+        state: 'You’re wide awake, and your thoughts are busy or racing.',
+        role: 'A busy mind is often still here at bedtime. Inverna’s pulse never goes this fast.',
       },
       {
         key: 'alpha',
         symbol: 'α',
         name: 'Alpha',
         hz: '8–12 Hz',
-        state: 'Relaxed wakefulness, eyes resting, inner chatter loosening.',
-        role: 'Where the pulse starts when you get ready for bed.',
+        state: 'You’re awake but relaxed, like when you rest with your eyes closed.',
+        role: 'This is where the pulse starts when you get ready for bed.',
       },
       {
         key: 'theta',
         symbol: 'θ',
         name: 'Theta',
         hz: '4–8 Hz',
-        state: 'Twilight drift, imagery loosening, pre-sleep hypnagogia.',
-        role: 'Where it settles as bedtime gets close, and the brighter sounds soften.',
+        state: 'You’re drifting off, and your thoughts start to feel like dreams.',
+        role: 'The pulse slows to this as bedtime gets close, and the brighter sounds get softer.',
       },
       {
         key: 'delta',
         symbol: 'δ',
         name: 'Delta',
         hz: '0.5–4 Hz',
-        state: 'The slow, even rhythm seen in deep sleep.',
-        role: 'Where it ends, just before the sound fades out on its own.',
+        state: 'You’re in deep sleep, and your brain waves are slow and even.',
+        role: 'The pulse ends here, just before the sound fades out on its own.',
       },
     ] satisfies readonly WaveBandInfo[],
     points: [
       {
         label: 'Pink & brown noise',
-        text: 'Softer in the highs than white noise, so it covers sudden room sounds without a harsh hiss.',
+        text: 'These sound softer than white noise, so they cover sudden noises in the room without a harsh hiss.',
       },
       {
         label: 'Breathing pace',
-        text: 'The sound swells gently about every ten seconds, the pace of slow breathing, which studies link to a calmer body.',
+        text: 'The sound swells gently about every ten seconds, about the pace of slow, calm breathing. You can breathe along with it if you like.',
       },
       {
         label: 'One key',
@@ -770,11 +779,11 @@ export const scienceSheet = {
     },
     points: [
       {
-        label: 'Mechanism',
-        text: 'Cells in the eye that are most sensitive to blue light tell your body clock it’s daytime and hold back melatonin, the hormone that makes you sleepy.',
+        label: 'The idea',
+        text: 'Some cells in your eyes are most sensitive to blue light. They tell your body clock it’s daytime, and bright light late at night can hold back melatonin, the hormone that helps you feel sleepy.',
       },
       {
-        label: 'Effect',
+        label: 'In Inverna',
         text: 'Inverna’s black is true black, so those pixels stay off, and as bedtime gets close the night light turns the screen’s blue down and dims it.',
       },
     ],
@@ -783,7 +792,7 @@ export const scienceSheet = {
       { label: 'Circadian rhythm', url: 'https://en.wikipedia.org/wiki/Circadian_rhythm' },
     ] satisfies readonly ScienceSource[],
   },
-  footnote: 'Built on cognitive, acoustic and circadian research to support an evening habit. Inverna can help you relax before bed, but it isn’t a medical device and doesn’t diagnose or treat sleep problems.',
+  footnote: 'Inverna is an evening routine, shaped by ideas from memory, sound and body clock research. The links are a place to start if you want to read more. Inverna can help you relax before bed, but it isn’t a medical device and doesn’t diagnose or treat sleep problems.',
   close: 'Got it',
 }
 
@@ -814,7 +823,9 @@ export const alarm = {
   notificationOnly: 'On this iPhone, the alarm is a notification. It sounds once and follows silent mode.',
   napSwitch: (clock: string) => `Wake me up at ${clock}`,
   napLocked: (clock: string) => `Wake me up at ${clock} · Premium`,
-  napDenied: 'Alarms are off for Inverna. Allow them in iPhone Settings.',
+  napDenied: 'Alarms are off for Inverna in iPhone Settings.',
+  /** Opens iPhone Settings, where they can allow alarms again. */
+  allow: 'Allow',
   /** The plan's moment when an alarm rings. */
   rings: 'Alarm',
   // Goodnight, and Play while a nap's alarm is set
@@ -878,14 +889,14 @@ export const paywall = {
   titleForPin: 'Pin games and sounds',
   bodyForPin: 'With Premium, pin the games and sounds you like best, and they come first.',
   titleForAlarm: 'Wake up on time',
-  bodyForAlarm: 'With Premium, Inverna can wake you with an alarm at the end of a nap.',
+  bodyForAlarm: 'With Premium, an alarm ends your nap. It’s set for you from how long you choose, and rings just as your sound fades.',
   titleForGiveOrTake: 'Set your give or take',
   bodyForGiveOrTake: 'Changing your bedtime is always free. With Premium, you choose how much give or take it has.',
   /** What Premium gives, one plain line each; the same list on the paywall and the Premium sheet. */
   features: {
     games: '14 games crafted for bedtime',
     sounds: '12 sounds designed for sleep',
-    own: 'Make and save your own sounds',
+    own: 'Save as many sounds as you like',
     light: 'Choose brightness and warmth',
     timer: 'Choose when your sound stops',
     alarms: 'An alarm to end your nap',
@@ -905,6 +916,7 @@ export const paywall = {
   restore: 'Restore',
   redeem: 'Redeem code',
   privacy: 'Privacy',
+  terms: 'Terms',
   pending: 'Your purchase is waiting for approval. Inverna unlocks as soon as it’s through.',
   failed: 'The purchase couldn’t be confirmed. If you already paid, tap Restore.',
   nothingToRestore: 'No earlier purchase found on this Apple Account.',
@@ -1030,12 +1042,6 @@ export const napBack = {
 
 export const morning = {
   title: hello,
-  slept: (hours: number) => {
-    const whole = Math.floor(hours)
-    const half = hours - whole >= 0.5
-    if (!half) return `You slept about ${whole} ${whole === 1 ? 'hour' : 'hours'}.`
-    return `You slept about ${whole} and a half hours.`
-  },
   lines: [
     'Time to start your day.',
     'Rise and shine.',

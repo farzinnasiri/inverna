@@ -5,7 +5,7 @@ import { Text } from '@/ui/rn/Text'
 import { AlarmClock, Check, Clock, Crown, Gamepad2, Infinity as InfinityIcon, Lock, PenLine, Pin, ShieldOff, SunMoon, Users, Waves, WifiOff } from 'lucide-react-native'
 import { canPreviewFreeTier } from '@/platform'
 import { paywall as copy } from '@/ui/copy'
-import { PRIVACY_URL } from '@/ui/links'
+import { PRIVACY_URL, TERMS_URL } from '@/ui/links'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useNav, type PaywallContext } from '@/ui/state/nav'
 import { useSettings } from '@/ui/state/settings'
@@ -372,7 +372,7 @@ function PaywallActions({ onDismiss, purchase }: { onDismiss: () => void; purcha
       <Button variant="quiet" size="sm" block onPress={onDismiss}>
         {copy.notNow}
       </Button>
-      {/* Restore, Redeem and Privacy at every height: whoever sees Buy can also restore. */}
+      {/* Restore, Redeem, Privacy and Terms at every height: whoever sees Buy can also restore, and read the terms. */}
       <View style={styles.links}>
         <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => void purchase.restore()} hitSlop={8}>
           <Text style={[styles.link, { color: color.ink2 }]}>{busy === 'restore' ? '…' : copy.restore}</Text>
@@ -384,6 +384,10 @@ function PaywallActions({ onDismiss, purchase }: { onDismiss: () => void; purcha
         <Text style={[styles.dot, { color: color.ink3 }]}>·</Text>
         <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(PRIVACY_URL).catch(() => {})} hitSlop={8}>
           <Text style={[styles.link, { color: color.ink3 }]}>{copy.privacy}</Text>
+        </Pressable>
+        <Text style={[styles.dot, { color: color.ink3 }]}>·</Text>
+        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(TERMS_URL).catch(() => {})} hitSlop={8}>
+          <Text style={[styles.link, { color: color.ink3 }]}>{copy.terms}</Text>
         </Pressable>
       </View>
     </View>

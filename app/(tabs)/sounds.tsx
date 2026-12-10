@@ -24,7 +24,7 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { FRAME_MAX_WIDTH, Slider } from '@/ui/rn/controls'
 import { TimerSheet, timerMenu } from '@/ui/rn/TimerSheet'
 import { IslandBreath, useIslandBreath } from '@/ui/rn/IslandBreath'
-import { GlassGroup, GlassSurface } from '@/ui/rn/Glass'
+import { GlassSurface } from '@/ui/rn/Glass'
 import { scrollEndClearance, tabBarClearance, useResponsiveLayout } from '@/ui/rn/hooks'
 import { clock12 } from '@/ui/rn/play/hero'
 import { describeMix, MixSheet, type SoundMeta, type StudioTarget } from '@/ui/rn/MixSheet'
@@ -50,7 +50,7 @@ interface SoundItem {
   custom: CustomSound | null
 }
 
-/** Room kept at a preset card's right for each mark (lock or live dot, pen): 12pt and a gap. */
+/** Room kept at a preset card's right for each mark (lock, pen): 12pt and a gap. */
 const MARK_W = 18
 
 const clockIn = (minutes: number) => clock12(new Date(Date.now() + minutes * 60_000))
@@ -554,9 +554,11 @@ function SoundsScreen() {
               >
                 {pages.map((pageItems, pi) => {
                   return (
-                    <GlassGroup
+                    // A plain View, not a GlassGroup: a glass container draws its children's
+                    // glass itself, so when a hold lifted a card into its menu, the card's
+                    // glass stayed drawn behind it, a second outline peeking out.
+                    <View
                       key={pi}
-                      spacing={0}
                       style={[
                         styles.gridPage,
                         { width: pageStride || '100%', paddingHorizontal: pagerBleed, gap: isCompact ? 9 : 10 },
@@ -575,6 +577,7 @@ function SoundsScreen() {
                             accessibilityLabel={`${item.name}${locked ? ', locked' : ''}${pins.includes(item.id) ? `, ${soundPeek.pinnedLabel}` : ''}`}
                             accessibilityHint={studioCopy.editHint}
                             fill
+                            shape={18}
                             style={[
                               styles.cardWrap,
                               // Exactly half a row, alone or not: six to a page, always.
@@ -588,13 +591,13 @@ function SoundsScreen() {
                               accent={live || selected}
                               style={[styles.presetCard, { height: rowH }]}
                             >
-                              {/* The marks (lock, live dot, pen) keep a fixed corner of their own, and the
+                              {/* The marks (lock, pen) keep a fixed corner of their own, and the
                                   name fits the room left beside them: in the same row, a long name at a
                                   large text size pushed the lock off the card instead of shrinking. */}
                               <View
                                 style={[
                                   styles.presetTop,
-                                  { paddingRight: ((locked || live ? 1 : 0) + (item.custom ? 1 : 0) + (pinned ? 1 : 0)) * MARK_W },
+                                  { paddingRight: ((locked ? 1 : 0) + (item.custom ? 1 : 0)) * MARK_W },
                                 ]}
                               >
                                 <View style={[styles.presetTitleRow, locked ? { opacity: 0.72 } : null]}>
@@ -614,29 +617,29 @@ function SoundsScreen() {
                                   </Text>
                                 </View>
                                 <View style={styles.presetMarks} pointerEvents="none">
-                                  {/* Pinned to Play: the same small filled pin as a pinned game. */}
-                                  {pinned ? <Pin size={11} strokeWidth={1.8} color={color.ink3} fill={color.ink3} /> : null}
-                                  {locked ? (
-                                    <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
-                                  ) : live ? (
-                                    <View style={[styles.liveDot, { backgroundColor: color.accent }]} />
-                                  ) : null}
+                                  {/* What's playing needs no mark here: the card is lit gold and its name is at the top. */}
+                                  {locked ? <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} /> : null}
                                   {/* Made by them: a small pen, quiet but there. */}
                                   {item.custom ? (
                                     <PenLine size={12} strokeWidth={1.7} color={live || selected ? color.accent : color.ink3} />
                                   ) : null}
                                 </View>
                               </View>
-                              {/* A long line (often their own sound's list of parts) ends in "…" rather than shrinking:
-                                  every card keeps the same type and the same rows. */}
-                              <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.presetHint, { color: color.ink3 }]}>
+                              {/* A long line (often their own sound's list of parts) is cut in the middle with "…",
+                                  never shrunk: every card keeps the same type and the same rows. */}
+                              {/* Pinned to Play: a small filled pin in the card's corner, as on a pinned
+                                  game, clear of the name. */}
+                              {pinned ? (
+                                <Pin size={10} strokeWidth={1.8} color={color.ink2} fill={color.ink2} style={styles.pinMark} pointerEvents="none" />
+                              ) : null}
+                              <Text numberOfLines={1} adjustsFontSizeToFit={false} ellipsizeMode="middle" style={[styles.presetHint, { color: color.ink3 }]}>
                                 {item.hint}
                               </Text>
                             </GlassSurface>
                           </HoldMenu>
                         )
                       })}
-                    </GlassGroup>
+                    </View>
                   )
                 })}
               </ScrollView>
@@ -659,6 +662,7 @@ function SoundsScreen() {
             <HoldMenu
               onPress={() => setTimerOpen(true)}
               accessibilityLabel={soundTimer.label(timerSummary)}
+              shape={20}
               sections={timerMenu({ value: shownTimer, unlocked, onSelect: setSoundTimer })}
             >
               <GlassSurface variant="card" radius={20} style={styles.timerButton}>
@@ -828,10 +832,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: -0.15,
   },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  pinMark: {
+    position: 'absolute',
+    top: 7,
+    right: 8,
+    transform: [{ rotate: '35deg' }],
   },
   presetHint: {
     fontSize: 12,

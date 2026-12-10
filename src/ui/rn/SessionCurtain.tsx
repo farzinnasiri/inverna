@@ -6,7 +6,7 @@ import { Text } from '@/ui/rn/Text'
 import Animated, { Easing, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { sessionDone, sessionEnd, sessionLevels } from '@/core/session'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { greetingPart, hoursSlept, lineOfTheDay, minutesRested, NAP_BACK_MIN } from '@/core/goodnight'
+import { greetingPart, lineOfTheDay, minutesRested, NAP_BACK_MIN } from '@/core/goodnight'
 import { alarm as alarmCopy, goodnight as copy, morning as morningCopy, napBack } from '@/ui/copy'
 import { clock12 } from './play/hero'
 import { useCoverScreen } from './ambientClock'
@@ -221,7 +221,6 @@ function SessionCurtainBody({
   onComeBack: () => void
 }) {
   const { color } = useTokenColors()
-  const sleptAt = useSession((s) => s.sleptAt)
   const nap = useSession((s) => s.nap)
   const endedAt = useSession((s) => s.endedAt)
   // Coming back to the app is when a nap's dark turns into welcome back.
@@ -257,9 +256,6 @@ function SessionCurtainBody({
           <View style={styles.restWrap}>
             <Sunrise size={36} strokeWidth={1.5} color={SUN_INK} style={styles.sun} />
             <Text style={[styles.restTitle, { color: color.ink }]}>{morningCopy.title(greetingPart(now), name)}</Text>
-            {sleptAt !== null ? (
-              <Text style={[styles.restLine, { color: color.ink2 }]}>{morningCopy.slept(hoursSlept(sleptAt, now))}</Text>
-            ) : null}
             <Text style={[styles.restLine, { color: color.ink2 }]}>{lines[lineOfTheDay(now, lines.length)]}</Text>
             <Text style={[styles.restHint, { color: color.ink4 }]}>{morningCopy.back}</Text>
           </View>
