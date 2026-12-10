@@ -18,18 +18,17 @@ import { UPGRADE_INK } from './Paywall'
 const MINUTES = [15, 30, 45, 60] as const
 
 /**
- * The same choices as a hold menu, for the round timer buttons on Play and
- * Sounds: a tap opens this sheet, a hold picks without it. A length on the
- * free plan opens Premium, as its tile here does.
+ * The lengths as a hold menu, for the round timer buttons on Play and
+ * Sounds: a tap opens this sheet, a hold picks without it. Just the lengths
+ * and "Keep playing"; the end of the sleep time stays in the sheet. A length
+ * on the free plan opens Premium, as its tile here does.
  */
 export function timerMenu({
   value,
-  endClock,
   unlocked,
   onSelect,
 }: {
   value: number
-  endClock: string
   unlocked: boolean
   onSelect: (choice: number) => void
 }): HoldMenuSection[] {
@@ -43,7 +42,6 @@ export function timerMenu({
     onSelect(choice)
   }
   return [
-    { key: 'end', items: [{ key: 'end', title: copy.untilEnd(endClock), symbol: 'moon', checked: shown === UNTIL_LIGHTS_OUT, onSelect: () => pick(UNTIL_LIGHTS_OUT) }] },
     {
       key: 'lengths',
       items: MINUTES.map((m) => ({
@@ -54,7 +52,7 @@ export function timerMenu({
         onSelect: () => pick(m),
       })),
     },
-    { key: 'all', items: [{ key: 'all', title: copy.allNight, symbol: 'infinity', checked: shown === 0, onSelect: () => pick(0) }] },
+    { key: 'all', items: [{ key: 'all', title: copy.keepPlaying, symbol: 'infinity', checked: shown === 0, onSelect: () => pick(0) }] },
   ]
 }
 

@@ -22,7 +22,7 @@ import { EASE_OUT, FadeSwap, Rise } from '@/ui/rn/motion'
 import { holdPrompts } from '@/ui/rn/promptGate'
 import { SoundGlyph } from '@/ui/rn/SoundGlyph'
 import { SoundRibbon } from '@/ui/rn/sound/SoundRibbon'
-import { resolveTimer, UNTIL_LIGHTS_OUT, useAmbientToggle, useSceneSound, useSound } from '@/ui/state/sound'
+import { useAmbientToggle, useSceneSound, useSound } from '@/ui/state/sound'
 import { useSettings } from '@/ui/state/settings'
 import { useIsUnlocked } from '@/ui/state/unlock'
 import { HoldMenu } from '@/ui/rn/HoldMenu'
@@ -297,7 +297,6 @@ export function PlayHero({
             accessibilityHint={copy.timerHint}
             sections={timerMenu({
               value: ambient.playing ? soundTimerChoice : sleepTimer,
-              endClock: clock12(new Date(Date.now() + resolveTimer(UNTIL_LIGHTS_OUT) * 60_000)),
               unlocked,
               onSelect: (m) => useSound.getState().setTimer(m),
             })}

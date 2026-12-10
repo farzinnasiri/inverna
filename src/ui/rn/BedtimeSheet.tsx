@@ -831,6 +831,10 @@ function PickTimer({
       </Text>
       <HoldMenu
         onPress={onStep}
+        // A set size, as every hold menu's control has: beside a flex:1 label a
+        // size-to-content one measured to nothing and the button never showed.
+        style={styles.timerHold}
+        fill
         accessibilityLabel={copy.timerLabel(shown)}
         accessibilityHint={copy.timerHint}
         sections={[
@@ -848,7 +852,7 @@ function PickTimer({
         ]}
       >
         <GlassSurface variant="pill" radius={15} tint={GLASS_TINT.selected} style={styles.timerButton}>
-          <Text style={[styles.planTime, { color: color.ink }]} numberOfLines={1}>
+          <Text style={[styles.planTime, { color: color.ink, flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
             {shown}
           </Text>
           <ChevronsUpDown size={12} strokeWidth={2} color={color.ink2} />
@@ -1279,11 +1283,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '500',
   },
+  timerHold: {
+    width: 124,
+    height: 30,
+  },
   timerButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
-    height: 30,
     paddingHorizontal: 12,
   },
   alarmRow: {

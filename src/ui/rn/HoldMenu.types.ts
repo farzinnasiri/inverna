@@ -5,9 +5,12 @@ import type { StyleProp, ViewStyle } from 'react-native'
 export interface HoldMenuItem {
   key: string
   title: string
-  /** An SF Symbol beside it (a checkmark replaces it when `checked`). */
+  /** An SF Symbol beside it. */
   symbol?: string
-  /** The one in force now: a checkmark. */
+  /**
+   * Set (true or false) on a choice among others: the one in force gets
+   * iOS's checkmark on the leading side. Leave it out for a plain action.
+   */
   checked?: boolean
   destructive?: boolean
   onSelect: () => void

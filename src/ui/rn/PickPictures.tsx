@@ -78,6 +78,10 @@ function useSeek(w: number, onSeek?: (v: number) => void) {
 
 function responder(enabled: boolean, grant: (e: GestureResponderEvent) => void, move: (e: GestureResponderEvent) => void, end?: () => void) {
   return {
+    // The picture itself is the only touch target: a finger on a label or on a
+    // glass's VoiceOver box would otherwise give locationX/Y from that child's
+    // corner, and the afternoon glass moved the morning's water.
+    pointerEvents: 'box-only' as const,
     onStartShouldSetResponder: () => enabled,
     onMoveShouldSetResponder: () => enabled,
     onResponderTerminationRequest: () => false,

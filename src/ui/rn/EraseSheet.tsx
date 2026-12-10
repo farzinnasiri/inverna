@@ -64,7 +64,12 @@ export function EraseSheet({ open, onClose, onErase }: { open: boolean; onClose:
               </View>
             ))}
           </View>
-          {unlocked ? <Text style={[styles.note, { color: color.ink3 }]}>{copy.erasePremium}</Text> : null}
+          {unlocked ? (
+            // push-out: no one word left alone on the last line.
+            <Text lineBreakStrategyIOS="push-out" style={[styles.note, { color: color.ink3 }]}>
+              {copy.erasePremium}
+            </Text>
+          ) : null}
           <View style={styles.actions}>
             <Pressable
               onPress={() => setStep('hold')}
@@ -153,7 +158,10 @@ function HoldToErase({ onErase }: { onErase: () => void }) {
 
   return (
     <View style={styles.hold}>
-      <Text style={[styles.title, styles.center, { color: color.ink }]}>{copy.eraseHoldTitle}</Text>
+      <Text style={[styles.title, styles.center, { color: color.ink }]}>
+        {copy.eraseHoldLead}
+        <Text style={{ color: ERASE_INK, fontWeight: '800' }}>{copy.eraseHoldWord}</Text>
+      </Text>
       <Text style={[styles.body, styles.center, { color: color.ink2 }]}>{copy.eraseHoldSub}</Text>
       <Pressable
         onPressIn={start}

@@ -5,7 +5,7 @@ import { Text } from '@/ui/rn/Text'
 import Animated from 'react-native-reanimated'
 import { useIsFocused } from 'expo-router'
 import { sceneFocus } from '@/ui/rn/backdrop/breath'
-import { Compass, Lock, PenLine, Plus, Timer, Volume2 } from 'lucide-react-native'
+import { Compass, Lock, PenLine, Pin, Plus, Timer, Volume2 } from 'lucide-react-native'
 import { FREE_CUSTOM_SOUND_LIMIT, allowedTimer, canUseSavedSound, canCreateCustomSound, canPlayPreset, fallbackFreePreset, tonightsSound } from '@/core/access'
 import { play as playCopy, soundPeek, soundsHelp, soundTimer, studioCopy } from '@/ui/copy'
 import { feel } from '@/ui/feel'
@@ -566,6 +566,7 @@ function SoundsScreen() {
                         const locked = !item.custom && !canPlayPreset(item.id, unlocked)
                         const selected = !locked && item.id === currentId
                         const live = !locked && playing && selected
+                        const pinned = pins.includes(item.id)
                         return (
                           <HoldMenu
                             key={item.id}
@@ -593,7 +594,7 @@ function SoundsScreen() {
                               <View
                                 style={[
                                   styles.presetTop,
-                                  { paddingRight: ((locked || live ? 1 : 0) + (item.custom ? 1 : 0)) * MARK_W },
+                                  { paddingRight: ((locked || live ? 1 : 0) + (item.custom ? 1 : 0) + (pinned ? 1 : 0)) * MARK_W },
                                 ]}
                               >
                                 <View style={[styles.presetTitleRow, locked ? { opacity: 0.72 } : null]}>
@@ -613,6 +614,8 @@ function SoundsScreen() {
                                   </Text>
                                 </View>
                                 <View style={styles.presetMarks} pointerEvents="none">
+                                  {/* Pinned to Play: the same small filled pin as a pinned game. */}
+                                  {pinned ? <Pin size={11} strokeWidth={1.8} color={color.ink3} fill={color.ink3} /> : null}
                                   {locked ? (
                                     <Lock size={12} strokeWidth={1.9} color={UPGRADE_INK} />
                                   ) : live ? (
@@ -624,7 +627,9 @@ function SoundsScreen() {
                                   ) : null}
                                 </View>
                               </View>
-                              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={[styles.presetHint, { color: color.ink3 }]}>
+                              {/* A long line (often their own sound's list of parts) ends in "…" rather than shrinking:
+                                  every card keeps the same type and the same rows. */}
+                              <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.presetHint, { color: color.ink3 }]}>
                                 {item.hint}
                               </Text>
                             </GlassSurface>
@@ -654,7 +659,7 @@ function SoundsScreen() {
             <HoldMenu
               onPress={() => setTimerOpen(true)}
               accessibilityLabel={soundTimer.label(timerSummary)}
-              sections={timerMenu({ value: shownTimer, endClock, unlocked, onSelect: setSoundTimer })}
+              sections={timerMenu({ value: shownTimer, unlocked, onSelect: setSoundTimer })}
             >
               <GlassSurface variant="card" radius={20} style={styles.timerButton}>
                 <Timer size={18} strokeWidth={1.7} color={shownTimer !== 0 ? color.accent : color.ink2} />

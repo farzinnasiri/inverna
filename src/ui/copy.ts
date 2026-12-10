@@ -471,7 +471,7 @@ export const onboarding = {
   },
   /** Their own sound, made from what Inverna offers for their answers; then soft noise and soft chords, a page each. */
   sound: {
-    title: 'A sound\nof your own',
+    title: 'Make your own\nbedtime sound',
     subtitle: 'Tap one to turn it on or off.\nUse − and + to set how loud.',
     /** Read out on a lens: how loud it is. */
     levels: ['Off', 'Low', 'Medium', 'High'] as const,
@@ -573,6 +573,8 @@ export const soundTimer = {
   min: 'min',
   hour: 'hour',
   allNight: 'Keep playing all night',
+  /** The hold menu's last choice: no timer. */
+  keepPlaying: 'Keep playing',
   allNightShort: 'All night',
   allNightNote: 'No timer',
 }
@@ -628,11 +630,14 @@ export const settingsCopy = {
   eraseNights: 'Your bedtime and your nights',
   eraseGames: 'Your games and their progress',
   eraseLight: 'Your night light and reminders',
-  erasePremium: 'Inverna Premium stays yours: your Apple Account keeps it.',
+  erasePremium: 'Your Inverna Premium stays with your Apple Account, so you won’t lose it. You can always restore it.',
   eraseGo: 'Erase',
   eraseKeep: 'Keep everything',
   eraseHoldTitle: 'Hold to erase',
-  eraseHoldSub: 'Keep your finger on the moon until it fills. Let go to stop.',
+  /** The title as drawn: the last word in bold red. */
+  eraseHoldLead: 'Hold to ',
+  eraseHoldWord: 'erase',
+  eraseHoldSub: 'Keep your finger on the moon until it fills.',
   eraseHoldA11y: 'Double tap to erase everything',
   eraseLeft: (seconds: number) => `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`,
   erasing: 'Erasing',

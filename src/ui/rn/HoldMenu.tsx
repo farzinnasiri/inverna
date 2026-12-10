@@ -1,6 +1,6 @@
 import { Platform, View } from 'react-native'
 import { Host } from '@expo/ui'
-import { Button, Menu, RNHostView, Section, type ButtonProps } from '@expo/ui/swift-ui'
+import { Button, Menu, RNHostView, Section, Toggle, type ButtonProps } from '@expo/ui/swift-ui'
 import { accessibilityHint, accessibilityLabel, buttonStyle, menuIndicator, menuStyle } from '@expo/ui/swift-ui/modifiers'
 import type { HoldMenuProps } from './HoldMenu.types'
 import { HoldMenuFallback } from './HoldMenuFallback'
@@ -40,15 +40,28 @@ export function HoldMenu(props: HoldMenuProps) {
       >
         {sections.map((section) => (
           <Section key={section.key} title={section.title}>
-            {section.items.map((item) => (
-              <Button
-                key={item.key}
-                label={item.title}
-                systemImage={(item.checked ? 'checkmark' : item.symbol) as Symbol | undefined}
-                role={item.destructive ? 'destructive' : undefined}
-                onPress={item.onSelect}
-              />
-            ))}
+            {section.items.map((item) =>
+              // A choice (one of them is in force) is iOS's own menu toggle: the
+              // checkmark on the leading side, the item's icon kept on the other.
+              // A checkmark in place of the icon read as just another icon.
+              item.checked !== undefined ? (
+                <Toggle
+                  key={item.key}
+                  label={item.title}
+                  systemImage={item.symbol as Symbol | undefined}
+                  isOn={item.checked}
+                  onIsOnChange={() => item.onSelect()}
+                />
+              ) : (
+                <Button
+                  key={item.key}
+                  label={item.title}
+                  systemImage={item.symbol as Symbol | undefined}
+                  role={item.destructive ? 'destructive' : undefined}
+                  onPress={item.onSelect}
+                />
+              ),
+            )}
           </Section>
         ))}
       </Menu>

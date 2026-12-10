@@ -254,11 +254,6 @@ const Lens = memo(
                 <Path key={i} d={d} stroke={i < level ? ink : RING_TRACK} strokeWidth={RING_STROKE} strokeLinecap="round" fill="none" />
               ))}
             </Svg>
-            {/* The answer to a change: a ring of its colour leaving the glass. */}
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.ripple, { left: c - size / 2, top: c - size / 2, width: size, height: size, borderRadius: size / 2, borderColor: ink }, rippleStyle]}
-            />
 
             {/* The glass: a touch turns the sound on or off, as the finger lands. */}
             <Pressable
@@ -273,6 +268,13 @@ const Lens = memo(
                 <View style={{ opacity: ICON_OPACITY[level] }}>{children}</View>
               </GlassLens>
             </Pressable>
+            {/* The answer to a change: a ring of its colour leaving the glass. Drawn over the glass, not
+                under it: real glass bends what's behind it, most at the rim, and the ring
+                came out of it warped and off-centre. */}
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.ripple, { left: c - size / 2, top: c - size / 2, width: size, height: size, borderRadius: size / 2, borderColor: ink }, rippleStyle]}
+            />
           </View>
         </GestureDetector>
 
