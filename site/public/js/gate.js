@@ -1,8 +1,9 @@
 // 1:37 AM: the page opens on the night most people already know. An endless
-// feed scrolls in cold screen light, flicked along like a thumb would, and
-// notifications keep landing on top. Holding (anywhere, or Space on the
-// button) slows the feed, runs the clock back to 10:30 PM, drains the blue
-// to warm, and starts the rain. Letting go early springs it all back.
+// feed scrolls under the rain on the window, flicked along like a thumb would,
+// and notifications keep landing. Holding (anywhere, or Space on the button)
+// slows the feed and blurs it away, runs the clock back to 10:30 PM, brings
+// the night sky up behind it and starts the rain. Letting go early springs it
+// all back. `onProgress(p)` hears every step, so the sky can follow.
 //
 // The feed is made of the shapes of those apps, never their logos.
 
@@ -123,21 +124,21 @@ function buildFeed(tilt) {
 
 /* ------------------------------------------------------------ The gate */
 
-export function runGate({ sound, reduced, onDone, onSound }) {
+export function runGate({ sound, reduced, onDone, onSound, onProgress }) {
   const root = document.documentElement;
   const gate = $('#gate');
+  const feed = $('.gate-feed');
   const holdBtn = $('#hold');
   const skipBtn = $('.gate-skip', gate);
-  const clockEl = $('.gate-clock', gate);
   const timeEl = $('.gc-time', gate);
   const ampmEl = $('.gc-ampm', gate);
-  const toasts = $('.toasts', gate);
+  const toasts = $('.toasts', feed);
 
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   scrollTo(0, 0);
 
-  const cols = buildFeed($('.feed-tilt', gate));
-  const counters = [...gate.querySelectorAll('[data-count]')];
+  const cols = buildFeed($('.feed-tilt', feed));
+  const counters = [...feed.querySelectorAll('[data-count]')];
 
   let p = 0;
   let holding = false;
@@ -154,19 +155,22 @@ export function runGate({ sound, reduced, onDone, onSound }) {
   /* Notifications */
   function toast() {
     if (done || holding) return schedule();
-    const [bg, ic, title, body] = pick(TOASTS);
+    // Never the same one twice on screen.
+    const up = [...toasts.querySelectorAll('b')].map((b) => b.textContent);
+    const [bg, ic, title, body] = pick(TOASTS.filter((t) => !up.includes(t[2])));
     const el = document.createElement('div');
     el.className = 'toast';
     el.innerHTML = `<span class="app" style="--app-bg:${bg}">${icon(ic)}</span><b>${title}</b><time>now</time><p>${body}</p>`;
+    // Never over the clock in the middle: along the top, or in the corners.
     const narrow = innerWidth < 700;
     if (narrow) {
       el.style.left = '50%';
       el.style.marginLeft = `${-Math.min(350, innerWidth * 0.88) / 2}px`;
       el.style.top = `${rnd(14, 24) + 72 * (toasts.children.length % 2)}px`;
     } else {
-      const band = Math.random() < 0.6 ? [6, 24] : [72, 84];
-      el.style.left = `${rnd(4, 70)}%`;
-      el.style.top = `${rnd(band[0], band[1])}%`;
+      const top = Math.random() < 0.65;
+      el.style.left = `${Math.random() < 0.5 ? rnd(2, 22) : rnd(56, 74)}%`;
+      el.style.top = top ? `${rnd(3, 13)}%` : `calc(${rnd(80, 86)}% - 40px)`;
     }
     toasts.append(el);
     while (toasts.children.length > (narrow ? 2 : 4)) toasts.firstChild.remove();
@@ -197,6 +201,9 @@ export function runGate({ sound, reduced, onDone, onSound }) {
     const e = easeInOut(p);
 
     gate.style.setProperty('--p', e.toFixed(4));
+    feed.style.setProperty('--p', e.toFixed(4));
+    feed.classList.toggle('is-blurring', e > 0.004);
+    onProgress?.(e);
     gate.classList.toggle('is-turning', e > 0.42);
 
     // The feed: a slow crawl with a thumb flick every few seconds, stopping as you hold.
@@ -280,41 +287,21 @@ export function runGate({ sound, reduced, onDone, onSound }) {
     try { sessionStorage.setItem('inverna.gate', 'done'); } catch {}
 
     if (skipped) {
-      gate.style.setProperty('--p', '1');
       timeEl.textContent = '10:30';
       ampmEl.textContent = 'PM';
     }
+    // The words lift away and the feed sinks out of sight. The sky is already
+    // up behind them, so nothing has to cut over.
     gate.classList.add('is-done');
+    feed.classList.add('is-done');
     gate.setAttribute('aria-hidden', 'true');
-
-    // The big clock flies up into the corner, where the hour goes on.
-    const target = $('.hc-time b');
-    const from = clockEl.getBoundingClientRect();
-    const fromTime = timeEl.getBoundingClientRect();
-    const to = target.getBoundingClientRect();
-    const scale = to.height / fromTime.height;
-    const dx = to.left + to.width / 2 - (fromTime.left + fromTime.width / 2);
-    const dy = to.top + to.height / 2 - (fromTime.top + fromTime.height / 2);
-    const ox = fromTime.left + fromTime.width / 2 - from.left;
-    const oy = fromTime.top + fromTime.height / 2 - from.top;
-    clockEl.style.transformOrigin = `${ox}px ${oy}px`;
-    if (!reduced.matches && clockEl.animate) {
-      clockEl.animate(
-        [
-          { transform: 'none', opacity: 1 },
-          { transform: `translate(${dx * 0.5}px, ${dy * 0.42}px) scale(${0.3 + scale * 0.5})`, opacity: 1, offset: 0.55 },
-          { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0 },
-        ],
-        { duration: 1250, easing: 'cubic-bezier(0.7, 0, 0.2, 1)', fill: 'forwards', delay: skipped ? 0 : 120 },
-      );
-    } else clockEl.style.opacity = '0';
-
     root.classList.remove('gated');
-    onDone?.();
+    onDone?.({ skipped });
     setTimeout(() => {
       gate.remove();
+      feed.remove();
       removeEventListener('pointerup', release);
       removeEventListener('pointercancel', release);
-    }, reduced.matches ? 300 : 1900);
+    }, reduced.matches ? 300 : 1500);
   }
 }

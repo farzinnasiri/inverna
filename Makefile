@@ -5,7 +5,7 @@ PORT ?= 8081
 
 .PHONY: lint help install dev dev-portless expo-dev dev-client web start expo ios android check typecheck test build-web deploy doctor \
 	build-ios-dev build-ios-sim build-ios-internal build-ios-release submit-release \
-	submit-latest builds credentials site-dev site-og deploy-site
+	submit-latest builds credentials site-dev site-scene site-og deploy-site
 
 help: ## List available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "make %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -102,6 +102,9 @@ WRANGLER := npx -y wrangler@4.169.0
 
 site-dev: ## Preview the website locally at http://localhost:8787
 	cd site && $(WRANGLER) dev
+
+site-scene: ## Rebuild the website's night sky from the app's backdrop code (site/scene -> site/public/js/scene.js)
+	bun site/scene/build.ts
 
 site-og: ## Rebuild the link-preview picture (site/og/og.html -> site/public/og.jpg)
 	site/og/build.sh

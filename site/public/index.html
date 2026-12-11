@@ -3,33 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0605">
+  <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark">
-  <title>Inverna · For your last hour before sleep</title>
-  <meta name="description" content="Doomscrolling in bed again? Inverna gives your hands 14 classic games, plays sleep sounds made live on your phone, and warms and dims your screen as bedtime gets closer. For iPhone. Start free, pay once.">
+  <title>Inverna · Can’t sleep?</title>
+  <meta name="description" content="Can’t sleep? Inverna is for your last hour before sleep: easy games, sleep sounds, and a screen that gets warmer and darker as bedtime gets close. For iPhone. Free to try.">
   <link rel="canonical" href="https://inverna.app/">
 
   <!-- Link previews (iMessage, WhatsApp, Telegram, Slack, X, LinkedIn). og.jpg is built from site/og/og.html. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Inverna">
   <meta property="og:url" content="https://inverna.app/">
-  <meta property="og:title" content="Inverna · For your last hour before sleep">
-  <meta property="og:description" content="Classic games, sleep sounds and a screen that warms and dims toward bedtime. For iPhone. Start free, pay once, no subscription.">
+  <meta property="og:title" content="Inverna · Can’t sleep?">
+  <meta property="og:description" content="For your last hour before sleep: easy games, sleep sounds, and a screen that gets warmer and darker as bedtime gets close. For iPhone.">
   <meta property="og:image" content="https://inverna.app/og.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Inverna on an iPhone, playing the Hearth &amp; drift sleep sound inside a glowing clock dial, with the line “Doomscrolling in bed again? Here’s something to do until you’re sleepy.”">
+  <meta property="og:image:alt" content="“Can’t sleep?” beside two iPhones showing Inverna: 17 minutes until bed, and “How sleepy are you?”">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Inverna · For your last hour before sleep">
-  <meta name="twitter:description" content="Classic games, sleep sounds and a screen that warms and dims toward bedtime. For iPhone.">
+  <meta name="twitter:title" content="Inverna · Can’t sleep?">
+  <meta name="twitter:description" content="For your last hour before sleep. Easy games, sleep sounds, and a screen that gets you ready for bed. For iPhone.">
   <meta name="twitter:image" content="https://inverna.app/og.jpg">
 
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-serif-italic.woff2" crossorigin>
-  <link rel="preload" as="image" href="/img/app/sounds-hearth.webp">
-  <link rel="stylesheet" href="/styles.css?v=33">
+  <link rel="preload" as="image" href="/img/app/play-until-bed.webp">
+  <link rel="modulepreload" href="/js/scene.js?v=63">
+  <link rel="stylesheet" href="/styles.css?v=63">
   <script>
     // The page opens on 1:37 AM, unless this visit has already been through it
     // or someone followed a link to a section.
@@ -42,7 +42,7 @@
       if (!seen) d.classList.add('gated');
     })();
   </script>
-  <script type="module" src="/js/home.js?v=32"></script>
+  <script type="module" src="/js/home.js?v=63"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -55,19 +55,11 @@
   <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 12q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 19q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 5q2.5 2 5 0t5 0 5 0 5 0"/></symbol>
   <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></symbol>
   <symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></symbol>
-  <symbol id="i-audio-waveform" viewBox="0 0 24 24"><path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/></symbol>
-  <symbol id="i-music-2" viewBox="0 0 24 24"><path d="m19 6-5.2-3.9a.5.5 0 0 0-.8.4V18"/><circle cx="9" cy="18" r="4"/></symbol>
-  <symbol id="i-timer-off" viewBox="0 0 24 24"><path d="M10 2h4"/><path d="M4.6 11a8 8 0 0 0 1.7 8.7 8 8 0 0 0 8.7 1.7"/><path d="M7.4 7.4a8 8 0 0 1 10.3 1 8 8 0 0 1 .9 10.2"/><path d="m2 2 20 20"/><path d="M12 12v-2"/></symbol>
-  <symbol id="i-calendar-x" viewBox="0 0 24 24"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="m14 13-4 4"/><path d="m10 13 4 4"/></symbol>
-  <symbol id="i-snail" viewBox="0 0 24 24"><path d="M2 13a6 6 0 1 0 12 0 4 4 0 1 0-8 0 2 2 0 0 0 4 0"/><circle cx="10" cy="13" r="8"/><path d="M2 21h12c4.4 0 8-3.6 8-8V7a2 2 0 1 0-4 0v6"/><path d="M18 3 19.1 5.2"/><path d="M22 3 20.9 5.2"/></symbol>
   <symbol id="i-megaphone-off" viewBox="0 0 24 24"><path d="M11.636 6A13 13 0 0 0 19.4 3.2 1 1 0 0 1 21 4v11.344"/><path d="M14.378 14.357A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h1"/><path d="m2 2 20 20"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 8v6"/></symbol>
   <symbol id="i-user-round-x" viewBox="0 0 24 24"><path d="m16.5 16.5 5 5"/><path d="M2 21a8 8 0 0 1 11.531-7.18"/><path d="m21.5 16.5-5 5"/><circle cx="10" cy="8" r="5"/></symbol>
-  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></symbol>
   <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
-  <symbol id="i-infinity" viewBox="0 0 24 24"><path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8"/></symbol>
-  <symbol id="i-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2"/><path d="M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715"/><path d="M16 12a4 4 0 0 0-4-4"/><path d="m19 5-1.256 1.256"/><path d="M20 12h2"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></symbol>
   <symbol id="i-smartphone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
-  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
   <symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
@@ -77,22 +69,28 @@
   <symbol id="i-tv" viewBox="0 0 24 24"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></symbol>
   <symbol id="i-newspaper" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-piano" viewBox="0 0 24 24"><path d="M18.5 8c-1.4 0-2.6-.8-3.2-2A6.87 6.87 0 0 0 2 9v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-8.5C22 9.6 20.4 8 18.5 8"/><path d="M2 14h20"/><path d="M6 14v4"/><path d="M10 14v4"/><path d="M14 14v4"/><path d="M18 14v4"/></symbol>
+  <symbol id="i-arrow-down-to-line" viewBox="0 0 24 24"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+  <symbol id="i-apple" viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
   </svg>
 
-  <!-- The light behind the page: one warm lamp in a dark room. It follows the
-       pointer, and it burns lower as the hour goes on. -->
-  <canvas class="field" id="field" aria-hidden="true"></canvas>
+  <!-- 1:37 AM, the phone you can't put down. It sits under the night sky, so the
+       rain lands on it. Seen once per visit; a link to a section skips it. -->
+  <div class="gate-feed" aria-hidden="true">
+    <div class="feed"><div class="feed-tilt"></div></div>
+    <div class="toasts"></div>
+  </div>
 
-  <!-- 1:37 AM. The page opens on the night most people already know, and you hold
-       to put it down. Seen once per visit; a link to a section skips it. -->
+  <!-- The app's own night sky: its scene simulation, drawing and shader (site/scene/scene.ts). -->
+  <div class="sky-wrap" aria-hidden="true"><canvas class="sky" id="sky"></canvas></div>
+
   <div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-line">
-    <div class="feed" aria-hidden="true"><div class="feed-tilt"></div></div>
-    <div class="toasts" aria-hidden="true"></div>
-    <div class="gate-glare" aria-hidden="true"></div>
     <div class="gate-center">
       <p class="gate-clock" aria-hidden="true"><span class="gc-time">1:37</span><span class="gc-ampm">AM</span></p>
       <p class="gate-line" id="gate-line"><span class="gl-a">You said you’d be asleep by&nbsp;11.</span><span class="gl-b">Let’s try tonight again.</span></p>
-      <button class="hold" id="hold" type="button" aria-label="Hold to put the phone down">
+      <button class="hold glass" id="hold" type="button" aria-label="Hold to put the phone down">
+        <span class="hold-ping" aria-hidden="true"></span>
         <svg class="hold-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" pathLength="1"/></svg>
         <svg class="i hold-phone" aria-hidden="true"><use href="#i-smartphone"/></svg>
       </button>
@@ -101,254 +99,147 @@
     <button class="gate-skip" type="button">Skip</button>
   </div>
 
-  <!-- Top corners: the name, and the hour this page runs on. -->
-  <a class="brand" href="#top" aria-label="Inverna, back to top">
-    <img src="/mark.svg" width="26" height="26" alt="">
-    <span>Inverna</span>
-  </a>
-  <div class="hour-chip" aria-hidden="true">
-    <svg class="hc-ring" viewBox="0 0 36 36"><circle class="hc-track" cx="18" cy="18" r="15"/><circle class="hc-arc" cx="18" cy="18" r="15" pathLength="1"/></svg>
-    <span class="hc-text"><span class="hc-time"><b>10:30</b> PM</span><span class="hc-left">60 min until bed</span></span>
-  </div>
-
-  <!-- The dock: the app's own tab bar, with the hour burning down along its top edge. -->
-  <nav class="dock" aria-label="Sections">
-    <span class="dock-hour" aria-hidden="true"><i></i></span>
-    <span class="dock-pill" aria-hidden="true"></span>
-    <button class="dock-sound" type="button" data-sound-toggle aria-pressed="false" aria-label="Sound">
-      <span class="live-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+  <!-- The notch: once the first screen is gone, Inverna drops in at the top, like the
+       island on an iPhone. It shows the sound that's playing, and the way to get it. -->
+  <header class="notch glass" aria-label="Inverna">
+    <a class="notch-home" href="#top" aria-label="Inverna, back to top"><img src="/mark.svg" alt="" width="22" height="22"><span>Inverna</span></a>
+    <button class="notch-sound" type="button" aria-label="Pause the sound">
+      <canvas class="notch-ribbon" aria-hidden="true"></canvas>
+      <span class="notch-name">Theta rain</span>
+      <svg class="i" aria-hidden="true"><use href="#i-pause"/></svg>
     </button>
-    <a class="tab" href="#games"><svg class="i" aria-hidden="true"><use href="#i-layout-grid"/></svg><span>Games</span></a>
-    <a class="tab" href="#sounds"><svg class="i" aria-hidden="true"><use href="#i-audio-lines"/></svg><span>Sounds</span></a>
-    <a class="tab" href="#bedtime"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span>Bedtime</span></a>
-    <a class="tab" href="#price"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg><span>Price</span></a>
-    <!-- When the listing is public, make this a link to https://apps.apple.com/app/id6839721977 (see docs/RELEASES.md). -->
-    <span class="dock-store">App Store · Soon</span>
-  </nav>
+    <a class="notch-get glass" href="https://testflight.apple.com/join/BKW15sdC"><svg class="i apple" aria-hidden="true"><use href="#i-apple"/></svg>Try it free</a>
+  </header>
 
   <main id="main">
-
-    <!-- 10:30 PM. The hour starts. -->
-    <section class="hero" id="top">
+    <section class="hero" id="top" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow" data-enter="1">For iPhone</p>
-        <h1 data-enter="2"><span class="thought">For your last hour</span> <span class="answer">before sleep.</span></h1>
-        <ul class="feats" data-enter="3">
-          <li><svg class="i" aria-hidden="true"><use href="#i-layout-grid"/></svg>14 games</li>
-          <li><svg class="i" aria-hidden="true"><use href="#i-audio-lines"/></svg>12 sleep sounds</li>
-          <li><svg class="i" aria-hidden="true"><use href="#i-sun-moon"/></svg>A warm night light</li>
-        </ul>
-        <div class="hero-actions" data-enter="4">
-          <button class="btn btn-primary" type="button" data-sound-toggle aria-pressed="false">
-            <span class="live-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-            <span class="btn-label">Turn on the rain</span>
+        <!-- The app's sound orb, with real recordings of its sounds. -->
+        <div class="orb-wrap">
+          <button class="orb" id="orb" type="button" aria-pressed="false" aria-label="Play Theta rain">
+            <canvas aria-hidden="true"></canvas>
+            <svg class="i orb-play" aria-hidden="true"><use href="#i-play"/></svg>
+            <svg class="i orb-glyph" aria-hidden="true"><use href="#i-cloud-rain"/></svg>
           </button>
-          <span class="store-note">Coming soon to the App Store</span>
+          <p class="orb-name" aria-live="polite">Theta rain</p>
         </div>
-      </div>
-      <div class="hero-stage" data-enter="5">
-        <!-- The hour as a dial: it empties as you read, like the app's countdown to bed. -->
-        <svg class="dial" viewBox="0 0 400 400" aria-hidden="true">
-          <g class="dial-ticks"></g>
-          <circle class="dial-arc" cx="200" cy="200" r="186" pathLength="1" transform="rotate(-90 200 200)"/>
-          <circle class="dial-dot" cx="200" cy="14" r="5"/>
-        </svg>
-        <div class="phone phone-hero">
-          <div class="phone-screen"><img src="/img/app/sounds-hearth.webp" width="720" height="1565" alt="Inverna’s Sounds screen playing Hearth &amp; drift: a glowing fire orb over a warm amber scene, with the other sounds listed below."></div>
-          <img class="phone-frame" src="/img/frame.webp" width="760" height="1551" alt="">
+        <h1 id="hero-title" tabindex="-1">Can’t sleep?</h1>
+        <p class="lede">Inverna is for your last hour before sleep.</p>
+        <div class="cta" id="hero-cta">
+          <a class="get glass" href="https://testflight.apple.com/join/BKW15sdC"><svg class="i apple" aria-hidden="true"><use href="#i-apple"/></svg><span>Try Inverna free</span></a>
+          <p class="get-note">For iPhone. It’s in beta on TestFlight.</p>
         </div>
-      </div>
-    </section>
-
-    <!-- Games: the phone in the middle, the 14 games around it. -->
-    <section class="games" id="games">
-      <div class="wrap games-grid">
-        <div class="games-copy">
-          <h2><span class="thought">I need something for my&nbsp;hands.</span> <span class="answer">14 classic games, made to&nbsp;end.</span></h2>
-          <ul class="facts">
-            <li><svg class="i" aria-hidden="true"><use href="#i-timer-off"/></svg>No timers</li>
-            <li><svg class="i" aria-hidden="true"><use href="#i-calendar-x"/></svg>No streaks</li>
-            <li><svg class="i" aria-hidden="true"><use href="#i-snail"/></svg>Slower near bedtime</li>
-          </ul>
-          <p class="pick" aria-live="polite"><span class="pick-name">Kumiko</span><span class="pick-kind">Endless loops</span><span class="pick-free">Free</span></p>
-        </div>
-        <div class="games-stage">
-          <div class="phone phone-main" aria-hidden="true">
-            <div class="phone-screen" data-game-screen>
-              <img class="is-on" data-shot="kumiko" src="/img/app/kumiko.webp" width="720" height="1565" alt="" loading="lazy">
-              <img data-shot="lanterns" src="/img/app/lanterns.webp" width="720" height="1565" alt="" loading="lazy">
-              <img data-shot="pond" src="/img/app/pond-boat.webp" width="720" height="1565" alt="" loading="lazy">
-              <img data-shot="settle" src="/img/app/settle.webp" width="720" height="1565" alt="" loading="lazy">
-              <img data-shot="thread" src="/img/app/thread.webp" width="720" height="1565" alt="" loading="lazy">
-              <div class="poster" data-shot="poster"><span class="poster-glyph"></span><span class="poster-name"></span><span class="poster-kind"></span></div>
-            </div>
-            <img class="phone-frame" src="/img/frame.webp" width="760" height="1551" alt="" loading="lazy">
-          </div>
-          <ul class="orbit" aria-label="The 14 games">
-            <li><button type="button" class="game is-on" data-game="kumiko" aria-pressed="true">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 4 L28 16 L16 28 L4 16 Z" stroke="#4A4642" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 10 A6 6 0 0 1 16 16 A6 6 0 0 1 10 22" stroke="#B48F5E" stroke-width="1.8" stroke-linecap="round"/><path d="M22 10 A6 6 0 0 0 16 16 A6 6 0 0 0 22 22" stroke="#B48F5E" stroke-width="1.8" stroke-linecap="round"/><path d="M10 10 A6 6 0 0 0 16 4 A6 6 0 0 0 22 10" stroke="#C2A15F" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="16" r="2.1" fill="#000" stroke="#C2A15F" stroke-width="1.3"/></svg>
-              <span class="game-name">Kumiko</span><span class="game-kind">Endless loops</span><span class="free">Free</span></button></li>
-            <li><button type="button" class="game" data-game="lanterns" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 27 V16 M16 16 H9 V9 M16 16 H23 V7" stroke="#4A4642" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 27 V16 M16 16 H9 V9" stroke="#C2A15F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="27" r="2.6" fill="#DAD4CB"/><circle cx="9" cy="8" r="2.6" fill="#C2A15F"/><circle cx="23" cy="6.5" r="2.6" fill="#22201D" stroke="#4A4642" stroke-width="1.2"/></svg>
-              <span class="game-name">Lanterns</span><span class="game-kind">Light paths</span></button></li>
-            <li><button type="button" class="game" data-game="pond" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="11.5" stroke="#4A4642" stroke-width="1.2"/><circle cx="16" cy="16" r="7.5" stroke="#A6705B" stroke-width="1.2"/><path d="M10.5 20 C12.5 13, 18.5 11, 22 12.5 C20.5 17, 15 19, 10.5 20 Z" fill="#DCD2C2"/><circle cx="18" cy="14" r="1.4" fill="#B48F5E"/></svg>
-              <span class="game-name">Pond</span><span class="game-kind">Koi pond</span><span class="free">Free</span></button></li>
-            <li><button type="button" class="game" data-game="settle" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="11" y="2" width="5.5" height="5.5" rx="1.2" fill="#B48F5E"/><rect x="11" y="8" width="5.5" height="5.5" rx="1.2" fill="#B48F5E"/><rect x="17" y="8" width="5.5" height="5.5" rx="1.2" fill="#B48F5E"/><rect x="2" y="20" width="5.5" height="5.5" rx="1.2" fill="#A6705B"/><rect x="2" y="26" width="5.5" height="5.5" rx="1.2" fill="#A6705B"/><rect x="8" y="26" width="5.5" height="5.5" rx="1.2" fill="#4A4642"/><rect x="14" y="26" width="5.5" height="5.5" rx="1.2" fill="#4A4642"/><rect x="26" y="20" width="5.5" height="5.5" rx="1.2" fill="#8B9372"/><rect x="26" y="26" width="5.5" height="5.5" rx="1.2" fill="#8B9372"/></svg>
-              <span class="game-name">Settle</span><span class="game-kind">Falling blocks</span><span class="free">Free</span></button></li>
-            <li><button type="button" class="game" data-game="thread" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8 9 H21 A3 3 0 0 1 24 12 V23" stroke="#B48F5E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/><path d="M8 23 V16 H16 V23" stroke="#CBBA8F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/><circle cx="8" cy="9" r="3" fill="#B48F5E"/><circle cx="24" cy="23" r="3" fill="#B48F5E"/><rect x="5.5" y="20.5" width="5" height="5" rx="1.2" fill="#CBBA8F"/><rect x="13.5" y="20.5" width="5" height="5" rx="1.2" fill="#CBBA8F"/></svg>
-              <span class="game-name">Thread</span><span class="game-kind">Connect paths</span></button></li>
-            <li><button type="button" class="game" data-game="nine" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="25" height="25" rx="3.5" stroke="#4A4642" stroke-width="1.4"/><path d="M11.8 3.5 V28.5 M20.2 3.5 V28.5 M3.5 11.8 H28.5 M3.5 20.2 H28.5" stroke="#4A4642"/><g font-size="7" font-weight="700" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif"><text x="7.7" y="10.4" fill="#B48F5E">5</text><text x="16" y="18.8" fill="#DAD4CB">3</text><text x="24.3" y="10.4" fill="#A8A198">9</text><text x="24.3" y="27.2" fill="#B48F5E">8</text></g></svg>
-              <span class="game-name">Nine</span><span class="game-kind">Sudoku</span></button></li>
-            <li><button type="button" class="game" data-game="hue" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.8" fill="#DCD2C2"/><rect x="12.5" y="4" width="7" height="7" rx="1.8" fill="#B48F5E"/><rect x="21" y="4" width="7" height="7" rx="1.8" fill="#8B9372"/><rect x="4" y="12.5" width="7" height="7" rx="1.8" fill="#8A817A"/><rect x="12.5" y="12.5" width="7" height="7" rx="1.8" fill="#CBBA8F"/><rect x="21" y="12.5" width="7" height="7" rx="1.8" fill="#9E6866"/><rect x="4" y="21" width="7" height="7" rx="1.8" fill="#A6705B"/><rect x="12.5" y="21" width="7" height="7" rx="1.8" fill="#4A4642"/><rect x="21" y="21" width="7" height="7" rx="1.8" fill="#22201D"/></svg>
-              <span class="game-name">Hue</span><span class="game-kind">Colour gradient</span></button></li>
-            <li><button type="button" class="game" data-game="weave" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><g font-size="5.5" font-weight="700" text-anchor="middle" fill="#7A746D" font-family="-apple-system,system-ui,sans-serif"><text x="15" y="6">1</text><text x="21.5" y="6">3</text><text x="28" y="6">1</text><text x="5" y="14.5">1</text><text x="5" y="21">3</text><text x="5" y="27.5">1</text></g><rect x="12" y="9" width="6" height="6" rx="1" fill="#22201D"/><rect x="18.5" y="9" width="6" height="6" rx="1" fill="#B48F5E"/><rect x="25" y="9" width="6" height="6" rx="1" fill="#22201D"/><rect x="12" y="15.5" width="6" height="6" rx="1" fill="#CBBA8F"/><rect x="18.5" y="15.5" width="6" height="6" rx="1" fill="#CBBA8F"/><rect x="25" y="15.5" width="6" height="6" rx="1" fill="#CBBA8F"/><rect x="12" y="22" width="6" height="6" rx="1" fill="#22201D"/><rect x="18.5" y="22" width="6" height="6" rx="1" fill="#B48F5E"/><rect x="25" y="22" width="6" height="6" rx="1" fill="#22201D"/></svg>
-              <span class="game-name">Weave</span><span class="game-kind">Nonogram</span></button></li>
-            <li><button type="button" class="game" data-game="drift" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="8.4" height="8.4" rx="1.8" fill="#A6705B"/><rect x="11.8" y="2.5" width="8.4" height="8.4" rx="1.8" fill="#A6705B"/><rect x="21.1" y="2.5" width="8.4" height="8.4" rx="1.8" fill="#B48F5E"/><rect x="2.5" y="11.8" width="8.4" height="8.4" rx="1.8" fill="#4A4642"/><rect x="11.8" y="11.8" width="8.4" height="8.4" rx="1.8" fill="#B48F5E"/><rect x="21.1" y="11.8" width="8.4" height="8.4" rx="1.8" fill="#4A4642"/><rect x="2.5" y="21.1" width="8.4" height="8.4" rx="1.8" fill="#CBBA8F"/><rect x="11.8" y="21.1" width="8.4" height="8.4" rx="1.8" fill="#CBBA8F"/><rect x="21.6" y="21.6" width="7.4" height="7.4" rx="1.6" stroke="#4A4642" stroke-width="1.1" stroke-dasharray="2 1.8"/></svg>
-              <span class="game-name">Drift</span><span class="game-kind">Sliding tiles</span></button></li>
-            <li><button type="button" class="game" data-game="dim" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.8" fill="#22201D"/><rect x="12.5" y="4" width="7" height="7" rx="1.8" fill="#C2A15F" opacity=".9"/><rect x="21" y="4" width="7" height="7" rx="1.8" fill="#22201D"/><rect x="4" y="12.5" width="7" height="7" rx="1.8" fill="#C2A15F" opacity=".9"/><rect x="12.5" y="12.5" width="7" height="7" rx="1.8" fill="#C2A15F"/><rect x="21" y="12.5" width="7" height="7" rx="1.8" fill="#C2A15F" opacity=".9"/><rect x="4" y="21" width="7" height="7" rx="1.8" fill="#22201D"/><rect x="12.5" y="21" width="7" height="7" rx="1.8" fill="#C2A15F" opacity=".9"/><rect x="21" y="21" width="7" height="7" rx="1.8" fill="#4A4642"/></svg>
-              <span class="game-name">Dim</span><span class="game-kind">Light switches</span></button></li>
-            <li><button type="button" class="game" data-game="ember" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="2.6" fill="#22201D"/><rect x="17" y="3" width="12" height="12" rx="2.6" fill="#CBBA8F"/><rect x="3" y="17" width="12" height="12" rx="2.6" fill="#B48F5E"/><rect x="17" y="17" width="12" height="12" rx="2.6" fill="#A6705B"/><g font-weight="700" text-anchor="middle" fill="#14110D" font-family="-apple-system,system-ui,sans-serif"><text x="23" y="12.6" font-size="9">4</text><text x="9" y="26.6" font-size="9">8</text><text x="23" y="26.2" font-size="7.5">16</text></g></svg>
-              <span class="game-name">Ember</span><span class="game-kind">Number merge</span></button></li>
-            <li><button type="button" class="game" data-game="cascade" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.6" fill="#A6705B"/><rect x="12.5" y="4" width="7" height="7" rx="1.6" fill="#CBBA8F"/><rect x="21" y="4" width="7" height="7" rx="1.6" fill="#CBBA8F"/><rect x="4" y="12.5" width="7" height="7" rx="1.6" fill="#A6705B"/><rect x="13" y="14" width="7" height="7" rx="1.6" fill="#B48F5E" transform="rotate(14 16.5 17.5)"/><rect x="21.5" y="19.5" width="7" height="7" rx="1.6" fill="#8B9372" transform="rotate(-18 25 23)"/><rect x="5" y="22" width="7" height="7" rx="1.6" fill="#DCD2C2" transform="rotate(24 8.5 25.5)"/></svg>
-              <span class="game-name">Cascade</span><span class="game-kind">Tile match</span></button></li>
-            <li><button type="button" class="game" data-game="chime" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="4" y="5" width="7" height="4" rx="1.2" fill="#8B9372"/><rect x="12.5" y="5" width="7" height="4" rx="1.2" fill="#B48F5E"/><rect x="21" y="5" width="7" height="4" rx="1.2" fill="#CBBA8F"/><rect x="4" y="10.5" width="7" height="4" rx="1.2" fill="#A6705B"/><rect x="21" y="10.5" width="7" height="4" rx="1.2" fill="#9E6866"/><circle cx="16" cy="18.5" r="2.3" fill="#B48F5E"/><rect x="10" y="24.5" width="12" height="3" rx="1.5" fill="#DCD2C2"/></svg>
-              <span class="game-name">Chime</span><span class="game-kind">Brick breaker</span></button></li>
-            <li><button type="button" class="game" data-game="rally" aria-pressed="false">
-              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="11" y="5" width="10" height="3" rx="1.5" fill="#A6705B"/><path d="M6 16 H26" stroke="#4A4642" stroke-width="1.2" stroke-dasharray="3 3"/><circle cx="19" cy="12" r="2.5" fill="#B48F5E"/><rect x="10" y="24" width="12" height="3" rx="1.5" fill="#DCD2C2"/></svg>
-              <span class="game-name">Rally</span><span class="game-kind">Table rally</span></button></li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- Sounds: the orb plays; each sound tints the light behind the page. -->
-    <section class="sounds" id="sounds">
-      <div class="wrap sounds-grid">
-        <div class="sounds-copy">
-          <h2><span class="thought">Can’t sleep in&nbsp;silence?</span> <span class="answer">Pick a sound for&nbsp;tonight.</span></h2>
-          <ul class="mixer" aria-label="What this sound is made of">
-            <li style="--v:0" data-layer="rain"><svg class="i" aria-hidden="true"><use href="#i-cloud-rain"/></svg><span class="fader"><span></span></span><span class="layer-name">Rain</span></li>
-            <li style="--v:0" data-layer="waves"><svg class="i" aria-hidden="true"><use href="#i-waves"/></svg><span class="fader"><span></span></span><span class="layer-name">Waves</span></li>
-            <li style="--v:0" data-layer="fire"><svg class="i" aria-hidden="true"><use href="#i-flame"/></svg><span class="fader"><span></span></span><span class="layer-name">Fire</span></li>
-            <li style="--v:0" data-layer="wind"><svg class="i" aria-hidden="true"><use href="#i-wind"/></svg><span class="fader"><span></span></span><span class="layer-name">Wind</span></li>
-            <li style="--v:0" data-layer="noise"><svg class="i" aria-hidden="true"><use href="#i-audio-waveform"/></svg><span class="fader"><span></span></span><span class="layer-name">Noise</span></li>
-            <li style="--v:0" data-layer="chords"><svg class="i" aria-hidden="true"><use href="#i-music-2"/></svg><span class="fader"><span></span></span><span class="layer-name">Chords</span></li>
-          </ul>
-        </div>
-        <div class="orb-stage">
-          <button class="orb" type="button" data-sound-toggle aria-pressed="false" aria-label="Play Theta rain">
-            <canvas id="orb" aria-hidden="true"></canvas>
-            <svg class="orb-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8.5h.2a3.5 3.5 0 0 1 .3 7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M9 18l-1 2M13 18l-1 2M17 18l-1 2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-          </button>
-          <p class="orb-name" aria-live="polite"><span class="orb-title">Theta rain</span><span class="orb-sub">Rain &amp; quiet chords</span></p>
-          <ul class="chips" aria-label="Sounds">
-            <li><button type="button" class="chip is-on" aria-pressed="true" data-sound="theta-rain" data-tint="rain" data-sub="Rain &amp; quiet chords">Theta rain</button></li>
-            <li><button type="button" class="chip" aria-pressed="false" data-sound="hearth" data-tint="hearth" data-sub="Low fire &amp; warm cello">Hearth &amp; drift</button></li>
-            <li><button type="button" class="chip" aria-pressed="false" data-sound="low-tide" data-tint="tide" data-sub="Surf &amp; glass chimes">Lunar tide</button></li>
-            <li><button type="button" class="chip" aria-pressed="false" data-sound="mist-pine" data-tint="mist" data-sub="Forest air &amp; soft rain">Mist &amp; pine</button></li>
-            <li><button type="button" class="chip" aria-pressed="false" data-sound="deep-drift" data-tint="delta" data-sub="Dark hum &amp; slow pulse">Deep delta</button></li>
-            <li><button type="button" class="chip" aria-pressed="false" data-sound="midnight-cove" data-tint="cove" data-sub="Deep tide &amp; dark surf">Midnight cove</button></li>
-            <li><button type="button" class="chip" aria-pressed="false" data-sound="starfield" data-tint="star" data-sub="Deep hum &amp; slow orbit">Starfield</button></li>
-            <li><button type="button" class="chip" aria-pressed="false" data-sound="adagio-dusk" data-tint="dusk" data-sub="Chamber strings &amp; hush">Adagio dusk</button></li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- The wind down. Scroll runs it, and the whole page does what the phone does. -->
-    <section class="bedtime" id="bedtime">
-      <div class="bedtime-pin">
-        <div class="wrap bedtime-grid">
-          <div class="bedtime-copy">
-            <h2><span class="thought">I always say I’ll stop at&nbsp;11.</span> <span class="answer">One tap, and Inverna takes it from&nbsp;there.</span></h2>
-            <ol class="steps">
-              <li class="is-on"><span class="step-n">1</span><span>Tap <b>Get ready for bed.</b></span></li>
-              <li><span class="step-n">2</span><span>The screen warms and dims.</span></li>
-              <li><span class="step-n">3</span><span>The games slow down.</span></li>
-              <li><span class="step-n">4</span><span>The screen goes dark. The sound fades later.</span></li>
-            </ol>
-          </div>
-          <div class="bedtime-stage">
-            <div class="phone phone-bed">
-              <div class="phone-screen night-screen">
-                <img class="is-on" data-bed="play" src="/img/app/play-evening.webp" width="720" height="1565" alt="Play in the evening: 18 minutes until bed, and the Get ready for bed button." loading="lazy">
-                <img data-bed="game" src="/img/app/settle.webp" width="720" height="1565" alt="" loading="lazy">
-                <img data-bed="dark" src="/img/app/goodnight.webp" width="720" height="1565" alt="" loading="lazy">
-                <span class="screen-warm" aria-hidden="true"></span>
-                <span class="screen-dim" aria-hidden="true"></span>
-              </div>
-              <img class="phone-frame" src="/img/frame.webp" width="760" height="1551" alt="" loading="lazy">
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- What it isn't, and what it costs. -->
-    <section class="promise" id="price">
-      <div class="wrap">
-        <h2><span class="thought">I don’t want another app telling me I slept&nbsp;badly.</span> <span class="answer">No scores, no streaks, no&nbsp;reports.</span></h2>
-        <ul class="nots">
+        <ul class="nots" aria-label="What Inverna doesn’t do">
           <li><svg class="i" aria-hidden="true"><use href="#i-megaphone-off"/></svg>No ads</li>
           <li><svg class="i" aria-hidden="true"><use href="#i-user-round-x"/></svg>No account</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-eye-off"/></svg>No data collected</li>
           <li><svg class="i" aria-hidden="true"><use href="#i-wifi-off"/></svg>Works offline</li>
-          <li><svg class="i" aria-hidden="true"><use href="#i-eye-off"/></svg>Data not collected</li>
         </ul>
-        <div class="price">
-          <div class="tier">
-            <h3>Free</h3>
-            <p class="tier-what"><span class="mini-games"></span>3 games, 4 sounds, the night light</p>
-          </div>
-          <div class="tier tier-premium">
-            <h3>Inverna Premium</h3>
-            <p class="tier-what"><svg class="i" aria-hidden="true"><use href="#i-infinity"/></svg>All 14 games and 12 sounds, plus an alarm to end your nap. Pay once, no subscription.</p>
-          </div>
-        </div>
+      </div>
+      <div class="stage" aria-label="Inverna on iPhone">
+        <figure class="phone" style="--side:-1;--back:1"><div class="phone-screen"><img src="/img/app/kumiko.webp" alt="Kumiko, one of the games" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone" style="--side:-1;--back:0"><div class="phone-screen"><img src="/img/app/play-until-bed.webp" alt="The Play screen: 17 minutes until bed, a sound playing, and the games." width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone" style="--side:1;--back:0"><div class="phone-screen"><img src="/img/app/how-sleepy.webp" alt="“How sleepy are you?” with a dozing moon." width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone" style="--side:1;--back:1"><div class="phone-screen"><img src="/img/app/sounds-hearth.webp" alt="The Sounds screen: the sound orb, glowing with Hearth &amp; drift." width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
       </div>
     </section>
 
-    <!-- 11:30 PM. Who made it, and goodnight. -->
-    <section class="end" id="end">
-      <div class="wrap end-inner">
-        <p class="end-clock" aria-hidden="true">11:30</p>
-        <h2><span class="thought">Made by someone who couldn’t sleep&nbsp;either.</span></h2>
-        <blockquote>
-          <p>My brain wouldn’t switch off at night, and scrolling made it worse. A slow game with soft rain was the only thing that helped. So I made one.</p>
-          <footer>Farzin</footer>
-        </blockquote>
-        <p class="end-store"><span class="store-badge">Coming soon to the App Store</span></p>
-        <div class="reveal">
-          <p>Did you notice? This page got warmer and dimmer as you read.</p>
-          <button class="peek-btn" type="button">Hold to compare</button>
-        </div>
+    <section class="games" id="games" aria-labelledby="games-title">
+      <div class="head">
+        <h2 id="games-title">Play yourself <em>to sleep.</em></h2>
+        <p>There are 14 easy games. None of them have ads, streaks or timers.</p>
       </div>
-      <footer class="foot">
-        <div class="wrap foot-inner">
-          <nav aria-label="Footer">
+      <div class="fan" role="list">
+        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/thread.webp" alt="Thread" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/pond.webp" alt="Pond" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/lanterns.webp" alt="Lanterns" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/kumiko-torii.webp" alt="Kumiko" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/ember.webp" alt="Ember" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/settle.webp" alt="Settle" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/chime.webp" alt="Chime" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+      </div>
+    </section>
+
+    <section class="sounds" id="sounds" aria-labelledby="sounds-title">
+      <div class="pair">
+        <figure class="phone"><div class="phone-screen"><img src="/img/app/sounds-for-you.webp" alt="Sounds for you: three sounds picked for a busy mind." loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone"><div class="phone-screen"><img src="/img/app/your-mix.webp" alt="The Sounds screen: the sound orb and twelve sounds." loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+      </div>
+      <div class="sounds-copy">
+        <h2 id="sounds-title">Can’t sleep in silence? <em>Pick a sound for tonight.</em></h2>
+        <p>These are real recordings from the app. Tap one to listen.</p>
+        <!-- Six of the app's twelve sounds, recorded from its own sound engine. -->
+        <ul class="chips">
+          <li><button class="chip glass" type="button" data-sound="theta-rain" aria-pressed="false"><svg class="i"><use href="#i-cloud-rain"/></svg><b>Theta rain</b><small>Rain &amp; quiet chords</small></button></li>
+          <li><button class="chip glass" type="button" data-sound="nocturne" aria-pressed="false"><svg class="i"><use href="#i-piano"/></svg><b>Nocturne</b><small>Slow piano &amp; strings</small></button></li>
+          <li><button class="chip glass" type="button" data-sound="hearth" aria-pressed="false"><svg class="i"><use href="#i-flame"/></svg><b>Hearth &amp; drift</b><small>Low fire &amp; warm cello</small></button></li>
+          <li><button class="chip glass" type="button" data-sound="low-tide" aria-pressed="false"><svg class="i"><use href="#i-waves"/></svg><b>Lunar tide</b><small>Surf &amp; glass chimes</small></button></li>
+          <li><button class="chip glass" type="button" data-sound="still-horizon" aria-pressed="false"><svg class="i"><use href="#i-wind"/></svg><b>Still horizon</b><small>Night wind &amp; soft harp</small></button></li>
+          <li><button class="chip glass" type="button" data-sound="deep-drift" aria-pressed="false"><svg class="i"><use href="#i-moon"/></svg><b>Deep delta</b><small>Dark hum &amp; slow pulse</small></button></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="bedtime" id="bedtime" aria-labelledby="bedtime-title">
+      <div class="head">
+        <h2 id="bedtime-title">How is it 1 AM already? <em>Inverna keeps track for you.</em></h2>
+        <p>It tells you when it’s time to get ready for bed. If you start to slow down, it asks if you’re sleepy.</p>
+      </div>
+      <div class="trio">
+        <figure class="phone"><div class="phone-screen"><img src="/img/app/sleepy-prompt.webp" alt="In a game: “Sleepy? Let’s sleep.”" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone"><div class="phone-screen"><img src="/img/app/goodnight.webp" alt="Goodnight. You can lock your phone now." loading="lazy" width="720" height="1557"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone"><div class="phone-screen"><img src="/img/app/nap.webp" alt="“How long do you want to rest?” A nap of 80 minutes." loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+      </div>
+    </section>
+
+    <section class="price" id="get" aria-labelledby="get-title">
+      <h2 id="get-title">Start free. <em>Pay once, keep it for life.</em></h2>
+      <p>Start with 3 games and 4 sounds. There’s no subscription.</p>
+      <a class="get glass" href="https://testflight.apple.com/join/BKW15sdC"><svg class="i apple" aria-hidden="true"><use href="#i-apple"/></svg><span>Try Inverna free</span></a>
+    </section>
+
+    <!-- The end of the page is the end of the night: a town by a lake, painted as
+         layers (site/art/night). Its windows go dark a few at a time as the page
+         runs out (home.js, The town goes to sleep). -->
+    <footer class="night" id="night" aria-labelledby="night-title">
+      <div class="town" aria-hidden="true">
+        <img class="town-layer" src="/img/night/sky.webp" alt="" loading="lazy" decoding="async">
+        <img class="town-layer" style="--depth:0.2" src="/img/night/hills.webp" alt="" loading="lazy" decoding="async">
+        <div class="town-layer" style="--depth:0.5">
+          <img src="/img/night/town.webp" alt="" loading="lazy" decoding="async">
+          <img class="town-lights" src="/img/night/lights-1.webp" alt="" loading="lazy" decoding="async">
+          <img class="town-lights" src="/img/night/lights-2.webp" alt="" loading="lazy" decoding="async">
+          <img class="town-lights" src="/img/night/lights-3.webp" alt="" loading="lazy" decoding="async">
+          <img class="town-lights" src="/img/night/lights-4.webp" alt="" loading="lazy" decoding="async">
+          <img class="town-lights" src="/img/night/lights-5.webp" alt="" loading="lazy" decoding="async">
+          <img class="town-lights" src="/img/night/lights-6.webp" alt="" loading="lazy" decoding="async">
+          <img class="town-lights" src="/img/night/lights-7.webp" alt="" loading="lazy" decoding="async">
+          <img class="town-lights" src="/img/night/lights-8.webp" alt="" loading="lazy" decoding="async">
+        </div>
+        <img class="town-layer" style="--depth:1" src="/img/night/front.webp" alt="" loading="lazy" decoding="async">
+      </div>
+      <!-- The painted moon wears Inverna's mark. -->
+      <div class="night-moon"><div><a class="night-mark" href="#top" aria-label="Inverna, back to top"><i></i><span>Inverna<small>For your last hour before sleep.</small></span></a></div></div>
+      <div class="night-head">
+        <nav class="night-links" aria-label="More">
+          <div>
+            <h3>Inverna</h3>
+            <a href="https://testflight.apple.com/join/BKW15sdC">Try it free</a>
             <a href="/science/">How it works</a>
-            <a href="/privacy/">Privacy</a>
+          </div>
+          <div>
+            <h3>Help</h3>
             <a href="/support/">Support</a>
-            <a href="mailto:support@inverna.app">support@inverna.app</a>
-          </nav>
-          <p class="fine">Inverna is a wind-down app, not a medical device. © 2026 Farzin Nasiri.</p>
-        </div>
-      </footer>
-    </section>
+            <a href="/privacy/">Privacy</a>
+          </div>
+        </nav>
+      </div>
+      <div class="night-base">
+        <small>© 2026 Inverna</small>
+        <p class="maker">Made by <a href="https://farzin.space/">Farzin</a>, who couldn’t sleep either.</p>
+      </div>
+      <h2 class="night-line" id="night-title">Goodnight.</h2>
+    </footer>
   </main>
-
-  <!-- The page's own night light: it warms and dims as you read, the way the app does to a phone. -->
-  <i class="nightlight nl-warm" aria-hidden="true"></i>
-  <i class="nightlight nl-dim" aria-hidden="true"></i>
 </body>
 </html>

@@ -1,16 +1,15 @@
-// inverna.app home page. The page is one hour: 10:30 PM at the top, bedtime at
-// the bottom, and everything reads the scroll position to know what time it is.
-// It opens on 1:37 AM (gate.js) unless this visit has been through it already.
-// Only the lamp behind the page and the orb draw on their own; both pause when
-// they can't be seen.
-import { mountGlossyOrb, mountLampField } from './visuals.js';
+// inverna.app: the home page.
+//
+// It opens on 1:37 AM (gate.js) unless this visit has seen it. Behind the whole
+// page is the app's own night sky (scene.js, built from the app's code), in the
+// scene of the sound that's chosen. The sound orb in the hero plays real
+// recordings of the app's sounds (audio.js); its glass bends that sky. Once the
+// first screen is gone, the notch drops in at the top. The page ends on a town
+// at night whose windows go dark one by one as you reach the bottom.
 import * as sound from './audio.js';
 import { runGate } from './gate.js';
+import { mountOrb, mountRibbon, shapeFor } from './light.js?v=63';
 
-const root = document.documentElement;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const narrow = matchMedia('(max-width: 900px)');
-const finePointer = matchMedia('(pointer: fine)');
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -18,396 +17,317 @@ const smooth = (a, b, v) => {
   const t = clamp01((v - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const root = document.documentElement;
 
-const HOUR_START = 22 * 60 + 30; // 10:30 PM
+/* ------------------------------------------------------------ Sounds and their light */
 
-/* ------------------------------------------------------------ The lamp */
-
-const TINTS = {
-  rain: [0.55, 0.68, 1.0],
-  hearth: [1.0, 0.42, 0.14],
-  tide: [0.35, 0.8, 0.85],
-  mist: [0.62, 0.85, 0.6],
-  delta: [0.55, 0.45, 1.0],
-  cove: [0.3, 0.55, 0.9],
-  star: [0.7, 0.6, 1.0],
-  dusk: [1.0, 0.55, 0.6],
+// From src/core/sound/catalog.ts and src/core/backdrop/scenes.ts: each sound's
+// name, icon, how much it moves, and its scene's light (detail) and bounce (caustic).
+const SOUNDS = {
+  'theta-rain': { name: 'Theta rain', icon: 'cloud-rain', motion: 0.7, light: '#D6EBFF', bounce: '#A8D0FA' },
+  nocturne: { name: 'Nocturne', icon: 'piano', motion: 0.35, light: '#F8ECD8', bounce: '#E9D0AA' },
+  hearth: { name: 'Hearth & drift', icon: 'flame', motion: 0.6, light: '#FFE5B8', bounce: '#F4C07C' },
+  'low-tide': { name: 'Lunar tide', icon: 'waves', motion: 0.8, light: '#D0F7F5', bounce: '#94E4E2' },
+  'still-horizon': { name: 'Still horizon', icon: 'wind', motion: 0.6, light: '#E6F1FC', bounce: '#C4D6EB' },
+  'deep-drift': { name: 'Deep delta', icon: 'moon', motion: 0.4, light: '#EFE8FF', bounce: '#C7B6FA' },
+};
+const BRASS = '#C2A15F';
+const lightState = () => {
+  const id = sound.currentSound();
+  const s = SOUNDS[id];
+  return { playing: sound.isPlaying(), light: s.light, bounce: s.bounce, tint: s.light, accent: BRASS, shape: shapeFor(id), motion: s.motion, breathHz: 0.1 };
 };
 
-const lamp = {
-  light: [0.72, 0.56],
-  target: [0.72, 0.56],
-  pointerAt: 0,
-  night: 0,
-  dark: 0,
-  tint: [...TINTS.rain],
-  tintTo: TINTS.rain,
-  tintAmt: 0,
-  tintAmtTo: 0,
-};
+/* ------------------------------------------------------------ The night sky */
 
-function lampState() {
-  const k = 0.06;
-  // With a mouse, the lamp follows it; otherwise it rests behind what the section is showing.
-  const resting = performance.now() - lamp.pointerAt > 4000;
-  const tx = resting ? (narrow.matches ? 0.5 : 0.7) : lamp.target[0];
-  const ty = resting ? (narrow.matches ? 0.5 : 0.56) : lamp.target[1];
-  lamp.light[0] += (tx - lamp.light[0]) * k;
-  lamp.light[1] += (ty - lamp.light[1]) * k;
-  for (let i = 0; i < 3; i++) lamp.tint[i] += (lamp.tintTo[i] - lamp.tint[i]) * 0.04;
-  lamp.tintAmt += (lamp.tintAmtTo - lamp.tintAmt) * 0.05;
-  const peek = root.classList.contains('peek');
-  return { light: lamp.light, night: peek ? 0 : lamp.night, dark: peek ? 0 : lamp.dark, tint: lamp.tint, tintAmt: lamp.tintAmt };
+let sky = null; // the scene, once CanvasKit has loaded
+let gateP = root.classList.contains('gated') ? 0 : 1;
+let endP = 0; // how far into the end of the night the page is
+
+function setSkyLevels() {
+  if (!sky) return;
+  // Nothing of the sky shows at the start of the gate, so it isn't drawn until you hold.
+  sky.setActive(gateP > 0.01);
+  sky.setGround(gateP * (1 - 0.5 * endP));
+  sky.setField(gateP * (1 - 0.45 * endP));
 }
 
-const field = mountLampField($('#field'), lampState, reduced);
-if (finePointer.matches) {
-  addEventListener('pointermove', (e) => {
-    lamp.target = [e.clientX / innerWidth, 1 - e.clientY / innerHeight];
-    lamp.pointerAt = performance.now();
-  }, { passive: true });
+const webgl = (() => {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+})();
+// A worker draws the sky once first, where nobody sees it: compiling its shaders
+// would freeze the page otherwise (scene-warm.js). Where a worker can't, or
+// takes too long, the sky just starts.
+function warmSky() {
+  return new Promise((resolve) => {
+    let worker;
+    const finish = () => {
+      worker?.terminate();
+      resolve();
+    };
+    try {
+      if (!window.OffscreenCanvas) return finish();
+      worker = new Worker('/js/scene-warm.js?v=63', { type: 'module' });
+      worker.onmessage = worker.onerror = finish;
+      worker.postMessage({ wasm: '/js/canvaskit.wasm', scene: sound.currentSound(), width: 480, height: 800 });
+      setTimeout(finish, 6000);
+    } catch {
+      finish();
+    }
+  });
+}
+if (webgl) {
+  Promise.all([import('./scene.js?v=63'), warmSky()])
+    .then(([{ mountScene }]) => mountScene($('#sky'), { wasm: '/js/canvaskit.wasm', scene: sound.currentSound(), reduced: reduced.matches }))
+    .then((scene) => {
+      if (!scene) return;
+      sky = scene;
+      setSkyLevels();
+      sky.setPlaying(sound.isPlaying());
+      sky.onFrame(drawLight);
+      sky.setGlass(glassPanes);
+      root.classList.add('sky-ready');
+    })
+    .catch(() => {});
 }
 
-/* ------------------------------------------------------------ 1:37 AM, then 10:30 PM */
+/* ------------------------------------------------------------ The gate, then the page */
 
 function enter() {
-  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('entered')));
+  root.classList.add('entered');
 }
 
 if (root.classList.contains('gated')) {
-  field?.setRunning(false);
+  sound.prefetch('theta-rain');
   runGate({
     sound,
     reduced,
-    onSound: () => syncSoundUI(),
+    onSound: syncSound,
+    onProgress(p) {
+      gateP = p;
+      setSkyLevels();
+    },
     onDone() {
-      field?.setRunning(true);
-      syncSoundUI();
-      setTimeout(enter, reduced.matches ? 0 : 450);
-      setTimeout(() => $('#top h1').focus({ preventScroll: true }), 1200);
+      // The sky comes the rest of the way up as the words lift away.
+      const from = gateP;
+      const t0 = performance.now();
+      const rise = (now) => {
+        const t = clamp01((now - t0) / 900);
+        gateP = from + (1 - from) * (1 - Math.pow(1 - t, 3));
+        setSkyLevels();
+        if (t < 1) requestAnimationFrame(rise);
+      };
+      requestAnimationFrame(rise);
+      syncSound();
+      // The page comes in once the words are mostly gone.
+      setTimeout(enter, 520);
+      setTimeout(() => $('#hero-title').focus({ preventScroll: true }), 1400);
     },
   });
-} else enter();
-$('#top h1').tabIndex = -1;
+} else {
+  enter();
+}
 
-/* ------------------------------------------------------------ The hour: corner chip, dial, dock */
+/* ------------------------------------------------------------ The orb, the chips, the notch */
 
-const chip = $('.hour-chip');
-const chipTime = $('.hc-time b', chip);
-const chipAmpm = $('.hc-time', chip);
-const chipLeft = $('.hc-left', chip);
-const dial = $('.dial');
-const dialDot = $('.dial-dot', dial);
-const dock = $('.dock');
+const orbBtn = $('#orb');
+const orbName = $('.orb-name');
+const orbGlyph = $('.orb-glyph use');
+const chips = $$('[data-sound]');
+const notchSound = $('.notch-sound');
+const notchName = $('.notch-name');
 
-// The dial's ticks, one a minute, with the quarter hours named.
-{
-  const NS = 'http://www.w3.org/2000/svg';
-  const g = $('.dial-ticks', dial);
-  for (let m = 0; m < 60; m++) {
-    const a = (m / 60) * Math.PI * 2 - Math.PI / 2;
-    const major = m % 5 === 0;
-    const r1 = major ? 166 : 171;
-    const r2 = 178;
-    const line = document.createElementNS(NS, 'line');
-    line.setAttribute('x1', (200 + Math.cos(a) * r1).toFixed(2));
-    line.setAttribute('y1', (200 + Math.sin(a) * r1).toFixed(2));
-    line.setAttribute('x2', (200 + Math.cos(a) * r2).toFixed(2));
-    line.setAttribute('y2', (200 + Math.sin(a) * r2).toFixed(2));
-    if (major) line.setAttribute('class', 'major');
-    g.append(line);
-    if (m % 15 === 0) {
-      const t = document.createElementNS(NS, 'text');
-      t.setAttribute('x', (200 + Math.cos(a) * 204).toFixed(2));
-      t.setAttribute('y', (200 + Math.sin(a) * 204).toFixed(2));
-      t.textContent = ['10:30', '10:45', '11:00', '11:15'][m / 15];
-      g.append(t);
+const orb = mountOrb($('canvas', orbBtn), lightState, reduced);
+const ribbon = mountRibbon($('.notch-ribbon'), lightState, reduced, { pad: 8, blur: 1.6 });
+
+function syncSound() {
+  const id = sound.currentSound();
+  const on = sound.isPlaying();
+  const s = SOUNDS[id];
+  for (const c of chips) c.setAttribute('aria-pressed', String(c.dataset.sound === id && on));
+  orbBtn.setAttribute('aria-pressed', String(on));
+  orbBtn.setAttribute('aria-label', `${on ? 'Pause' : 'Play'} ${s.name}`);
+  orbGlyph.setAttribute('href', `#i-${s.icon}`);
+  if (orbName.textContent !== s.name) orbName.textContent = s.name;
+  notchName.textContent = s.name;
+  notchSound.setAttribute('aria-label', `Pause ${s.name}`);
+  root.classList.toggle('is-playing', on);
+  sky?.setScene(id);
+  sky?.setPlaying(on);
+}
+sound.onChange(syncSound);
+
+function focusSky(el) {
+  const r = el.getBoundingClientRect();
+  sky?.setFocus(r.top + r.height / 2);
+}
+
+orbBtn.addEventListener('click', () => {
+  sound.unlock();
+  focusSky(orbBtn);
+  if (sound.isPlaying()) sound.pause();
+  else sound.play();
+  syncSound();
+});
+for (const chip of chips) {
+  chip.addEventListener('click', () => {
+    sound.unlock();
+    focusSky(chip);
+    const id = chip.dataset.sound;
+    if (id === sound.currentSound() && sound.isPlaying()) sound.pause();
+    else {
+      sound.setSound(id);
+      if (!sound.isPlaying()) sound.play();
     }
-  }
+    syncSound();
+  });
 }
+notchSound.addEventListener('click', () => {
+  sound.pause();
+  syncSound();
+});
+syncSound();
 
-function clockText(min) {
-  const m = Math.round(min) % 1440;
-  const h24 = Math.floor(m / 60);
-  return { time: `${h24 % 12 === 0 ? 12 : h24 % 12}:${String(m % 60).padStart(2, '0')}`, ampm: h24 >= 12 ? 'PM' : 'AM' };
+/* The notch drops in once the first screen's button has gone by. */
+new IntersectionObserver(([e]) => {
+  root.classList.toggle('notched', !e.isIntersecting && e.boundingClientRect.top < 0);
+}).observe($('#hero-cta'));
+
+/* ------------------------------------------------------------ Drawing the light */
+
+// The orb bends a patch of the sky it gets from the sky itself, so it draws
+// right after the sky does. Until the sky is there (or where it can't be), it keeps its own time.
+let orbOnScreen = true;
+new IntersectionObserver(([e]) => (orbOnScreen = e.isIntersecting)).observe(orbBtn);
+
+function drawLight() {
+  // Under the gate nothing of the page shows, so nothing of it draws.
+  if (root.classList.contains('gated')) return;
+  if (orbOnScreen) orb.draw(true);
+  if (root.classList.contains('notched') && sound.isPlaying()) ribbon.draw();
 }
-
-let lastMinute = -1;
-function showHour(p) {
-  const minute = Math.min(60, Math.round(p * 60));
-  dial.style.setProperty('--e', p.toFixed(4));
-  dialDot.setAttribute('transform', `rotate(${(p * 360).toFixed(2)} 200 200)`);
-  dock.style.setProperty('--hour-done', p.toFixed(4));
-  chip.style.setProperty('--left', (1 - p).toFixed(4));
-  if (minute === lastMinute) return;
-  lastMinute = minute;
-  const { time, ampm } = clockText(HOUR_START + minute);
-  chipTime.textContent = time;
-  chipAmpm.lastChild.textContent = ` ${ampm}`;
-  const left = 60 - minute;
-  chipLeft.textContent = left <= 0 ? 'Bedtime' : `${left} min until bed`;
+let lastOwn = 0;
+function ownClock(now) {
+  if (sky) return;
+  requestAnimationFrame(ownClock);
+  if (now - lastOwn < 33 || root.classList.contains('gated')) return;
+  lastOwn = now;
+  if (orbOnScreen) orb.draw(false);
+  if (root.classList.contains('notched') && sound.isPlaying()) ribbon.draw();
 }
+requestAnimationFrame(ownClock);
 
-// The dock's highlight slides to the section you're in.
-const tabs = $$('.tab', dock);
-const pill = $('.dock-pill', dock);
-let activeTab = null;
-function setTab(tab) {
-  if (tab === activeTab) return;
-  activeTab = tab;
-  for (const t of tabs) t.classList.toggle('is-on', t === tab);
-  dock.classList.toggle('has-active', !!tab);
-  if (tab) {
-    dock.style.setProperty('--pill-x', `${tab.offsetLeft}px`);
-    dock.style.setProperty('--pill-w', `${tab.offsetWidth}px`);
-  }
-}
-const tabSections = tabs.map((t) => [t, $(t.getAttribute('href'))]);
-
-/* ------------------------------------------------------------ Games: the 14 around the phone */
+/* ------------------------------------------------------------ Scroll: the fans, the end of the night */
 
 const games = $('#games');
-const stage = $('.games-stage', games);
-const phoneMain = $('.phone-main', games);
-const tiles = $$('.game', games);
-const shots = new Map($$('[data-game-screen] img', games).map((img) => [img.dataset.shot, img]));
-const poster = $('.poster', games);
-const pickName = $('.pick-name', games);
-const pickKind = $('.pick-kind', games);
-const pickFree = $('.pick-free', games);
-
-let orbitTurn = 0;
-function layoutOrbit() {
-  const items = tiles.map((t) => t.parentElement);
-  if (narrow.matches) {
-    for (const li of items) li.style.removeProperty('--x'), li.style.removeProperty('--y');
-    return;
-  }
-  // Two arcs, one each side of the phone, bowing outward like brackets, evenly
-  // spaced top to bottom so no name sits on the next tile.
-  const sw = stage.clientWidth;
-  const pw = phoneMain.offsetWidth;
-  const ph = phoneMain.offsetHeight;
-  const half = Math.min(stage.clientHeight / 2 - 34, Math.max(ph * 0.5, 3 * 88));
-  const inner = pw / 2 + 64;
-  const bow = Math.max(0, Math.min(sw / 2 - inner - 44, 56 + orbitTurn * 2));
-  const per = Math.ceil(items.length / 2);
-  items.forEach((li, i) => {
-    const right = i >= per;
-    const k = right ? i - per : i;
-    const n = right ? items.length - per : per;
-    const t = n > 1 ? k / (n - 1) : 0.5; // 0 top .. 1 bottom
-    const y = (t * 2 - 1) * half;
-    const x = inner + bow * (1 - Math.pow(t * 2 - 1, 2));
-    li.style.setProperty('--x', `${((right ? 1 : -1) * x).toFixed(1)}px`);
-    li.style.setProperty('--y', `${y.toFixed(1)}px`);
-  });
-}
-
-function showGame(tile) {
-  for (const t of tiles) {
-    const on = t === tile;
-    t.classList.toggle('is-on', on);
-    t.setAttribute('aria-pressed', String(on));
-  }
-  const id = tile.dataset.game;
-  pickName.textContent = $('.game-name', tile).textContent;
-  pickKind.textContent = $('.game-kind', tile).textContent;
-  pickFree.hidden = !$('.free', tile);
-  const shot = shots.get(id);
-  if (!shot) {
-    $('.poster-glyph', poster).replaceChildren($('svg', tile).cloneNode(true));
-    $('.poster-name', poster).textContent = pickName.textContent;
-    $('.poster-kind', poster).textContent = pickKind.textContent;
-  }
-  for (const img of shots.values()) img.classList.toggle('is-on', img === shot);
-  poster.classList.toggle('is-on', !shot);
-}
-for (const tile of tiles) {
-  tile.addEventListener('click', () => {
-    showGame(tile);
-    if (sound.isPlaying()) sound.playCue('tap');
-  });
-}
-
-// The free tier shows the free games' own glyphs.
-$('.mini-games').append(...tiles.filter((t) => $('.free', t)).map((t) => $('svg', t).cloneNode(true)));
-
-/* ------------------------------------------------------------ Sounds */
-
-const soundToggles = $$('[data-sound-toggle]');
-const orbButton = $('.orb');
-const orbTitle = $('.orb-title');
-const orbSub = $('.orb-sub');
-const chips = $$('.chip');
-const layers = new Map($$('.mixer li').map((li) => [li.dataset.layer, li]));
-const sounds = $('#sounds');
-
-// The mixer shows what the chosen sound is made of, from the levels it plays at.
-function showMix(id) {
-  const { mix, pad } = sound.SOUNDS[id];
-  const v = { rain: mix.rain, waves: mix.waves, fire: mix.fire, wind: mix.wind, noise: (mix.pink || 0) + (mix.brown || 0), chords: pad };
-  for (const [key, li] of layers) {
-    const level = Math.min(1, (v[key] || 0) / 0.8);
-    li.style.setProperty('--v', level.toFixed(3));
-    li.classList.toggle('is-live', level > 0.05);
-  }
-}
-showMix('theta-rain');
-
-function syncSoundUI() {
-  const on = sound.isPlaying();
-  for (const b of soundToggles) b.setAttribute('aria-pressed', String(on));
-  for (const l of $$('.btn-label')) l.textContent = on ? 'Turn off the sound' : 'Turn on the rain';
-  orbButton.setAttribute('aria-label', `${on ? 'Pause' : 'Play'} ${orbTitle.textContent}`);
-  if (on) startBars();
-}
-
-async function toggleSound() {
-  if (sound.isPlaying()) sound.pause();
-  else await sound.play();
-  syncSoundUI();
-}
-for (const b of soundToggles) b.addEventListener('click', toggleSound);
-
-for (const c of chips) {
-  c.addEventListener('click', () => {
-    for (const other of chips) {
-      const on = other === c;
-      other.classList.toggle('is-on', on);
-      other.setAttribute('aria-pressed', String(on));
-    }
-    orbTitle.textContent = c.textContent;
-    orbSub.textContent = c.dataset.sub;
-    lamp.tintTo = TINTS[c.dataset.tint] || TINTS.rain;
-    sound.setSound(c.dataset.sound);
-    showMix(c.dataset.sound);
-    if (!sound.isPlaying()) sound.play().then(syncSoundUI);
-    syncSoundUI();
-  });
-}
-
-// The bars on every sound button follow the sound itself.
-const barSets = $$('.live-bars').map((el) => [...el.children]);
-const levels = new Float32Array(5);
-let barsRaf = 0;
-function startBars() {
-  if (barsRaf) return;
-  const step = () => {
-    sound.levels(levels);
-    const on = sound.isPlaying();
-    for (const bars of barSets) bars.forEach((b, i) => b.style.setProperty('--l', (on ? levels[[2, 0, 1, 3, 4][i]] : 0.1).toFixed(3)));
-    barsRaf = on ? requestAnimationFrame(step) : 0;
-  };
-  barsRaf = requestAnimationFrame(step);
-}
-for (const bars of barSets) bars.forEach((b, i) => b.style.setProperty('--l', [0.15, 0.35, 0.6, 0.3, 0.12][i]));
-
-// The orb glows a little brighter while the sound plays; it draws only on screen.
-let orbGlow = 0;
-const orb = mountGlossyOrb($('#orb'), () => (orbGlow += ((sound.isPlaying() ? 0.42 : 0) - orbGlow) * 0.03), reduced);
-if (orb?.setRunning) new IntersectionObserver(([e]) => orb.setRunning(e.isIntersecting)).observe($('#orb'));
-
-/* ------------------------------------------------------------ Bedtime: the wind down, run by scroll */
-
-const bedtime = $('#bedtime');
-const steps = $$('.steps li', bedtime);
-const bedScreen = $('.night-screen', bedtime);
-const bedShots = new Map($$('.night-screen img', bedtime).map((img) => [img.dataset.bed, img]));
-
-function progressThrough(el) {
-  const r = el.getBoundingClientRect();
-  return clamp01(-r.top / Math.max(1, r.height - innerHeight));
-}
-
-function stepBedtime() {
-  const p = progressThrough(bedtime);
-  const idx = p < 0.2 ? 0 : p < 0.45 ? 1 : p < 0.68 ? 2 : 3;
-  steps.forEach((li, i) => {
-    li.classList.toggle('is-on', i === idx);
-    li.classList.toggle('is-done', i < idx);
-  });
-  const shot = idx === 3 ? 'dark' : idx === 2 ? 'game' : 'play';
-  for (const [key, img] of bedShots) img.classList.toggle('is-on', key === shot);
-  bedScreen.style.setProperty('--warm', (smooth(0.2, 0.62, p) * 0.95).toFixed(3));
-  bedScreen.style.setProperty('--dim', (idx === 3 ? 0 : smooth(0.22, 0.66, p) * 0.58).toFixed(3));
-  // When the phone goes dark, so does the lamp behind the page.
-  lamp.dark = smooth(0.66, 0.96, p) * 0.78;
-}
-
-/* ------------------------------------------------------------ Scroll */
-
-const warm = $('.nl-warm');
-const dim = $('.nl-dim');
-
-let ticking = false;
+const night = $('#night');
 function onScroll() {
+  const g = games.getBoundingClientRect();
+  games.style.setProperty('--spread', smooth(innerHeight * 0.95, innerHeight * 0.2, g.top).toFixed(3));
+  // Toward the end the sky goes dim, like the app's wind down, and the town takes over.
+  endP = smooth(innerHeight * 0.9, innerHeight * 0.1, night.getBoundingClientRect().top);
+  setSkyLevels();
+}
+let ticking = false;
+addEventListener('scroll', () => {
   if (ticking) return;
   ticking = true;
   requestAnimationFrame(() => {
     ticking = false;
-    const max = root.scrollHeight - innerHeight;
-    const p = clamp01(scrollY / Math.max(1, max));
-    showHour(p);
-
-    // The page's night light: barely there at first, most of the way by the wind down.
-    const w = smooth(0.25, 1, p);
-    warm.style.opacity = (w * 0.2).toFixed(3);
-    dim.style.opacity = (smooth(0.55, 1, p) * 0.1).toFixed(3);
-    root.style.setProperty('--warmth', w.toFixed(3));
-    lamp.night = smooth(0.08, 1, p);
-    sound.setFade(smooth(0.9, 1, p) * 0.5);
-
-    // Which section you're in.
-    const mid = innerHeight * 0.5;
-    let on = null;
-    for (const [tab, sec] of tabSections) {
-      const r = sec.getBoundingClientRect();
-      if (r.top <= mid && r.bottom > mid) on = tab;
-    }
-    setTab(on);
-
-    // The chosen sound tints the lamp while its section is on screen.
-    const sr = sounds.getBoundingClientRect();
-    lamp.tintAmtTo = 0.5 * clamp01(1 - Math.abs(sr.top + sr.height / 2 - mid) / innerHeight);
-
-    // The games turn a little as they pass.
-    const gr = games.getBoundingClientRect();
-    if (gr.bottom > 0 && gr.top < innerHeight && !narrow.matches && !reduced.matches) {
-      orbitTurn = ((gr.top + gr.height / 2 - mid) / innerHeight) * 14;
-      layoutOrbit();
-    }
-
-    stepBedtime();
+    onScroll();
   });
-}
-addEventListener('scroll', onScroll, { passive: true });
-addEventListener('resize', () => {
-  layoutOrbit();
-  if (activeTab) {
-    const t = activeTab;
-    activeTab = null;
-    setTab(t);
-  }
-  onScroll();
-});
-layoutOrbit();
+}, { passive: true });
+addEventListener('resize', onScroll);
 onScroll();
 
-/* ------------------------------------------------------------ The reveal: hold to see where the page started */
+/* ------------------------------------------------------------ The fans: tap a phone to bring it forward */
 
-const peekBtn = $('.peek-btn');
-const peek = (on) => root.classList.toggle('peek', on);
-peekBtn.addEventListener('pointerdown', (e) => {
-  peekBtn.setPointerCapture?.(e.pointerId);
-  peek(true);
-});
-for (const ev of ['pointerup', 'pointercancel', 'blur']) peekBtn.addEventListener(ev, () => peek(false));
-peekBtn.addEventListener('keydown', (e) => {
-  if (e.key === ' ' || e.key === 'Enter') {
-    e.preventDefault();
-    peek(true);
+for (const fan of $$('.fan, .trio')) {
+  const phones = $$('.phone', fan);
+  const place = (c) => phones.forEach((ph, i) => {
+    ph.style.setProperty('--k', i - c);
+    ph.style.setProperty('--a', Math.abs(i - c));
+    ph.toggleAttribute('data-front', i === c);
+  });
+  place(Math.floor((phones.length - 1) / 2));
+  phones.forEach((ph, i) => ph.addEventListener('click', () => place(i)));
+}
+
+/* ------------------------------------------------------------ Things rise in as they come up */
+
+const rise = $$('.head, .fan, .trio, .pair, .sounds-copy > *, .price > *');
+for (const el of rise) el.classList.add('rise');
+const riser = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) {
+    e.target.classList.add('in');
+    riser.unobserve(e.target);
   }
+}, { rootMargin: '0px 0px -12% 0px' });
+rise.forEach((el) => riser.observe(el));
+
+/* ------------------------------------------------------------ The glass */
+
+// Each piece of glass holds a small canvas, and the sky shades it after every
+// frame (scene.ts, GLASS_SKSL): it needs to know where the glass is, its corner,
+// and whether it's selected. The notch isn't here: page content scrolls under
+// it, which the sky can't see, so it keeps the browser's own frosted glass.
+const glass = $$('main .glass, #orb').map((el) => {
+  const pane = document.createElement('canvas');
+  pane.className = 'pane';
+  pane.setAttribute('aria-hidden', 'true');
+  el.prepend(pane);
+  return { el, ctx: pane.getContext('2d'), r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 };
 });
-peekBtn.addEventListener('keyup', () => peek(false));
-peekBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+function glassPanes() {
+  if (root.classList.contains('gated')) return [];
+  const out = [];
+  for (const { el, ctx, r } of glass) {
+    const box = el.getBoundingClientRect();
+    if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;
+    const lens = el.id === 'orb';
+    const warm = !lens && el.getAttribute('aria-pressed') === 'true' ? 0.22 : 0;
+    // The element's own size, so a press that scales it doesn't resize its canvas.
+    const w = el.offsetWidth, h = el.offsetHeight;
+    out.push({ x: box.left, y: box.top, w, h, r: lens ? w / 2 : Math.min(r, h / 2), lens, warm, ctx });
+  }
+  return out;
+}
+
+/* Keyboard focus shows a ring; a tap or a click doesn't leave one. */
+addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') root.classList.add('kbd');
+});
+addEventListener('pointerdown', () => root.classList.remove('kbd'));
+
+/* ------------------------------------------------------------ The town goes to sleep */
+
+// The footer is a town at night, painted in layers (img/night). As the page
+// runs out the nearer layers rise into place, and the windows go dark a few at a time.
+// When the last one is out, it says goodnight. Scrolling back up wakes it.
+const town = $('.town');
+const lights = $$('.town-lights', town);
+function onTownScroll() {
+  const r = night.getBoundingClientRect();
+  // 0 as the footer's top comes up from the bottom of the window, 1 at the end of the page.
+  const p = clamp01((innerHeight - r.top) / r.height);
+  town.style.setProperty('--p', p.toFixed(3));
+  lights.forEach((el, i) => el.classList.toggle('is-off', p > 0.45 + (i / lights.length) * 0.5));
+  night.classList.toggle('is-asleep', p > 0.96);
+}
+let townTicking = false;
+addEventListener('scroll', () => {
+  if (townTicking) return;
+  townTicking = true;
+  requestAnimationFrame(() => {
+    townTicking = false;
+    onTownScroll();
+  });
+}, { passive: true });
+addEventListener('resize', onTownScroll);
+onTownScroll();
