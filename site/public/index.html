@@ -28,8 +28,8 @@
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preload" as="image" href="/img/app/play-until-bed.webp">
-  <link rel="modulepreload" href="/js/scene.js?v=63">
-  <link rel="stylesheet" href="/styles.css?v=63">
+  <link rel="modulepreload" href="/js/scene.js?v=65">
+  <link rel="stylesheet" href="/styles.css?v=65">
   <script>
     // The page opens on 1:37 AM, unless this visit has already been through it
     // or someone followed a link to a section.
@@ -42,7 +42,7 @@
       if (!seen) d.classList.add('gated');
     })();
   </script>
-  <script type="module" src="/js/home.js?v=63"></script>
+  <script type="module" src="/js/home.js?v=65"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -102,7 +102,7 @@
   <!-- The notch: once the first screen is gone, Inverna drops in at the top, like the
        island on an iPhone. It shows the sound that's playing, and the way to get it. -->
   <header class="notch glass" aria-label="Inverna">
-    <a class="notch-home" href="#top" aria-label="Inverna, back to top"><img src="/mark.svg" alt="" width="22" height="22"><span>Inverna</span></a>
+    <a class="notch-home" href="#top" aria-label="Inverna, back to top"><img src="/mark.svg" alt="" width="22" height="22"><span class="notch-time" aria-hidden="true">10:30 PM</span></a>
     <button class="notch-sound" type="button" aria-label="Pause the sound">
       <canvas class="notch-ribbon" aria-hidden="true"></canvas>
       <span class="notch-name">Theta rain</span>
@@ -111,10 +111,16 @@
     <a class="notch-get glass" href="https://testflight.apple.com/join/BKW15sdC"><svg class="i apple" aria-hidden="true"><use href="#i-apple"/></svg>Try it free</a>
   </header>
 
+  <!-- The app's night light: as the night on the page goes on, everything warms and dims a little. -->
+  <div class="night-light" aria-hidden="true"></div>
+
   <main id="main">
     <section class="hero" id="top" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <!-- The app's sound orb, with real recordings of its sounds. -->
+        <!-- The page is one night, told by the clock: the gate's 10:30 PM lands here,
+             and the notch keeps the time as you scroll (home.js, The clock). -->
+        <div class="when" data-at="22:30"><span>10:30</span> PM</div>
+        <!-- The app's sound orb, with real recordings of its sounds. The gate's hold button turns into it. -->
         <div class="orb-wrap">
           <button class="orb" id="orb" type="button" aria-pressed="false" aria-label="Play Theta rain">
             <canvas aria-hidden="true"></canvas>
@@ -123,8 +129,8 @@
           </button>
           <p class="orb-name" aria-live="polite">Theta rain</p>
         </div>
-        <h1 id="hero-title" tabindex="-1">Can’t sleep?</h1>
-        <p class="lede">Inverna is for your last hour before sleep.</p>
+        <h1 id="hero-title" tabindex="-1">The last app you open tonight.</h1>
+        <p class="lede">Easy games and sleep sounds for your last hour before bed. Then the screen goes dark.</p>
         <div class="cta" id="hero-cta">
           <a class="get glass" href="https://testflight.apple.com/join/BKW15sdC"><svg class="i apple" aria-hidden="true"><use href="#i-apple"/></svg><span>Try Inverna free</span></a>
           <p class="get-note">For iPhone. It’s in beta on TestFlight.</p>
@@ -146,8 +152,9 @@
 
     <section class="games" id="games" aria-labelledby="games-title">
       <div class="head">
-        <h2 id="games-title">Play yourself <em>to sleep.</em></h2>
-        <p>There are 14 easy games. None of them have ads, streaks or timers.</p>
+        <div class="when" data-at="22:40"><span>10:40</span> PM</div>
+        <h2 id="games-title">Play something easy. <em>It slows down when you do.</em></h2>
+        <p>14 games with no ads, streaks or timers. When you start to get sleepy, the moon asks: “Sleepy? Let’s sleep.”</p>
       </div>
       <div class="fan" role="list">
         <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/thread.webp" alt="Thread" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
@@ -160,14 +167,28 @@
       </div>
     </section>
 
+    <section class="bedtime" id="bedtime" aria-labelledby="bedtime-title">
+      <div class="head">
+        <div class="when" data-at="22:52"><span>10:52</span> PM</div>
+        <h2 id="bedtime-title">Almost bedtime. <em>Inverna keeps the time for you.</em></h2>
+        <p>An hour before bed, the screen starts to get warmer and darker. Tap Get ready for bed, say how sleepy you are, and it slowly winds down until the screen goes dark.</p>
+      </div>
+      <div class="trio">
+        <figure class="phone"><div class="phone-screen"><img src="/img/app/sleepy-prompt.webp" alt="In a game: “Sleepy? Let’s sleep.”" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone"><div class="phone-screen"><img src="/img/app/busy-mind.webp" alt="Getting ready for bed: “How busy is your mind?”" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        <figure class="phone"><div class="phone-screen"><img src="/img/app/goodnight.webp" alt="Goodnight. You can lock your phone now." loading="lazy" width="720" height="1557"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+      </div>
+    </section>
+
     <section class="sounds" id="sounds" aria-labelledby="sounds-title">
       <div class="pair">
         <figure class="phone"><div class="phone-screen"><img src="/img/app/sounds-for-you.webp" alt="Sounds for you: three sounds picked for a busy mind." loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
         <figure class="phone"><div class="phone-screen"><img src="/img/app/your-mix.webp" alt="The Sounds screen: the sound orb and twelve sounds." loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
       </div>
       <div class="sounds-copy">
-        <h2 id="sounds-title">Can’t sleep in silence? <em>Pick a sound for tonight.</em></h2>
-        <p>These are real recordings from the app. Tap one to listen.</p>
+        <div class="when" data-at="23:00"><span>11:00</span> PM</div>
+        <h2 id="sounds-title">The screen goes dark. <em>Your sound plays on.</em></h2>
+        <p>It keeps playing for half an hour, then fades out. These are real recordings from the app. Tap one to listen.</p>
         <!-- Six of the app's twelve sounds, recorded from its own sound engine. -->
         <ul class="chips">
           <li><button class="chip glass" type="button" data-sound="theta-rain" aria-pressed="false"><svg class="i"><use href="#i-cloud-rain"/></svg><b>Theta rain</b><small>Rain &amp; quiet chords</small></button></li>
@@ -180,21 +201,9 @@
       </div>
     </section>
 
-    <section class="bedtime" id="bedtime" aria-labelledby="bedtime-title">
-      <div class="head">
-        <h2 id="bedtime-title">How is it 1 AM already? <em>Inverna keeps track for you.</em></h2>
-        <p>It tells you when it’s time to get ready for bed. If you start to slow down, it asks if you’re sleepy.</p>
-      </div>
-      <div class="trio">
-        <figure class="phone"><div class="phone-screen"><img src="/img/app/sleepy-prompt.webp" alt="In a game: “Sleepy? Let’s sleep.”" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-        <figure class="phone"><div class="phone-screen"><img src="/img/app/goodnight.webp" alt="Goodnight. You can lock your phone now." loading="lazy" width="720" height="1557"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-        <figure class="phone"><div class="phone-screen"><img src="/img/app/nap.webp" alt="“How long do you want to rest?” A nap of 80 minutes." loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-      </div>
-    </section>
-
     <section class="price" id="get" aria-labelledby="get-title">
-      <h2 id="get-title">Start free. <em>Pay once, keep it for life.</em></h2>
-      <p>Start with 3 games and 4 sounds. There’s no subscription.</p>
+      <h2 id="get-title">Try it tonight. <em>Pay once, keep it for life.</em></h2>
+      <p>Start free with 3 games and 4 sounds. There’s no subscription.</p>
       <a class="get glass" href="https://testflight.apple.com/join/BKW15sdC"><svg class="i apple" aria-hidden="true"><use href="#i-apple"/></svg><span>Try Inverna free</span></a>
     </section>
 
@@ -238,7 +247,7 @@
         <small>© 2026 Inverna</small>
         <p class="maker">Made by <a href="https://farzin.space/">Farzin</a>, who couldn’t sleep either.</p>
       </div>
-      <h2 class="night-line" id="night-title">Goodnight.</h2>
+      <h2 class="night-line" id="night-title" data-at="23:30"><small>11:30 PM</small>Goodnight.</h2>
     </footer>
   </main>
 </body>

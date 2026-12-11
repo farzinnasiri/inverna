@@ -68,6 +68,9 @@ body::before {
 }
 html.sky-ready body::before, html.gated body::before { opacity: 0; }
 main { position: relative; z-index: 1; }
+/* The app's night light: the page warms and dims as its night goes on (--warm, 0..1, from the clock). */
+.night-light { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: rgb(255 190 130); mix-blend-mode: multiply; opacity: calc(var(--warm, 0) * 0.42); }
+html.gated .night-light { display: none; }
 
 /* ---------------------------------------------------------------- Glass */
 
@@ -100,6 +103,9 @@ h1, h2 { color: var(--ink-hi); font-weight: 300; letter-spacing: -0.035em; text-
 h2 { font-size: var(--h2); line-height: 1.08; }
 /* Two lines, as on the App Store pictures: the question, then the answer in brass. */
 h2 em { display: block; font-style: normal; color: var(--gold); }
+/* The time of night each part of the page happens at, in brass. */
+.when { display: inline-flex; align-items: center; gap: 0.28em; margin-bottom: 16px; font-size: 14px; font-weight: 600; letter-spacing: 0.14em; color: var(--brass); font-variant-numeric: tabular-nums; }
+.when::before { content: ""; width: 7px; height: 7px; margin-right: 0.5em; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px 1px rgb(194 161 95 / 0.55); }
 .head p, .sounds-copy > p, .price > p { margin-top: 18px; max-width: 34ch; color: var(--ink-2); font-size: clamp(17px, 1.4vw, 19px); line-height: 1.5; text-wrap: pretty; }
 
 /* ---------------------------------------------------------------- 1:37 AM (the gate) */
@@ -254,12 +260,12 @@ html.gated .gate, .gate.is-done { display: block; }
 .gate-clock {
   display: flex; align-items: baseline; justify-content: center; gap: 0.1em;
   font: 200 clamp(96px, 17vw, 240px)/0.9 var(--font); letter-spacing: -0.05em; font-variant-numeric: tabular-nums;
-  color: color-mix(in oklab, #eaf1ff, var(--ink-hi) calc(var(--p) * 100%));
+  color: var(--ink-hi);
 }
 .gc-ampm { font-size: 0.2em; font-weight: 400; letter-spacing: 0.02em; opacity: 0.6; }
 .gate-line { position: relative; width: min(90vw, 760px); height: 1.35em; font: 400 clamp(20px, 2.3vw, 30px)/1.3 var(--font); letter-spacing: -0.015em; }
 .gate-line span { position: absolute; inset: 0; transition: opacity 0.6s var(--ease), transform 0.8s var(--ease); }
-.gl-a { color: rgb(234 241 255 / 0.86); }
+.gl-a { color: var(--ink); }
 .gl-b { opacity: 0; transform: translateY(10px); color: var(--gold); }
 .gate.is-turning .gl-a { opacity: 0; transform: translateY(-10px); }
 .gate.is-turning .gl-b { opacity: 1; transform: none; }
@@ -270,22 +276,22 @@ html.gated .gate, .gate.is-done { display: block; }
   transition: transform 0.35s var(--ease);
 }
 .hold::after { padding: 1px; }
-.hold-ping { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 1px rgb(220 230 255 / 0.4); animation: ping 2.8s var(--ease) infinite; pointer-events: none; }
+.hold-ping { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 1px rgb(214 182 118 / 0.45); animation: ping 2.8s var(--ease) infinite; pointer-events: none; }
 .gate.is-holding .hold { transform: scale(0.95); }
 .gate.is-holding .hold-ping { animation: none; opacity: 0; }
 @keyframes ping { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.6); opacity: 0; } }
 .hold-ring { position: absolute; inset: -9px; z-index: 3; width: calc(100% + 18px); height: calc(100% + 18px); max-width: none; transform: rotate(-90deg); overflow: visible; pointer-events: none; }
 .hold-ring circle { fill: none; stroke: var(--brass); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--p)); opacity: calc(var(--p) * 4); }
 /* The phone in the button tips over, face down, as you hold. */
-.hold-phone { width: 34px; height: 34px; stroke-width: 1.5; color: color-mix(in oklab, #eaf1ff, var(--gold) calc(var(--p) * 100%)); transform: perspective(160px) rotateX(calc(var(--p) * 72deg)); }
-.hold-label { margin-top: 12px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: rgb(220 230 255 / 0.6); transition: opacity 0.4s; }
+.hold-phone { width: 34px; height: 34px; stroke-width: 1.5; color: color-mix(in oklab, var(--ink-hi), var(--gold) calc(var(--p) * 100%)); transform: perspective(160px) rotateX(calc(var(--p) * 72deg)); }
+.hold-label { margin-top: 12px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); transition: opacity 0.4s; }
 .gate.is-holding .hold-label { opacity: 0.3; }
-.gate-skip { position: absolute; right: var(--edge); bottom: calc(16px + env(safe-area-inset-bottom)); height: 44px; padding: 0 16px; border-radius: 999px; font-size: 14px; color: rgb(220 230 255 / 0.5); transition: color 0.2s, background 0.2s; }
-.gate-skip:hover { color: #eaf1ff; background: rgb(255 255 255 / 0.06); }
+.gate-skip { position: absolute; right: var(--edge); bottom: calc(16px + env(safe-area-inset-bottom)); height: 44px; padding: 0 16px; border-radius: 999px; font-size: 14px; color: var(--ink-3); transition: color 0.2s, background 0.2s; }
+.gate-skip:hover { color: var(--ink-hi); background: rgb(255 255 255 / 0.06); }
 
 /* Put down: the words lift away and the sky is already there. */
 .gate.is-done { pointer-events: none; }
-.gate.is-done .gate-center > *, .gate.is-done .gate-skip, .gate.is-done .gate-center::before {
+.gate.is-done .gate-center > :not(.is-flying), .gate.is-done .gate-skip, .gate.is-done .gate-center::before {
   opacity: 0; transform: translateY(-14px); filter: blur(8px);
   transition: opacity 0.6s var(--ease-io), transform 0.9s var(--ease), filter 0.6s var(--ease-io);
 }
@@ -309,12 +315,12 @@ html.gated .gate, .gate.is-done { display: block; }
 html.notched .notch { opacity: 1; translate: -50% 0; scale: 1; filter: none; pointer-events: auto; }
 .notch-home, .notch-sound { display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px 0 8px; border-radius: 999px; text-decoration: none; font-size: 15px; font-weight: 600; color: var(--ink-hi); white-space: nowrap; }
 .notch-home img { width: 22px; height: 22px; }
+.notch-time { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink); }
 .notch-sound { display: none; padding: 0 12px 0 4px; font-weight: 500; }
 .notch-ribbon { width: 48px; height: 36px; margin: -6px 0; }
 .notch-sound .i { width: 16px; height: 16px; color: var(--ink-2); fill: currentColor; stroke: none; }
 html.is-playing .notch-sound { display: inline-flex; }
-html.is-playing .notch-home span { display: none; }
-html.is-playing .notch-home { padding-right: 4px; }
+
 .notch-get .i { width: 15px; height: 15px; }
 .notch-get { height: 40px; padding: 0 17px 0 15px; border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; text-decoration: none; color: var(--ink-hi); white-space: nowrap; transition: transform 0.25s var(--ease); }
 .notch-get:active, .notch-sound:active { transform: scale(0.96); }
@@ -344,8 +350,9 @@ html.js .rise.in { opacity: 1; transform: none; }
   display: grid; place-items: center;
   padding-top: clamp(40px, 6vh, 64px) !important; padding-bottom: clamp(40px, 6vh, 64px) !important;
 }
-.hero-copy { position: relative; z-index: 2; display: grid; justify-items: center; text-align: center; max-width: 620px; }
+.hero-copy { position: relative; z-index: 2; display: grid; justify-items: center; text-align: center; max-width: 700px; }
 .orb-wrap { display: grid; justify-items: center; }
+.hero .when { margin-bottom: clamp(10px, 2vh, 22px); }
 .orb { position: relative; width: clamp(190px, min(28vh, 22vw), 248px); aspect-ratio: 1; border-radius: 50%; transition: transform 0.3s var(--ease); }
 .orb:active { transform: scale(0.97); }
 /* Its light reaches past the glass, so the glow isn't cut off (BLEED in light.js). */
@@ -356,8 +363,8 @@ html.js .rise.in { opacity: 1; transform: none; }
 .orb[aria-pressed="true"] .orb-play { opacity: 0; scale: 0.8; }
 .orb[aria-pressed="true"] .orb-glyph { opacity: 1; scale: 1; }
 .orb-name { margin-top: 12px; font-size: 15px; color: var(--ink-2); min-height: 1.5em; }
-.hero h1 { margin-top: clamp(16px, 3vh, 30px); font-size: clamp(54px, 7.6vw, 108px); line-height: 0.98; font-weight: 200; letter-spacing: -0.045em; }
-.lede { margin-top: 14px; font-size: clamp(19px, 1.7vw, 23px); line-height: 1.35; color: var(--ink); max-width: 24ch; text-wrap: balance; }
+.hero h1 { margin-top: clamp(16px, 3vh, 30px); font-size: clamp(44px, 5.3vw, 80px); line-height: 0.98; font-weight: 200; letter-spacing: -0.045em; }
+.lede { margin-top: 14px; font-size: clamp(19px, 1.7vw, 23px); line-height: 1.35; color: var(--ink); max-width: 31ch; text-wrap: balance; }
 .cta { margin-top: clamp(22px, 3.6vh, 32px); display: grid; justify-items: center; }
 .get {
   height: 56px; padding: 0 28px 0 25px; border-radius: 999px; display: inline-flex; align-items: center; gap: 9px;
@@ -393,6 +400,11 @@ html.entered .hero-copy > :nth-child(2) { transition-delay: 0.1s; }
 html.entered .hero-copy > :nth-child(3) { transition-delay: 0.18s; }
 html.entered .hero-copy > :nth-child(4) { transition-delay: 0.26s; }
 html.entered .hero-copy > :nth-child(5) { transition-delay: 0.34s; }
+html.entered .hero-copy > :nth-child(6) { transition-delay: 0.42s; }
+/* Landed from the gate (home.js, The hand-over): already there, no entrance of their own. */
+html.js .hero-copy > .flown { opacity: 1; translate: 0 0; transition: none; }
+.orb-wrap.flown .orb-name { animation: fade-up 1s var(--ease) 0.9s both; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(8px); } }
 html.entered .stage .phone { transition-delay: 0.3s; }
 html.entered .stage .phone[style*="--back:1"] { transition-delay: 0.45s; }
 
@@ -504,6 +516,7 @@ html.entered .stage .phone[style*="--back:1"] { transition-delay: 0.45s; }
   transition: opacity 1.6s var(--ease-io) 0.3s, filter 1.6s var(--ease-io) 0.3s, transform 1.6s var(--ease) 0.3s;
 }
 .night.is-asleep .night-line { opacity: 1; filter: none; transform: none; }
+.night-line small { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; letter-spacing: 0.14em; color: var(--brass); text-align: center; font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- Narrow screens */
 
@@ -551,6 +564,8 @@ html.entered .stage .phone[style*="--back:1"] { transition-delay: 0.45s; }
   .chip small { font-size: 12px; }
   .notch { height: 48px; }
   .notch-home, .notch-sound, .notch-get { height: 36px; font-size: 14px; }
+  html.is-playing .notch-time { display: none; }
+  html.is-playing .notch-home { padding-right: 4px; }
 }
 
 /* ---------------------------------------------------------------- Reduced motion */

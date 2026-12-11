@@ -296,7 +296,8 @@ export function runGate({ sound, reduced, onDone, onSound, onProgress }) {
     feed.classList.add('is-done');
     gate.setAttribute('aria-hidden', 'true');
     root.classList.remove('gated');
-    onDone?.({ skipped });
+    // The clock and the hold button stay to be handed over to the page (home.js).
+    onDone?.({ skipped, clock: $('.gate-clock', gate), hold: holdBtn });
     setTimeout(() => {
       gate.remove();
       feed.remove();

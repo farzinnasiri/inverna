@@ -53,7 +53,7 @@ export function unlock() {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     ctx = new AudioCtx();
     master = ctx.createGain();
-    master.gain.value = VOLUME;
+    master.gain.value = VOLUME * level;
     analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.85;
@@ -130,6 +130,15 @@ export function pause() {
   gen++;
   if (ctx) stopVoice();
   notify();
+}
+
+// The sound's own volume, 0..1, eased over a couple of seconds: the end of the
+// page fades it down, as the app does after the screen goes dark.
+let level = 1;
+export function setLevel(x) {
+  if (x === level) return;
+  level = x;
+  if (master) master.gain.setTargetAtTime(VOLUME * level, ctx.currentTime, 1.2);
 }
 
 export function setSound(id) {

@@ -6,9 +6,9 @@
 // recordings of the app's sounds (audio.js); its glass bends that sky. Once the
 // first screen is gone, the notch drops in at the top. The page ends on a town
 // at night whose windows go dark one by one as you reach the bottom.
-import * as sound from './audio.js';
-import { runGate } from './gate.js';
-import { mountOrb, mountRibbon, shapeFor } from './light.js?v=63';
+import * as sound from './audio.js?v=65';
+import { runGate } from './gate.js?v=65';
+import { mountOrb, mountRibbon, shapeFor } from './light.js?v=65';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -44,13 +44,14 @@ const lightState = () => {
 let sky = null; // the scene, once CanvasKit has loaded
 let gateP = root.classList.contains('gated') ? 0 : 1;
 let endP = 0; // how far into the end of the night the page is
+let warm = 0; // the night light, 0..1, from the page's clock
 
 function setSkyLevels() {
   if (!sky) return;
   // Nothing of the sky shows at the start of the gate, so it isn't drawn until you hold.
   sky.setActive(gateP > 0.01);
-  sky.setGround(gateP * (1 - 0.5 * endP));
-  sky.setField(gateP * (1 - 0.45 * endP));
+  sky.setGround(gateP * (1 - 0.5 * endP) * (1 - 0.22 * warm));
+  sky.setField(gateP * (1 - 0.45 * endP) * (1 - 0.15 * warm));
 }
 
 const webgl = (() => {
@@ -73,7 +74,7 @@ function warmSky() {
     };
     try {
       if (!window.OffscreenCanvas) return finish();
-      worker = new Worker('/js/scene-warm.js?v=63', { type: 'module' });
+      worker = new Worker('/js/scene-warm.js?v=65', { type: 'module' });
       worker.onmessage = worker.onerror = finish;
       worker.postMessage({ wasm: '/js/canvaskit.wasm', scene: sound.currentSound(), width: 480, height: 800 });
       setTimeout(finish, 6000);
@@ -83,7 +84,7 @@ function warmSky() {
   });
 }
 if (webgl) {
-  Promise.all([import('./scene.js?v=63'), warmSky()])
+  Promise.all([import('./scene.js?v=65'), warmSky()])
     .then(([{ mountScene }]) => mountScene($('#sky'), { wasm: '/js/canvaskit.wasm', scene: sound.currentSound(), reduced: reduced.matches }))
     .then((scene) => {
       if (!scene) return;
@@ -113,7 +114,8 @@ if (root.classList.contains('gated')) {
       gateP = p;
       setSkyLevels();
     },
-    onDone() {
+    onDone({ clock, hold }) {
+      handOver(clock, hold);
       // The sky comes the rest of the way up as the words lift away.
       const from = gateP;
       const t0 = performance.now();
@@ -132,6 +134,59 @@ if (root.classList.contains('gated')) {
   });
 } else {
   enter();
+}
+
+/* ------------------------------------------------------------ The hand-over */
+
+// Putting the phone down turns it into Inverna: the hold button flies up and
+// becomes the sound orb, and the gate's big 10:30 PM shrinks into the hero's
+// time. Each pair crosses over in flight, so nothing on screen just vanishes.
+function handOver(clock, hold) {
+  if (reduced.matches || !clock || !hold) return;
+  const when = $('.hero .when');
+  const wrap = $('.orb-wrap');
+  const orbEl = $('#orb');
+  clock.classList.add('is-flying');
+  hold.classList.add('is-flying');
+  when.classList.add('flown');
+  wrap.classList.add('flown');
+
+  const timing = { duration: 1150, easing: 'cubic-bezier(0.6, 0, 0.2, 1)', fill: 'both' };
+  const centre = (r) => [r.left + r.width / 2, r.top + r.height / 2];
+  // `from` flies onto `to`, fading out on the way; `to` flies in from where `from` was.
+  function cross(from, fromBox, to, toBox) {
+    const [ax, ay] = centre(fromBox);
+    const [bx, by] = centre(toBox);
+    const s = toBox.width / fromBox.width;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const out = from.animate([
+      { transform: 'none', opacity: 1 },
+      { opacity: 1, offset: 0.3 },
+      { opacity: 0, offset: 0.78 },
+      { transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: 0 },
+    ], timing);
+    const inn = to.animate([
+      { transform: `translate(${-dx}px, ${-dy}px) scale(${1 / s})`, opacity: 0 },
+      { opacity: 0, offset: 0.3 },
+      { opacity: 1, offset: 0.78 },
+      { transform: 'none', opacity: 1 },
+    ], timing);
+    // Let go of the end state, so the page's own transforms (a press) work again.
+    inn.onfinish = () => inn.cancel();
+    out.onfinish = () => (from.style.visibility = 'hidden');
+  }
+  // The time: from the clock's digits to the hero's, each turning about its own digits.
+  const digits = $('.gc-time', clock);
+  const small = $('span', when);
+  const a = digits.getBoundingClientRect();
+  const b = small.getBoundingClientRect();
+  const ca = clock.getBoundingClientRect();
+  const cb = when.getBoundingClientRect();
+  clock.style.transformOrigin = `${a.left + a.width / 2 - ca.left}px ${a.top + a.height / 2 - ca.top}px`;
+  when.style.transformOrigin = `${b.left + b.width / 2 - cb.left}px ${b.top + b.height / 2 - cb.top}px`;
+  cross(clock, a, when, b);
+  cross(hold, hold.getBoundingClientRect(), orbEl, orbEl.getBoundingClientRect());
 }
 
 /* ------------------------------------------------------------ The orb, the chips, the notch */
@@ -234,6 +289,45 @@ function onScroll() {
   endP = smooth(innerHeight * 0.9, innerHeight * 0.1, night.getBoundingClientRect().top);
   setSkyLevels();
 }
+/* ------------------------------------------------------------ The clock */
+
+// The page is one night. Each part of it is stamped with its time (data-at), and
+// the notch keeps the time in between as you scroll: 10:30 PM at the top, 11:30
+// at the end. As it gets later the night light comes up, as it does in the app.
+const notchTime = $('.notch-time');
+const stamps = $$('[data-at]').map((el) => {
+  const [h, m] = el.dataset.at.split(':').map(Number);
+  return { el, at: h * 60 + m };
+});
+const FIRST = stamps[0].at;
+const LAST = stamps[stamps.length - 1].at;
+let shown = '';
+function onClock() {
+  const probe = scrollY + innerHeight * 0.3;
+  const end = document.documentElement.scrollHeight - innerHeight * 0.7;
+  // Where on the page each time is: the top is the first, the very end the last.
+  const points = stamps.map(({ el, at }, i) => ({
+    y: i === 0 ? innerHeight * 0.3 : i === stamps.length - 1 ? end : el.getBoundingClientRect().top + scrollY,
+    at,
+  }));
+  let t = FIRST;
+  if (probe >= points[points.length - 1].y) t = LAST;
+  else for (let i = 1; i < points.length; i++) {
+    const p = points[i - 1];
+    const q = points[i];
+    if (probe < q.y) {
+      t = p.at + (q.at - p.at) * clamp01((probe - p.y) / Math.max(1, q.y - p.y));
+      break;
+    }
+  }
+  const m = Math.floor(t);
+  const text = `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m >= 720 && m < 1440 ? 'PM' : 'AM'}`;
+  if (text !== shown) notchTime.textContent = shown = text;
+  warm = smooth(FIRST, LAST, t);
+  root.style.setProperty('--warm', warm.toFixed(3));
+  setSkyLevels();
+}
+
 let ticking = false;
 addEventListener('scroll', () => {
   if (ticking) return;
@@ -241,10 +335,15 @@ addEventListener('scroll', () => {
   requestAnimationFrame(() => {
     ticking = false;
     onScroll();
+    onClock();
   });
 }, { passive: true });
-addEventListener('resize', onScroll);
+addEventListener('resize', () => {
+  onScroll();
+  onClock();
+});
 onScroll();
+onClock();
 
 /* ------------------------------------------------------------ The fans: tap a phone to bring it forward */
 
@@ -318,7 +417,10 @@ function onTownScroll() {
   const p = clamp01((innerHeight - r.top) / r.height);
   town.style.setProperty('--p', p.toFixed(3));
   lights.forEach((el, i) => el.classList.toggle('is-off', p > 0.45 + (i / lights.length) * 0.5));
-  night.classList.toggle('is-asleep', p > 0.96);
+  const asleep = p > 0.96;
+  night.classList.toggle('is-asleep', asleep);
+  // 11:30: the sound fades down, and comes back up if you scroll back into the night.
+  sound.setLevel(asleep ? 0.3 : 1);
 }
 let townTicking = false;
 addEventListener('scroll', () => {
