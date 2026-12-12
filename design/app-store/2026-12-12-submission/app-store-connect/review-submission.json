@@ -1,0 +1,73 @@
+{
+  "data": [
+    {
+      "type": "reviewSubmissionItems",
+      "id": "NDUyNmE2NmItNjRjNS00YjM3LWE3NjktYzA2NjdiNDU3NTMyfDZ8ODk2MjI1NTQ4",
+      "attributes": {
+        "state": "READY_FOR_REVIEW"
+      },
+      "relationships": {
+        "appStoreVersion": {
+          "data": {
+            "type": "appStoreVersions",
+            "id": "426f7fba-0e38-4dc3-a9de-e79aa28ca029"
+          }
+        },
+        "inAppPurchaseVersion": {
+          "data": {
+            "type": "",
+            "id": ""
+          }
+        }
+      }
+    },
+    {
+      "type": "reviewSubmissionItems",
+      "id": "NDUyNmE2NmItNjRjNS00YjM3LWE3NjktYzA2NjdiNDU3NTMyfDE3fGFhZDdmMGUwLWU4ZjMtNDcyNS05YjAyLTEzZmRhZTM3ZGFlYQ",
+      "attributes": {
+        "state": "READY_FOR_REVIEW"
+      },
+      "relationships": {
+        "appStoreVersion": {
+          "data": {
+            "type": "",
+            "id": ""
+          }
+        },
+        "inAppPurchaseVersion": {
+          "data": {
+            "type": "inAppPurchaseVersions",
+            "id": "aad7f0e0-e8f3-4725-9b02-13fdae37daea"
+          }
+        }
+      }
+    }
+  ],
+  "included": [
+    {
+      "type": "inAppPurchaseVersions",
+      "id": "aad7f0e0-e8f3-4725-9b02-13fdae37daea",
+      "attributes": {
+        "version": 1,
+        "state": "READY_FOR_REVIEW"
+      }
+    },
+    {
+      "type": "appStoreVersions",
+      "id": "426f7fba-0e38-4dc3-a9de-e79aa28ca029",
+      "attributes": {
+        "copyright": "2026 Farzin Nasiri",
+        "downloadable": true,
+        "earliestReleaseDate": null,
+        "createdDate": "2026-11-26T09:52:41-08:00",
+        "usesIdfa": null,
+        "versionString": "1.0",
+        "releaseType": "MANUAL",
+        "appStoreState": "READY_FOR_REVIEW",
+        "reviewType": "APP_STORE",
+        "platform": "IOS",
+        "appVersionState": "READY_FOR_REVIEW"
+      }
+    }
+  ]
+}

@@ -1,0 +1,434 @@
+{
+  "data": [
+    {
+      "type": "appAssetLibraryPlacements",
+      "id": "7ec00019-7add-8ff9-8f0d-fbc6aa2af46e",
+      "attributes": {
+        "createdDate": "2026-12-10T20:30:59.531693Z",
+        "lastModifiedDate": "2026-12-10T20:31:05.604992Z",
+        "placementType": "APP_SCREENSHOT",
+        "mediaType": "IMAGE",
+        "placementGroup": "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE",
+        "state": "ACTIVE",
+        "stateDetails": null
+      },
+      "relationships": {
+        "image": {
+          "data": {
+            "type": "appAssetLibraryImages",
+            "id": "f2400019-7add-8ff9-8025-c8c8ccfd8c52"
+          }
+        }
+      }
+    },
+    {
+      "type": "appAssetLibraryPlacements",
+      "id": "2d800019-7add-8ff9-8f2c-a80886a9a7e2",
+      "attributes": {
+        "createdDate": "2026-12-10T20:30:59.564629Z",
+        "lastModifiedDate": "2026-12-10T20:31:09.233828Z",
+        "placementType": "APP_SCREENSHOT",
+        "mediaType": "IMAGE",
+        "placementGroup": "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE",
+        "state": "ACTIVE",
+        "stateDetails": null
+      },
+      "relationships": {
+        "image": {
+          "data": {
+            "type": "appAssetLibraryImages",
+            "id": "d3000019-7add-8ff9-8010-e907e961a558"
+          }
+        }
+      }
+    },
+    {
+      "type": "appAssetLibraryPlacements",
+      "id": "05000019-7add-8ff9-8f24-dab86d7b472c",
+      "attributes": {
+        "createdDate": "2026-12-10T20:30:59.570363Z",
+        "lastModifiedDate": "2026-12-10T20:31:09.931829Z",
+        "placementType": "APP_SCREENSHOT",
+        "mediaType": "IMAGE",
+        "placementGroup": "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE",
+        "state": "ACTIVE",
+        "stateDetails": null
+      },
+      "relationships": {
+        "image": {
+          "data": {
+            "type": "appAssetLibraryImages",
+            "id": "46000019-7add-8ff9-8000-f2251b624d48"
+          }
+        }
+      }
+    },
+    {
+      "type": "appAssetLibraryPlacements",
+      "id": "c2800019-7add-8ff9-8f20-d2a9640e69d3",
+      "attributes": {
+        "createdDate": "2026-12-10T20:30:59.655225Z",
+        "lastModifiedDate": "2026-12-10T20:31:08.483088Z",
+        "placementType": "APP_SCREENSHOT",
+        "mediaType": "IMAGE",
+        "placementGroup": "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE",
+        "state": "ACTIVE",
+        "stateDetails": null
+      },
+      "relationships": {
+        "image": {
+          "data": {
+            "type": "appAssetLibraryImages",
+            "id": "b3800019-7add-8ff9-800d-514e4d39c516"
+          }
+        }
+      }
+    },
+    {
+      "type": "appAssetLibraryPlacements",
+      "id": "2cc00019-7add-8ff9-8f00-2c56d07f3510",
+      "attributes": {
+        "createdDate": "2026-12-10T20:31:07.737619Z",
+        "lastModifiedDate": "2026-12-10T20:31:15.351336Z",
+        "placementType": "APP_SCREENSHOT",
+        "mediaType": "IMAGE",
+        "placementGroup": "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE",
+        "state": "ACTIVE",
+        "stateDetails": null
+      },
+      "relationships": {
+        "image": {
+          "data": {
+            "type": "appAssetLibraryImages",
+            "id": "82c00019-7add-8ff9-800a-0c925cc145dd"
+          }
+        }
+      }
+    },
+    {
+      "type": "appAssetLibraryPlacements",
+      "id": "73400019-7add-8ff9-8f34-ac40f132fc98",
+      "attributes": {
+        "createdDate": "2026-12-10T20:31:10.680948Z",
+        "lastModifiedDate": "2026-12-10T20:31:21.134693Z",
+        "placementType": "APP_SCREENSHOT",
+        "mediaType": "IMAGE",
+        "placementGroup": "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE",
+        "state": "ACTIVE",
+        "stateDetails": null
+      },
+      "relationships": {
+        "image": {
+          "data": {
+            "type": "appAssetLibraryImages",
+            "id": "4c000019-7add-8ff9-8035-e6ce661da5fe"
+          }
+        }
+      }
+    },
+    {
+      "type": "appAssetLibraryPlacements",
+      "id": "b8400019-7add-8ff9-8f00-1af67b9d64d8",
+      "attributes": {
+        "createdDate": "2026-12-10T20:31:11.177292Z",
+        "lastModifiedDate": "2026-12-10T20:31:16.675121Z",
+        "placementType": "APP_SCREENSHOT",
+        "mediaType": "IMAGE",
+        "placementGroup": "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE",
+        "state": "ACTIVE",
+        "stateDetails": null
+      },
+      "relationships": {
+        "image": {
+          "data": {
+            "type": "appAssetLibraryImages",
+            "id": "f5400019-7add-8ff9-8027-4a960cb7decb"
+          }
+        }
+      }
+    },
+    {
+      "type": "appAssetLibraryPlacements",
+      "id": "20000019-7add-8ff9-8f0b-b36a091431c0",
+      "attributes": {
+        "createdDate": "2026-12-10T20:31:12.32834Z",
+        "lastModifiedDate": "2026-12-10T20:31:16.742346Z",
+        "placementType": "APP_SCREENSHOT",
+        "mediaType": "IMAGE",
+        "placementGroup": "IPHONE_DYNAMIC_ISLAND_LARGE_PROFILE",
+        "state": "ACTIVE",
+        "stateDetails": null
+      },
+      "relationships": {
+        "image": {
+          "data": {
+            "type": "appAssetLibraryImages",
+            "id": "d9000019-7add-8ff9-802e-6528ceca03de"
+          }
+        }
+      }
+    },
+    {
+      "type": "appAssetLibraryPlacements",
+      "id": "85800019-7add-8ff9-8f16-f92d9039c733",
+      "attributes": {
+        "createdDate": "2026-12-10T20:41:01.568127Z",
+        "lastModifiedDate": "2026-12-10T20:41:01.568127Z",
+        "placementType": "PRODUCT_PAGE_HEADER_ASSET",
+        "mediaType": "VIDEO",
+        "placementGroup": "DEFAULT_PROFILE",
+        "state": "ACTIVE",
+        "stateDetails": null
+      },
+      "relationships": {
+        "video": {
+          "data": {
+            "type": "appAssetLibraryVideos",
+            "id": "8d800019-7add-8ff9-811c-6ec539f11bb7"
+          }
+        }
+      }
+    },
+    {
+      "type": "appAssetLibraryPlacements",
+      "id": "ae800019-7add-8ff9-8f04-4e3738a12ac0",
+      "attributes": {
+        "createdDate": "2026-12-10T20:41:02.26107Z",
+        "lastModifiedDate": "2026-12-10T20:41:02.26107Z",
+        "placementType": "APP_STORE_SEARCH_RESULTS_ASSET",
+        "mediaType": "VIDEO",
+        "placementGroup": "DEFAULT_PROFILE",
+        "state": "ACTIVE",
+        "stateDetails": null
+      },
+      "relationships": {
+        "video": {
+          "data": {
+            "type": "appAssetLibraryVideos",
+            "id": "98800019-7add-8ff9-8113-0a1f10757a67"
+          }
+        }
+      }
+    }
+  ],
+  "included": [
+    {
+      "type": "appAssetLibraryVideos",
+      "id": "98800019-7add-8ff9-8113-0a1f10757a67",
+      "attributes": {
+        "specId": "a28b6440-2fe2-58f0-9da3-354cb54cab57",
+        "fileName": "search.mp4",
+        "createdDate": "2026-12-10T20:36:03.932666Z",
+        "lastModifiedDate": "2026-12-10T23:20:39.474019Z",
+        "fileSize": 12227956,
+        "previewFrameImage": {
+          "image": {
+            "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/Video221/v4/2a/ab/38/2aab3838-f3ff-5b1d-77f3-b9463305b4bb/rvop_ae9e73c8_f19f7fa469094984ad97fee2bed01851_KEY_FRAME_OUTPUT_0.png/{w}x{h}bb.{f}",
+            "width": 2880,
+            "height": 1920
+          },
+          "state": {
+            "errors": null,
+            "warnings": null,
+            "state": "COMPLETE"
+          }
+        },
+        "state": "READY_FOR_REVIEW",
+        "category": "CREATIVE_ASSETS",
+        "previewFrameTimeCode": "00:00:00:00",
+        "stateDetails": null,
+        "referenceName": "search.mp4",
+        "videoAsset": "https://apptrailers.itunes.apple.com/itunes-assets/PurpleVideo221/v4/e6/1b/f3/e61bf3c4-55de-e9cc-f0f1-a27f8aad9cb5/P1580875658_default.m3u8"
+      }
+    },
+    {
+      "type": "appAssetLibraryVideos",
+      "id": "8d800019-7add-8ff9-811c-6ec539f11bb7",
+      "attributes": {
+        "specId": "8aeaae00-2a17-4781-bfc0-44ca02e26ccb",
+        "fileName": "header.mp4",
+        "createdDate": "2026-12-10T20:31:23.076581Z",
+        "lastModifiedDate": "2026-12-10T23:20:39.474019Z",
+        "fileSize": 18262055,
+        "previewFrameImage": {
+          "image": {
+            "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/Video211/v4/90/1a/e6/901ae600-b583-87e8-2e88-e5aa64522d8c/rvop_86d7b9dc_b5d755c8af534e47b58b5afed91067cb_KEY_FRAME_OUTPUT_0.png/{w}x{h}bb.{f}",
+            "width": 3840,
+            "height": 1646
+          },
+          "state": {
+            "errors": null,
+            "warnings": null,
+            "state": "COMPLETE"
+          }
+        },
+        "state": "READY_FOR_REVIEW",
+        "category": "CREATIVE_ASSETS",
+        "previewFrameTimeCode": "00:00:00:00",
+        "stateDetails": null,
+        "referenceName": "header.mp4",
+        "videoAsset": "https://apptrailers.itunes.apple.com/itunes-assets/PurpleVideo211/v4/7e/5a/73/7e5a7328-3984-002f-5b29-bd1dab18b408/P1580872742_default.m3u8"
+      }
+    },
+    {
+      "type": "appAssetLibraryImages",
+      "id": "d9000019-7add-8ff9-802e-6528ceca03de",
+      "attributes": {
+        "specId": "bd402f1a-26ee-5b83-9dd7-972c60c43d47",
+        "fileName": "inverna-8.png",
+        "createdDate": "2026-12-10T20:31:12.327427Z",
+        "lastModifiedDate": "2026-12-10T23:20:39.474019Z",
+        "fileSize": 1437975,
+        "state": "READY_FOR_REVIEW",
+        "category": "APP_SCREENSHOTS_AND_PREVIEWS",
+        "imageAsset": {
+          "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/YkdK8PNdwt6UvazBUj0eWw/{w}x{h}bb.{f}",
+          "width": 1320,
+          "height": 2868
+        },
+        "stateDetails": null,
+        "referenceName": "inverna-8.png"
+      }
+    },
+    {
+      "type": "appAssetLibraryImages",
+      "id": "f5400019-7add-8ff9-8027-4a960cb7decb",
+      "attributes": {
+        "specId": "bd402f1a-26ee-5b83-9dd7-972c60c43d47",
+        "fileName": "inverna-7.png",
+        "createdDate": "2026-12-10T20:31:11.176533Z",
+        "lastModifiedDate": "2026-12-10T23:20:39.474019Z",
+        "fileSize": 1787735,
+        "state": "READY_FOR_REVIEW",
+        "category": "APP_SCREENSHOTS_AND_PREVIEWS",
+        "imageAsset": {
+          "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/rJC9ple6g5zeTeeTs933Ew/{w}x{h}bb.{f}",
+          "width": 1320,
+          "height": 2868
+        },
+        "stateDetails": null,
+        "referenceName": "inverna-7.png"
+      }
+    },
+    {
+      "type": "appAssetLibraryImages",
+      "id": "4c000019-7add-8ff9-8035-e6ce661da5fe",
+      "attributes": {
+        "specId": "bd402f1a-26ee-5b83-9dd7-972c60c43d47",
+        "fileName": "inverna-6.png",
+        "createdDate": "2026-12-10T20:31:10.680152Z",
+        "lastModifiedDate": "2026-12-10T23:20:39.474019Z",
+        "fileSize": 1866651,
+        "state": "READY_FOR_REVIEW",
+        "category": "APP_SCREENSHOTS_AND_PREVIEWS",
+        "imageAsset": {
+          "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/xPPJMwm2xM4FWN70wjOtZg/{w}x{h}bb.{f}",
+          "width": 1320,
+          "height": 2868
+        },
+        "stateDetails": null,
+        "referenceName": "inverna-6.png"
+      }
+    },
+    {
+      "type": "appAssetLibraryImages",
+      "id": "82c00019-7add-8ff9-800a-0c925cc145dd",
+      "attributes": {
+        "specId": "bd402f1a-26ee-5b83-9dd7-972c60c43d47",
+        "fileName": "inverna-5.png",
+        "createdDate": "2026-12-10T20:31:07.736787Z",
+        "lastModifiedDate": "2026-12-10T23:20:39.474019Z",
+        "fileSize": 2406459,
+        "state": "READY_FOR_REVIEW",
+        "category": "APP_SCREENSHOTS_AND_PREVIEWS",
+        "imageAsset": {
+          "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/ow8rSjMah9qPH5PrZtJHgw/{w}x{h}bb.{f}",
+          "width": 1320,
+          "height": 2868
+        },
+        "stateDetails": null,
+        "referenceName": "inverna-5.png"
+      }
+    },
+    {
+      "type": "appAssetLibraryImages",
+      "id": "b3800019-7add-8ff9-800d-514e4d39c516",
+      "attributes": {
+        "specId": "bd402f1a-26ee-5b83-9dd7-972c60c43d47",
+        "fileName": "inverna-2.png",
+        "createdDate": "2026-12-10T20:30:59.654332Z",
+        "lastModifiedDate": "2026-12-10T23:20:39.474019Z",
+        "fileSize": 2339471,
+        "state": "READY_FOR_REVIEW",
+        "category": "APP_SCREENSHOTS_AND_PREVIEWS",
+        "imageAsset": {
+          "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/PvavfacZAcd7QLV9gkgqHQ/{w}x{h}bb.{f}",
+          "width": 1320,
+          "height": 2868
+        },
+        "stateDetails": null,
+        "referenceName": "inverna-2.png"
+      }
+    },
+    {
+      "type": "appAssetLibraryImages",
+      "id": "46000019-7add-8ff9-8000-f2251b624d48",
+      "attributes": {
+        "specId": "bd402f1a-26ee-5b83-9dd7-972c60c43d47",
+        "fileName": "inverna-1.png",
+        "createdDate": "2026-12-10T20:30:59.569715Z",
+        "lastModifiedDate": "2026-12-10T23:20:39.474019Z",
+        "fileSize": 2330812,
+        "state": "READY_FOR_REVIEW",
+        "category": "APP_SCREENSHOTS_AND_PREVIEWS",
+        "imageAsset": {
+          "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/m84yCWKFDK5edrqLC2FHog/{w}x{h}bb.{f}",
+          "width": 1320,
+          "height": 2868
+        },
+        "stateDetails": null,
+        "referenceName": "inverna-1.png"
+      }
+    },
+    {
+      "type": "appAssetLibraryImages",
+      "id": "d3000019-7add-8ff9-8010-e907e961a558",
+      "attributes": {
+        "specId": "bd402f1a-26ee-5b83-9dd7-972c60c43d47",
+        "fileName": "inverna-3.png",
+        "createdDate": "2026-12-10T20:30:59.563683Z",
+        "lastModifiedDate": "2026-12-10T23:20:39.474019Z",
+        "fileSize": 1944536,
+        "state": "READY_FOR_REVIEW",
+        "category": "APP_SCREENSHOTS_AND_PREVIEWS",
+        "imageAsset": {
+          "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/Wjo8sPAXPhJ_w-l0re3IzA/{w}x{h}bb.{f}",
+          "width": 1320,
+          "height": 2868
+        },
+        "stateDetails": null,
+        "referenceName": "inverna-3.png"
+      }
+    },
+    {
+      "type": "appAssetLibraryImages",
+      "id": "f2400019-7add-8ff9-8025-c8c8ccfd8c52",
+      "attributes": {
+        "specId": "bd402f1a-26ee-5b83-9dd7-972c60c43d47",
+        "fileName": "inverna-4.png",
+        "createdDate": "2026-12-10T20:30:59.530538Z",
+        "lastModifiedDate": "2026-12-10T23:20:39.474019Z",
+        "fileSize": 2003912,
+        "state": "READY_FOR_REVIEW",
+        "category": "APP_SCREENSHOTS_AND_PREVIEWS",
+        "imageAsset": {
+          "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/pWS5kQZGp8NTwg25R1JKWA/{w}x{h}bb.{f}",
+          "width": 1320,
+          "height": 2868
+        },
+        "stateDetails": null,
+        "referenceName": "inverna-4.png"
+      }
+    }
+  ]
+}

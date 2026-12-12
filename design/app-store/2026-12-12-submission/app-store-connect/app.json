@@ -1,0 +1,21 @@
+{
+  "data": {
+    "type": "apps",
+    "id": "6839721977",
+    "attributes": {
+      "accessibilityUrl": null,
+      "bundleId": "com.oooflabs.inverna",
+      "contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
+      "groupPurchaseInvitationMode": "APPLE_HOSTED",
+      "isOrEverWasMadeForKids": false,
+      "name": "Inverna: Sleep Sounds & Games",
+      "primaryLocale": "en-US",
+      "sku": "oooflabs-inverna-ios",
+      "streamlinedPurchasingEnabled": true,
+      "subscriptionStatusUrl": null,
+      "subscriptionStatusUrlForSandbox": null,
+      "subscriptionStatusUrlVersion": null,
+      "subscriptionStatusUrlVersionForSandbox": null
+    }
+  }
+}

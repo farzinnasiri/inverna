@@ -1,0 +1,48 @@
+{
+  "data": {
+    "type": "appStoreVersions",
+    "id": "426f7fba-0e38-4dc3-a9de-e79aa28ca029",
+    "attributes": {
+      "platform": "IOS",
+      "versionString": "1.0",
+      "appStoreState": "READY_FOR_REVIEW",
+      "appVersionState": "READY_FOR_REVIEW",
+      "copyright": "2026 Farzin Nasiri",
+      "createdDate": "2026-11-26T09:52:41-08:00",
+      "releaseType": "MANUAL",
+      "downloadable": true
+    },
+    "relationships": {
+      "build": {
+        "data": {
+          "type": "builds",
+          "id": "8886bd42-95ea-4788-9253-116ce967d96a"
+        }
+      }
+    }
+  },
+  "included": [
+    {
+      "attributes": {
+        "buildAudienceType": "APP_STORE_ELIGIBLE",
+        "computedMinMacOsVersion": "12.0",
+        "computedMinVisionOsVersion": "1.0",
+        "expirationDate": "2027-03-12T04:32:01-08:00",
+        "expired": false,
+        "iconAssetToken": {
+          "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/27/b4/6e/27b46e2e-6258-9df6-a136-039a0893e1c1/Inverna60x60@2x.png/{w}x{h}bb.{f}",
+          "width": 120,
+          "height": 120
+        },
+        "lsMinimumSystemVersion": "12.0",
+        "minOsVersion": "16.4",
+        "processingState": "VALID",
+        "uploadedDate": "2026-12-12T04:32:01-08:00",
+        "usesNonExemptEncryption": false,
+        "version": "11"
+      },
+      "id": "8886bd42-95ea-4788-9253-116ce967d96a",
+      "type": "builds"
+    }
+  ]
+}

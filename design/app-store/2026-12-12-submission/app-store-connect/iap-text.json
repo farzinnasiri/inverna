@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "type": "inAppPurchaseLocalizations",
+      "id": "6c9a49db-48d5-4311-9457-4dd1693c912c",
+      "attributes": {
+        "name": "Inverna Premium",
+        "locale": "en-US",
+        "description": "All 14 games, 12 sounds, a nap alarm and more."
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "type": "appInfoLocalizations",
+      "id": "06f90659-8d1a-4161-a97a-9410c1a6439f",
+      "attributes": {
+        "locale": "en-US",
+        "name": "Inverna: Sleep Sounds & Games",
+        "subtitle": "Play until you're sleepy",
+        "privacyPolicyUrl": "https://inverna.app/privacy"
+      }
+    }
+  ]
+}

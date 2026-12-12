@@ -1,0 +1,9 @@
+{
+  "data": {
+    "type": "inAppPurchaseAvailabilities",
+    "id": "6839932739",
+    "attributes": {
+      "availableInNewTerritories": true
+    }
+  }
+}

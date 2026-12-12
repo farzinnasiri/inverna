@@ -1,0 +1,13 @@
+{
+  "data": {
+    "type": "appStoreReviewDetails",
+    "id": "ab9c5ae2-2019-4e7f-8a3b-5a01230ad47d",
+    "attributes": {
+      "contactFirstName": "(set, kept private)",
+      "contactLastName": "(set, kept private)",
+      "contactPhone": "(set, kept private)",
+      "contactEmail": "(set, kept private)",
+      "notes": "Inverna helps people relax before bed. It has games, sleep sounds made live on the device, and a warm night light. It needs no account or sign-in, and it works offline.\n\nWALKTHROUGH VIDEO (attached)\nA screen recording from a fresh install: the first launch, Play, the bedtime reminder and its notification permission, the Inverna Premium sheet in Settings, the nap sheet, Sounds, making and saving a sound in the Composer, and two games (Kumiko and Lanterns). Near the end, Inverna goes to the background and its sound keeps playing. It was recorded on build 10. This build, 11, only adds fixes. The account in the recording already owns Inverna Premium, so Apple's purchase sheet isn't shown.\n\nSETUP\nThe first launch asks a few short questions. Tap Skip at the top right to pass a page.\n\nPREMIUM (com.oooflabs.inverna.unlock)\nInverna Premium is one non-consumable purchase with Family Sharing. There is no subscription.\nFree: 3 games (Kumiko, Pond and Settle), 4 sounds, 1 saved sound, adaptive night light and naps.\nPremium: all 14 games, all 12 sounds, more saved sounds, manual brightness and warmth, more sound timer choices, control over the bedtime range, a nap alarm, and pins.\nTo buy it, tap a locked game or sound, or go to Settings and tap Inverna Premium. Restore, Redeem code, Privacy and Terms are on the same sheet.\n\nBACKGROUND AUDIO\nOn Sounds, tap the round orb to play a sound, then lock the phone. The sound keeps playing and fades out with the sound timer.\n\nPLAY TIMER\nIn the evening, close to bedtime, opening a game starts a play timer by itself. It shows as a ring around the moon button at the top of the game. When it's up, Inverna asks once if the player is ready to sleep. It never ends the game. Hold the moon to change the length or turn it off. In the daytime it doesn't start.\n\nNAP ALARM (Premium)\nIn the daytime, tap \"Take a nap\" on Play and turn on the alarm. On iOS 26 and later it uses AlarmKit, and iOS asks for permission the first time. On earlier versions it is a local notification.\n\nPERMISSIONS\nBedtime reminders are local notifications. They are off until the user turns them on.\nInverna never records audio or asks for the microphone. NSMicrophoneUsageDescription is there only because the audio library refers to recording APIs.\n\nInverna is not a medical device."
+    }
+  }
+}

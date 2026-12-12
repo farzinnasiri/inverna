@@ -1,0 +1,21 @@
+{
+  "data": [
+    {
+      "type": "accessibilityDeclarations",
+      "id": "2520f49a-8c77-4049-8194-8eff22ddd855",
+      "attributes": {
+        "deviceFamily": "IPHONE",
+        "state": "DRAFT",
+        "supportsAudioDescriptions": false,
+        "supportsCaptions": false,
+        "supportsDarkInterface": true,
+        "supportsDifferentiateWithoutColorAlone": false,
+        "supportsLargerText": false,
+        "supportsReducedMotion": true,
+        "supportsSufficientContrast": false,
+        "supportsVoiceControl": false,
+        "supportsVoiceover": false
+      }
+    }
+  ]
+}

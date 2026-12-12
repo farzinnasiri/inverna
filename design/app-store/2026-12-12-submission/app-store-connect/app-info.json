@@ -1,0 +1,138 @@
+{
+  "data": {
+    "type": "appInfos",
+    "id": "356989b1-70a0-4b9a-b354-354b992d470e",
+    "attributes": {
+      "appStoreAgeRating": "FOUR_PLUS",
+      "appStoreState": "READY_FOR_REVIEW",
+      "australiaAgeRating": null,
+      "brazilAgeRating": "L",
+      "brazilAgeRatingV2": "SELF_RATED_L",
+      "franceAgeRating": null,
+      "koreaAgeRating": "ALL",
+      "state": "READY_FOR_REVIEW"
+    },
+    "relationships": {
+      "secondaryCategory": {
+        "data": {
+          "type": "appCategories",
+          "id": "GAMES"
+        }
+      },
+      "primaryCategory": {
+        "data": {
+          "type": "appCategories",
+          "id": "HEALTH_AND_FITNESS"
+        }
+      },
+      "secondarySubcategoryOne": {
+        "data": {
+          "type": "appCategories",
+          "id": "GAMES_PUZZLE"
+        }
+      },
+      "ageRatingDeclaration": {
+        "data": {
+          "type": "ageRatingDeclarations",
+          "id": "356989b1-70a0-4b9a-b354-354b992d470e"
+        }
+      },
+      "appInfoLocalizations": {
+        "data": [
+          {
+            "type": "appInfoLocalizations",
+            "id": "06f90659-8d1a-4161-a97a-9410c1a6439f"
+          }
+        ]
+      }
+    }
+  },
+  "included": [
+    {
+      "type": "appInfoLocalizations",
+      "id": "06f90659-8d1a-4161-a97a-9410c1a6439f",
+      "attributes": {
+        "name": "Inverna: Sleep Sounds & Games",
+        "privacyPolicyText": null,
+        "locale": "en-US",
+        "privacyPolicyUrl": "https://inverna.app/privacy",
+        "privacyChoicesUrl": null,
+        "subtitle": "Play until you're sleepy"
+      }
+    },
+    {
+      "type": "appCategories",
+      "id": "HEALTH_AND_FITNESS",
+      "attributes": {
+        "platforms": [
+          "IOS",
+          "MAC_OS",
+          "TV_OS",
+          "VISION_OS"
+        ]
+      }
+    },
+    {
+      "type": "appCategories",
+      "id": "GAMES",
+      "attributes": {
+        "platforms": [
+          "IOS",
+          "MAC_OS",
+          "TV_OS",
+          "VISION_OS"
+        ]
+      }
+    },
+    {
+      "type": "appCategories",
+      "id": "GAMES_PUZZLE",
+      "attributes": {
+        "platforms": [
+          "IOS",
+          "MAC_OS",
+          "TV_OS",
+          "VISION_OS"
+        ]
+      }
+    },
+    {
+      "type": "ageRatingDeclarations",
+      "id": "356989b1-70a0-4b9a-b354-354b992d470e",
+      "attributes": {
+        "datingAndRelationships": false,
+        "messagingAndChat": false,
+        "sexualContentGraphicAndNudity": "NONE",
+        "gambling": false,
+        "horrorOrFearThemes": "NONE",
+        "parentalControls": false,
+        "advertising": false,
+        "ageRatingOverride": "NONE",
+        "ageRatingOverrideV2": "NONE",
+        "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+        "matureOrSuggestiveThemes": "NONE",
+        "healthOrWellnessTopics": true,
+        "unrestrictedWebAccess": false,
+        "violenceCartoonOrFantasy": "NONE",
+        "kidsAgeBand": null,
+        "sharedLocation": false,
+        "medicalOrTreatmentInformation": "NONE",
+        "lootBox": false,
+        "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+        "gamblingSimulated": "NONE",
+        "violenceRealistic": "NONE",
+        "profanityOrCrudeHumor": "NONE",
+        "socialMedia": false,
+        "contests": "NONE",
+        "koreaAgeRatingOverride": "NONE",
+        "ageAssurance": false,
+        "userGeneratedContent": false,
+        "gunsOrOtherWeapons": "NONE",
+        "socialMediaAgeRestricted": false,
+        "gracRatingClassificationNumber": null,
+        "developerAgeRatingInfoUrl": null,
+        "sexualContentOrNudity": "NONE"
+      }
+    }
+  ]
+}

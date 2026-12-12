@@ -1,0 +1,12 @@
+{
+  "data": [
+    {
+      "type": "inAppPurchaseVersions",
+      "id": "aad7f0e0-e8f3-4725-9b02-13fdae37daea",
+      "attributes": {
+        "version": 1,
+        "state": "READY_FOR_REVIEW"
+      }
+    }
+  ]
+}

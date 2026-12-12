@@ -1,0 +1,14 @@
+{
+  "data": {
+    "type": "inAppPurchases",
+    "id": "6839932739",
+    "attributes": {
+      "name": "Inverna unlock",
+      "productId": "com.oooflabs.inverna.unlock",
+      "inAppPurchaseType": "NON_CONSUMABLE",
+      "state": "READY_TO_SUBMIT",
+      "reviewNote": "One-time, non-consumable unlock with Family Sharing. Buy it from any locked game or sound, or Settings > Inverna Premium. Restore is on the same sheet.",
+      "familySharable": true
+    }
+  }
+}

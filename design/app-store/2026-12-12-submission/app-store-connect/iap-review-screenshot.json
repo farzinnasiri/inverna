@@ -1,0 +1,21 @@
+{
+  "data": {
+    "type": "inAppPurchaseAppStoreReviewScreenshots",
+    "id": "32db5ef9-f1f3-45fc-9043-ec7cd2b77cb9",
+    "attributes": {
+      "fileSize": 493125,
+      "fileName": "SOURCE",
+      "sourceFileChecksum": "31696b762661829b42c134c9f05337d8",
+      "imageAsset": {
+        "templateUrl": "https://is1-ssl.mzstatic.com/image/thumb/HywtUnSeVGl8qIonXo1UOg/{w}x{h}bb.{f}",
+        "width": 1206,
+        "height": 2622
+      },
+      "assetToken": "5ff17395-4b9e-f2cc-4aaa-a94040d154f3",
+      "assetType": "IAP_REVIEW_SCREENSHOT",
+      "assetDeliveryState": {
+        "state": "COMPLETE"
+      }
+    }
+  }
+}

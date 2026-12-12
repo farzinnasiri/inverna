@@ -1,0 +1,19 @@
+{
+  "iaps": [
+    {
+      "id": "6839932739",
+      "name": "Inverna unlock",
+      "productId": "com.oooflabs.inverna.unlock",
+      "type": "NON_CONSUMABLE",
+      "baseTerritory": "USA",
+      "currentPrice": {
+        "amount": "6.99",
+        "currency": "USD"
+      },
+      "estimatedProceeds": {
+        "amount": "5.94",
+        "currency": "USD"
+      }
+    }
+  ]
+}
