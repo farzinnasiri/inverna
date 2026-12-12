@@ -53,8 +53,7 @@ export interface Stat {
 
 /**
  * Opt-in full-bleed play (Pond): the game draws its own water under the whole
- * screen, the top bar floats over it and can fade while you play, and there's
- * no telemetry row. Other games leave this out and are unchanged.
+ * screen, the top bar floats over it, and there's no telemetry row. Other games leave this out and are unchanged.
  */
 export interface Immersive {
   /**
@@ -62,7 +61,7 @@ export interface Immersive {
    * home indicator begins, in px from the top and bottom: anything written on the backdrop starts below `chrome.top`.
    */
   backdrop: (chrome: { top: number; bottom: number }) => ReactNode
-  /** Top bar opacity, 0..1, driven by the game. */
+  /** Top bar opacity, 0..1: the game can clear it for a rest or a finished piece, never while they play. */
   chromeOpacity?: SharedValue<number>
   /** Keep the stats row (with the sound and best pills) under the top bar. */
   telemetry?: boolean
@@ -446,7 +445,7 @@ export function GameShell({
   const showTelemetryRow = (!immersive || immersive.telemetry) && hasStats
   const fullOpacity = useSharedValue(1)
   const chromeOpacity = immersive?.chromeOpacity ?? fullOpacity
-  // A game that fades its top bar while you play brings it back while the moon asks.
+  // A game that cleared its top bar brings it back while the moon asks.
   const chromeStyle = useAnimatedStyle(() => ({ opacity: Math.max(chromeOpacity.get(), sleepOpen.get()) }))
   const { top: padTop, bottom: padBottom } = shellPads(insets, isCompact)
   const titleInset = sideMargin + 104

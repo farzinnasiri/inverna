@@ -19,10 +19,13 @@ export const SOUND_ROW_H = TIMER_BUTTON_H
 /** How far the sound pill's words follow the text size: the pill doesn't grow. */
 const SOUND_ROW_MAX_SCALE = 1.25
 
-export function PlaySoundRow({ onTimer }: { onTimer: () => void }) {
+export function PlaySoundRow({ arrived, onTimer }: { arrived: boolean; onTimer: () => void }) {
   const router = useRouter()
   const { color } = useTokenColors()
   const ambient = useAmbientToggle()
+  // iOS can skip glass made while it fades in, and never makes it again: after
+  // onboarding's slow arrival the pill and play button are made anew, at full opacity.
+  const glassKey = arrived ? 'arrived' : 'arriving'
   return (
     <View style={styles.row}>
       {/* A tap opens Sounds; a hold opens the sounds right here, to switch without going there. */}
@@ -38,7 +41,7 @@ export function PlaySoundRow({ onTimer }: { onTimer: () => void }) {
         accessibilityHint={copy.soundOpenHint}
       >
         {/* No scale on press: scaling iOS glass makes it resample and flicker. */}
-        <GlassSurface variant="pill" radius={SOUND_ROW_H / 2} accent={ambient.playing} style={[styles.slot, styles.pill]}>
+        <GlassSurface key={glassKey} variant="pill" radius={SOUND_ROW_H / 2} accent={ambient.playing} style={[styles.slot, styles.pill]}>
           <View style={styles.open}>
             <View style={[styles.icon, { backgroundColor: ambient.playing ? color.accentWash : 'rgba(255,255,255,0.06)' }]}>
               <SoundGlyph icon={ambient.icon} size={16} color={ambient.playing ? color.accent : color.ink2} />
@@ -65,7 +68,7 @@ export function PlaySoundRow({ onTimer }: { onTimer: () => void }) {
         accessibilityLabel={ambient.playing ? `Pause ${ambient.name}` : `Play ${ambient.name}`}
         style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
       >
-        <GlassSurface variant="pill" radius={SOUND_ROW_H / 2} interactive style={styles.round}>
+        <GlassSurface key={glassKey} variant="pill" radius={SOUND_ROW_H / 2} interactive style={styles.round}>
           {ambient.playing ? (
             <Pause size={17} strokeWidth={2} color={color.ink} fill={color.ink} />
           ) : (

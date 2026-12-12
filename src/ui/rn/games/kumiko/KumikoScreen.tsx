@@ -13,7 +13,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, {
-  Easing,
   FadeIn,
   FadeOut,
   useAnimatedStyle,
@@ -72,8 +71,6 @@ const isSave = (v: unknown): v is Save =>
   isRecord(v) &&
   isArrayOf(isString)(v.discoveredCrests)
 
-const CHROME_PLAYING = 0.28
-const CHROME_RETURN_MS = 3500
 const TICK_CALM_LIMIT = 0.7
 const KNOT_HOLD_MS = 760
 const CREST_HOLD_MS = 960
@@ -103,7 +100,6 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
 
   const chromeOpacity = useSharedValue(1)
 
-  const chromeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const seatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const hintLockUntilRef = useRef(0)
   const hintFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -183,17 +179,8 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
     }
   }, [enabled, activeBand.solved])
 
-  const touchChrome = useCallback(() => {
-    if (chromeTimerRef.current) clearTimeout(chromeTimerRef.current)
-    chromeOpacity.set(withTiming(CHROME_PLAYING, { duration: 420, easing: Easing.out(Easing.quad) }))
-    chromeTimerRef.current = setTimeout(() => {
-      chromeOpacity.set(withTiming(1, { duration: 600, easing: Easing.out(Easing.quad) }))
-    }, CHROME_RETURN_MS)
-  }, [chromeOpacity])
-
   useEffect(() => {
     return () => {
-      if (chromeTimerRef.current) clearTimeout(chromeTimerRef.current)
       if (seatTimerRef.current) clearTimeout(seatTimerRef.current)
       if (hintFlashTimerRef.current) clearTimeout(hintFlashTimerRef.current)
       if (clothTimerRef.current) clearTimeout(clothTimerRef.current)
@@ -272,10 +259,9 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       const next = tapTile(cur, band.id, tile.r, tile.c, readNightContext(), activeMs)
       if (next === cur) return
       const seatMs = Math.min(210, Math.round(kumikoKinetics(next.pacing, calm).rotateMs * 0.72))
-      touchChrome()
       commit(next, true, seatMs)
     },
-    [calm, commit, enabled, readNightContext, touchChrome],
+    [calm, commit, enabled, readNightContext],
   )
 
   const handleHint = useCallback(() => {
@@ -303,9 +289,8 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       hintFlashTimerRef.current = setTimeout(() => setHintedTileIndex(null), rotMs + 140)
     }
 
-    touchChrome()
     commit(next, true, Math.min(210, Math.round(rotMs * 0.72)))
-  }, [calm, commit, enabled, readNightContext, touchChrome])
+  }, [calm, commit, enabled, readNightContext])
 
   const advance = useCallback(() => {
     const cur = liveRef.current
@@ -331,7 +316,6 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       if (finishesNight(cur)) {
         setNightDone(true)
         setShowingCloth(true)
-        chromeOpacity.set(withTiming(1, { duration: 480 }))
         AccessibilityInfo.announceForAccessibility(kumikoCopy.nightDone)
         return
       }
@@ -342,7 +326,7 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
       advance()
     }, delay)
     return () => clearTimeout(id)
-  }, [activeBand.id, activeBand.crestDiscovered, settledBand.id, settledBand.solved, enabled, reduced, advance, chromeOpacity])
+  }, [activeBand.id, activeBand.crestDiscovered, settledBand.id, settledBand.solved, enabled, reduced, advance])
 
   // The review waits while Pause or a sheet covers the board, and runs again when it's seen.
   useEffect(() => {
@@ -384,9 +368,6 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
    * Goodnight covers the weave; a tap back in finds it where it was.
    */
   const acceptRest = useCallback(() => {
-    // A turn's pending "bring the controls back" must not undo this.
-    if (chromeTimerRef.current) clearTimeout(chromeTimerRef.current)
-    chromeTimerRef.current = null
     chromeOpacity.set(withTiming(0, { duration: 480 }))
 
     const rest = () => {

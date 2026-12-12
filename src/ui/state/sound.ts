@@ -310,7 +310,7 @@ export const useSound = create<SoundState>()((set, get) => {
     )
   }
 
-  // Access went away (only at launch, or the dev free-tier preview): a paid
+  // Access went away (a refund or the end of Family Sharing, or the dev free-tier preview): a paid
   // sound that's playing fades out instead of stopping dead.
   useUnlock.subscribe((access, before) => {
     if (isAppUnlocked(access) || !isAppUnlocked(before)) return

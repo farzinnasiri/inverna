@@ -39,6 +39,7 @@ import { feel } from '@/ui/feel'
 import { useSession } from '@/ui/state/session'
 import { clearNapAlarm, setNapAlarm } from './alarms'
 import { tonightFeelOf, useSettings } from '@/ui/state/settings'
+import { useUnlock } from '@/ui/state/unlock'
 import { NAP_DEFAULT, type TonightFeel } from '@/core/tonight'
 import { playChosenSound, playTonightsSound, useSound } from '@/ui/state/sound'
 
@@ -59,16 +60,29 @@ let alarmAsked: number | null | undefined
 /** The nap's alarm, made to match the session: set for when the nap ends, or gone. */
 function keepAlarm(now: number = Date.now()): void {
   const want = napAlarmAt(phaseNow(), now)
+  const { napAlarmAt: setFor, set } = useSettings.getState()
   if (want === null) {
+    // Set, or asked for and still on its way to the phone.
+    const onPhone = setFor ?? alarmAsked ?? null
     alarmAsked = null
-    // One that's set, and no nap that rings: it goes.
-    if (useSettings.getState().napAlarmAt !== null) void clearNapAlarm()
+    // No nap that rings: it goes. One whose time has come is ringing, and only they stop that.
+    if (onPhone !== null && onPhone > now) void clearNapAlarm()
+    else if (setFor !== null) set({ napAlarmAt: null })
     return
   }
   if (want === alarmAsked) return
+  // Already on the phone, from before Inverna was closed.
+  if (want !== setFor) {
+    // Premium isn't known for the first moments after opening: asked again once it is.
+    if (useUnlock.getState().status === 'checking') return
+    void setNapAlarm(new Date(want))
+  }
   alarmAsked = want
-  void setNapAlarm(new Date(want))
 }
+
+useUnlock.subscribe((access, before) => {
+  if (before.status === 'checking' && access.status !== 'checking') keepAlarm()
+})
 
 /** Forget what was asked of the alarm, for a fresh start (tests, Erase all data). */
 export function forgetAlarmAsked(): void {

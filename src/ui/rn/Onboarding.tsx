@@ -619,8 +619,10 @@ export function Onboarding() {
       )
     })
 
-    later(3150, () => {
-      useOnboardingOverlay.getState().finishHandoff(2250)
+    // Once Play's last row has faded in (the sound row: HANDOFF_START_MS + 2300 + 760). Any
+    // sooner, this re-render landed as that row's glass was being made, and iOS dropped the glass.
+    later(3950, () => {
+      useOnboardingOverlay.getState().finishHandoff(1450)
     })
   }
 

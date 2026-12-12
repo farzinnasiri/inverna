@@ -21,6 +21,11 @@ export interface StoreMiss {
 /** The one-time Inverna Premium purchase. `null` means StoreKit couldn't be asked. */
 export interface Store {
   owned(): Promise<boolean | null>
+  /**
+   * True only when StoreKit says the purchase was taken back (a refund, or the end of Family Sharing),
+   * so a "not owned" can be told apart from a list that's briefly empty.
+   */
+  revoked(): Promise<boolean>
   product(): Promise<StoreProduct | StoreMiss>
   buy(): Promise<BuyResult>
   /** Whether it's owned after syncing with the App Store; 'cancelled' when they closed Apple's sign-in. */

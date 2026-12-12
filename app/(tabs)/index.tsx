@@ -595,7 +595,7 @@ function HomeScreen() {
                     </GlassSurface>
                   </Pressable>
                 ) : (
-                  <PlaySoundRow onTimer={() => setTimerOpen(true)} />
+                  <PlaySoundRow arrived={overlayPhase === 'idle'} onTimer={() => setTimerOpen(true)} />
                 )}
               </Rise>
             </WaveLift>
@@ -715,7 +715,7 @@ function HandoffStage({
       )
       return
     }
-    // The handoff ends before the last of these have built in; they finish on their own.
+    // Coming off the handoff, whatever is still building in finishes on its own.
     if (was !== 'handoff') p.set(1)
   }, [phase, delay, reduced, p])
   // No scale: these hold glass, which resamples (and flickers) under a scale.

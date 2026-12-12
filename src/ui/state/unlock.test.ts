@@ -3,6 +3,7 @@ import { NAMESPACE, STORAGE_KEYS } from '@/core/storage'
 
 const fake = vi.hoisted(() => ({
   owned: true as boolean | null,
+  revoked: false,
   buyResult: 'bought' as 'bought' | 'cancelled' | 'pending' | 'failed',
   familyShareable: true,
 }))
@@ -14,6 +15,7 @@ vi.mock('@/platform', () => ({
   canPreviewFreeTier: false,
   store: {
     owned: async () => fake.owned,
+    revoked: async () => fake.revoked,
     product: async () => ({ displayPrice: '$6.99', familyShareable: fake.familyShareable }),
     buy: async () => fake.buyResult,
     restore: async () => fake.owned,
@@ -50,7 +52,7 @@ describe('StoreKit unlock state machine', () => {
     expect(useUnlock.getState()).toMatchObject({ status: 'locked', price: '$6.99', familyShareable: true, unreachable: false })
   })
 
-  it('never revokes Premium mid-session (empty list or offline), but re-locks on cold launch after revocation', async () => {
+  it('never takes Premium away on an empty list or offline mid-session, but re-locks on cold launch', async () => {
     fake.owned = true
     await useUnlock.getState().check()
 
@@ -73,6 +75,40 @@ describe('StoreKit unlock state machine', () => {
     fake.owned = null
     await useUnlock.getState().check()
     expect(useUnlock.getState()).toMatchObject({ status: 'locked', unreachable: true, ownershipUnknown: true })
+  })
+
+  it('locks mid-session once StoreKit says the purchase was taken back (refund, Family Sharing ended)', async () => {
+    fake.owned = true
+    await useUnlock.getState().check()
+    fake.owned = false
+    fake.revoked = true
+    try {
+      await useUnlock.getState().check()
+      expect(useUnlock.getState()).toMatchObject({ status: 'locked', price: '$6.99', unreachable: false })
+    } finally {
+      fake.revoked = false
+    }
+  })
+
+  // The code's update can unlock before Apple's sheet returns; judged only afterwards, the paywall closed with no welcome.
+  it('welcomes a code that unlocked while the redeem sheet was still closing, even if the sheet reports nothing', async () => {
+    const { store } = await import('@/platform')
+    for (const answer of [true, false, null]) {
+      useUnlock.setState({ status: 'locked', welcome: null })
+      const sheet = vi.spyOn(store, 'redeemCode').mockImplementationOnce(async () => {
+        fake.owned = true
+        await useUnlock.getState().check()
+        return answer
+      })
+      expect(await useUnlock.getState().redeem()).toBe(true)
+      expect(useUnlock.getState()).toMatchObject({ status: 'unlocked', welcome: 'bought', busy: null })
+      sheet.mockRestore()
+    }
+    // Already Premium before the sheet opened: nothing to welcome.
+    useUnlock.setState({ welcome: null })
+    fake.owned = false
+    expect(await useUnlock.getState().redeem()).toBe(false)
+    expect(useUnlock.getState().welcome).toBeNull()
   })
 
   it('handles buy, redeem, and welcome banner cleanly without false unlocks on cancel/pending', async () => {

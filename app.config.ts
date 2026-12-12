@@ -48,7 +48,7 @@ const VARIANTS: Record<
     scheme: 'inverna',
     icon: './assets/images/icon.png',
     iosIcon: './assets/images/Inverna.icon',
-    buildNumber: '10',
+    buildNumber: '11',
     versionCode: 1,
   },
 }
@@ -147,6 +147,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         enableRemoteNotifications: false,
       },
     ],
+    // React Native ships one privacy manifest Apple calls invalid; the build corrects it.
+    './plugins/with-valid-privacy-manifests.cjs',
   ],
   experiments: {
     typedRoutes: false,

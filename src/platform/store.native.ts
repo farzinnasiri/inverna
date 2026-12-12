@@ -24,10 +24,14 @@ import type { BuyResult, Store, StoreMiss, StoreProduct } from './store.types'
 const ANSWER_MS = 8000
 /** Longest a Buy waits for Apple's answer before saying it didn't go through. */
 const PURCHASE_WAIT_MS = 120_000
-function withinTime<T>(job: Promise<T>, fallback: T): Promise<T> {
+/** Longest Restore waits for Apple's sign-in and sync. */
+const RESTORE_WAIT_MS = 120_000
+/** Longest Redeem waits for Apple's code sheet, with time to find a code and type it. */
+const REDEEM_WAIT_MS = 300_000
+function withinTime<T>(job: Promise<T>, fallback: T, ms = ANSWER_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout>
   const timeout = new Promise<T>((resolve) => {
-    timer = setTimeout(() => resolve(fallback), ANSWER_MS)
+    timer = setTimeout(() => resolve(fallback), ms)
   })
   return Promise.race([job, timeout]).finally(() => clearTimeout(timer))
 }
@@ -62,14 +66,26 @@ export function createStore(productId: string): Store {
 
   const finishing = new Set<string>()
   const finished = new Set<string>()
-  function finishOnce(purchase: Purchase) {
+  // Bought, but not finished yet: StoreKit delivers each one once per launch,
+  // so it's kept here until ownership is confirmed, however much later.
+  const waiting = new Map<string, Purchase>()
+  function keepToFinish(purchase: Purchase) {
+    if (purchase.productId !== productId || purchase.purchaseState !== 'purchased' || isRevoked(purchase)) return
     const key = purchase.transactionId ?? purchase.id
-    if (finishing.has(key) || finished.has(key)) return
-    finishing.add(key)
-    void finishTransaction({ purchase, isConsumable: false })
-      .then(() => finished.add(key))
-      .catch(() => {}) // Retry on redelivery.
-      .finally(() => finishing.delete(key))
+    if (!finished.has(key)) waiting.set(key, purchase)
+  }
+  function finishWaiting() {
+    for (const [key, purchase] of waiting) {
+      if (finishing.has(key)) continue
+      finishing.add(key)
+      void finishTransaction({ purchase, isConsumable: false })
+        .then(() => {
+          finished.add(key)
+          waiting.delete(key)
+        })
+        .catch(() => {}) // Tried again the next time it's seen to be owned.
+        .finally(() => finishing.delete(key))
+    }
   }
 
   const owns = (list: readonly Purchase[]) =>
@@ -80,9 +96,24 @@ export function createStore(productId: string): Store {
       if (!(await connect())) return null
       try {
         const list = await withinTime(getAvailablePurchases({ onlyIncludeActiveItemsIOS: true }), null)
-        return list === null ? null : owns(list)
+        if (list === null) return null
+        const owned = owns(list)
+        if (owned) finishWaiting()
+        return owned
       } catch {
         return null
+      }
+    },
+
+    // Asked of the whole history: expo-iap never passes a revoked transaction on as an update.
+    async revoked() {
+      if (!(await connect())) return false
+      try {
+        const history = await withinTime(getAvailablePurchases({ onlyIncludeActiveItemsIOS: false }), [])
+        const ours = history.filter((p) => p.productId === productId)
+        return ours.length > 0 && ours.every(isRevoked)
+      } catch {
+        return false
       }
     },
 
@@ -165,12 +196,9 @@ export function createStore(productId: string): Store {
           }, ANSWER_MS)
           const bought = purchases.find((p) => p.productId === productId && p.purchaseState === 'purchased' && !isRevoked(p))
           if (bought) {
+            keepToFinish(bought)
             const verified = await verify()
-            if (verified === 'bought') {
-              // Usually also delivered as an update (and finished there); finishing twice is harmless.
-              finishOnce(bought)
-              settle(verified)
-            }
+            if (verified === 'bought') settle(verified)
           }
         } catch (error) {
           if (!closed) settle(await classifyError(error))
@@ -190,39 +218,40 @@ export function createStore(productId: string): Store {
 
     async restore() {
       if (!(await connect())) return null
+      let synced: boolean
       try {
-        await restorePurchases()
+        synced = await withinTime(restorePurchases().then(() => true), false, RESTORE_WAIT_MS)
       } catch (error) {
         // Closing Apple's sign-in isn't a failure: nothing to say, nothing changes.
         return isUserCancelledError(error) ? 'cancelled' : null
       }
-      return this.owned()
+      const owned = await this.owned()
+      // Without Apple's answer, "not owned" only means it couldn't be asked.
+      return synced || owned ? owned : null
     },
 
     async redeemCode() {
       if (!(await connect())) return null
-      let redeemed: Purchase | null
       try {
         // StoreKit 2's presentOfferCodeRedeemSheet. Before iOS 27 the redemption arrives only as a
         // transaction update (`subscribe` unlocks and finishes it); from iOS 27 it's also returned here.
-        redeemed = await openRedeemOfferCode()
+        const sheet = openRedeemOfferCode().then((redeemed) => {
+          if (redeemed) keepToFinish(redeemed)
+        })
+        await withinTime(sheet, undefined, REDEEM_WAIT_MS)
       } catch (error) {
         return isUserCancelledError(error) ? false : null
       }
-      const owned = await this.owned()
-      // Finished only once ownership is confirmed, like every other transaction.
-      if (owned === true && redeemed && redeemed.productId === productId && !isRevoked(redeemed)) finishOnce(redeemed)
-      return owned
+      return this.owned()
     },
 
     subscribe(onChange) {
       let active = true
       const sub = purchaseUpdatedListener((purchase) => {
         if (!active || purchase.productId !== productId) return
+        keepToFinish(purchase)
         void onChange().then((delivered) => {
-          if (active && delivered && purchase.purchaseState === 'purchased' && !isRevoked(purchase)) {
-            finishOnce(purchase)
-          }
+          if (active && delivered) finishWaiting()
         })
       }, { dedupeTransactionIOS: false })
       return () => {

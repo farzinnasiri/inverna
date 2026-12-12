@@ -518,4 +518,79 @@ describe('the nap alarm follows the nap', () => {
     expect(useSettings.getState().napAlarmAt).toBeNull()
     setNap.mockImplementation(async (at: Date | null) => (at ? 'set' : 'off'))
   })
+
+  // Stopped before iOS had answered, the alarm was set anyway and rang for a nap that wasn't happening.
+  it('is cancelled when the nap is stopped while the phone is still setting it', async () => {
+    let answer!: () => void
+    setNap.mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve('set') }))
+    playBeforeNap(10, 20)
+    expect(setNap).toHaveBeenLastCalledWith(expect.any(Date), expect.anything())
+    endWindDown()
+    answer()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(phase().kind).toBe('awake')
+    expect(setNap).toHaveBeenLastCalledWith(null, expect.anything())
+    expect(useSettings.getState().napAlarmAt).toBeNull()
+  })
+
+  // Cancelling it the moment the nap ended silenced the alarm a second after it began to ring.
+  it('is left to ring when its time comes while Inverna is open', async () => {
+    takeANap(20)
+    await vi.waitFor(() => expect(useSettings.getState().napAlarmAt).toBe(three.getTime() + 20 * MIN))
+    setNap.mockClear()
+    vi.setSystemTime(three.getTime() + 20 * MIN + 500)
+    keepTime()
+    expect(setNap).not.toHaveBeenCalled()
+    expect(useSettings.getState().napAlarmAt).toBeNull()
+  })
+
+  /** Inverna closed and opened again: the same phone storage, with StoreKit still to answer. */
+  async function reopen() {
+    const { kv } = await import('@/core/storage')
+    const disk = kv()
+    vi.resetModules()
+    const storage = await import('@/core/storage')
+    storage.installKeyValueStore(disk)
+    const fresh = await import('./windDown')
+    return {
+      ...fresh,
+      unlock: (await import('./state/unlock')).useUnlock,
+      settings: (await import('./state/settings')).useSettings,
+      session: (await import('./state/session')).useSession,
+    }
+  }
+
+  // Opening Inverna during a nap cancelled its alarm, because Premium isn't known for the first moments.
+  it('stays set when Inverna is opened again during the nap, before StoreKit has answered or offline', async () => {
+    takeANap(30)
+    const end = three.getTime() + 30 * MIN
+    await vi.waitFor(() => expect(useSettings.getState().napAlarmAt).toBe(end))
+    setNap.mockClear()
+    vi.setSystemTime(three.getTime() + 5 * MIN)
+    for (const answer of ['unlocked', 'locked'] as const) {
+      const app = await reopen()
+      expect(app.session.getState().phase.kind).toBe('napping')
+      expect(app.unlock.getState().status).toBe('checking')
+      app.keepTime()
+      app.openedApp()
+      app.unlock.setState({ status: answer })
+      app.keepTime()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(setNap).not.toHaveBeenCalled()
+      expect(app.settings.getState().napAlarmAt).toBe(end)
+    }
+  })
+
+  it('that never reached the phone before Inverna closed is set as soon as Premium is known', async () => {
+    takeANap(30)
+    await vi.waitFor(() => expect(useSettings.getState().napAlarmAt).not.toBeNull())
+    useSettings.getState().set({ napAlarmAt: null })
+    setNap.mockClear()
+    const app = await reopen()
+    app.keepTime()
+    expect(setNap).not.toHaveBeenCalled()
+    app.unlock.setState({ status: 'unlocked' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(app.settings.getState().napAlarmAt).toBe(three.getTime() + 30 * MIN)
+  })
 })

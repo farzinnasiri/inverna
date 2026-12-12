@@ -14,11 +14,11 @@ interface UnlockState {
    * of StoreKit at every launch and foreground resume, so editing local storage
    * can never unlock paid features.
    *
-   * Once this run of the app has seen it bought, it stays unlocked until the
-   * next launch: a refund or the end of Family Sharing takes effect then. A
-   * "not bought" mid-session is never trusted to take it away, because
-   * StoreKit can briefly answer with an empty list, and a wrong lock at 2 am
-   * would stop a paying customer's sound.
+   * Once this run of the app has seen it bought, a "not bought" alone never
+   * takes it away: StoreKit can briefly answer with an empty list, and a wrong
+   * lock at 2 am would stop a paying customer's sound. It locks only when
+   * StoreKit also says the purchase was taken back (`store.revoked`: a refund,
+   * or the end of Family Sharing), or at the next launch.
    */
   status: UnlockStatus
   /** StoreKit couldn't be reached the last time it was asked. */
@@ -121,11 +121,13 @@ export const useUnlock = create<UnlockState>()((set, get) => {
       const revision = ++ownershipRevision
       const owned = await store.owned()
       if (revision !== ownershipRevision) return
+      const takenBack = owned === false && get().status === 'unlocked' && (await store.revoked())
+      if (revision !== ownershipRevision) return
       if (owned === true) {
         set({ status: 'unlocked', unreachable: false, ownershipUnknown: false })
       } else if (owned === false) {
-        // Never taken away mid-session (see `status`).
-        set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: false, ownershipUnknown: false }))
+        // Mid-session, only a purchase that was taken back locks (see `status`).
+        set((s) => ({ status: s.status === 'unlocked' && !takenBack ? 'unlocked' : 'locked', unreachable: false, ownershipUnknown: false }))
       } else {
         set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: true, ownershipUnknown: true }))
       }
@@ -159,12 +161,13 @@ export const useUnlock = create<UnlockState>()((set, get) => {
         return true
       }
       set({ busy: 'restore' })
+      const before = get().status
       try {
         const owned = await store.restore()
         if (owned === 'cancelled') return owned
         if (owned !== null) ownershipRevision++
         if (owned === true) {
-          set((s) => ({ status: 'unlocked', unreachable: false, ownershipUnknown: false, welcome: s.status === 'unlocked' ? s.welcome : 'restored' }))
+          set((s) => ({ status: 'unlocked', unreachable: false, ownershipUnknown: false, welcome: before === 'unlocked' ? s.welcome : 'restored' }))
         } else if (owned === false) {
           set((s) => ({ status: s.status === 'unlocked' ? 'unlocked' : 'locked', unreachable: false }))
         } else {
@@ -185,13 +188,14 @@ export const useUnlock = create<UnlockState>()((set, get) => {
         return true
       }
       set({ busy: 'redeem' })
+      const before = get().status
       try {
         const owned = await store.redeemCode()
-        if (owned === true) {
-          ownershipRevision++
-          set((s) => ({ status: 'unlocked', unreachable: false, ownershipUnknown: false, welcome: s.status === 'unlocked' ? s.welcome : 'bought' }))
-        }
-        return owned
+        // The code's own update can unlock while Apple's sheet is still closing: that's this code working too.
+        if (owned !== true && (before === 'unlocked' || get().status !== 'unlocked')) return owned
+        ownershipRevision++
+        set((s) => ({ status: 'unlocked', unreachable: false, ownershipUnknown: false, welcome: before === 'unlocked' ? s.welcome : 'bought' }))
+        return true
       } finally {
         set({ busy: null })
       }

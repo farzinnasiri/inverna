@@ -93,9 +93,6 @@ const RECENT_KEEP = 6
 
 /** Late in the night only the moments you earned are felt, not each tap. */
 const TICK_CALM_LIMIT = 0.7
-/** The top bar while you play, and how long after your last touch it returns. */
-const CHROME_PLAYING = 0.28
-const CHROME_RETURN_MS = 3500
 const REST_NOTE_MS = 5000
 /** Frame pacing: smooth while touched or swimming, gentle while the pond is quiet. */
 const ACTIVE_FRAME_MS = 1000 / 60
@@ -252,12 +249,7 @@ export function PondScreen({ onExit }: GameScreenProps) {
       endStageRef.current = stage
       setEndStage(stage)
     }
-    if (ph === 'playing') {
-      const busy = Boolean(s.stroke || s.route || s.plans.length) && !s.settling
-      if (busy || Date.now() - lastTouchRef.current < CHROME_RETURN_MS) {
-        if (lastTouchRef.current > 0) setChrome(CHROME_PLAYING, 700)
-      } else setChrome(1, 1600)
-    }
+    if (ph === 'playing') setChrome(1, 1600)
     if (ph === 'resting' && s.restedAt !== null && s.timeMs - s.restedAt > REST_FADE_MS + 1500) setAsleep(true)
   }, [flora, frame, later, restNote, setChrome])
 
