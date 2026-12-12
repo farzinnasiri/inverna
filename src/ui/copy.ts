@@ -414,6 +414,8 @@ export const onboarding = {
   /** The welcome's volume slider (VolumeSlider), under copy.intro.volume. */
   volume: {
     good: 'That’s about right.',
+    /** Over the line on the slider that shows how far up. */
+    mark: 'Bring it to here',
     label: 'Phone volume',
     /** Goes on with the volume as it is, turned up or not. */
     button: 'I can hear it',

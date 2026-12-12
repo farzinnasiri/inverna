@@ -1,0 +1,20 @@
+appId: com.oooflabs.inverna
+---
+- extendedWaitUntil:
+    visible: "Skip this step"
+    timeout: 60000
+- repeat:
+    times: 24
+    while:
+      visible: "Skip this step"
+    commands:
+      - tapOn:
+          text: "Skip this step"
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 600
+          optional: true
+- takeScreenshot: after-questions
+- extendedWaitUntil:
+    visible: "Let.s Unplug"
+    timeout: 60000
+- takeScreenshot: unplug

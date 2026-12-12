@@ -243,15 +243,19 @@ export function GlassSurface({
   const cfg = VARIANT_CONFIG[variant]
   const native = getNativeGlassBinding()
   const plainGlass = useReduceTransparency()
+  // Branch only: tries other glass on iOS 26.
+  const trial = process.env.EXPO_PUBLIC_GLASS
+  const trialStyle = trial === 'clear' ? 'clear' : cfg.nativeStyle
+  const trialTint = trial === 'bare' ? undefined : trial === 'clear' ? 'rgba(16, 18, 24, 0.18)' : cfg.nativeTint
 
   if (native) {
     const NativeGlassView = native.GlassView
     return (
       <NativeGlassView
-        glassEffectStyle={cfg.nativeStyle}
+        glassEffectStyle={trialStyle}
         colorScheme="dark"
         isInteractive={interactive}
-        tintColor={tint ?? (accent ? GLASS_TINT.selected : plainGlass ? undefined : cfg.nativeTint)}
+        tintColor={tint ?? (accent ? GLASS_TINT.selected : plainGlass ? undefined : trialTint)}
         style={[
           styles.nativeBase,
           {

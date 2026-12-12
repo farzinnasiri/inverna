@@ -1,0 +1,11 @@
+appId: com.oooflabs.inverna
+---
+- tapOn: { text: "Settings", retryTapIfNoChange: false, waitToSettleTimeoutMs: 200 }
+- extendedWaitUntil: { visible: "nothing", timeout: 2500, optional: true }
+- takeScreenshot: settings
+- tapOn: { text: "Sounds", retryTapIfNoChange: false, waitToSettleTimeoutMs: 200 }
+- extendedWaitUntil: { visible: "nothing", timeout: 2500, optional: true }
+- takeScreenshot: sounds
+- tapOn: { text: "Play", index: 0, retryTapIfNoChange: false, waitToSettleTimeoutMs: 200 }
+- extendedWaitUntil: { visible: "nothing", timeout: 2500, optional: true }
+- takeScreenshot: play

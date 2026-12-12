@@ -67,6 +67,7 @@ export function PlayHero({
   // "See you tonight" stays until onboarding lets it go, then crossfades to Play's own line.
   const [heldPhrase, setHeldPhrase] = useState(holdHeroPhrase)
   const titleFade = useSharedValue(1)
+  const subFade = useSharedValue(1)
   useEffect(() => {
     if (holdHeroPhrase) {
       setHeldPhrase(true)
@@ -75,15 +76,14 @@ export function PlayHero({
     if (!heldPhrase) return
     const swap = () => {
       setHeldPhrase(false)
-      titleFade.set(
-        withTiming(1, {
-          duration: 520,
-          easing: EASE_OUT,
-          reduceMotion: ReduceMotion.System,
-        }),
-      )
+      const back = { duration: 520, easing: EASE_OUT, reduceMotion: ReduceMotion.System }
+      titleFade.set(withTiming(1, back))
+      subFade.set(withTiming(1, back))
     }
     if (reduced) return swap()
+    subFade.set(0)
+    // Play's own line is the same words (most evenings): they stay, and only the line under them comes in.
+    if (hero.big === onboardingCopy.night.seeYouTonight) return swap()
     titleFade.set(
       withTiming(0, { duration: 280, easing: EASE_OUT, reduceMotion: ReduceMotion.System }, (done) => {
         if (done) scheduleOnRN(swap)
@@ -92,12 +92,15 @@ export function PlayHero({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the hold changes
   }, [holdHeroPhrase])
   const titleStyle = useAnimatedStyle(() => ({ opacity: titleFade.get() }))
+  const subStyle = useAnimatedStyle(() => ({ opacity: subFade.get() }))
   const displayBig = heldPhrase ? onboardingCopy.night.seeYouTonight : hero.big
 
   // Measure the exact window Y of the big hero text so Onboarding's "See you tonight"
-  // sits on the exact same pixel and hands off without moving.
+  // sits on the exact same pixel and hands off without moving. Only while
+  // onboarding covers Play: later, the arrival's wave is moving it.
   const bigRef = useRef<ComponentRef<typeof Text>>(null)
   const measureBig = () => {
+    if (revealPhase !== 'active') return
     bigRef.current?.measureInWindow((_x, y, _w, h) => {
       if (h > 0 && Number.isFinite(y)) {
         useOnboardingOverlay.getState().setHeroSlot(y, phraseFont)
@@ -109,7 +112,7 @@ export function PlayHero({
     const t = setTimeout(measureBig, 300)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revealPhase, insetTop, width, isCompact])
+  }, [revealPhase, insetTop, width, isCompact, topReserve])
 
   // During onboarding, surrounding elements (subtitle, ribbon) wait at 0,
   // then rise calmly around "See you tonight" when handoff begins.
@@ -141,7 +144,8 @@ export function PlayHero({
     opacity: around.get(),
     transform: [{ translateY: (1 - around.get()) * AROUND_RISE }],
   }))
-  const titleOpacity = revealPhase === 'active' ? 0 : 1
+  // Onboarding draws the words until it's gone: two of them, a few points apart, read as two rows.
+  const titleOpacity = revealPhase === 'idle' ? 1 : 0
 
   return (
     <WaveLift baseX={0} baseY={insetTop} amount={0.5} style={styles.heroLift}>
@@ -149,6 +153,9 @@ export function PlayHero({
       <Rise {...ARRIVE_HERO} delay={90} reduced={reduced || revealPhase !== 'idle'} style={[styles.hero, { minHeight: HERO_MIN + topReserve, paddingTop: topReserve }]}>
         <Pressable
           onPress={onBedtime}
+          // The words move with this (the Free capsule takes its room once the App Store answers), which
+          // their own onLayout doesn't see.
+          onLayout={measureBig}
           disabled={running || revealPhase !== 'idle'}
           accessibilityRole="button"
           accessibilityLabel={heldPhrase ? displayBig : `${displayBig} ${hero.sub}`}
@@ -179,7 +186,7 @@ export function PlayHero({
               </Text>
             </Animated.View>
             {/* Nothing under "See you tonight": Play's own line comes in with Play's own words. */}
-            <Animated.View style={[aroundStyle, titleStyle]}>
+            <Animated.View style={[aroundStyle, subStyle]}>
               <Text style={[styles.sub, { color: color.ink2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
                 {heldPhrase ? ' ' : hero.sub}
               </Text>

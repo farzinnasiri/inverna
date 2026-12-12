@@ -300,6 +300,8 @@ function useHorizontalTrack({
 
 const LIGHT_THUMB_W = 24
 const LIGHT_PAD = 6
+/** The thumb's centre runs from this far inside the slider's left edge to this far inside its right. */
+export const PILL_SLIDER_INSET = LIGHT_PAD + LIGHT_THUMB_W / 2
 
 /**
  * The app's big pill slider (night light, onboarding scales): a title on the
@@ -320,6 +322,7 @@ export function PillSlider({
   liveValue,
   hideHeader = false,
   ticks,
+  mark,
 }: {
   value: number
   onChange: (position: number) => void
@@ -346,6 +349,8 @@ export function PillSlider({
    * Pass a constant: a new array each render rebuilds the drag.
    */
   ticks?: readonly number[]
+  /** A thin line at this position (0..1), where the thumb's centre should come to. */
+  mark?: number
 }) {
   const { color } = useTokenColors()
   const { valueSV, widthSV, draggingSV, live, pan, stepBy } = useHorizontalTrack({
@@ -428,6 +433,12 @@ export function PillSlider({
             <View pointerEvents="none" style={[styles.lightEndRight, { opacity: 0.4 + live * 0.6 }]}>
               {right}
             </View>
+
+            {mark !== undefined ? (
+              <View pointerEvents="none" style={styles.lightMarkTrack}>
+                <View style={[styles.lightMark, { left: `${mark * 100}%`, backgroundColor: color.ink }]} />
+              </View>
+            ) : null}
 
             {/* Smooth 120fps UI-thread physical thumb */}
             <Reanimated.View
@@ -1087,6 +1098,21 @@ const styles = StyleSheet.create({
   lightEndRight: {
     position: 'absolute',
     right: 14,
+  },
+  lightMarkTrack: {
+    position: 'absolute',
+    left: PILL_SLIDER_INSET,
+    right: PILL_SLIDER_INSET,
+    top: 0,
+    bottom: 0,
+  },
+  lightMark: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 2,
+    marginLeft: -1,
+    opacity: 0.55,
   },
   lightThumb: {
     position: 'absolute',

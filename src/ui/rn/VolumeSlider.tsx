@@ -6,7 +6,7 @@ import { phoneVolume } from '@/platform/volume'
 import { onboarding as copy } from '@/ui/copy'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { Text } from '@/ui/rn/Text'
-import { PillSlider } from './controls'
+import { PILL_SLIDER_INSET, PillSlider } from './controls'
 
 /**
  * Under 60% the rain loses most of what it is (tried on an iPhone: at half it
@@ -14,6 +14,11 @@ import { PillSlider } from './controls'
  * iPhone's 16 volume steps or fewer.
  */
 const ENOUGH = 0.6
+/**
+ * The line to bring it up to: the first of the iPhone's 16 steps that's
+ * enough, so a thumb stopped on the line, or a little short of it, is enough.
+ */
+const MARK = 10 / 16
 /** Enough: the same green as Premium's checks. */
 const GOOD_INK = '#7CE0B0'
 /** Going, it fades with its line (WelcomeArc EXIT_MS). */
@@ -33,8 +38,9 @@ export function volumeTooLow(): boolean {
 
 /**
  * The welcome's volume slider: it moves the phone's own volume, and follows
- * the side buttons. Under it, "That's about right." in green once it's
- * enough. It rises in with its line (`delayMs` after `shown`, as the line
+ * the side buttons. A line on it shows how far up, with "Bring it to here"
+ * over the line until it's there; then, under it, "That's about right." in
+ * green. It rises in with its line (`delayMs` after `shown`, as the line
  * starts writing), and goes with it.
  */
 export function VolumeSlider({ shown, reduced, delayMs = 0 }: { shown: boolean; reduced: boolean; delayMs?: number }) {
@@ -73,10 +79,18 @@ export function VolumeSlider({ shown, reduced, delayMs = 0 }: { shown: boolean; 
   const enough = volume >= ENOUGH
   return (
     <Animated.View style={[styles.wrap, riseStyle]} pointerEvents={shown ? 'box-none' : 'none'}>
+      <View style={styles.markRow} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={[styles.markSpot, { left: `${MARK * 100}%`, opacity: enough ? 0 : 1 }]}>
+          <Text style={[styles.mark, { color: color.ink2 }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            {copy.volume.mark}
+          </Text>
+        </View>
+      </View>
       <PillSlider
         value={volume}
         liveValue={live}
         hideHeader
+        mark={MARK}
         label={copy.volume.label}
         valueLabel={(v) => `${Math.round(v * 100)}%`}
         fillColors={FILL}
@@ -101,6 +115,22 @@ const styles = StyleSheet.create({
   wrap: {
     alignSelf: 'stretch',
     gap: 10,
+  },
+  // As wide as the thumb's centre travels, so a percentage here is the same spot on the slider.
+  markRow: {
+    height: 20,
+    marginHorizontal: PILL_SLIDER_INSET,
+  },
+  markSpot: {
+    position: 'absolute',
+    width: 180,
+    marginLeft: -90,
+    alignItems: 'center',
+  },
+  mark: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    fontWeight: '500',
   },
   // Its room is kept while it's empty, so nothing moves when it appears.
   status: {

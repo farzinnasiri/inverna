@@ -1251,6 +1251,8 @@ export function Onboarding() {
             style={[styles.seeYouText, { color: color.ink, fontSize: targetHeroFont }]}
             numberOfLines={1}
             adjustsFontSizeToFit
+            // The same as Play's own line, which takes its place.
+            maxFontSizeMultiplier={1}
           >
             {copy.night.seeYouTonight}
           </Text>
