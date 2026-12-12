@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BASE_SOLUTIONS,
   MAX_UNDO,
   boxOf,
   colOf,
@@ -23,42 +22,34 @@ import {
 
 describe('Nine (Sudoku) engine', () => {
   it('generates uniquely-solvable puzzles across difficulties and eases givens with calm without crossing tiers', () => {
-    for (const [difficulty, clues] of [['easy', 46], ['medium', 39], ['hard', 33]] as const) {
-      for (const seed of [1, 17, 92]) {
-        const s = createNine({ seed, difficulty })
-        expect(s.givens.filter(Boolean)).toHaveLength(clues)
+    for (const seed of [1, 17, 92]) {
+      const clues = (difficulty: 'easy' | 'medium' | 'hard', calm = 0) => {
+        const s = createNine({ seed, difficulty, calm })
         expect(isValidSolution(s.solution)).toBe(true)
         expect(countSolutions(s.values, 2)).toBe(1)
-        expect(s.values.every((d, i) => d === 0 || d === s.solution[i])).toBe(true)
+        expect(s.values.every((d, i) => d === (s.givens[i] ? s.solution[i] : 0))).toBe(true)
+        return s.givens.filter(Boolean).length
       }
+      const easy = clues('easy')
+      const medium = clues('medium')
+      const gentle = clues('medium', 1)
+      expect(clues('hard')).toBeLessThan(medium)
+      expect(gentle).toBeGreaterThan(medium)
+      expect(gentle).toBeLessThan(easy)
     }
-    const calm0 = createNine({ seed: 21, calm: 0, difficulty: 'medium' }).givens.filter(Boolean).length
-    const calm1 = createNine({ seed: 21, calm: 1, difficulty: 'medium' }).givens.filter(Boolean).length
-    expect(calm1).toBeGreaterThan(calm0)
-    expect(calm1).toBeLessThan(46)
   })
 
   it('counts 0, 1, and 2+ solutions accurately on independent fixtures', () => {
-    const full = [...BASE_SOLUTIONS[0]!]
+    // Swapping all 1s and 2s gives a second solution, even if the puzzle
+    // generator or its bank of completed boards changes.
+    const full = Array.from('534678912672195348198342567859761423426853791713924856961537284287419635345286179', Number)
     const oneGap = [...full]
     oneGap[40] = 0
     expect(countSolutions(oneGap)).toBe(1)
-
     const broken = [...oneGap]
     broken[1] = broken[0]!
     expect(countSolutions(broken)).toBe(0)
-
-    let rect: number[] | null = null
-    for (let r1 = 0; r1 < 9 && !rect; r1++)
-      for (let r2 = r1 + 1; r2 < 9 && !rect; r2++)
-        for (let c1 = 0; c1 < 9 && !rect; c1++)
-          for (let c2 = c1 + 1; c2 < 9 && !rect; c2++) {
-            const at = (r: number, c: number) => full[r * 9 + c]!
-            if (Math.floor(r1 / 3) !== Math.floor(r2 / 3) && Math.floor(c1 / 3) !== Math.floor(c2 / 3)) continue
-            if (at(r1, c1) === at(r2, c2) && at(r1, c2) === at(r2, c1)) rect = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2]
-          }
-    const twoWays = [...full]
-    for (const i of rect!) twoWays[i] = 0
+    const twoWays = full.map(d => d === 1 || d === 2 ? 0 : d)
     expect(countSolutions(twoWays)).toBe(2)
   })
 

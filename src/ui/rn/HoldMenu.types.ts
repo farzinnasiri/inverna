@@ -36,6 +36,13 @@ export interface HoldMenuProps {
   fill?: boolean
   /** The control's corner radius, or 'capsule': the menu grows out of that shape. */
   shape?: number | 'capsule'
+  /**
+   * The control sits on a capsule of glass (a circle when it's as wide as it's
+   * tall), filling `style`, and `children` is only what's on it, centred.
+   * HoldMenu draws the glass, because on iOS 26 a menu only opens out of a
+   * button's exact outline when the glass is iOS's own button's.
+   */
+  glass?: boolean
   style?: StyleProp<ViewStyle>
   /** The control as it looks: drawn, never touched (the menu takes the touch). */
   children: ReactNode

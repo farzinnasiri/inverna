@@ -14,7 +14,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { AudioLines, Award, ChevronLeft, ChevronRight, CircleHelp, Ellipsis, Play, RotateCcw } from 'lucide-react-native'
+import { AudioLines, AudioLinesOff, Award, ChevronLeft, ChevronRight, CircleHelp, Ellipsis, Play, RotateCcw, SlidersHorizontal, Volume2 } from 'lucide-react-native'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { SHELL_START, shellPause, shellReducer, type ShellEvent } from '@/core/games/shell'
 import { describeBest, HIGH_SCORE_SPECS } from '@/core/highscores'
@@ -22,18 +22,19 @@ import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { useHighScores } from '@/ui/state/highscores'
 import { useSettings, type Difficulty } from '@/ui/state/settings'
 import { gameDoor as doorCopy, play as playCopy, walkthroughCopy } from '@/ui/copy'
-import { isSleepTime } from '@/ui/windDown'
+import { gameOpened, isSleepTime, sleepOrNap } from '@/ui/windDown'
 import { hintDue } from '@/core/hints'
 import { isStuck, notePause, noteProgress, noteTouch, STUCK_PACE, STUCK_START, type StuckPace } from '@/core/stuck'
 import { nightKey } from '@/core/night'
 import { markHintUsed, useHints, useHintTarget } from '@/ui/state/hints'
+import { napOf, takesScreen } from '@/core/sessionState'
 import { useSession } from '@/ui/state/session'
 import { SleepMoon, useSleepPrompt } from './SleepMoon'
 import { BedtimeSheet } from './BedtimeSheet'
 import { useAmbientToggle } from '@/ui/state/sound'
 import { GameControlsSheet } from './GameControlsSheet'
 import { AmbientBackdrop } from './AmbientBackdrop'
-import { Button, FRAME_MAX_WIDTH, Segmented, Sheet, SHEET_BG } from './controls'
+import { Button, FRAME_MAX_WIDTH, Segmented, Sheet, SHEET_BG, Toggle } from './controls'
 import { GlassSurface } from './Glass'
 import { SoundSwitchMenu } from './SoundSwitchMenu'
 import { useAppActive, useBackgroundPause, useDifficulty, useHighScore, useKeys, useLatest, useReducedMotion, useResponsiveLayout } from './hooks'
@@ -190,7 +191,7 @@ export function GameShell({
     setShell(next)
     const pause = shellPause(prev, next)
     // Nothing plays on under Goodnight: the sleep sheet closes after lights out, and must not unpause the game.
-    if (pause === false && useSession.getState().ended) return
+    if (pause === false && takesScreen(useSession.getState().phase)) return
     if (pause !== null && readyRef.current) onPauseChange(pause)
   }
   const sheet = shell.sheet
@@ -288,13 +289,15 @@ export function GameShell({
   const [napping, setNapping] = useState(false)
   const openSleep = () => {
     markHintUsed('moon')
-    setNapping(!isSleepTime())
+    // Already on the way to a nap, there's nothing to choose: only the breath.
+    setNapping(!isSleepTime() && napOf(useSession.getState().phase) === null)
     openSheet('sleep')
   }
 
   const ambient = useAmbientToggle()
   const ambientPlaying = ambient.playing
-  const activeSoundName = ambientPlaying ? ambient.name : null
+  const gameSounds = useSettings((s) => s.sfx)
+  const setSettings = useSettings((s) => s.set)
 
   const { best, formattedBest, isNewBest } = useHighScore(
     gameId,
@@ -345,13 +348,36 @@ export function GameShell({
   }))
 
   useBackgroundPause(() => onPauseChange(true))
-  const goodnight = useSession((s) => s.ended)
+  /** The night has the screen (Goodnight, or time for their nap): no menu, no prompts. */
+  const goodnight = useSession((s) => takesScreen(s.phase))
+
+  // "Time for your nap" comes up over a game they're playing: five more minutes goes straight back to it.
+  const carryOn = useRef(false)
+  const onPauseRef = useLatest(onPauseChange)
+  useEffect(
+    () =>
+      useSession.subscribe(({ phase }, { phase: before }) => {
+        if (phase.kind === before.kind) return
+        if (phase.kind === 'napDue') carryOn.current = readyRef.current && !pausedRef.current
+        else if (before.kind === 'napDue') {
+          if (phase.kind === 'beforeNap' && carryOn.current) onPauseRef.current(false)
+          carryOn.current = false
+        }
+      }),
+    [onPauseRef],
+  )
 
   // The sleep prompt: the engine watches while they're actually playing, and the moon asks.
   const appActive = useAppActive()
   const sleep = useSleepPrompt({
     playing: appActive && ready && !paused && sheet === null && walkStep === null && !goodnight,
+    // Asked, and no touch for two minutes: they're asleep, as of their last touch. Goodnight covers the game, which saves.
+    onDozed: (at) => sleepOrNap(new Date(at)),
   })
+  // Opening a game: getting ready goes on around it as its play timer, or tonight's timer starts by itself.
+  useEffect(() => {
+    gameOpened()
+  }, [])
   const sleepOpen = useSharedValue(0)
 
   // The first times the moon asks, it's also lit (core/hints): the rest dims and two lines say what it does.
@@ -400,7 +426,7 @@ export function GameShell({
   }
 
   const [barWidth, setBarWidth] = useState(0)
-  // From the moon's left edge to just before Sound & light: Back (44) and the gap, the two buttons on the right and theirs.
+  // From the moon's left edge to just before the sound button: Back (44) and the gap, the two buttons on the right and theirs.
   const sleepWidth = barWidth - sideMargin * 2 - 44 - 8 - 96 - 8
   const titleStyle = useAnimatedStyle(() => ({ opacity: 1 - sleepOpen.get() }))
 
@@ -453,7 +479,7 @@ export function GameShell({
         </View>
       ) : null}
       <Animated.View pointerEvents={immersive ? 'box-none' : 'auto'} style={[styles.frame, frameAnimStyle]}>
-        {/* Liquid Glass Top Bar: standalone round Back, mathematically centered title, Sound & Light + Menu */}
+        {/* Liquid Glass Top Bar: standalone round Back, mathematically centered title, Sound + Menu */}
         <Animated.View
           pointerEvents={immersive ? 'box-none' : 'auto'}
           onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
@@ -476,15 +502,19 @@ export function GameShell({
           </Animated.View>
 
           <View style={styles.rightActions}>
-            {/* A tap opens Sound & light; a hold lists the sounds, to switch without leaving the game. */}
+            {/* A tap turns the sound off or on; a hold lists the sounds, to switch without leaving the game. */}
             <SoundSwitchMenu
-              onPress={() => openSheet('audio')}
-              accessibilityLabel={activeSoundName ? `Sound & light, playing ${activeSoundName}` : 'Sound & light'}
+              onPress={ambient.toggle}
+              accessibilityLabel={ambientPlaying ? `Pause ${ambient.name}` : `Play ${ambient.name}`}
               accessibilityHint={playCopy.soundHoldHint}
               shape="capsule"
             >
               <GlassSurface variant="chrome" radius={22} accent={ambientPlaying} style={styles.topCircleBtn}>
-                <AudioLines size={19} strokeWidth={1.75} color={ambientPlaying ? color.accent : color.ink2} />
+                {ambientPlaying ? (
+                  <AudioLines size={19} strokeWidth={1.75} color={color.accent} />
+                ) : (
+                  <AudioLinesOff size={19} strokeWidth={1.75} color={color.ink2} />
+                )}
               </GlassSurface>
             </SoundSwitchMenu>
 
@@ -692,7 +722,7 @@ export function GameShell({
         ) : null}
       </Sheet>
 
-      {/* Game menu: pauses play while open, with Resume, New game, How to play and Back to games. Sound & light has its own button in the top bar. */}
+      {/* Game menu: pauses play while open, with Resume, New game, How to play, the game's sounds, Sound & light and Back to games. The sound's own off and on is in the top bar. */}
       {/* Not over Goodnight (sheets sit above it on iOS): the menu opens once they're back. */}
       <Sheet open={paused && !sheet && !goodnight} onClose={() => onPauseChange(false)} label={`${meta.name} menu`}>
         {paused && !sheet && !goodnight ? (
@@ -725,6 +755,17 @@ export function GameShell({
                   divider={Boolean(newGame)}
                   onPress={() => openSheet('help')}
                 />
+                <MenuRow
+                  label="Sound & light"
+                  icon={<SlidersHorizontal size={17} strokeWidth={1.7} color={color.ink2} />}
+                  divider
+                  onPress={() => openSheet('audio')}
+                />
+                <View style={[styles.menuRow, styles.menuRowDiv, { borderTopColor: color.line }]}>
+                  <Volume2 size={17} strokeWidth={1.7} color={color.ink2} />
+                  <Text style={[styles.menuRowLabel, { color: color.ink }]}>Game sounds</Text>
+                  <Toggle label="Game sounds" checked={gameSounds} onChange={(on) => setSettings({ sfx: on })} />
+                </View>
               </GlassSurface>
 
               {/* A real button, in glass with its chevron: as plain text it read as a caption. */}

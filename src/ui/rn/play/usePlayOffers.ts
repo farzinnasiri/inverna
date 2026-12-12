@@ -8,6 +8,7 @@ import { canUseManualLight } from '@/core/access'
 import { calibrationHours, nightKey, nightPhase } from '@/core/night'
 import { nextPlayOffer, type PlayOffer } from '@/core/playOffers'
 import { presetById } from '@/core/sound/catalog'
+import { descentOf, isUp, takesScreen } from '@/core/sessionState'
 import { openWhenQuiet } from '@/ui/rn/promptGate'
 import { useHints } from '@/ui/state/hints'
 import { useNav } from '@/ui/state/nav'
@@ -33,7 +34,7 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
   const playFocused = useIsFocused()
   const pathname = usePathname()
   // Anything else up (a sheet, the light calibrator, a hint) or Goodnight (lifted for a moment too): no offer, and a pending one is cancelled.
-  const goodnight = useSession((s) => s.ended || s.morning || s.lifted)
+  const goodnight = useSession((s) => takesScreen(s.phase) || isUp(s.phase))
   const hintShowing = useHints((s) => s.active !== null)
   const anySheetOpen =
     useNav(
@@ -69,7 +70,7 @@ export function usePlayOffers(now: Date, sheetOpen: boolean): void {
       windDownHint: s.hints.windDown,
     })),
   )
-  const winding = useSession((s) => s.session !== null)
+  const winding = useSession((s) => descentOf(s.phase) !== null)
 
   // Where they went from Play, and whether they've come back from anywhere this launch.
   const awayFrom = useRef<string | null>(null)

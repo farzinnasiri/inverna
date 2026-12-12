@@ -59,18 +59,25 @@ glow around glass to mark a state: it stops reading as glass. Shades can differ
 `Button`s are glass too. A control that switches something on (the sound
 pill on Play) is warm only while it's on, never to look important at rest.
 The bedtime bar on Play is never warm: getting ready is a state of the
-evening, not a selection.
+evening, not a selection. When getting ready counts (from 90 minutes before
+the wind-down window, and once bedtime has passed) it fills with moonlight and
+says how long until bed ("Get ready for bed · 43 min"), and one soft light
+crosses it when the app opens. It never pulses or loops; with Reduce Motion
+the moonlight alone says it. The nap, the alarm and "Back to sleep" stay plain.
 
-Sleep has its own light: **moonlight**, a dim cool blue (`MOON_FILL`,
+Sleep has its own light: **moonlight**, a dim cool blue (`GLASS_TINT.moon`,
 `MOON_INK` in `SleepMoon.tsx`), never brass and never the paywall's indigo.
-The moon by Back opens into it when it asks "Sleepy? Let's sleep.", and the
-sleep sheet's moon fills with it through the breath. It's quiet company at
-1 AM, not an alert: nothing bright, and nothing else uses it.
+It means the way to sleep. The moon by Back opens into it when it asks
+"Sleepy? Let's sleep.", the sleep sheet's moon fills with it through the
+breath, and Play's bedtime bar wears it when getting ready counts. It's quiet company at
+1 AM, not an alert: nothing bright.
 
 The sleep prompt is the one surface that isn't brass: when a game's moon opens
 into "Sleepy? Let's sleep." it fills with a dim, cool moonlight (`SleepMoon`).
 It isn't a selection or a reward, just quiet company at 1 AM, so it stays
-dark and soft, and nothing else uses that tint.
+dark and soft, and nothing but the way to sleep uses that tint.
+With a play timer running, a thin ring of the same moon ink (55%) fills around
+the moon from the top, clockwise; nothing counts down in numbers.
 
 Every sheet (`Sheet` in `controls.tsx`) has the same top strip: the handle to
 drag it away and a round close button on the right, with its own height so the
@@ -85,7 +92,9 @@ would otherwise take a sheet or another tab), it opens iOS's own menu out of
 the control: `HoldMenu` (Expo UI's SwiftUI `Menu` with a primary action), so
 it morphs out of the glass as Photos' buttons do, and a tap still does what it
 did. The control is drawn in React Native and never touched; the menu takes
-the touch. Use it sparingly: the sound timer, switching sounds, a sound's
+the touch. A menu opens from the control's exact outline only when the glass
+is iOS's own button's, so a control on its own glass passes `glass` and leaves
+drawing it to `HoldMenu`. Use it sparingly: the sound timer, switching sounds, a sound's
 Fine-tune and Pin. Play's games keep their own hold (their card).
 
 ## Games: light on ink

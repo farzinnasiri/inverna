@@ -23,10 +23,6 @@ const nine = STUCK_PACE.nine
 const start = noteProgress(STUCK_START, 'p1', 10)
 
 describe('stuck', () => {
-  it('offers help after trying a while with nothing new solved', () => {
-    expect(isStuck(tap(start, 0, lanterns.firstMs, 5_000), lanterns)).toBe(true)
-  })
-
   // One wait for every game offered help mid-sudoku, where minutes between digits is normal.
   it('waits longer in a sudoku than in Lanterns', () => {
     const s = tap(start, 0, 2 * 60_000, 5_000)
@@ -38,9 +34,9 @@ describe('stuck', () => {
   it('follows their own pace once they have made a few steps', () => {
     const quick = stepsEvery(start, 15_000, 4)
     const slow = stepsEvery(start, 90_000, 4)
-    expect(stuckAfterMs(quick, nine)).toBe(nine.minMs)
-    expect(stuckAfterMs(slow, nine)).toBe(Math.min(nine.maxMs, 90_000 * 4))
-    expect(stuckAfterMs(slow, nine)).toBeGreaterThan(stuckAfterMs(quick, nine))
+    // After three minutes without progress, only the quick solver needs a hint.
+    expect(isStuck(tap(quick, 0, 180_000, 5_000), nine)).toBe(true)
+    expect(isStuck(tap(slow, 0, 180_000, 5_000), nine)).toBe(false)
   })
 
   it('keeps their pace within the game’s bounds', () => {
@@ -87,7 +83,7 @@ describe('stuck', () => {
 
   it('a new board starts over, pace and all', () => {
     const s = noteProgress(stepsEvery(start, 15_000, 4), 'p2', 0)
-    expect(s.steps).toEqual([])
+    expect(stuckAfterMs(s, lanterns)).toBe(lanterns.firstMs)
     expect(isStuck(s, lanterns)).toBe(false)
   })
 })

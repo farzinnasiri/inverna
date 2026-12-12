@@ -53,8 +53,12 @@ export function minutesRested(startedAt: number, now: Date): number {
   return Math.max(5, Math.round((now.getTime() - startedAt) / 300_000) * 5)
 }
 
+/** The calendar day, as a count: for what's the same all day and different the next. */
+export function dayNumber(now: Date): number {
+  return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000)
+}
+
 /** One of `n` lines, the same all day and a different one the next (not random: it doesn't change on a re-render). */
 export function lineOfTheDay(now: Date, n: number): number {
-  const day = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000) % n)
-  return (day + n) % n
+  return ((dayNumber(now) % n) + n) % n
 }

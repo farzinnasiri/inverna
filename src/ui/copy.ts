@@ -33,6 +33,9 @@ export const play = {
   windDown: 'Get ready for bed',
   /** The same bar in the daytime: a nap, not bedtime. */
   takeANap: 'Take a nap',
+  /** After "Get ready for bed" on the bar when bed is close: how long until it ("43 min"). */
+  timeToBed: (time: string) => `· ${time}`,
+  timeToBedLabel: (time: string) => `Get ready for bed. ${time} until bed.`,
   takeANapHint: 'Choose how long, pick a sound, then one breath and the screen goes dark.',
   /** The moon beside the bar while getting ready: sleep now, without waiting for the end (no breath here). */
   goingToSleep: 'I’m going to sleep',
@@ -47,34 +50,28 @@ export const play = {
   stopWindDown: 'Stop',
   endWindDownHint: 'Shows what happens next, and lets you stop',
   windDownHint: 'Asks how you feel and picks a sound. Then the screen dims and the sound slows down, then the screen goes dark.',
-  /** The bar while a wind-down runs (tapping it stops); the time is in the countdown above. */
+  /** The bar while a wind-down runs (tapping it stops). The time is said here, not in the hero above. */
   gettingReady: 'Getting ready for bed',
   /** Under it, on the bar. */
   gettingReadyDark: (clock: string) => `Screen goes dark at ${clock}`,
   gettingReadyLabel: (clock: string) => `Getting ready for bed. The screen goes dark at ${clock}.`,
-  /**
-   * Under the countdown while getting ready: first what it's doing, then when
-   * the screen goes dark, and a minute before, that it's about to.
-   */
+  /** Under the hero while getting ready: what's changing (when is on the bar). */
   readyDoing: (dimming: boolean, slowing: boolean) =>
-    dimming && slowing ? 'Dimming the screen and slowing the sound' : dimming ? 'Dimming the screen' : 'Slowing the sound',
-  darkAt: (clock: string) => `The screen goes dark at ${clock}`,
-  darkSoon: 'The screen goes dark in a minute',
-  /** In the sound pill: when it fades (read out in full). */
-  fadesAt: (clock: string) => `Fades out at ${clock}`,
-  playsAllNight: 'Plays all night',
-  playsAllNightShort: 'All night',
-  /** Beside the sound on Play's pill: when it fades. */
-  untilShort: (clock: string) => `until ${clock}`,
+    dimming && slowing ? 'Dimming the screen and slowing the sound' : dimming ? 'Dimming the screen' : slowing ? 'Slowing the sound' : '',
+  /** Playing before a nap: the same bar and countdown, heading for the nap. */
+  napNext: 'Nap coming up',
+  napNextAt: (clock: string) => `Starts at ${clock}`,
+  napNextLabel: (clock: string) => `Your nap starts at ${clock}.`,
+  napNow: 'Time for your nap',
+  startNap: 'Start my nap now',
+  startNapHint: 'The screen goes dark now. Your sound keeps playing.',
   /** Tapping the sound pill (not its play button) opens Sounds. */
   soundOpenHint: 'Opens Sounds. Touch and hold to switch sounds here.',
-  /** A game's Sound & light button: a hold lists the sounds. */
-  soundHoldHint: 'Opens Sound & light. Touch and hold to switch sounds.',
+  /** A game's sound button: a tap turns the sound off or on, a hold lists the sounds. */
+  soundHoldHint: 'Touch and hold to switch sounds.',
   /** Top corner of Play whenever they're on the free tier: the way back to Inverna Premium. */
   freeBadge: 'Free',
   freeBadgeLabel: 'Free version. Opens Inverna Premium.',
-  timerLabel: 'Sound timer',
-  timerHint: 'When the sound fades out. Touch and hold to pick a time here.',
   /** In a game's peek: put it on Play's first page, or take it off. */
   pin: 'Pin',
   unpin: 'Unpin',
@@ -91,8 +88,6 @@ export const play = {
   tonightBedtimeIs: (bedtime: string) => `Tonight's bedtime is ${bedtime}`,
   /** Setup was skipped: the bedtime is Inverna's starting guess, not theirs. */
   bedtimeForNow: (bedtime: string) => `Bedtime ${bedtime} for now · tap to change`,
-  minutesUntilBed: (n: number) => (n === 1 ? 'minute until bed' : 'minutes until bed'),
-  untilBed: 'until bed',
   /** Past bedtime: no telling off, just an open door. */
   pastBig: (name: string) => (name.trim() ? `Still up, ${name.trim()}?` : 'Still up?'),
   pastSub: 'Get ready for bed whenever you like',
@@ -569,12 +564,17 @@ export const onboarding = {
 /** The sound timer: when the sound fades out. Only a timer for the sound; a wind-down overrides it. */
 export const soundTimer = {
   title: 'Sound timer',
-  /** The button beside the volume: says what it's set to. */
+  /** The button, read out: what it's set to. */
   label: (summary: string) => `Sound timer, ${summary}`,
+  hint: 'When the sound fades out. Touch and hold to pick a time here.',
+  /** On the button. */
+  minutes: (min: number) => `${min} min`,
   sub: 'When the sound fades out, gently.',
   fadingAt: (clock: string) => `Fading out at ${clock}`,
   /** While winding down: the wind-down decides, half an hour past the screen going dark. */
   windDown: (clock: string) => `While you get ready for bed, it keeps playing until ${clock}, half an hour after the screen goes dark.`,
+  /** Playing before a nap: the sound is the nap's. */
+  beforeNap: (clock: string) => `It keeps playing until your nap ends, at ${clock}.`,
   endOfSleep: 'End of my sleep time',
   untilEnd: (clock: string) => `At the end of my sleep time, ${clock}`,
   after: (min: number) => (min === 60 ? 'After 1 hour' : `After ${min} minutes`),
@@ -848,6 +848,12 @@ export const stopSheet = {
   left: (m: number) => `${m} min left`,
   keepGoing: 'Keep going',
   stop: 'Stop',
+  napTitle: 'Skip your nap?',
+  napBody: 'You’re playing first, then your nap starts. If you stop, there’s no nap, and your sound fades out.',
+  napBodyAlarm: 'You’re playing first, then your nap starts. If you stop, there’s no nap and no alarm, and your sound fades out.',
+  napStarts: 'Nap starts',
+  keepNap: 'Keep my nap',
+  skipNap: 'Skip my nap',
   alarmTitle: 'Turn off your alarm?',
   alarmBody: (clock: string) => `It will ring at ${clock}. If you turn it off, it won’t wake you.`,
   keepAlarm: 'Keep it on',
@@ -1003,6 +1009,10 @@ export const goodnight = {
   goingToSleepHint: 'One breath, then the screen goes dark. Your sound keeps playing for half an hour.',
   /** The moon, opened over a game's name when they seem ready for sleep. One line, no more. */
   sleepPrompt: 'Sleepy? Let’s sleep.',
+  /** The same, while they play before a nap. */
+  napPrompt: 'Sleepy? Let’s nap.',
+  /** The moon's hold, when a game has a play timer. */
+  goingToSleepTimerHint: 'One breath, then the screen goes dark. Touch and hold to change your play timer.',
   /** The sleep sheet: in the evening and night, or a nap in the daytime. */
   readyForSleep: 'Ready for sleep?',
   readyForNap: 'Ready for a nap?',
@@ -1027,6 +1037,35 @@ const hello = (part: 'morning' | 'afternoon' | 'evening', name: string) => {
 }
 
 /** Back from a nap: the nap's dark says hello and how long they rested. */
+/** The time to play before a nap is up. No answer for a minute, and the nap begins. */
+export const napDue = {
+  title: 'Time for your nap',
+  /** `clock`: when the alarm will ring, if it's on and they start now. */
+  /** Over a game. */
+  saved: 'Your game is saved.',
+  body: 'Put your phone down and rest.',
+  bodyAlarm: (clock: string) => `Your alarm will ring at ${clock}.`,
+  start: 'Start my nap',
+  more: '5 more minutes',
+  /** They've had those: the nap, or none. */
+  skip: 'Skip my nap',
+}
+
+/** A game before bed or a nap: the bedtime sheet's last step before the dark. */
+export const playFirst = {
+  title: 'Want to play something first?',
+  /** Why each game, and only when it's true. Never the same reason twice. */
+  why: {
+    busy: 'Gives a busy mind one thing to follow.',
+    sleepy: 'Easy to stop when you get sleepy.',
+    awake: 'Something fun before bed.',
+    saved: 'Pick up where you left off.',
+    favourite: 'You play this one the most.',
+    untried: 'You haven’t tried this one yet.',
+  },
+  playHint: 'Starts the game',
+}
+
 export const napBack = {
   title: hello,
   rested: (minutes: number) => {
@@ -1144,4 +1183,16 @@ export const about = {
     'Sound apps and classical music helped, but I was always fiddling with timers and switching between apps. Then one night I was playing a classic arcade game in a dark room, wishing it had calmer music, and before I knew it I was drifting off. I actually had a really good night’s sleep.',
     'I woke up the next morning obsessed with the idea and started putting all the pieces together. So I built the app I wished existed, hoping it helps you get some rest too.',
   ],
+}
+
+/** The play timer: on the moon in a game. When it's up, the moon asks; nothing else happens. */
+export const playTimer = {
+  /** The moon opens with this for a moment when a timer starts or changes. */
+  note: (minutes: number) => `Play timer: ${minutes} min`,
+  /** Read out with the moon. */
+  label: (minutes: number) => `Play timer, ${minutes} minutes left`,
+  /** The hold menu. */
+  menuTitle: 'Play timer',
+  length: (minutes: number) => `${minutes} minutes`,
+  off: 'No timer',
 }

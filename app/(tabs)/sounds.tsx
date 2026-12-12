@@ -5,9 +5,9 @@ import { Text } from '@/ui/rn/Text'
 import Animated from 'react-native-reanimated'
 import { useIsFocused } from 'expo-router'
 import { sceneFocus } from '@/ui/rn/backdrop/breath'
-import { Compass, Lock, PenLine, Pin, Plus, Timer, Volume2 } from 'lucide-react-native'
-import { FREE_CUSTOM_SOUND_LIMIT, allowedTimer, canUseSavedSound, canCreateCustomSound, canPlayPreset, fallbackFreePreset, tonightsSound } from '@/core/access'
-import { play as playCopy, soundPeek, soundsHelp, soundTimer, studioCopy } from '@/ui/copy'
+import { Compass, Lock, PenLine, Pin, Plus, Volume2 } from 'lucide-react-native'
+import { FREE_CUSTOM_SOUND_LIMIT, canUseSavedSound, canCreateCustomSound, canPlayPreset, fallbackFreePreset, tonightsSound } from '@/core/access'
+import { play as playCopy, soundPeek, soundsHelp, studioCopy } from '@/ui/copy'
 import { feel } from '@/ui/feel'
 import { soundOrder } from '@/core/profile'
 import {
@@ -22,7 +22,8 @@ import {
 } from '@/core/sound/catalog'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { FRAME_MAX_WIDTH, Slider } from '@/ui/rn/controls'
-import { TimerSheet, timerMenu } from '@/ui/rn/TimerSheet'
+import { TIMER_BUTTON_H, TimerButton, useTimerChoice } from '@/ui/rn/TimerButton'
+import { TimerSheet } from '@/ui/rn/TimerSheet'
 import { IslandBreath, useIslandBreath } from '@/ui/rn/IslandBreath'
 import { GlassSurface } from '@/ui/rn/Glass'
 import { scrollEndClearance, tabBarClearance, useResponsiveLayout } from '@/ui/rn/hooks'
@@ -61,7 +62,7 @@ function VolumeBar() {
   const volume = useSound((s) => s.volume)
   const setVolume = useSound((s) => s.setVolume)
   return (
-    <GlassSurface variant="card" radius={20} style={styles.volumeBar}>
+    <GlassSurface variant="card" radius={TIMER_BUTTON_H / 2} style={styles.volumeBar}>
       <Volume2 size={16} strokeWidth={1.65} color={color.ink2} />
       <View style={{ flex: 1 }}>
         <Slider value={volume} onChange={setVolume} label="Soundscape volume" />
@@ -422,13 +423,11 @@ function SoundsScreen() {
     ].filter((sec) => sec.items.length > 0)
   }
 
-  // The chip says what the timer does: the clock time it stops, a length, or all night.
+  // For the timer sheet: when the sleep time ends, and when what's playing fades.
   const endClock = clockIn(resolveTimer(UNTIL_LIGHTS_OUT))
   const stopAt = useSound((s) => s.stopAt)
   const fadingAt = playing && stopAt ? clockIn(Math.max(0, Math.round((stopAt - Date.now()) / 60_000))) : null
-  const shownTimer = allowedTimer(sleepTimer, unlocked)
-  const timerSummary =
-    shownTimer === UNTIL_LIGHTS_OUT ? soundTimer.untilEnd(endClock) : shownTimer > 0 ? soundTimer.after(shownTimer) : soundTimer.allNight
+  const shownTimer = useTimerChoice()
 
   // Everything fits one screen on any phone: the orb takes whatever height
   // the rest of the page leaves. The page should end a fixed gap above the
@@ -658,17 +657,7 @@ function SoundsScreen() {
           {/* The volume, and beside it the sound timer, where a thumb reaches it. */}
           <View style={styles.volumeRow}>
             <VolumeBar />
-            {/* A tap opens the timer sheet; a hold picks a time right here. */}
-            <HoldMenu
-              onPress={() => setTimerOpen(true)}
-              accessibilityLabel={soundTimer.label(timerSummary)}
-              shape={20}
-              sections={timerMenu({ value: shownTimer, unlocked, onSelect: setSoundTimer })}
-            >
-              <GlassSurface variant="card" radius={20} style={styles.timerButton}>
-                <Timer size={18} strokeWidth={1.7} color={shownTimer !== 0 ? color.accent : color.ink2} />
-              </GlassSurface>
-            </HoldMenu>
+            <TimerButton onPress={() => setTimerOpen(true)} />
           </View>
 
           {/* Two ways to a sound you'll like: be asked (two questions), or make your own. */}
@@ -845,12 +834,6 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     gap: 10,
-  },
-  timerButton: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   volumeBar: {
     flex: 1,

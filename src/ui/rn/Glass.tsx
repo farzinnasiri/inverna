@@ -179,6 +179,11 @@ export const GLASS_TINT = {
    * dark: without a little light in it the button reads as plain words.
    */
   quiet: 'rgba(255, 255, 255, 0.09)',
+  /**
+   * Moonlight: the way to sleep. The game's moon when it asks, and Play's
+   * bedtime bar when getting ready counts. Never brass: it isn't a selection.
+   */
+  moon: 'rgba(138, 166, 255, 0.2)',
 } as const
 const SELECTED_WEB_BG = 'rgba(70, 58, 34, 0.62)'
 

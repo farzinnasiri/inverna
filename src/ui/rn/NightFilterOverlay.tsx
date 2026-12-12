@@ -13,6 +13,7 @@ import {
 } from '@/core/night'
 import { blendLightPreview } from '@/core/onboarding'
 import { sessionLevels, type Session } from '@/core/session'
+import { descentOf } from '@/core/sessionState'
 import { applyTokens } from '@/design/tokens'
 import { useLightPreview } from '@/ui/state/lightPreview'
 import { useSession } from '@/ui/state/session'
@@ -76,7 +77,7 @@ export function NightFilterProvider({ children }: { children: ReactNode }) {
   const adaptive = useSettings((s) => s.adaptiveLight)
   const calibrations = useSettings((s) => s.lightCalibrations)
   const effectiveAdaptive = canUseManualLight(unlocked) ? adaptive : true
-  const session = useSession((s) => s.session)
+  const session = useSession((s) => descentOf(s.phase))
   const [now, setNow] = useState(() => Date.now())
   const schedule = useCurrentSchedule(new Date(now))
 

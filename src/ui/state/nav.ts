@@ -34,6 +34,9 @@ interface NavState {
   mixOpen: boolean
   /** The bedtime sheet, and which way to bed it's for (getting ready, a nap, or picking a sound); null when closed. */
   bedtime: BedtimeMode | null
+  /** A bedtime sheet is at its one breath: nothing else asks them to sleep meanwhile. */
+  breathing: boolean
+  setBreathing: (breathing: boolean) => void
   /** The bedtime-reminder offer is up. */
   reminderOffer: boolean
   /** The "what should I call you?" offer is up. */
@@ -57,6 +60,7 @@ interface NavState {
 export const useNav = create<NavState>()((set) => ({
   mixOpen: false,
   bedtime: null,
+  breathing: false,
   reminderOffer: false,
   nameOffer: false,
   calibrateOffer: false,
@@ -65,6 +69,7 @@ export const useNav = create<NavState>()((set) => ({
   setCalibrating: (calibrating) => set({ calibrating }),
   setMixOpen: (mixOpen) => set({ mixOpen }),
   setBedtime: (bedtime) => set({ bedtime }),
+  setBreathing: (breathing) => set({ breathing }),
   setReminderOffer: (reminderOffer) => set({ reminderOffer }),
   setNameOffer: (nameOffer) => set({ nameOffer }),
   setCalibrateOffer: (calibrateOffer) => set({ calibrateOffer }),

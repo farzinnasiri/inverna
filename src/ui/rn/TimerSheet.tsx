@@ -7,6 +7,7 @@ import { feel } from '@/ui/feel'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { soundTimer as copy } from '@/ui/copy'
 import { useNav } from '@/ui/state/nav'
+import { napOf } from '@/core/sessionState'
 import { useSession } from '@/ui/state/session'
 import { UNTIL_LIGHTS_OUT } from '@/ui/state/sound'
 import { useIsUnlocked } from '@/ui/state/unlock'
@@ -84,7 +85,8 @@ export function TimerSheet({
   const unlocked = useIsUnlocked()
   // A length kept from an unlocked time shows as what plays now: the free default.
   const value = allowedTimer(requested, unlocked)
-  const windingDown = useSession((s) => Boolean(s.session && !s.ended))
+  const windingDown = useSession((s) => s.phase.kind === 'windDown')
+  const beforeNap = useSession((s) => napOf(s.phase) !== null)
   const pick = (choice: number) => {
     feel('tick')
     onClose()
@@ -98,7 +100,7 @@ export function TimerSheet({
   return (
     <Sheet open={open} onClose={onClose} label={copy.title}>
       <Text style={[styles.title, { color: color.ink }]}>{copy.title}</Text>
-      <Text style={[styles.sub, { color: color.ink3 }]}>{fadingAt ? (windingDown ? copy.windDown(fadingAt) : copy.fadingAt(fadingAt)) : copy.sub}</Text>
+      <Text style={[styles.sub, { color: color.ink3 }]}>{fadingAt ? (beforeNap ? copy.beforeNap(fadingAt) : windingDown ? copy.windDown(fadingAt) : copy.fadingAt(fadingAt)) : copy.sub}</Text>
 
       <View style={styles.grid}>
         <Tile selected={value === UNTIL_LIGHTS_OUT} onPress={() => pick(UNTIL_LIGHTS_OUT)} label={copy.untilEnd(endClock)} wide>

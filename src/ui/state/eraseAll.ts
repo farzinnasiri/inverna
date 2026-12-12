@@ -35,7 +35,7 @@ export async function eraseAllData(): Promise<void> {
   resetLightPreview()
   useNav.setState(useNav.getInitialState())
   useHints.getState().dismiss()
-  useSession.getState().reset()
+  useSession.getState().send({ type: 'reset' })
   useHighScores.getState().clearAll()
 
   clearAll()

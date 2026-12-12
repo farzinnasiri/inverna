@@ -74,7 +74,7 @@ beforeEach(() => {
   useSettings.setState({ sleepTimer: 30 })
   useSound.getState().stop(0)
   useSound.setState({ presetId: null, mix: null, mixMeta: null, preview: false })
-  useSession.setState({ session: null, ended: false })
+  useSession.getState().send({ type: 'reset' })
   useUnlock.setState({ status: 'unlocked' })
   engine.calls.length = 0
 })
@@ -136,7 +136,7 @@ describe('sound store: playback, timer & deadline ownership', () => {
 
     // Starting a wind down overrides timer to end + 30m, except All night (0).
     useUnlock.setState({ status: 'unlocked' })
-    useSession.getState().start(15)
+    useSession.getState().send({ type: 'windDown', now: Date.now(), minutes: 15 })
     expect(useSound.getState().stopAt).toBe(Date.now() + (15 + PLAYS_PAST_LIGHTS_OUT_MIN) * 60_000)
 
     useSound.getState().setTimer(0)

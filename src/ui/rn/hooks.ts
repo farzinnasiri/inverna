@@ -5,6 +5,7 @@ import type { GameId } from '@/core/games/catalog'
 import { bestFor, formatScoreValue, isBetterScore } from '@/core/highscores'
 import { loadSaved, STORAGE_KEYS, writeJSON } from '@/core/storage'
 import { sessionLevels } from '@/core/session'
+import { takesScreen, descentOf } from '@/core/sessionState'
 import type { CueName } from '@/core/sound/engine'
 import { haptics, sound } from '@/platform'
 import type { HapticIntent } from '@/platform/haptics'
@@ -162,7 +163,7 @@ const DIFFICULTY_CALM: Record<Difficulty, number> = { easy: 0.7, medium: 0.3, ha
  * Without `gameId` it's the wind-down level alone.
  */
 export function useCalm(gameId?: GameId): number {
-  const session = useSession((s) => s.session)
+  const session = useSession((s) => descentOf(s.phase))
   const difficulty = useSettings((s) => (gameId ? (s.difficulty[gameId] ?? s.defaultDifficulty) : null))
   const [windDown, setWindDown] = useState(() => (session ? sessionLevels(session, Date.now()).calm : 0))
   useEffect(() => {
@@ -259,7 +260,7 @@ export function useAppActive(): boolean {
   return active
 }
 
-/** Calls `onBackground` when the app moves to the background, the web tab hides, or Goodnight covers the screen. */
+/** Calls `onBackground` when the app moves to the background, the web tab hides, or the night takes the screen (Goodnight, or time for their nap). */
 export function useBackgroundPause(onBackground: () => void): void {
   const cb = useRef(onBackground)
   cb.current = onBackground
@@ -267,9 +268,9 @@ export function useBackgroundPause(onBackground: () => void): void {
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') cb.current()
     })
-    // The wind-down ended under a game: pause it (and checkpoint) like leaving the app.
+    // The dark came down over a game, or it's time for their nap: pause it (and checkpoint) like leaving the app.
     const unsubSession = useSession.subscribe((s, prev) => {
-      if (s.ended && !prev.ended) cb.current()
+      if (takesScreen(s.phase) && !takesScreen(prev.phase)) cb.current()
     })
     const onVis = () => {
       if (typeof document !== 'undefined' && document.hidden) cb.current()

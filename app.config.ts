@@ -80,7 +80,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       UIBackgroundModes: ['audio'],
       CADisableMinimumFrameDurationOnPhone: true,
       // AlarmKit (iOS 26+): shown when they first turn on the nap alarm (Premium).
-      NSAlarmKitUsageDescription: 'Inverna rings an alarm at the end of your nap, at the time you choose.',
+      NSAlarmKitUsageDescription: 'This wakes you up when your nap ends.',
     },
   },
   android: {

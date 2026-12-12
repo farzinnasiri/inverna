@@ -4,14 +4,13 @@ import { SHELL_START, shellPause, shellReducer, type ShellEvent, type ShellState
 const run = (events: ShellEvent[], from: ShellState = SHELL_START) => events.reduce(shellReducer, from)
 
 describe('game shell', () => {
-  it('opens on the door', () => {
-    expect(SHELL_START.sheet).toBe('door')
-  })
-
-  // Help from the door used to drop the door and leave start-gated games stuck.
-  it('closing Help opened from the door goes back to the door', () => {
-    const s = run([{ type: 'open', sheet: 'help', paused: true }, { type: 'close' }])
-    expect(s.sheet).toBe('door')
+  // Closing Help used to strand start-gated games behind a missing door.
+  it('returns from Help to the door and resumes only when the player enters', () => {
+    const door = run([{ type: 'open', sheet: 'help', paused: true }, { type: 'close' }])
+    expect(door.sheet).toBe('door')
+    const playing = shellReducer(door, { type: 'enter' })
+    expect(playing.sheet).toBeNull()
+    expect(shellPause(door, playing)).toBe(false)
   })
 
   it('closing a sheet opened during play goes back to play', () => {
@@ -37,10 +36,5 @@ describe('game shell', () => {
     const started = shellReducer(open, { type: 'startOver' })
     expect(started.sheet).toBeNull()
     expect(shellPause(open, started)).toBe(false)
-  })
-
-  it('entering from the door resumes play', () => {
-    const s = shellReducer(SHELL_START, { type: 'enter' })
-    expect(shellPause(SHELL_START, s)).toBe(false)
   })
 })

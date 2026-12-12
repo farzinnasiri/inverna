@@ -4,6 +4,8 @@ import {
   ASK_AGAIN_MS,
   ASK_AT,
   carriedPace,
+  dozedAt,
+  DOZED_MS,
   gameReading,
   leaveNight,
   MIN_MINUTES_HERE,
@@ -42,6 +44,12 @@ describe('how sleepy they seem', () => {
   it('is nothing in the daytime, whatever else is true', () => {
     const everything = { ...quiet(at(11, 30)), windDown: 1, feel: { sleepy: 1, mind: 0 }, minutesPlaying: 60, pace: 1, soundMinutesLeft: 2 }
     expect(sleepiness(everything)).toBe(0)
+  })
+
+  it('before a nap, speaks up in the daytime once they slow down, and not while they play on', () => {
+    const nap = { ...quiet(at(14, 0)), nap: true }
+    expect(sleepiness({ ...nap, windDown: 0.4, pace: 0.5 })).toBeGreaterThanOrEqual(ASK_AT)
+    expect(sleepiness({ ...nap, windDown: 1, pace: 0 })).toBeLessThan(ASK_AT)
   })
 
   // The old bedtime prompt asked once the sleep range was over; this has to keep doing that on its own.
@@ -136,8 +144,8 @@ describe('the night, across games', () => {
 })
 
 describe('the sleep prompt', () => {
-  const check = (s: SleepPrompt, atMs: number, sleepy = 0.8, minutesPlaying = 10, minutesHere = 10) =>
-    stepPrompt(s, { type: 'check', at: atMs, sleepiness: sleepy, minutesPlaying, minutesHere })
+  const check = (s: SleepPrompt, atMs: number, sleepy = 0.8, minutesPlaying = 10, minutesHere = 10, timerUpAt: number | null = null) =>
+    stepPrompt(s, { type: 'check', at: atMs, sleepiness: sleepy, minutesPlaying, minutesHere, timerUpAt })
   const touches = (s: SleepPrompt, n: number, atMs: number) =>
     Array.from({ length: n }).reduce<SleepPrompt>((p) => stepPrompt(p, { type: 'touch', at: atMs }), s)
 
@@ -172,5 +180,38 @@ describe('the sleep prompt', () => {
       t += ASK_AGAIN_MS
     }
     expect(check(s, t).showing).toBe(false)
+  })
+
+  // The play timer is their own word that it's time: the engine's doubts and limits don't hold it back.
+  it('asks when their play timer is up, wide awake or not, once for that timer', () => {
+    const end = 60_000
+    const asked = check(PROMPT_START, end, 0, 0, 5, end)
+    expect(asked.showing).toBe(true)
+    const playedOn = touches(asked, 6, end + 1_000)
+    expect(check(playedOn, end + 2_000, 0, 0, 5, end).showing).toBe(false)
+    // A new timer, set after, asks again.
+    expect(check(playedOn, end + 600_000, 0, 0, 5, end + 600_000).showing).toBe(true)
+    // Even after the engine's three asks.
+    let used = PROMPT_START
+    for (let i = 0; i < 3; i++) used = touches(check(used, i * ASK_AGAIN_MS), 6, i * ASK_AGAIN_MS)
+    expect(check(used, 4 * ASK_AGAIN_MS, 0, 10, 5, 4 * ASK_AGAIN_MS).showing).toBe(true)
+  })
+})
+
+describe('dozing off over a game', () => {
+  const shown = stepPrompt(PROMPT_START, { type: 'check', at: 100_000, sleepiness: 0.9, minutesPlaying: 10, minutesHere: 10, timerUpAt: null })
+  const lastTouch = 90_000
+  const pace: Pace = { ...PACE_START, lastTouchAt: lastTouch, lastActiveAt: lastTouch }
+
+  // The screen stays on during a game: someone asleep with it in their hand would have it lit all night.
+  it('is two minutes with nothing touched after it asked, and they fell asleep at their last touch', () => {
+    expect(dozedAt(shown, pace, 100_000 + DOZED_MS - 1)).toBeNull()
+    expect(dozedAt(shown, pace, 100_000 + DOZED_MS)).toBe(lastTouch)
+  })
+
+  it('is never while they’re still touching it, or while it isn’t asking', () => {
+    const touched: Pace = { ...pace, lastActiveAt: 150_000 }
+    expect(dozedAt(shown, touched, 100_000 + DOZED_MS + 10_000)).toBeNull()
+    expect(dozedAt(PROMPT_START, pace, 10_000_000)).toBeNull()
   })
 })

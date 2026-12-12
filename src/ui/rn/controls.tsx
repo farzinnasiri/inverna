@@ -21,6 +21,7 @@ import { feel } from '@/ui/feel'
 import { useCoverScreen } from './ambientClock'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
 import { ChevronLeft, X } from 'lucide-react-native'
+import { takesScreen } from '@/core/sessionState'
 import { useSession } from '@/ui/state/session'
 import { useSettings } from '@/ui/state/settings'
 import { getNativeGlassBinding, GLASS_TINT, GlassSurface } from './Glass'
@@ -678,7 +679,7 @@ export function Sheet({
    * stutter (on the phone, the sheet seemed to go down two or three times).
    */
   darkenMs?: number | null
-  /** Only the bedtime sheet stays up over Goodnight while its own fade-to-black runs; all other sheets yield to Goodnight/Morning. */
+  /** For the sheets that are the night's own: the bedtime sheet's breath (it fades to black as Goodnight falls), and time for their nap. */
   keepOverCurtain?: boolean
   onDismiss?: () => void
   /**
@@ -697,10 +698,10 @@ export function Sheet({
 }) {
   const insets = useDeviceInsets()
   const { color } = useTokenColors()
-  // Sheets live in iOS FullWindowOverlay above SessionCurtain, so any sheet
-  // except the bedtime sheet automatically yields when Goodnight or Good morning is up.
-  const curtainUp = useSession((s) => s.ended || s.morning)
-  const visible = open && (keepOverCurtain || !curtainUp)
+  // Sheets live in iOS FullWindowOverlay above SessionCurtain, so when the night takes the screen
+  // (Goodnight, good morning, or time for their nap) every sheet waits for it, whatever it is.
+  const waiting = useSession((s) => takesScreen(s.phase))
+  const visible = open && (keepOverCurtain || !waiting)
   // A half sheet grows with the text size (58% of the screen, up to 82% at the
   // largest), so its words still show above its buttons instead of one line of them.
   const { fontScale, height: screenH } = useWindowDimensions()

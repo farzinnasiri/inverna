@@ -9,6 +9,7 @@ import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-c
 import { applyTokens } from '@/design/tokens'
 import { notifications, skipPaywall, sound, store } from '@/platform'
 import { useAlarmPlanner } from '@/ui/alarms'
+import { NapDueSheet } from '@/ui/rn/NapDueSheet'
 import { BedtimeHost } from '@/ui/rn/BedtimeSheet'
 import { PaywallSheet } from '@/ui/rn/Paywall'
 import { DeviceInsetsProvider } from '@/ui/rn/insets'
@@ -24,6 +25,7 @@ import { useOnboardingOverlay } from '@/ui/rn/arrival'
 import { useReminderPlanner } from '@/ui/rn/reminders'
 import { SessionCurtain } from '@/ui/rn/SessionCurtain'
 import { noteNightUsedNow } from '@/ui/rn/reviewPrompt'
+import { descentOf } from '@/core/sessionState'
 import { useSession } from '@/ui/state/session'
 import { useSettings } from '@/ui/state/settings'
 import { useSound } from '@/ui/state/sound'
@@ -88,8 +90,8 @@ function AppEffects() {
     [],
   )
 
-  const session = useSession((s) => s.session)
-  const sessionActive = useSession((s) => Boolean(s.session && !s.ended))
+  const session = useSession((s) => descentOf(s.phase))
+  const sessionActive = session !== null
   const soundPresetId = useSound((s) => s.presetId)
   const syncDescent = useSound((s) => s.syncDescent)
   const modulationDepth = useSettings((s) => s.modulationDepth)
@@ -179,6 +181,7 @@ export default function RootLayout() {
               <NameOfferSheet />
               <CalibrateOfferSheet />
               <PaywallSheet />
+              <NapDueSheet />
               <SessionCurtain />
               <LightCalibrator />
               <Spotlight />

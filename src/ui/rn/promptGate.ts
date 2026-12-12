@@ -1,4 +1,5 @@
 import { AppState } from 'react-native'
+import { isUp, takesScreen } from '@/core/sessionState'
 import { useSession } from '@/ui/state/session'
 
 /**
@@ -17,11 +18,11 @@ export function holdPrompts(ms: number): void {
 /**
  * True while a permission dialog may be up, prompts are held, Goodnight or
  * good morning is showing (or Goodnight is only lifted for a moment: they're
- * up in the night), or the app is in the background.
+ * up in the night), it's time for their nap, or the app is in the background.
  */
 export function promptsHeld(): boolean {
-  const { ended, morning, lifted } = useSession.getState()
-  return asking > 0 || Date.now() < quietUntil || ended || morning || lifted || AppState.currentState !== 'active'
+  const { phase } = useSession.getState()
+  return asking > 0 || Date.now() < quietUntil || takesScreen(phase) || isUp(phase) || AppState.currentState !== 'active'
 }
 
 /** True while something that may show the iOS permission dialog is running. */

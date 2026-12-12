@@ -44,6 +44,10 @@ Parked on purpose, not rejected. Each waits for real use to show it's needed. An
   - **It doesn't learn from choices.** It never notices that someone always picks Rain, or always skips the middle one. Next step: lean the ranking toward the sounds they keep, and away from the ones they pass over.
   - **It doesn't use how their nights went.** Nights after a sound that came before a quick lights out, or a good morning, could count in that sound's favour.
   - **The traits are a rough reading of the mix,** not checked against how people actually sleep with each sound. They should be tuned against what people actually choose and keep.
+- **Starting a sound without being asked to every night.** Coming back to Inverna at night, it's silent until they start a sound. Most nights they start one, often the same one, so the app asks a question every night that it already knows the answer to. Playing it by itself on open answers for them, so that's out (see Tried and dropped). The fix is to get the answer once, or to take it from something they're already doing. Still open: is the pain the tap every night, or the room feeling empty for the first few seconds? If it's the tap, 1 and 2 together; if it's the silence, something else (maybe a short sound on opening that doesn't keep playing).
+  1. **Learn the habit, then ask once.** If they've started a sound within a minute of opening on most recent evenings (say 4 of the last 5), ask once: "You start a sound most nights. Should Inverna start it when you open the app?" Yes makes it their own setting, which they can turn off in Settings; no means it never asks again. Small to build.
+  2. **The sound comes with what they came to do.** Getting ready already starts a sound; opening a game in the evening doesn't, so they still go back and press play. If an evening game started tonight's sound too, starting a sound stops being a separate job, and a few seconds of silence on Play doesn't matter. Turning it off once in the game's sound button keeps it off.
+  3. **Start it from outside the app.** A Control Center or Lock Screen button ("Play tonight's sound") and a Shortcuts action, so Sleep Focus can start it at bedtime. Fixes the most, but it's native work (a widget extension). Worth it once people are seen reaching for the sound from outside the app.
 
 ## Tried and dropped
 
@@ -53,9 +57,10 @@ Each of these was proposed or built, then rejected. Don't bring one back without
 - A wind-down sheet asking "how long?" every time.
 - A sleep timer that did more than time the sound.
 - The check-in opening by itself.
-- Suggesting games for tonight: "Suggested tonight" tints on tiles, then Game of the Night. Nobody asked for it; the order by play counts already puts their games first.
+- Suggesting games for tonight: "Suggested tonight" tints on tiles, then Game of the Night. Nobody asked for it; the order by play counts already puts their games first. (Play first is a different thing, from what users said: going to bed sent them straight to a dark screen, though playing is why they came. It shows once, after they've said how they feel and picked a sound, and each game has a reason that's true of them.)
 - Every game on one screen.
 - Moving the bedtime to fix people's sleep, or re-asking onboarding questions to change it.
 - Opening straight into a playable Pond.
 - Big yellow buttons, white squares behind icons, and several titles on one card.
 - A "Replay intro" button. Erase all data already starts over.
+- Playing tonight's sound by itself when the app opens, even softly, only in the evening and only when the phone isn't on silent. It decides for them, and a sound that starts on its own is a surprise.

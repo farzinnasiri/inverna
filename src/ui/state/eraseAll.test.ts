@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { eveningState } from '@/core/evening'
 import { DEFAULT_SCHEDULE } from '@/core/night'
 import { kv, NAMESPACE, STORAGE_KEYS, writeJSON } from '@/core/storage'
 
@@ -54,7 +53,6 @@ const { useSound } = await import('./sound')
 const { useUnlock } = await import('./unlock')
 const { useOnboardingOverlay } = await import('@/ui/rn/arrival')
 const { computeNightFilter } = await import('@/ui/rn/NightFilterOverlay')
-const { heroFor } = await import('@/ui/rn/play/hero')
 const { holdPrompts, openWhenQuiet, promptsHeld, whileAsking } = await import('@/ui/rn/promptGate')
 
 beforeEach(() => {
@@ -69,7 +67,7 @@ describe('eraseAllData (Hard Rule #10)', () => {
   it('wipes all stores, game saves, timers, light preview, and delivered notifications and alarms in safe order', async () => {
     useSettings.setState({ onboarded: true, userName: 'Ada', plays: { settle: 9 } })
     useSound.getState().setVolume(0.25) // leaves a 400ms debounced volume save timer pending
-    useSession.getState().goodnight()
+    useSession.getState().send({ type: 'sleep', now: Date.now(), at: Date.now() })
     useHighScores.getState().record('settle', 40)
     useNav.getState().openPaywall('settings')
     useHints.setState({ active: 'windDown' })
@@ -83,7 +81,7 @@ describe('eraseAllData (Hard Rule #10)', () => {
     vi.advanceTimersByTime(1500)
 
     expect(useSettings.getState()).toMatchObject({ onboarded: false, userName: '', plays: {}, volume: 0.85 })
-    expect(useSession.getState()).toMatchObject({ session: null, ended: false, sleptAt: null, morning: false })
+    expect(useSession.getState()).toMatchObject({ phase: { kind: 'awake' }, sleptAt: null })
     expect(useHighScores.getState().table).toEqual({})
     expect(useNav.getState().paywall).toBeNull()
     expect(useHints.getState().active).toBeNull()
@@ -152,30 +150,7 @@ describe('NightFilterOverlay light composition', () => {
   })
 })
 
-describe('Play hero copy & promptGate', () => {
-  it('renders coherent hero states across evening, sleptTonight, movedTonight, and bedtimeDefault', () => {
-    const sched = { ...DEFAULT_SCHEDULE, bedtime: '23:00', rangeMinutes: 60 }
-    const near = new Date(2026, 10, 4, 22, 20)
-    const early = new Date(2026, 10, 4, 19, 0)
-    const asleep = new Date(2026, 10, 4, 23, 30)
-
-    expect(heroFor({ evening: eveningState(sched, near), now: near, name: '', sleptTonight: false, movedTonight: false, bedtimeDefault: false }).big).toBe('40')
-    expect(heroFor({ evening: eveningState(sched, asleep), now: asleep, name: '', sleptTonight: true, movedTonight: false, bedtimeDefault: false }).big).toBe('Rest well')
-    expect(heroFor({ evening: eveningState(sched, early), now: early, name: '', sleptTonight: false, movedTonight: false, bedtimeDefault: true }).sub).toContain('for now')
-    expect(heroFor({ evening: eveningState(sched, early), now: early, name: '', sleptTonight: false, movedTonight: true, bedtimeDefault: false }).sub).toMatch(/tonight/i)
-
-    // Getting ready counts down to the dark (not to bed): what it's doing, then when, then a minute's warning.
-    const startedAt = asleep.getTime()
-    const ready = { startedAt, endsAt: startedAt + 15 * 60_000, dimming: true, slowing: true }
-    const at = (min: number) => {
-      const now = new Date(startedAt + min * 60_000)
-      return heroFor({ evening: eveningState(sched, now), now, name: '', sleptTonight: false, movedTonight: false, bedtimeDefault: false, ready })
-    }
-    expect(at(0)).toMatchObject({ big: '15', sub: 'Dimming the screen and slowing the sound' })
-    expect(at(5)).toMatchObject({ big: '10', sub: 'The screen goes dark at 11:45 PM' })
-    expect(at(14.5)).toMatchObject({ big: '1', sub: 'The screen goes dark in a minute' })
-  })
-
+describe('Onboarding and promptGate', () => {
   it('releases holdHeroPhrase after Onboarding unmounts and cancels stale timers on re-entry', () => {
     useOnboardingOverlay.getState().beginHandoff(true)
     useOnboardingOverlay.getState().finishHandoff(2250)

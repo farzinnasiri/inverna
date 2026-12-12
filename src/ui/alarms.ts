@@ -20,8 +20,12 @@ export async function allowAlarms(): Promise<boolean> {
   return alarms.allow()
 }
 
-/** A nap is starting: its alarm, if the switch is on, rings at `at`. */
+/** The latest word on the alarm: one set before it, still on its way to the phone, doesn't speak over it. */
+let latest = 0
+
+/** A nap is starting (or will): its alarm, if the switch is on, rings at `at`. */
 export async function setNapAlarm(at: Date): Promise<void> {
+  const mine = ++latest
   const st = useSettings.getState()
   if (!st.napAlarm || !canUseAlarms(isAppUnlocked())) {
     // No alarm for this one: one left from an earlier nap goes too.
@@ -29,11 +33,12 @@ export async function setNapAlarm(at: Date): Promise<void> {
     return
   }
   const res = await alarms.setNap(at, copy.napWords)
-  if (res === 'set') useSettings.getState().set({ napAlarmAt: at.getTime() })
+  if (mine === latest) useSettings.getState().set({ napAlarmAt: res === 'set' ? at.getTime() : null })
 }
 
 /** Turn the nap's alarm off (Play), or forget one that has rung. */
 export async function clearNapAlarm(): Promise<void> {
+  latest++
   useSettings.getState().set({ napAlarmAt: null })
   await alarms.setNap(null, copy.napWords)
 }

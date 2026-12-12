@@ -65,6 +65,11 @@ export function loadSaved<T>(key: string, fallback: T, isValid: (v: unknown) => 
   }
 }
 
+/** Whether anything is saved under `key`. */
+export function isSaved(key: string): boolean {
+  return active.getItem(NAMESPACE + key) !== null
+}
+
 export function writeJSON(key: string, value: unknown): void {
   try {
     active.setItem(NAMESPACE + key, JSON.stringify(value))

@@ -39,12 +39,14 @@ function assertHealthy(s: Sim) {
   const out = new Array(LOOK_STRIDE).fill(0)
   for (let i = 0; i < MAX_PARTICLES; i++) {
     if (!s.alive[i]) continue
-    expect(Number.isFinite(s.x[i])).toBe(true)
-    expect(Number.isFinite(s.y[i])).toBe(true)
-    if (particleLook(s, i, out, 0)) {
-      for (const v of out) expect(Number.isFinite(v)).toBe(true)
-      expect(out[3]).toBeGreaterThanOrEqual(0)
-      expect(out[3]).toBeLessThanOrEqual(1.0001)
+    // Thousands of particles per transition. Report the first bad one with
+    // enough context to replay it, without building a matcher for every float.
+    if (!Number.isFinite(s.x[i]) || !Number.isFinite(s.y[i])) {
+      throw new Error(`Scene ${s.sceneB}, particle ${i} has invalid position (${s.x[i]}, ${s.y[i]})`)
+    }
+    if (!particleLook(s, i, out, 0)) continue
+    if (!out.every(Number.isFinite) || out[3] < 0 || out[3] > 1.0001) {
+      throw new Error(`Scene ${s.sceneB}, particle ${i} has invalid appearance [${out}]`)
     }
   }
 }
@@ -78,7 +80,7 @@ describe('backdrop scenes & simulation', () => {
     expect(aliveCount(s)).toBeLessThanOrEqual(SCENE_PARTICLES[SCENE.rain]!)
   })
 
-  it('keeps all 12 scenes finite and settles cleanly across every scene-to-scene morph', () => {
+  it('keeps particles finite during and after a transition from each scene', () => {
     for (let from = 0; from < BACKDROP_IDS.length; from++) {
       const to = (from + 1) % BACKDROP_IDS.length
       const s = createSim(W, H, from, 99 + from)

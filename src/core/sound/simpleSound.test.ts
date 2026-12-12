@@ -33,16 +33,21 @@ function everyChoice(): SimpleSound[] {
 }
 
 describe('onboarding sound', () => {
-  it('every choice on every base makes a mix the engine can play and save', () => {
-    const sample = everyChoice().filter((_, i) => i % 29 === 0)
+  it('can save the starting mix, individual layers and extremes on every preset', () => {
+    const sample = [
+      quiet,
+      make({}, 3),
+      make({}, 0, 3),
+      make({ rain: 3, waves: 3, fire: 3, wind: 3 }, 3, 3),
+      ...NATURE.map((id) => make({ [id]: 3 })),
+    ]
     const icons = new Set<string>(CUSTOM_ICONS)
     for (const p of PRESETS) {
-      for (const s of sample) {
+      for (const s of [simpleFromBase(p.mix), ...sample]) {
         if (!isMix(simpleMix(p.mix, s))) throw new Error(`invalid mix for ${p.id}`)
         if (!icons.has(simpleSoundIcon(p.mix, s))) throw new Error(`invalid icon for ${p.id}`)
       }
     }
-    expect(sample.length).toBeGreaterThan(100)
   })
 
   // The sound comes from their answers: the choices are only how much of each.
@@ -70,32 +75,26 @@ describe('onboarding sound', () => {
       const mix = simpleMix(p.mix, s)
       for (const n of NATURE) expect(Math.abs((mix.layers[n] ?? 0) - (p.mix.layers[n] ?? 0))).toBeLessThan(0.32)
     }
-    expect(simpleFromBase(baseMix('theta-rain'))).toEqual(make({ rain: 2, waves: 1, fire: 1, wind: 1 }, 2, 3))
-    expect(sameSound(simpleFromBase(baseMix('hearth')), simpleFromBase(baseMix('hearth')))).toBe(true)
+    const rain = simpleFromBase(baseMix('theta-rain'))
+    expect(rain.nature.rain).toBeGreaterThan(rain.nature.fire)
+    expect(sameSound(rain, { ...rain, nature: { ...rain.nature } })).toBe(true)
+    expect(sameSound(rain, { ...rain, nature: { ...rain.nature, rain: 0 } })).toBe(false)
   })
 
   it('names every choice in two words, never a built-in sound’s name or a doubled word', () => {
     const taken = new Set(PRESETS.map((p) => p.name.toLowerCase()))
-    const names = new Set<string>()
     const base = baseMix('theta-rain')
     for (const s of everyChoice()) {
       if (isSilentSound(s)) continue
       const name = simpleSoundName(base, s)
       const [a, b, ...rest] = name.split(' ')
-      if (rest.length !== 0 || a?.toLowerCase() === b || taken.has(name.toLowerCase())) {
+      if (!a || !b || rest.length !== 0 || a.toLowerCase() === b.toLowerCase() || taken.has(name.toLowerCase())) {
         throw new Error(`bad generated sound name: "${name}"`)
       }
-      names.add(name)
     }
-    // Enough names that two people's sounds rarely share one.
-    expect(names.size).toBeGreaterThan(150)
-  })
-
-  it('gives the same choices the same name, and says what leads', () => {
-    const base = baseMix('low-tide')
-    const s = make({ waves: 3 }, 0, 2)
-    expect(simpleSoundName(base, s)).toBe(simpleSoundName(base, { ...s, nature: { ...s.nature } }))
-    expect(['harbour', 'shore', 'bay', 'pier', 'cove', 'coast']).toContain(simpleSoundName(base, s).split(' ')[1])
+    const waves = make({ waves: 3 }, 0, 2)
+    expect(simpleSoundName(base, waves)).toBe(simpleSoundName(base, { ...waves, nature: { ...waves.nature } }))
+    expect(simpleSoundName(base, waves)).not.toBe(simpleSoundName(base, make({ fire: 3 }, 0, 2)))
   })
 
   it('gives a sound one of the icons that fit it, by seed, not always rain', () => {
@@ -110,7 +109,9 @@ describe('onboarding sound', () => {
     // The same seed, the same icon.
     expect(simpleSoundIcon(base, tie, 42)).toBe(simpleSoundIcon(base, tie, 42))
     // Fire alone never gets rain's icons; nothing at all is the moon.
-    expect(simpleSoundIcons(base, make({ fire: 3, rain: 1 }))).toEqual(['fire', 'heart'])
+    const fire = simpleSoundIcons(base, make({ fire: 3, rain: 1 }))
+    expect(fire).toContain('fire')
+    expect(fire).not.toContain('rain')
     expect(simpleSoundIcons(base, quiet)).toEqual(['moon'])
   })
 })

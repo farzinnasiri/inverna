@@ -1,45 +1,31 @@
 /**
  * Play's hero: the big line and the one under it (tap to change tonight's
- * bedtime), the accessory slot (the wind-down timeline, the two choices past
- * bedtime, or the sound's ribbon), and the sound with its timer.
+ * bedtime), and the sound's ribbon.
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/rn/Text'
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { useIsFocused, useRouter } from 'expo-router'
-import { Pause, Play, Timer } from 'lucide-react-native'
+import { useIsFocused } from 'expo-router'
 import { paletteFamily, resolveBackdrop, SCENE_PALETTES } from '@/core/backdrop/scenes'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
-import { onboarding as onboardingCopy, play as copy } from '@/ui/copy'
+import { onboarding as onboardingCopy } from '@/ui/copy'
 import { useCovered } from '@/ui/rn/ambientClock'
 import { useOnboardingOverlay, type OverlayPhase } from '@/ui/rn/arrival'
-import { GlassSurface } from '@/ui/rn/Glass'
 import { WaveLift } from '@/ui/rn/IslandBreath'
 import { useAppActive, useReducedMotion } from '@/ui/rn/hooks'
 import { EASE_OUT, FadeSwap, Rise } from '@/ui/rn/motion'
-import { holdPrompts } from '@/ui/rn/promptGate'
-import { SoundGlyph } from '@/ui/rn/SoundGlyph'
 import { SoundRibbon } from '@/ui/rn/sound/SoundRibbon'
-import { useAmbientToggle, useSceneSound, useSound } from '@/ui/state/sound'
-import { useSettings } from '@/ui/state/settings'
-import { useIsUnlocked } from '@/ui/state/unlock'
-import { HoldMenu } from '@/ui/rn/HoldMenu'
-import { SoundSwitchMenu } from '@/ui/rn/SoundSwitchMenu'
-import { timerMenu } from '@/ui/rn/TimerSheet'
-import { clock12, type Hero } from './hero'
-
-/** How far the sound pill's words follow the text size: the pill doesn't grow. */
-const SOUND_ROW_MAX_SCALE = 1.25
+import { useSceneSound, useSound } from '@/ui/state/sound'
+import type { Hero } from './hero'
 
 /** Least height the hero needs: the big line, one line under it, and the accessory slot. */
 export const HERO_MIN = 144
-export const SOUND_ROW_H = 48
-/** How far below its place the ribbon, sound row and subtitle wait before rising in. */
+/** How far below its place the ribbon and subtitle wait before rising in. */
 const AROUND_RISE = 10
 const ARRIVE_HERO = { distance: 16, scaleFrom: 0.985, duration: 720 } as const
-/** The big line's slot: fits the countdown (54pt, 44pt compact), which is taller than a phrase. */
+/** The big line's slot, kept at its old countdown height so the bar and games below don't move. */
 const TITLE_SLOT = 68
 const TITLE_SLOT_COMPACT = 56
 
@@ -55,7 +41,6 @@ export function PlayHero({
   holdHeroPhrase = false,
   topReserve = 0,
   onBedtime,
-  onTimer,
 }: {
   hero: Hero
   /** A wind-down is running: the bedtime can't be changed from here meanwhile. */
@@ -76,19 +61,8 @@ export function PlayHero({
    */
   topReserve?: number
   onBedtime: () => void
-  onTimer: () => void
 }) {
-  const router = useRouter()
   const { color } = useTokenColors()
-  const ambient = useAmbientToggle()
-  // While a sound plays, its pill says when it fades.
-  const stopAt = useSound((s) => s.stopAt)
-  const soundTimerChoice = useSound((s) => s.timer)
-  const sleepTimer = useSettings((s) => s.sleepTimer)
-  const unlocked = useIsUnlocked()
-  const fadeClock = ambient.playing && stopAt ? clock12(new Date(stopAt)) : null
-  const fadeLine = ambient.playing ? (fadeClock ? copy.untilShort(fadeClock) : copy.playsAllNightShort) : null
-
   const phraseFont = isCompact ? 28 : 32
   // "See you tonight" stays until onboarding lets it go, then crossfades to Play's own line.
   const [heldPhrase, setHeldPhrase] = useState(holdHeroPhrase)
@@ -118,7 +92,6 @@ export function PlayHero({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the hold changes
   }, [holdHeroPhrase])
   const titleStyle = useAnimatedStyle(() => ({ opacity: titleFade.get() }))
-  const showingPhrase = heldPhrase || Boolean(hero.phrase)
   const displayBig = heldPhrase ? onboardingCopy.night.seeYouTonight : hero.big
 
   // Measure the exact window Y of the big hero text so Onboarding's "See you tonight"
@@ -138,7 +111,7 @@ export function PlayHero({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealPhase, insetTop, width, isCompact])
 
-  // During onboarding, surrounding elements (subtitle, ribbon, sound pill) wait at 0,
+  // During onboarding, surrounding elements (subtitle, ribbon) wait at 0,
   // then rise calmly around "See you tonight" when handoff begins.
   const around = useSharedValue(revealPhase === 'active' ? 0 : 1)
   useEffect(() => {
@@ -182,24 +155,24 @@ export function PlayHero({
           accessibilityHint="Change tonight's bedtime"
           style={({ pressed }) => [styles.heroTap, { opacity: pressed ? 0.78 : 1 }]}
         >
-          {/* A new idea of the evening (getting ready starts, bedtime passes) fades in; a ticking countdown just ticks. */}
-          <FadeSwap swapKey={hero.phrase ? `p:${hero.big}` : 'countdown'} reduced={reduced || revealPhase !== 'idle'}>
-            {/* One height for the greeting and the countdown alike, so a change up here never moves what's below. */}
+          {/* A new idea of the evening (getting ready starts, bedtime passes) fades in. */}
+          <FadeSwap swapKey={hero.big} reduced={reduced || revealPhase !== 'idle'}>
+            {/* One height for every line, so a change up here never moves what's below. */}
             <Animated.View style={[titleStyle, styles.titleSlot, { height: isCompact ? TITLE_SLOT_COMPACT : TITLE_SLOT }]}>
               <Text
                 ref={bigRef}
                 onLayout={measureBig}
                 style={[
-                  showingPhrase ? styles.phrase : styles.big,
+                  styles.phrase,
                   {
                     color: color.ink,
-                    fontSize: showingPhrase ? phraseFont : isCompact ? 44 : 54,
+                    fontSize: phraseFont,
                     opacity: titleOpacity,
                   },
                 ]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                // Display text, already 54pt: it doesn't grow with the text size (grown, it shrank to fit and ran under Free).
+                // Display text, already 32pt: it doesn't grow with the text size (grown, it shrank to fit and ran under Free).
                 maxFontSizeMultiplier={1}
               >
                 {displayBig}
@@ -220,93 +193,6 @@ export function PlayHero({
           <View style={[styles.ribbon, { marginHorizontal: -sideMargin }]} pointerEvents="none">
             <PlayRibbon width={width} active={revealPhase !== 'active'} />
           </View>
-        </Animated.View>
-        {/* The sound, right by its ribbon: what plays and when it fades (tap to open Sounds), play or pause, and its timer. */}
-        <Animated.View style={[styles.soundRow, aroundStyle]}>
-          {/* No scale on press: scaling iOS glass makes it resample and flicker. */}
-          {/* A tap opens Sounds; a hold opens the sounds right here, to switch without going there. */}
-          <SoundSwitchMenu
-            fill
-            shape="capsule"
-            style={styles.soundSlot}
-            onPress={() => {
-              holdPrompts(4000)
-              router.push('/sounds')
-            }}
-            accessibilityLabel={`${ambient.name}${fadeLine ? `, ${stopAt ? copy.fadesAt(fadeClock ?? '') : copy.playsAllNight}` : ''}`}
-            accessibilityHint={copy.soundOpenHint}
-          >
-          <GlassSurface variant="pill" radius={SOUND_ROW_H / 2} accent={ambient.playing} style={[styles.soundSlot, styles.soundPill]}>
-            <View style={styles.soundOpen}>
-              <View
-                style={[
-                  styles.soundIcon,
-                  {
-                    backgroundColor: ambient.playing ? color.accentWash : 'rgba(255,255,255,0.06)',
-                  },
-                ]}
-              >
-                <SoundGlyph icon={ambient.icon} size={16} color={ambient.playing ? color.accent : color.ink2} />
-              </View>
-              {/* A pill of fixed height: its words stop at 1.25× (like the time wheel's digits), and both give a little to fit. */}
-              <Text
-                style={[styles.soundName, { color: color.ink }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}
-                maxFontSizeMultiplier={SOUND_ROW_MAX_SCALE}
-              >
-                {ambient.name}
-              </Text>
-              <Text
-                style={[styles.soundFade, { color: color.ink3 }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-                maxFontSizeMultiplier={SOUND_ROW_MAX_SCALE}
-              >
-                {fadeLine ?? ''}
-              </Text>
-            </View>
-          </GlassSurface>
-          </SoundSwitchMenu>
-          {/* Play or pause, and the timer: round glass buttons together at the right. */}
-          <Pressable
-            onPress={() => {
-              holdPrompts(4000)
-              ambient.toggle()
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={ambient.playing ? `Pause ${ambient.name}` : `Play ${ambient.name}`}
-            style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
-          >
-            <GlassSurface variant="pill" radius={SOUND_ROW_H / 2} interactive style={styles.roundBtn}>
-              {ambient.playing ? (
-                <Pause size={17} strokeWidth={2} color={color.ink} fill={color.ink} />
-              ) : (
-                <Play size={17} strokeWidth={2} color={color.ink} fill={color.ink} style={styles.playNudge} />
-              )}
-            </GlassSurface>
-          </Pressable>
-          {/* A tap opens the timer sheet; a hold picks a time right here. */}
-          <HoldMenu
-            onPress={() => {
-              holdPrompts(4000)
-              onTimer()
-            }}
-            accessibilityLabel={copy.timerLabel}
-            shape="capsule"
-            accessibilityHint={copy.timerHint}
-            sections={timerMenu({
-              value: ambient.playing ? soundTimerChoice : sleepTimer,
-              unlocked,
-              onSelect: (m) => useSound.getState().setTimer(m),
-            })}
-          >
-            <GlassSurface variant="pill" radius={SOUND_ROW_H / 2} style={styles.roundBtn}>
-              <Timer size={18} strokeWidth={1.7} color={stopAt && ambient.playing ? color.accent : color.ink2} />
-            </GlassSurface>
-          </HoldMenu>
         </Animated.View>
       </Rise>
     </WaveLift>
@@ -365,12 +251,6 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     paddingHorizontal: 12,
   },
-  big: {
-    fontWeight: '200',
-    letterSpacing: -1.6,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-  },
   phrase: {
     fontWeight: '300',
     letterSpacing: -0.6,
@@ -394,60 +274,5 @@ const styles = StyleSheet.create({
     // the space around it without taking any.
     justifyContent: 'center',
     overflow: 'visible',
-  },
-  soundRow: {
-    alignSelf: 'stretch',
-    height: SOUND_ROW_H,
-    flexDirection: 'row',
-    gap: 10,
-  },
-  soundSlot: {
-    flex: 1,
-  },
-  soundPill: {
-    height: SOUND_ROW_H,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 8,
-  },
-  soundOpen: {
-    flex: 1,
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    paddingRight: 16,
-  },
-
-  soundIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  soundName: {
-    flexShrink: 1,
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: -0.1,
-  },
-  // The time keeps its room on a small iPhone; a long name gives way first.
-  soundFade: {
-    flexGrow: 1,
-    flexShrink: 0.5,
-    fontSize: 13,
-    fontWeight: '500',
-    fontVariant: ['tabular-nums'],
-  },
-  /** The play triangle sits a touch right of centre so it looks centred. */
-  playNudge: {
-    marginLeft: 2,
-  },
-  roundBtn: {
-    width: SOUND_ROW_H,
-    height: SOUND_ROW_H,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 })

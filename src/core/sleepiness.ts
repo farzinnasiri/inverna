@@ -18,7 +18,9 @@ import type { TonightFeel } from './tonight'
  * It follows the night, not one game: switching games keeps the minutes
  * played, how sleepy they last seemed (`Night`), and how often it has asked.
  *
- * Never in the daytime: before 6 PM and from 6 AM it's always 0.
+ * In the daytime (before 6 PM and from 6 AM) it's always 0, unless they're
+ * playing before a nap: then they've said they want to sleep, and their pace
+ * and how much of their time to play is left say when.
  *
  * Pure: time comes in as arguments.
  */
@@ -143,6 +145,8 @@ export interface SleepinessInput {
   schedule: Schedule
   /** How far a running wind down has got, 0..1, or null. */
   windDown: number | null
+  /** That wind down is playing before a nap: the night says nothing about it. */
+  nap?: boolean
   /** How sleepy and how busy they said they were tonight, if they did. */
   feel: TonightFeel | null
   /** Minutes they've been playing tonight, in any game (`Night`). */
@@ -157,6 +161,8 @@ export interface SleepinessInput {
 export const MIN_MINUTES_PLAYING = 3
 /** ... and never as a game opens. */
 export const MIN_MINUTES_HERE = 1
+/** Playing before a nap: they came to sleep, so slowing down to about half their pace is enough. */
+const NAP_SCORE = 0.35
 
 /**
  * 0..1. The clock does most of the work (past the end of their sleep range is
@@ -165,6 +171,7 @@ export const MIN_MINUTES_HERE = 1
  */
 export function sleepiness(input: SleepinessInput): number {
   const { now } = input
+  if (input.nap) return clamp01(NAP_SCORE + 0.35 * clamp01(input.pace) + 0.2 * clamp01(input.windDown ?? 0))
   if (!inTheEvening(now)) return 0
   let score = clockScore(input.schedule, now)
   if (input.windDown !== null) score += 0.15 + 0.2 * clamp01(input.windDown)
@@ -207,15 +214,26 @@ export interface SleepPrompt {
   /** Touches since it showed. */
   touches: number
   foldedAt: number | null
+  /** When it last opened. */
+  shownAt: number | null
+  /** The end of the play timer it has asked for: it asks once for each. */
+  timerAsked: number | null
 }
 
-export const PROMPT_START: SleepPrompt = { showing: false, asks: 0, touches: 0, foldedAt: null }
+export const PROMPT_START: SleepPrompt = { showing: false, asks: 0, touches: 0, foldedAt: null, shownAt: null, timerAsked: null }
+
+/** Asked, and nothing touched for this long: they've dozed off. */
+export const DOZED_MS = 2 * 60_000
 
 export type PromptEvent =
   /** A touch on the game while they play. */
   | { type: 'touch'; at: number }
-  /** A look at how sleepy they seem (every few seconds while they play). */
-  | { type: 'check'; at: number; sleepiness: number; minutesPlaying: number; minutesHere: number }
+  /**
+   * A look at how sleepy they seem (every few seconds while they play).
+   * `timerUpAt`: the end of the play timer they set, once it's up: their own
+   * word that it's time, so it asks whatever the engine thinks.
+   */
+  | { type: 'check'; at: number; sleepiness: number; minutesPlaying: number; minutesHere: number; timerUpAt: number | null }
   /** They left the game while it was asking: that's a no, as playing on is. */
   | { type: 'leave'; at: number }
 
@@ -226,10 +244,25 @@ export function stepPrompt(s: SleepPrompt, e: PromptEvent): SleepPrompt {
     const touches = s.touches + 1
     return touches >= PLAY_ON_TOUCHES ? { ...s, showing: false, touches: 0, foldedAt: e.at } : { ...s, touches }
   }
-  if (s.showing || s.asks >= MAX_ASKS) return s
-  if (e.minutesPlaying < MIN_MINUTES_PLAYING || e.minutesHere < MIN_MINUTES_HERE || e.sleepiness < ASK_AT) return s
+  if (s.showing || e.minutesHere < MIN_MINUTES_HERE) return s
+  // Their play timer is up: it asks, once for that timer, and it isn't one of the engine's own asks.
+  if (e.timerUpAt !== null && s.timerAsked !== e.timerUpAt) return { ...s, showing: true, touches: 0, shownAt: e.at, timerAsked: e.timerUpAt }
+  if (s.asks >= MAX_ASKS) return s
+  if (e.minutesPlaying < MIN_MINUTES_PLAYING || e.sleepiness < ASK_AT) return s
   if (s.foldedAt !== null && e.at - s.foldedAt < ASK_AGAIN_MS) return s
-  return { ...s, showing: true, asks: s.asks + 1, touches: 0 }
+  return { ...s, showing: true, asks: s.asks + 1, touches: 0, shownAt: e.at }
+}
+
+/**
+ * They've dozed off: it asked, and nothing has touched the game for
+ * DOZED_MS since it did (or since their last touch, if that came after).
+ * When they fell asleep is their last touch. Null while they're still there.
+ */
+export function dozedAt(s: SleepPrompt, pace: Pace, now: number): number | null {
+  if (!s.showing || s.shownAt === null) return null
+  const last = Math.max(s.shownAt, pace.lastActiveAt ?? 0)
+  if (now - last < DOZED_MS) return null
+  return pace.lastActiveAt ?? s.shownAt
 }
 
 /* ------------------------------------------------------------ the night */

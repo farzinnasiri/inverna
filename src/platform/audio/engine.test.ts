@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computeDescent } from '@/core/sound/arc'
-import { LAYERS, PRESETS, presetById, SILENT_MIX, type Mix } from '@/core/sound/catalog'
+import { LAYERS, presetById, SILENT_MIX, type Mix } from '@/core/sound/catalog'
 import { harmonicKeyMeta } from '@/core/sound/harmonics'
 import { NOISE_BUFFER_SECONDS } from './buffers'
 import { createNeuroSoundEngine, type NeuroEngineHooks } from './index'
@@ -48,24 +48,9 @@ class MockAudioParam {
   }
 }
 
-interface ConnectionRecord {
-  target: unknown
-  output?: number
-  input?: number
-}
-
 class MockAudioNode {
-  connections: ConnectionRecord[] = []
-  disconnected = false
-
-  connect(target: unknown, output?: number, input?: number) {
-    this.connections.push({ target, output, input })
-    return target
-  }
-
-  disconnect() {
-    this.disconnected = true
-  }
+  connect(target: unknown) { return target }
+  disconnect() {}
 }
 
 class MockGainNode extends MockAudioNode {
@@ -102,14 +87,6 @@ class MockStereoPannerNode extends MockAudioNode {
   pan = new MockAudioParam(0)
 }
 
-class MockChannelMergerNode extends MockAudioNode {
-  readonly numberOfInputs: number
-  constructor(numberOfInputs = 6) {
-    super()
-    this.numberOfInputs = numberOfInputs
-  }
-}
-
 class MockAudioBuffer {
   readonly numberOfChannels: number
   readonly length: number
@@ -136,16 +113,12 @@ class MockBufferSourceNode extends MockAudioNode {
   loopStart = 0
   loopEnd = 0
   playbackRate = new MockAudioParam(1)
-  started = false
   startedLoopEnd = 0
-  startedOffset = 0
   stopped = false
   onended: (() => void) | null = null
 
-  start(_when?: number, offset = 0) {
-    this.started = true
+  start() {
     this.startedLoopEnd = this.loopEnd
-    this.startedOffset = offset
   }
 
   stop() {
@@ -157,8 +130,6 @@ class MockBufferSourceNode extends MockAudioNode {
 class MockOscillatorNode extends MockAudioNode {
   type: 'sine' | 'square' | 'sawtooth' | 'triangle' | 'custom' = 'sine'
   frequency = new MockAudioParam(440)
-  started = false
-  stopped = false
   periodicWave: unknown = null
   onended: (() => void) | null = null
   /** When a stop in the future will end it (fired by `endDue`). */
@@ -169,12 +140,9 @@ class MockOscillatorNode extends MockAudioNode {
     this.periodicWave = wave
   }
 
-  start() {
-    this.started = true
-  }
+  start() {}
 
   stop(when?: number) {
-    this.stopped = true
     if (when !== undefined && when > this.clock()) {
       this.endsAt = when
       return
@@ -193,9 +161,6 @@ class MockOscillatorNode extends MockAudioNode {
 
 interface MockContextOptions {
   initialState?: AudioContextStateLike
-  allowResume?: boolean
-  includeChannelMerger?: boolean
-  includeCompressor?: boolean
   sampleRate?: number
 }
 
@@ -207,11 +172,6 @@ class MockAudioContext implements AudioContextLike {
 
   gains: MockGainNode[] = []
   filters: MockBiquadFilterNode[] = []
-  compressors: MockDynamicsCompressorNode[] = []
-  shapers: MockWaveShaperNode[] = []
-  delays: MockDelayNode[] = []
-  panners: MockStereoPannerNode[] = []
-  mergers: MockChannelMergerNode[] = []
   sources: MockBufferSourceNode[] = []
   oscillators: MockOscillatorNode[] = []
   buffers: MockAudioBuffer[] = []
@@ -219,31 +179,16 @@ class MockAudioContext implements AudioContextLike {
   resumeCalls = 0
   suspendCalls = 0
 
-  private readonly allowResume: boolean
-  createChannelMerger?: (numberOfInputs?: number) => MockChannelMergerNode
-  createDynamicsCompressor?: () => MockDynamicsCompressorNode
-
   constructor(opts: MockContextOptions = {}) {
     this.state = opts.initialState ?? 'suspended'
-    this.allowResume = opts.allowResume ?? true
     this.sampleRate = opts.sampleRate ?? 8000
-
-    if (opts.includeChannelMerger ?? true) {
-      this.createChannelMerger = (numberOfInputs = 2) => {
-        const node = new MockChannelMergerNode(numberOfInputs)
-        this.mergers.push(node)
-        return node
-      }
-    }
-
-    if (opts.includeCompressor ?? true) {
-      this.createDynamicsCompressor = () => {
-        const node = new MockDynamicsCompressorNode()
-        this.compressors.push(node)
-        return node
-      }
-    }
   }
+
+  createChannelMerger() { return new MockAudioNode() }
+  createDynamicsCompressor() { return new MockDynamicsCompressorNode() }
+  createWaveShaper() { return new MockWaveShaperNode() }
+  createDelay() { return new MockDelayNode() }
+  createStereoPanner() { return new MockStereoPannerNode() }
 
   createGain() {
     const node = new MockGainNode()
@@ -254,24 +199,6 @@ class MockAudioContext implements AudioContextLike {
   createBiquadFilter() {
     const node = new MockBiquadFilterNode()
     this.filters.push(node)
-    return node
-  }
-
-  createWaveShaper() {
-    const node = new MockWaveShaperNode()
-    this.shapers.push(node)
-    return node
-  }
-
-  createDelay() {
-    const node = new MockDelayNode()
-    this.delays.push(node)
-    return node
-  }
-
-  createStereoPanner() {
-    const node = new MockStereoPannerNode()
-    this.panners.push(node)
     return node
   }
 
@@ -300,7 +227,7 @@ class MockAudioContext implements AudioContextLike {
 
   async resume() {
     this.resumeCalls += 1
-    if (this.allowResume) this.state = 'running'
+    this.state = 'running'
   }
 
   async suspend() {
@@ -331,11 +258,17 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+// Lifecycle tests only need an audible signal. Generate full stereo textures
+// in the layer tests, not on every pause, interruption or timer change.
+const chord: Mix = { ...SILENT_MIX, padGain: 0.5, harmonicKey: 'd-dorian' }
+const nextChord: Mix = { ...chord, harmonicKey: 'f-lydian' }
+const noise: Mix = { ...SILENT_MIX, layers: { pink: 0.4 } }
+
 describe('createNeuroSoundEngine — headless & restricted fallbacks', () => {
   it('never throws when AudioContext is unavailable or constructor throws', () => {
     const nullEngine = createNeuroSoundEngine({ createContext: () => null })
     expect(nullEngine.isRunning).toBe(false)
-    expect(() => nullEngine.setMix(PRESETS[0]!.mix, 1)).not.toThrow()
+    expect(() => nullEngine.setMix(chord, 1)).not.toThrow()
     expect(() => nullEngine.cue('tap', 0.8)).not.toThrow()
     expect(() => nullEngine.stop(0.5)).not.toThrow()
 
@@ -344,7 +277,7 @@ describe('createNeuroSoundEngine — headless & restricted fallbacks', () => {
         throw new Error('AudioSessionDenied')
       },
     })
-    expect(() => throwEngine.setMix(PRESETS[0]!.mix, 0.5)).not.toThrow()
+    expect(() => throwEngine.setMix(chord, 0.5)).not.toThrow()
     expect(throwEngine.isRunning).toBe(false)
   })
 })
@@ -355,7 +288,7 @@ describe('createNeuroSoundEngine — lifecycle, races & remote controls', () => 
     expect(contexts).toHaveLength(0)
 
     engine.setMaster(0.75, 0.3)
-    engine.setMix(PRESETS[0]!.mix, 0.8)
+    engine.setMix(noise, 0.8)
     const ctx = contexts[0]!
     expect(ctx.resumeCalls).toBe(1)
     expect(ctx.state).toBe('running')
@@ -366,7 +299,7 @@ describe('createNeuroSoundEngine — lifecycle, races & remote controls', () => 
     engine.stop(1.0)
     expect(engine.isRunning).toBe(false)
     vi.advanceTimersByTime(400)
-    engine.setMix(PRESETS[1]!.mix, 0.5)
+    engine.setMix(noise, 0.5)
     expect(engine.isRunning).toBe(true)
     vi.advanceTimersByTime(1000)
     expect(ctx.suspendCalls).toBe(0)
@@ -375,6 +308,7 @@ describe('createNeuroSoundEngine — lifecycle, races & remote controls', () => 
     engine.stop(0.2, { hideNotification: true })
     vi.advanceTimersByTime(400)
     expect(ctx.suspendCalls).toBe(1)
+    expect(ctx.sources.length).toBeGreaterThan(0)
     expect(ctx.sources.every((s) => s.stopped)).toBe(true)
   })
 
@@ -391,12 +325,12 @@ describe('createNeuroSoundEngine — lifecycle, races & remote controls', () => 
       createContext: () => ctx,
       hooks: { onPrepareSession: prepare, onIdle: idle },
     })
-    engine.setMix(PRESETS[0]!.mix, 1.4)
+    engine.setMix(chord, 1.4)
     engine.stop(1.4)
     await vi.advanceTimersByTimeAsync(2000)
     expect(ctx.state).toBe('suspended')
 
-    if (restart) engine.setMix(PRESETS[1]!.mix)
+    if (restart) engine.setMix(nextChord)
     idle.mockClear()
     activation.resolve()
     await vi.advanceTimersByTimeAsync(0)
@@ -417,10 +351,10 @@ describe('createNeuroSoundEngine — lifecycle, races & remote controls', () => 
     })
     const engine = createNeuroSoundEngine({ createContext: () => ctx })
 
-    engine.setMix(PRESETS[0]!.mix)
+    engine.setMix(chord)
     engine.stop(0)
     await vi.advanceTimersByTimeAsync(0)
-    engine.setMix(PRESETS[1]!.mix)
+    engine.setMix(nextChord)
     suspension.resolve()
     await vi.advanceTimersByTimeAsync(0)
 
@@ -441,8 +375,7 @@ describe('createNeuroSoundEngine — lifecycle, races & remote controls', () => 
       },
     })
     engine.onExternalPlay?.((mix) => resumed.push(mix))
-    const audible = PRESETS[0]!.mix
-    engine.setMix(audible, 0.2)
+    engine.setMix(chord, 0.2)
     expect(remote!.isPlaying()).toBe(true)
 
     engine.setMix(SILENT_MIX, 0.2)
@@ -452,7 +385,7 @@ describe('createNeuroSoundEngine — lifecycle, races & remote controls', () => 
     // A headphone tap used to be ignored here, forever.
     remote!.onPlay()
     expect(engine.isRunning).toBe(true)
-    expect(resumed).toEqual([audible])
+    expect(resumed).toEqual([chord])
   })
 })
 
@@ -466,19 +399,11 @@ describe('createNeuroSoundEngine — the sleep fade', () => {
   it('fades to silence on the audio clock, stops, suspends and notifies at expiry', async () => {
     const idle = vi.fn()
     const expired = vi.fn()
-    const ctxs: MockAudioContext[] = []
-    const engine = createNeuroSoundEngine({
-      createContext: () => {
-        const c = new MockAudioContext({ initialState: 'running' })
-        ctxs.push(c)
-        return c
-      },
-      hooks: { onIdle: idle },
-    })
+    const { engine, contexts } = makeTestEngine({ initialState: 'running', hooks: { onIdle: idle } })
     engine.onExpired?.(expired)
-    engine.setMix(PRESETS[0]!.mix, 0.2)
+    engine.setMix(chord, 0.2)
     engine.scheduleSleepFade!(60, 12)
-    const ctx = ctxs[0]!
+    const ctx = contexts[0]!
     ctx.currentTime += 60
     for (const o of ctx.oscillators) o.endDue()
     expect(engine.isRunning).toBe(false)
@@ -492,7 +417,7 @@ describe('createNeuroSoundEngine — the sleep fade', () => {
     const expired = vi.fn()
     const { engine, contexts } = makeTestEngine({ initialState: 'running' })
     engine.onExpired?.(expired)
-    engine.setMix(PRESETS[0]!.mix, 0.2)
+    engine.setMix(chord, 0.2)
     engine.scheduleSleepFade!(60, 12)
     const ctx = contexts[0]!
     const first = ctx.oscillators.find((o) => o.endsAt !== null && Math.abs(o.endsAt - (ctx.currentTime + 60)) < 1e-6)!
@@ -512,13 +437,13 @@ describe('createNeuroSoundEngine — the sleep fade', () => {
   // An edit during the last 12 s used to swell the sound back to full.
   it('editing the mix during the fade keeps fading', () => {
     const { engine, contexts } = makeTestEngine({ initialState: 'running' })
-    engine.setMix(PRESETS[0]!.mix, 0.2)
+    engine.setMix(chord, 0.2)
     engine.scheduleSleepFade!(20, 12)
     const ctx = contexts[0]!
     const fade = sleepFadeGain(ctx, ctx.currentTime + 20)
     ctx.currentTime += 15
     const before = fade.gain.calls.length
-    engine.setMix(PRESETS[1]!.mix, 0.25)
+    engine.setMix(nextChord, 0.25)
     const after = fade.gain.calls.slice(before)
     expect(after.some((c) => c.method === 'linearRampToValueAtTime' && c.args[0] === 1)).toBe(false)
   })
@@ -538,7 +463,7 @@ describe('createNeuroSoundEngine — interruptions', () => {
       },
     })
     engine.onInterruption?.((e) => events.push(e))
-    engine.setMix(PRESETS[0]!.mix, 0.2)
+    engine.setMix(chord, 0.2)
     remote!.onInterruption({ phase: 'began' })
     expect(engine.isRunning).toBe(false)
     remote!.onInterruption({ phase: 'ended', shouldResume: true })
@@ -548,7 +473,7 @@ describe('createNeuroSoundEngine — interruptions', () => {
 })
 
 describe('createNeuroSoundEngine — background-safe layers, harmonic pad & AM descent', () => {
-  it('synthesises all 7 layers + 4-voice harmonic pad + 0.1 Hz breath + AM LFO with zero JS timers', () => {
+  it('loops audible stereo textures, keeps breath and pulse on the audio clock and follows the wind down', () => {
     const { engine, contexts } = makeTestEngine({ initialState: 'running', sampleRate: 8000 })
 
     const allMix: Mix = {
@@ -588,10 +513,14 @@ describe('createNeuroSoundEngine — background-safe layers, harmonic pad & AM d
     expect(oscFreqs.some((f) => Math.abs(f - 0.1) < 0.015)).toBe(true)
     expect(oscFreqs.some((f) => Math.abs(f - 5.0) < 0.1)).toBe(true)
 
-    // Verify zero JS timer spawns when advancing time (100% CoreAudio background-safe!)
+    // A native loop must have its end set before start or iOS clamps its offset to zero.
+    for (const src of ctx.sources) {
+      expect(src.loop).toBe(true)
+      expect(src.startedLoopEnd).toBeCloseTo(src.buffer!.duration, 5)
+    }
     const sourcesBefore = ctx.sources.length
     vi.advanceTimersByTime(4000)
-    expect(ctx.sources.length).toBe(sourcesBefore)
+    expect(ctx.sources).toHaveLength(sourcesBefore)
 
     // Apply live Iso-descent update during a wind down -> shifts AM rate and master warmth filter cleanly
     const unplugStart = new Date(2026, 10, 24, 22, 30, 0)
@@ -610,51 +539,44 @@ describe('createNeuroSoundEngine — background-safe layers, harmonic pad & AM d
 
     engine.stop(0.2)
     vi.advanceTimersByTime(400)
+    expect(ctx.sources.length).toBeGreaterThan(0)
     expect(ctx.sources.every((s) => s.stopped)).toBe(true)
   })
 
-  it('sets loopEnd === buffer.duration before start() and scales playbackRate for native 48 kHz', () => {
+  it('plays a lower-rate noise buffer at its original duration on a 48 kHz iPhone', () => {
     const { engine, contexts } = makeTestEngine({
       initialState: 'running',
       sampleRate: 48000,
       compensateBufferSampleRate: true,
     })
-
-    engine.setMix(
-      { layers: { rain: 0.6, waves: 0.6, fire: 0.6, wind: 0.6 }, padGain: 0, band: null, bandGain: 0, carrier: 146.83 },
-      0.1,
-    )
-
+    engine.setMix(noise, 0.1)
     const ctx = contexts[0]!
-    expect(ctx.sources.length).toBeGreaterThanOrEqual(10)
-    for (const src of ctx.sources) {
-      expect(src.loop).toBe(true)
-      expect(src.startedLoopEnd).toBeCloseTo(src.buffer!.duration, 5)
-      expect(src.playbackRate.value).toBeLessThan(1)
-    }
+    const src = ctx.sources[0]!
+    const buffer = src.buffer!
+    expect(buffer.sampleRate).toBeLessThan(ctx.sampleRate)
+    // Native consumes playbackRate buffer frames per output frame.
+    expect(buffer.length / src.playbackRate.value / ctx.sampleRate).toBeCloseTo(buffer.duration)
     engine.stop(0)
   })
 
   it('crossfades to a new chord on a sound switch instead of bending the old one', () => {
     const { engine, contexts } = makeTestEngine({ initialState: 'running' })
-    const a = PRESETS.find((p) => p.id === 'theta-rain')!
-    const b = PRESETS.find((p) => p.harmonicKey !== a.harmonicKey)!
-    engine.setMix(a.mix, 0.5)
+    engine.setMix(chord, 0.5)
     const ctx = contexts[0]!
     const before = new Set(ctx.oscillators)
-    engine.setMix(b.mix, 0.5)
-    // The old chord's pitches never slide (that was the "bueee").
-    const chordHz = harmonicKeyMeta(a.harmonicKey).padHz
-    // Chord voices carry the timbre's periodic wave (binaural carriers are plain sines).
-    const voices = [...before].filter(
-      (o) => o.periodicWave !== null && chordHz.some((hz) => Math.abs(o.frequency.value - hz) < hz * 0.01),
-    )
+    const playsChord = (o: MockOscillatorNode, mix: Mix) =>
+      o.periodicWave !== null && harmonicKeyMeta(mix.harmonicKey!).padHz.some(hz => Math.abs(o.frequency.value - hz) < hz * 0.01)
+    const voices = [...before].filter(o => playsChord(o, chord))
     expect(voices.length).toBeGreaterThan(0)
-    for (const osc of voices) {
-      expect(osc.frequency.calls.some((c) => c.method === 'linearRampToValueAtTime')).toBe(false)
+    const pitches = voices.map(o => o.frequency.value)
+
+    engine.setMix(nextChord, 0.5)
+    expect(voices.map(o => o.frequency.value)).toEqual(pitches)
+    // Let the old chord fade, but retire it even if JS goes to sleep.
+    for (const voice of voices) {
+      expect(voice.endsAt ?? 0, 'old voice needs a scheduled stop after the fade').toBeGreaterThan(ctx.currentTime)
     }
-    // A fresh chord was built for the new sound.
-    expect(ctx.oscillators.length).toBeGreaterThan(before.size)
+    expect(ctx.oscillators.some(o => !before.has(o) && playsChord(o, nextChord))).toBe(true)
     engine.stop(0)
   })
 })
@@ -700,44 +622,41 @@ describe('createNeuroSoundEngine — game sounds & activation', () => {
 })
 
 describe('createNeuroSoundEngine — edits', () => {
-  // A fader drag re-sent every layer, the pad and the pulse a dozen times a second.
-  it('a fader moving changes only its own layer', () => {
-    const { engine, contexts } = makeTestEngine({ initialState: 'running' })
-    const base = PRESETS[0]!.mix
-    engine.setMix(base, 0.2)
-    const ctx = contexts[0]!
-    const before = ctx.gains.map((g) => g.gain.calls.length)
-    const oscBefore = ctx.oscillators.length
-    const [firstLayer] = Object.keys(base.layers) as (keyof typeof base.layers)[]
-    engine.setMix({ ...base, layers: { ...base.layers, [firstLayer!]: (base.layers[firstLayer!] ?? 0) * 0.5 } }, 0.25)
-    const touched = ctx.gains.filter((g, i) => g.gain.calls.length > (before[i] ?? 0)).length
-    expect(touched).toBeLessThanOrEqual(2)
-    expect(ctx.oscillators.length).toBe(oscBefore)
-  })
-
-  // The Composer lagged: every fader step re-sent the lock screen's Now Playing card
-  // and asked the audio session to start again, a native round trip each time.
-  it('a fader drag neither re-sends Now Playing nor wakes the audio session again', () => {
+  // A drag used to re-send every layer and wake the audio session on every step.
+  it('moves the chosen fader without rescheduling other layers or refreshing the lock screen', () => {
     const nowPlaying = vi.fn()
     const prepare = vi.fn()
     const hooks = { onNowPlayingUpdate: nowPlaying, onPrepareSession: prepare }
     const { engine, contexts } = makeTestEngine({ initialState: 'running', hooks })
-    const base = PRESETS[0]!.mix
-    engine.setMix(base, 0.2)
+    const mix = (pink: number, brown: number): Mix => ({ ...chord, layers: { pink, brown } })
+    engine.setMix(mix(0.6, 0.5), 0.2)
     const ctx = contexts[0]!
-    const shown = nowPlaying.mock.calls.length
-    const prepared = prepare.mock.calls.length
+    // Identify the brown layer by moving it once, independent of graph layout.
+    const levels = () => ctx.gains.map(({ gain }) => gain.value)
+    const initial = levels()
+    engine.setMix(mix(0.6, 0.3), 0.25)
+    const brown = ctx.gains.filter(({ gain }, i) => gain.value < (initial[i] ?? 0))
+    expect(brown.length).toBeGreaterThan(0)
+    const brownCalls = () => brown.map(({ gain }) => gain.calls.length)
+    const scheduled = brownCalls()
+    const before = levels()
+    const voices = ctx.oscillators.length
     const resumed = ctx.resumeCalls
-    const [layer] = Object.keys(base.layers) as (keyof typeof base.layers)[]
-    for (let i = 1; i <= 12; i++) engine.setMix({ ...base, layers: { ...base.layers, [layer!]: i / 20 } }, 0.25)
-    expect(nowPlaying.mock.calls.length).toBe(shown)
-    expect(prepare.mock.calls.length).toBe(prepared)
+    nowPlaying.mockClear()
+    prepare.mockClear()
+    for (const level of [0.5, 0.4, 0.3]) engine.setMix(mix(level, 0.3), 0.25)
+
+    expect(levels().some((value, i) => value < (before[i] ?? 0))).toBe(true)
+    expect(brownCalls()).toEqual(scheduled)
+    expect(ctx.oscillators).toHaveLength(voices)
+    expect(nowPlaying).not.toHaveBeenCalled()
+    expect(prepare).not.toHaveBeenCalled()
     expect(ctx.resumeCalls).toBe(resumed)
   })
 
   it('an edit still wakes a context that was stopped under it', () => {
     const { engine, contexts } = makeTestEngine({ initialState: 'running' })
-    const base = PRESETS[0]!.mix
+    const base = chord
     engine.setMix(base, 0.2)
     const ctx = contexts[0]!
     ctx.state = 'suspended'
@@ -752,7 +671,7 @@ describe('createNeuroSoundEngine — muffled', () => {
   // and come back exactly as it was, or every sound after onboarding stays dull.
   it('cuts the highs deeply when muffled and returns to the night’s own tilt after', () => {
     const { engine, contexts } = makeTestEngine({ initialState: 'running' })
-    engine.setMix(PRESETS[0]!.mix, 0.2)
+    engine.setMix(chord, 0.2)
     const shelf = contexts[0]!.filters.find((f) => f.type === 'highshelf')!
     const before = { hz: shelf.frequency.value, db: shelf.gain.value }
     engine.setMuffle?.(1, 1)

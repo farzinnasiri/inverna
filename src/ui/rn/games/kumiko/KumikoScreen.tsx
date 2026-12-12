@@ -23,6 +23,8 @@ import Animated, {
 import { Lightbulb } from 'lucide-react-native'
 import { paletteFamily, resolveBackdrop, SCENE_PALETTES } from '@/core/backdrop/scenes'
 import { isArrayOf, isRecord, isString } from '@/core/decode'
+import { sessionEnd } from '@/core/session'
+import { countdownOf } from '@/core/sessionState'
 import { eveningState, windowProgress } from '@/core/evening'
 import {
   advancePattern,
@@ -50,6 +52,7 @@ import { IconButton } from '@/ui/rn/controls'
 import { GameShell, type GameScreenProps } from '@/ui/rn/GameShell'
 import { GLASS_TINT, GlassSurface } from '@/ui/rn/Glass'
 import { useAppActive, useCalm, useFeedback, useGameSave, useReducedMotion } from '@/ui/rn/hooks'
+import { useSession } from '@/ui/state/session'
 import { currentSchedule, tonightFeelOf, useSettings } from '@/ui/state/settings'
 import { intentOf } from '@/core/tonight'
 import { useSceneSound, useSound } from '@/ui/state/sound'
@@ -112,7 +115,9 @@ export function KumikoScreen({ onExit }: GameScreenProps) {
     const soundSt = useSound.getState()
     const ev = eveningState(currentSchedule(now), now)
     const feel = tonightFeelOf(st.tonightFeel, now)
-    const stopAt = soundSt.stopAt
+    // Tonight's weave fits the time there is to play: until the dark or their nap, else until the sound fades.
+    const ready = countdownOf(useSession.getState().phase)
+    const stopAt = ready ? sessionEnd(ready) : soundSt.stopAt
     const minsLeft =
       stopAt !== null && stopAt > now.getTime()
         ? Math.max(1, Math.round((stopAt - now.getTime()) / 60_000))

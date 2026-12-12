@@ -79,24 +79,23 @@ describe('tonight: three sounds to choose from', () => {
   it('always includes their own sound, and keeps a playing sound in the middle', () => {
     const mine: SoundCandidate = { id: 'mine', family: 'own', mix: { ...SILENT_MIX, layers: { rain: 0.4 } } }
     expect(chooseSounds(spotOf({ sleepy: 0.5, mind: 0.5 }), [...free, mine], { own: 'mine' }).options).toContain('mine')
+    const match = chooseSounds(soundSpot(mine), [...all, mine])
+    expect(match.options[match.selected]).toBe(mine.id)
     const kept = chooseSounds(spotOf({ sleepy: 0.1, mind: 0.1 }), all, { playing: 'deep-drift' })
     expect(kept.options[1]).toBe('deep-drift')
     expect(kept.keptPlaying).toBe(true)
   })
 
-  it('puts the middle one nearest to where they are on the map', () => {
-    for (const spot of [{ x: 0.2, y: 0.8 }, { x: 0.8, y: 0.2 }, { x: 0.5, y: 0.5 }]) {
-      const { options } = chooseSounds(spot, all)
-      const away = (id: string) => {
-        const p = soundSpot(all.find((c) => c.id === id)!)
-        return Math.hypot(p.x - spot.x, p.y - spot.y)
+  it('selects a sound at its own spot even when candidates arrive in a different order', () => {
+    const reverse = [...all].reverse()
+    for (const sound of all) {
+      const spot = soundSpot(sound)
+      for (const pool of [all, reverse]) {
+        const { options, selected } = chooseSounds(spot, pool)
+        // Sounds can share a spot. Either is a valid match.
+        expect(soundSpot(pool.find(c => c.id === options[selected])!)).toEqual(spot)
       }
-      expect(Math.min(...all.map((c) => away(c.id)))).toBeCloseTo(away(options[1]!))
     }
-    // Their own sound sits on the map too, from its mix.
-    const mine = soundSpot({ id: 'mine', family: 'own', mix: { ...SILENT_MIX, layers: { rain: 0.4 } } })
-    expect(mine.x).toBeGreaterThanOrEqual(0)
-    expect(mine.y).toBeLessThanOrEqual(1)
   })
 })
 
@@ -109,8 +108,8 @@ describe('tonight: help me pick (mind, body, day)', () => {
     expect(dayPartsSoFar(dayHour(at(22)))).toBe(3)
     expect(dayPartsSoFar(dayHour(at(2, 0, 11)))).toBe(3)
     // A hard evening doesn't count before the evening.
-    expect(dayLevel([0.2, 0.4, 1], 15)).toBeCloseTo(0.3)
-    expect(dayLevel([0.2, 0.4, 1], 22)).toBeCloseTo(0.5333, 3)
+    expect(dayLevel([0.2, 0.4, 1], 15)).toBe(dayLevel([0.2, 0.4, 0], 15))
+    expect(dayLevel([0.2, 0.4, 1], 22)).toBeGreaterThan(dayLevel([0.2, 0.4, 0], 22))
   })
 
   it('reads the body as sleepiness and back', () => {
@@ -135,7 +134,9 @@ describe('tonight: how long getting ready lasts', () => {
     expect(windDownLength(DEFAULT_SCHEDULE, at(20, 0), 30)).toMatchObject({ minutes: 30, toBedtime: false })
     expect(windDownLength(DEFAULT_SCHEDULE, at(0, 30, 11), 45)).toMatchObject({ minutes: 15, toBedtime: false })
     const { options } = windDownLength(DEFAULT_SCHEDULE, at(22, 35), 30)
-    expect(options).toEqual([25, 15, 30, 45, 60])
+    expect(options[0]).toBe(25)
+    const usual = windDownLength(DEFAULT_SCHEDULE, at(22, 30), 30)
+    expect(usual.options.filter(m => m === 30)).toHaveLength(1)
   })
 })
 

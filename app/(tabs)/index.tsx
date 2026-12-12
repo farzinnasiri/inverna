@@ -13,13 +13,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler'
-import { useIsFocused, useRouter } from 'expo-router'
+import { useIsFocused } from 'expo-router'
 import { allowedTimer, canPlayGame, canUseManualLight } from '@/core/access'
 import { PAGE_COLUMNS, PAGE_ROWS, PIN_LIMIT, type PageSlot } from '@/core/games/arrange'
 import { gameMeta, type GameId } from '@/core/games/catalog'
 import { eveningState } from '@/core/evening'
 import { nightKey, overrideActive } from '@/core/night'
 import { sessionEnd } from '@/core/session'
+import { countdownOf, isUp } from '@/core/sessionState'
 import { clamp } from '@/core/math'
 import { feel } from '@/ui/feel'
 import { alarm as alarmCopy, play as copy } from '@/ui/copy'
@@ -31,9 +32,10 @@ import { tabBarClearance, useDeferredSheet, useReducedMotion, useResponsiveLayou
 import { EASE_OUT, Rise } from '@/ui/rn/motion'
 import { GamePeek } from '@/ui/rn/play/GamePeek'
 import { GameTile, TileFace, type Rect } from '@/ui/rn/play/GameTile'
-import { clock12, heroFor } from '@/ui/rn/play/hero'
+import { bedtimeCounts, clock12, heroFor, timeToBed } from '@/ui/rn/play/hero'
 import { PageDots } from '@/ui/rn/play/PageDots'
-import { HERO_MIN, PlayHero, SOUND_ROW_H } from '@/ui/rn/play/PlayHero'
+import { HERO_MIN, PlayHero } from '@/ui/rn/play/PlayHero'
+import { PlaySoundRow, SOUND_ROW_H } from '@/ui/rn/play/PlaySoundRow'
 import { useGameOrder } from '@/ui/rn/play/useGameOrder'
 import { usePlayOffers } from '@/ui/rn/play/usePlayOffers'
 import { FreeDoor } from '@/ui/rn/play/FreeDoor'
@@ -44,13 +46,13 @@ import { TimerSheet } from '@/ui/rn/TimerSheet'
 import { TonightSheet } from '@/ui/rn/TonightSheet'
 import { GLASS_TINT, GlassGroup, GlassSurface } from '@/ui/rn/Glass'
 import { useTokenColors } from '@/ui/hooks/useTokenColors'
+import { launchGame } from '@/ui/launchGame'
 import { useNav } from '@/ui/state/nav'
 import { useSession } from '@/ui/state/session'
 import { useCurrentSchedule, useSettings } from '@/ui/state/settings'
 import { resolveTimer, UNTIL_LIGHTS_OUT, useSound } from '@/ui/state/sound'
 import { useIsUnlocked } from '@/ui/state/unlock'
-import { clearNapAlarm } from '@/ui/alarms'
-import { backToSleep, endWindDown, goToSleep, isSleepTime } from '@/ui/windDown'
+import { backToSleep, endWindDown, goToSleep, isSleepTime, turnOffNapAlarm } from '@/ui/windDown'
 
 /** The wind-down's default once it's already bedtime or later, in minutes. */
 
@@ -65,7 +67,6 @@ const PAGER_FOOTER_H = 28
 const ARRIVAL_WAVE_SECONDS = 3.6
 
 function HomeScreen() {
-  const router = useRouter()
   const { height, width, insets, isCompact, isLarge, sideMargin } = useResponsiveLayout()
   const reduced = useReducedMotion()
 
@@ -78,9 +79,9 @@ function HomeScreen() {
   const playNudged = useSettings((s) => s.playNudged)
   const setSettings = useSettings((s) => s.set)
 
-  const session = useSession((s) => s.session)
-  const lifted = useSession((s) => s.lifted)
-  const liftedNap = useSession((s) => s.nap)
+  const phase = useSession((s) => s.phase)
+  /** Getting ready for bed, or playing before a nap: what the bar counts down to. */
+  const ready = countdownOf(phase)
   const soundStopAt = useSound((s) => s.stopAt)
   const adaptiveLight = useSettings((s) => s.adaptiveLight)
   const soundPlaying = useSound((s) => s.playing)
@@ -111,26 +112,26 @@ function HomeScreen() {
   useEffect(() => {
     if (!clockFocused) return
     setNow(new Date())
-    const id = setInterval(() => setNow(new Date()), session ? 10_000 : 30_000)
+    const id = setInterval(() => setNow(new Date()), ready ? 10_000 : 30_000)
     return () => clearInterval(id)
-  }, [session, clockFocused])
+  }, [ready, clockFocused])
 
   // Bedtime is the pivot: what Play says depends on where tonight stands.
-  const evening = eveningState(schedule, now, session?.startedAt ?? null)
+  const evening = eveningState(schedule, now, ready?.kind === 'windDown' ? ready.startedAt : null)
   const sleptTonight = lastLightsOutNight === nightKey(now)
   const hero = heroFor({
     evening,
     now,
     name,
     sleptTonight,
-    movedTonight: overrideActive(tonightBedtime, now) && !session,
+    movedTonight: overrideActive(tonightBedtime, now) && !ready,
     bedtimeDefault,
-    ready: session
+    ready: ready
       ? {
-          startedAt: session.startedAt,
-          endsAt: sessionEnd(session),
+          endsAt: sessionEnd(ready),
           dimming: adaptiveLight || !canUseManualLight(unlocked),
           slowing: soundPlaying,
+          nap: ready.kind !== 'windDown',
         }
       : null,
   })
@@ -140,8 +141,8 @@ function HomeScreen() {
   // Tapping the bar to stop getting ready, or to turn off a nap's alarm, asks first.
   const [stopAsk, setStopAsk] = useState<StopAsk | null>(null)
   const alarmAt = napAlarmAt !== null && napAlarmAt > now.getTime() ? new Date(napAlarmAt) : null
-  // Gone on its own (lights out, the alarm's time passed): the question goes with it, never left to pop up next time.
-  const stopGone = (stopAsk === 'ready' && !session) || (stopAsk === 'alarm' && !alarmAt)
+  // Gone on its own (the dark came, the alarm's time passed): the question goes with it, never left to pop up next time.
+  const stopGone = (stopAsk === 'ready' && !ready) || (stopAsk === 'alarm' && !alarmAt)
   useEffect(() => {
     if (stopGone) setStopAsk(null)
   }, [stopGone])
@@ -160,19 +161,6 @@ function HomeScreen() {
     if (gameSheet !== null || pinReturn || reordering) return
     holdPrompts(1000)
     gamePeek.open({ id })
-  }
-
-  const launchGame = (id: GameId) => {
-    if (!canPlayGame(id, unlocked)) {
-      useNav.getState().openPaywall('game', gameMeta(id).name)
-      return
-    }
-    const st = useSettings.getState()
-    setSettings({
-      lastGame: id,
-      plays: { ...st.plays, [id]: (st.plays[id] ?? 0) + 1 },
-    })
-    router.push(`/game/${id}`)
   }
 
   const togglePin = (id: GameId) => {
@@ -214,10 +202,10 @@ function HomeScreen() {
     setReordering(false)
   }
 
-  // Sized to fit one screen: Wind down sits above the tab bar, the pages of
-  // games take the height they want (up to a comfortable size), and the hero
-  // takes whatever is left, its content centred so changing text never moves
-  // the games. It still scrolls with a little give, like the other tabs.
+  // Sized to fit one screen: the sound row sits above the tab bar, the bedtime
+  // bar above the games, the pages of games take the height they want (up to a
+  // comfortable size), and the hero takes whatever is left, its content
+  // centred so changing text never moves the games. It still scrolls with a little give, like the other tabs.
   const windH = useWindH()
   // The Free capsule's band, kept clear above Play's big line (0 once Premium).
   const [freeBottom, setFreeBottom] = useState(0)
@@ -397,14 +385,14 @@ function HomeScreen() {
     transform: [{ translateX: nudge.get() }],
   }))
 
-  // When lights out is, said on the bar while getting ready.
-  const lightsOut = session ? new Date(sessionEnd(session)) : null
+  // When the screen goes dark (or their nap starts), said on the bar while getting ready.
+  const lightsOut = ready ? new Date(sessionEnd(ready)) : null
   // Up for a moment after lights out: the bar's way back, and how long the sound plays on (a nap's alarm, if it has one).
-  const rest = lifted
+  const rest = isUp(phase)
     ? {
-        label: liftedNap ? copy.backToNap : copy.backToSleep,
+        label: phase.kind === 'napUp' ? copy.backToNap : copy.backToSleep,
         line:
-          liftedNap && alarmAt
+          phase.kind === 'napUp' && alarmAt
             ? alarmCopy.napPill(clock12(alarmAt))
             : soundStopAt !== null
               ? copy.soundUntil(clock12(new Date(soundStopAt)))
@@ -440,7 +428,7 @@ function HomeScreen() {
           <FreeDoor hidden={overlayPhase !== 'idle' || holdHeroPhrase} onBottom={setFreeBottom} />
           <PlayHero
             hero={hero}
-            running={Boolean(session)}
+            running={ready !== null}
             insetTop={insets.top}
             sideMargin={sideMargin}
             width={width}
@@ -450,8 +438,43 @@ function HomeScreen() {
             holdHeroPhrase={holdHeroPhrase}
             topReserve={heroReserve}
             onBedtime={() => setTonightOpen(true)}
-            onTimer={() => setTimerOpen(true)}
           />
+
+          {/* The ways to bed: getting ready, a nap, or the moon. Rests while the pins are being reordered. */}
+          <HandoffStage phase={overlayPhase} delay={800} reduced={reduced}>
+            <WaveLift baseX={0} baseY={insets.top + gridY - windH - sectionGap} amount={0.8}>
+              <Rise {...ARRIVE_DOCK} delay={200} reduced={reduced}>
+                <View
+                  pointerEvents={reordering ? 'none' : 'auto'}
+                  accessibilityElementsHidden={reordering}
+                  importantForAccessibility={reordering ? 'no-hide-descendants' : 'auto'}
+                  style={reordering ? styles.resting : undefined}
+                >
+                  <WindDownBar
+                    running={ready !== null}
+                    toNap={ready !== null && ready.kind !== 'windDown'}
+                    nap={!isSleepTime(now)}
+                    lightsOut={lightsOut ? clock12(lightsOut) : ''}
+                    reduced={reduced}
+                    onStart={() => useNav.getState().setBedtime('bed')}
+                    onNap={() => useNav.getState().setBedtime('nap')}
+                    onSleep={() => goToSleep()}
+                    onEnd={() => {
+                      setStopAsk('ready')
+                    }}
+                    alarm={alarmAt ? clock12(alarmAt) : ''}
+                    onAlarmOff={() => {
+                      setStopAsk('alarm')
+                    }}
+                    rest={rest}
+                    onBackToSleep={backToSleep}
+                    lit={bedtimeCounts(evening, now)}
+                    toBed={timeToBed(evening, now)}
+                  />
+                </View>
+              </Rise>
+            </WaveLift>
+          </HandoffStage>
 
           {/* The games, a page at a time. */}
           <View
@@ -554,12 +577,12 @@ function HomeScreen() {
             </HandoffStage>
           </View>
 
-          {/* Wind down, in thumb reach: one tap starts it at the length shown. */}
+          {/* The sound, in thumb reach: what plays, play or pause, and its timer. */}
           <HandoffStage phase={overlayPhase} delay={2300} reduced={reduced}>
-            <WaveLift baseX={0} baseY={insets.top} amount={0.8}>
+            <WaveLift baseX={0} baseY={insets.top + gridY + gridH + pagerFooterH} amount={0.8}>
               <Rise {...ARRIVE_DOCK} delay={560} reduced={reduced}>
                 {reordering ? (
-                  // While reordering, the one way out sits where Unplug was.
+                  // While reordering, the one way out takes the sound row's place, under the thumb.
                   <Pressable
                     onPress={endReorder}
                     accessibilityRole="button"
@@ -567,29 +590,12 @@ function HomeScreen() {
                     accessibilityHint={copy.reorderDoneHint}
                     style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.98 : 1 }] }]}
                   >
-                    <GlassSurface variant="pill" radius={windH / 2} tint={GLASS_TINT.primary} style={[styles.doneBar, { height: windH }]}>
+                    <GlassSurface variant="pill" radius={SOUND_ROW_H / 2} tint={GLASS_TINT.primary} style={[styles.doneBar, { height: SOUND_ROW_H }]}>
                       <Text style={[styles.doneText, { color: color.ink }]}>{copy.reorderDone}</Text>
                     </GlassSurface>
                   </Pressable>
                 ) : (
-                  <WindDownBar
-                    running={Boolean(session)}
-                    nap={!isSleepTime(now)}
-                    lightsOut={lightsOut ? clock12(lightsOut) : ''}
-                    reduced={reduced}
-                    onStart={() => useNav.getState().setBedtime('bed')}
-                    onNap={() => useNav.getState().setBedtime('nap')}
-                    onSleep={goToSleep}
-                    onEnd={() => {
-                      setStopAsk('ready')
-                    }}
-                    alarm={alarmAt ? clock12(alarmAt) : ''}
-                    onAlarmOff={() => {
-                      setStopAsk('alarm')
-                    }}
-                    rest={rest}
-                    onBackToSleep={backToSleep}
-                  />
+                  <PlaySoundRow onTimer={() => setTimerOpen(true)} />
                 )}
               </Rise>
             </WaveLift>
@@ -602,7 +608,7 @@ function HomeScreen() {
       <PlayTimerSheet open={timerOpen} onClose={() => setTimerOpen(false)} unlocked={unlocked} />
       <StopSheet
         ask={stopAsk}
-        session={session}
+        session={ready}
         alarmAt={alarmAt}
         now={now}
         onClose={() => setStopAsk(null)}
@@ -612,7 +618,7 @@ function HomeScreen() {
             endWindDown()
           } else {
             feel('commit')
-            void clearNapAlarm()
+            turnOffNapAlarm()
           }
         }}
       />
@@ -674,7 +680,7 @@ function PlayTimerSheetOpen({ onClose, unlocked }: { onClose: () => void; unlock
 }
 
 /**
- * Holds Play's tiles and Unplug bar silent underneath onboarding (`active`),
+ * Holds Play's tiles and bars silent underneath onboarding (`active`),
  * then builds them in one by one around "See you tonight" during `handoff`.
  * On normal app launches (`idle`), renders straight at full opacity.
  */
@@ -722,6 +728,7 @@ function HandoffStage({
 
 const styles = StyleSheet.create({
   handoffFill: { flex: 1 },
+  resting: { opacity: 0.35 },
   doneBar: { alignItems: 'center', justifyContent: 'center' },
   doneText: { fontSize: 16, fontWeight: '600', letterSpacing: -0.1 },
   pagerFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },

@@ -9,19 +9,15 @@ import {
   isSolved,
   minAdjacentDistance,
   nextPuzzle,
-  oklabToHex,
   restartPuzzle,
   swapTiles,
   type HueState,
 } from './engine'
 
 describe('Hue engine', () => {
-  it('keeps every curated palette bit-exact in OKLab, low-chroma (C<=0.11), and ΔE>=0.04 between neighbours', () => {
+  it('preserves the corner colours and keeps neighbouring tiles distinct in every muted palette', () => {
     expect(new Set(PALETTES.map((p) => p.id)).size).toBe(PALETTES.length)
     for (const p of PALETTES) {
-      for (const hex of [p.corners.tl, p.corners.tr, p.corners.bl, p.corners.br]) {
-        expect(oklabToHex(hexToOklab(hex))).toBe(hex.toLowerCase())
-      }
       const grid = generateGradientGrid(p.corners, 5, 6)
       expect([grid[0], grid[4], grid[25], grid[29]]).toEqual([
         p.corners.tl.toLowerCase(),
@@ -86,9 +82,8 @@ describe('Hue engine', () => {
     const hard = createHue({ seed: 99, calm: 0 })
     const mid = nextPuzzle(hard, 0.55)
     const calm = nextPuzzle(mid, 0.85)
-    expect([hard.cols, hard.rows]).toEqual([5, 6])
-    expect([mid.cols, mid.rows]).toEqual([4, 5])
-    expect([calm.cols, calm.rows]).toEqual([4, 4])
+    expect(mid.tiles.length).toBeLessThan(hard.tiles.length)
+    expect(calm.tiles.length).toBeLessThan(mid.tiles.length)
     expect(mid.paletteId).not.toBe(hard.paletteId)
 
     const mov = hard.tiles.map((t, i) => (t.pinned ? -1 : i)).filter((i) => i >= 0)

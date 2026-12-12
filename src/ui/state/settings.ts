@@ -105,6 +105,8 @@ export interface SettingsState {
    * to it and the moon asks sooner when they're sleepy (core/tonight).
    */
   tonightFeel: TonightFeelAnswer | null
+  /** The night (nightKey) they turned the play timer off: no timer starts by itself again that night. */
+  playTimerOff: string | null
   /** How long their last nap was, in minutes: the next one starts there. */
   napMinutes: number
   /**
@@ -223,6 +225,7 @@ const SAVED: { [K in Exclude<keyof SettingsState, 'set' | 'setSchedule' | 'recor
   onboarded: isBoolean,
   lastGame: isNullable(isGameId),
   tonightFeel: isNullable(isTonightFeel),
+  playTimerOff: isNullable(isString),
   napMinutes: (v) => isNumber(v) && v >= NAP_MIN && v <= NAP_MAX,
   pickTimer: isNumber,
   napAlarm: isBoolean,
@@ -279,6 +282,7 @@ export const useSettings = create<SettingsState>()(
       onboarded: false,
       lastGame: null,
       tonightFeel: null,
+      playTimerOff: null,
       napMinutes: NAP_DEFAULT,
       pickTimer: PICK_TIMER_DEFAULT,
       napAlarm: false,

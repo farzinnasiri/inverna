@@ -5,6 +5,7 @@ import { allowedTimer, canUseSavedSound, canPlayPreset, tonightsSound, type Toni
 import { computeDescent, type DescentSnapshot } from '@/core/sound/arc'
 import { formatBedtime12h, formatHHMM, minutesUntilRangeEnd, UNTIL_LIGHTS_OUT } from '@/core/night'
 import { sessionEnd, sessionLevels } from '@/core/session'
+import { descentOf, napEnd } from '@/core/sessionState'
 import { DEFAULT_PRESET_ID, isSilent, presetById, type CustomSound, type Mix, type SoundIconId } from '@/core/sound/catalog'
 import { DEFAULT_HARMONIC_KEY, type HarmonicKeyId } from '@/core/sound/harmonics'
 import { sound } from '@/platform'
@@ -130,24 +131,32 @@ function afterLightsOut(choice: number, lightsOutAt: number): number | null {
   return lightsOutAt + PLAYS_PAST_LIGHTS_OUT_MIN * 60_000
 }
 
-/** Lights out of the wind-down in progress, if one is. */
-function windDownEnd(now: number): number | null {
-  const { session, ended } = useSession.getState()
-  if (!session || ended) return null
-  const end = sessionEnd(session)
-  return end > now ? end : null
+/**
+ * When what's going on says the sound fades: getting ready, half an hour past
+ * the dark (or never, for All night); a nap, or playing before one, as that
+ * nap ends. `null` plays all night; `undefined`: nothing says, so the sound
+ * timer decides. A play timer says nothing: the moon only asks.
+ */
+function windDownDeadline(choice: number, now: number): number | null | undefined {
+  const { phase } = useSession.getState()
+  const nap = napEnd(phase)
+  if (nap !== null) return nap
+  if (phase.kind !== 'windDown') return undefined
+  const end = sessionEnd(phase)
+  return end > now ? afterLightsOut(choice, end) : undefined
 }
 
 /**
  * When sound started now should fade out. The sound timer is only a timer for
  * the sound, but a wind-down overrides it: the sound plays on past lights out
  * while they fall asleep, then fades. "All night" is the one choice a
- * wind-down keeps (noise that covers a snoring partner or the street).
+ * wind-down keeps (noise that covers a snoring partner or the street), and
+ * not before a nap, which the sound always ends with.
  * Null plays all night.
  */
 function deadlineFor(choice: number, now = Date.now()): number | null {
-  const end = windDownEnd(now)
-  if (end !== null) return afterLightsOut(choice, end)
+  const planned = windDownDeadline(choice, now)
+  if (planned !== undefined) return planned
   const minutes = resolveTimer(choice, new Date(now))
   return minutes > 0 ? now + minutes * 60_000 : null
 }
@@ -177,7 +186,7 @@ function saveVolumeSoon(volume: number) {
 /** The descent for what's loaded: `mix` is the sound's own (its pulse band). */
 function buildDescentSnapshot(presetId: string | null, mix: Mix | null, now = new Date()): DescentSnapshot {
   const settings = useSettings.getState()
-  const session = useSession.getState().session
+  const session = descentOf(useSession.getState().phase)
   const preset = presetById(presetId ?? settings.sessionPreset ?? DEFAULT_PRESET_ID)
   return computeDescent({
     now,
@@ -259,11 +268,11 @@ export const useSound = create<SoundState>()((set, get) => {
     armDeadline(stopAt, now)
     set({ playing: true, interrupted: false })
   })
-  // Starting a wind-down takes over when the sound fades (see deadlineFor).
-  // Ending one (finished or put away) keeps the moment the sound fades.
+  // Getting ready, or playing before a nap, takes over when the sound fades (see deadlineFor).
+  // Ending one (finished or put away), or a game turning it into the play timer, keeps the moment the sound fades.
   useSession.subscribe((next, prev) => {
-    if (next.session === prev.session) return
-    if (!next.session || !get().playing) return
+    const takesOver = next.phase.kind === 'windDown' || next.phase.kind === 'beforeNap'
+    if (next.phase === prev.phase || !takesOver || !get().playing) return
     const now = Date.now()
     const stopAt = deadlineFor(get().timer, now)
     armDeadline(stopAt, now)
@@ -284,7 +293,7 @@ export const useSound = create<SoundState>()((set, get) => {
     if (!st.playing && !st.interrupted) return
     if (allowedTimer(st.timer, isAppUnlocked()) !== UNTIL_LIGHTS_OUT) return
     const now = Date.now()
-    if (windDownEnd(now) !== null) return
+    if (windDownDeadline(st.timer, now) !== undefined) return
     const stopAt = deadlineFor(st.timer, now)
     if (stopAt === st.stopAt) return
     sound.setNowPlayingMeta?.(nowPlayingFor(st.presetId, st.mixMeta, stopAt))
@@ -530,8 +539,8 @@ export const useSound = create<SoundState>()((set, get) => {
         stop(now - stopAt > 1500 ? 0.05 : 2.5, { hideNotification: true })
         return
       }
-      const { session, ended } = useSession.getState()
-      if (session && !ended) {
+      const session = descentOf(useSession.getState().phase)
+      if (session) {
         const nextMaster = volume * sessionLevels(session, now).volume
         if (lastSessionMaster === null || Math.abs(nextMaster - lastSessionMaster) > 1e-4) {
           lastSessionMaster = nextMaster

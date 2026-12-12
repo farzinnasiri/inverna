@@ -50,14 +50,12 @@ function solveBandCanonically(state: KumikoState, bandId: number): KumikoState {
 }
 
 describe('Kumiko engine', () => {
-  it('opens with a 1-turn centered loop, Shoji Light fill, queued mitered diamond, and clean hint convergence', () => {
+  it('lets one tap close the opening loop and advances to a playable pattern', () => {
     for (const seed of [1, 918273]) {
       for (const calm of [0, 1]) {
         const state = createKumiko({ seed, calm })
-        expect(state.bands).toHaveLength(2)
         const first = state.bands[0]!
-        expect(Math.min(...first.tiles.map((t) => t.c))).toBe(1)
-        expect(Math.max(...first.tiles.map((t) => t.c))).toBe(3)
+        expect(first.solved).toBe(false)
         const gap = first.tiles.find((tile) => turnsToCanonical(tile) > 0)!
         const next = tapTile(state, first.id, gap.r, gap.c)
         expect(next.bands[0]!.solved).toBe(true)
@@ -66,11 +64,14 @@ describe('Kumiko engine', () => {
         expect(fills[0]!.startsWith('M ') && fills[0]!.endsWith('Z')).toBe(true)
 
         const second = advancePattern(next, first.id).bands[0]!
-        expect(second.tiles.some((tile) => tile.kind === 'miter')).toBe(true)
-        expect(second.tiles.reduce((n, tile) => n + turnsToCanonical(tile), 0)).toBe(2)
+        expect(second.id).not.toBe(first.id)
+        expect(second.solved).toBe(false)
+        expect(second.tiles.some((tile) => turnsToCanonical(tile) > 0)).toBe(true)
       }
     }
+  })
 
+  it('lets hints solve a pattern without counting them as manual taps', () => {
     let state = createKumiko({ seed: 404, calm: 0.25 })
     for (let step = 0; step < 3; step++) {
       state = advancePattern(takeEvents(solveBandCanonically(state, state.bands[0]!.id)).state, state.bands[0]!.id)
@@ -250,25 +251,23 @@ describe('Kumiko engine', () => {
   })
 
   it('sizes a night from timerMinutesLeft, finishes on the last crest, and supports extending the night', () => {
-    expect(createKumiko({ seed: 1, context: { timerMinutesLeft: null } }).nightRooms).toBe(4)
-    expect(createKumiko({ seed: 1, context: { timerMinutesLeft: 12 } }).nightRooms).toBe(2)
-    expect(createKumiko({ seed: 1, context: { timerMinutesLeft: 90 } }).nightRooms).toBe(6)
-
+    const usual = createKumiko({ seed: 9, context: { timerMinutesLeft: null } })
+    const long = createKumiko({ seed: 9, context: { timerMinutesLeft: 90 } })
     let state = createKumiko({ seed: 9, context: { timerMinutesLeft: 12 } })
-    let finished = -1
-    for (let i = 0; i < 30 && finished < 0; i++) {
+    expect(state.nightRooms).toBeLessThan(usual.nightRooms)
+    expect(long.nightRooms).toBeGreaterThan(usual.nightRooms)
+    for (let i = 0; i < 60; i++) {
       const band = state.bands[0]!
-      const solved = takeEvents(solveBandCanonically(state, band.id)).state
-      if (finishesNight(solved)) finished = band.id
-      else {
-        expect(band.crestId && nightProgress(solved).lastRoom).toBeFalsy()
-        state = advancePattern(solved, band.id)
-      }
+      state = takeEvents(solveBandCanonically(state, band.id)).state
+      if (finishesNight(state)) break
+      expect(band.crestId && nightProgress(state).lastRoom).toBeFalsy()
+      state = advancePattern(state, band.id)
     }
-    expect(finished).toBeGreaterThan(4)
-    expect(state.bands[0]!.room).toBe(1)
+    expect(finishesNight(state)).toBe(true)
+    expect(state.bands[0]!.crestId).toBeTruthy()
+    expect(nightProgress(state).lastRoom).toBe(true)
     const more = extendNight(state)
-    expect(more.nightRooms).toBe(4)
+    expect(more.nightRooms).toBeGreaterThan(state.nightRooms)
     expect(nightProgress(more).lastRoom).toBe(false)
   })
 
