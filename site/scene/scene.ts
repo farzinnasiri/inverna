@@ -38,8 +38,8 @@ const SKY_PIXELS = 3.4e6
 /**
  * Liquid glass, matched to the app's (iOS's own): a clear film that lifts what's
  * behind it a little, hardly frosts it, bends it near the rim, and has
- * continuous corners and a hairline of light, brightest along the top and the
- * bottom. Selected glass is tinted brass (GLASS_TINT in the app's Glass.tsx).
+ * continuous corners. A bright reflection and a weaker return move across
+ * the rim as the viewing angle changes.
  *
  * The sky shades it, from the frame it just drew, into one small offscreen
  * sheet. Each pane's piece is then read back into a canvas inside its own
@@ -57,7 +57,8 @@ uniform float frost;
 uniform float film;
 uniform float edge;
 uniform float lens;
-uniform float4 tint;
+uniform float2 lightDir;
+uniform float scale;
 uniform float ss;
 
 // Below 0 inside. Continuous corners, as iOS draws them: the curve starts
@@ -84,25 +85,37 @@ half4 main(float2 xy) {
   float cover = clamp(inside + 0.5, 0.0, 1.0);
   if (cover <= 0.0) return half4(0);
 
-  float slope = pow(1.0 - clamp(inside / bezel, 0.0, 1.0), 2.6);
-  float2 at = xy + n * slope * strength;
-  half4 c = sky.eval(at * ss) * 0.2;
-  for (int i = 0; i < 8; i++) {
-    float a = float(i) * 0.785398;
+  // The pane is rendered at its resting size even when its DOM element
+  // scales. Sample at its actual position so the sky follows the curve.
+  float bend = 1.0 - clamp(inside / bezel, 0.0, 1.0);
+  float2 center = rect.xy + b;
+  float2 at = center + (p + n * bend * bend * strength) * scale;
+  half4 c = sky.eval(at * ss) * 0.24;
+  for (int i = 0; i < 6; i++) {
+    float a = float(i) * 1.047198;
     float2 o = float2(cos(a), sin(a)) * frost;
-    c += sky.eval((at + o) * ss) * 0.06 + sky.eval((at + o * 0.45) * ss) * 0.04;
+    c += sky.eval((at + o) * ss) * 0.08 + sky.eval((at + o * 0.43) * ss) * 0.046667;
   }
-  half3 col = c.rgb * 1.08 + half3(0.92, 0.95, 1.08) * half(film);
-  half lum = dot(col, half3(0.2126, 0.7152, 0.0722));
-  col = mix(col, half3(tint.rgb) * (0.55 + 1.4 * lum), half(tint.a));
 
-  // The hairline, and the light just inside it.
-  float v = n.y * n.y;
-  float line = exp(-max(inside - 0.5, 0.0) / (0.62 * px));
-  float glow = exp(-inside / (4.0 * px));
-  half3 light = mix(half3(0.86, 0.9, 1.0), half3(1.0, 0.9, 0.66), half(tint.a * 2.0));
-  col += light * half((line * (0.1 + 0.34 * v) + glow * 0.07 * v) * edge);
-  return half4(min(col, half3(1.0)), 1.0) * half(cover);
+  // A second view of the surroundings caught in the curved lip. Keep
+  // the middle clear and let the rim pick up the colour of passing lights.
+  half3 reflection = sky.eval((center - (p + n * 22.0 * px) * scale) * ss).rgb;
+  float2 face = p / b;
+  float facing = dot(normalize(n + face * 0.38 + float2(0.0001)), lightDir);
+  float key = pow(max(facing, 0.0), 9.0);
+  float bounce = pow(max(-facing, 0.0), 7.0);
+  float line = exp(-max(inside - 0.45, 0.0) / (0.57 * px));
+  float soft = exp(-inside / (4.8 * px));
+  float shine = key + 0.65 * bounce;
+  float rim = line * (0.12 + 0.14 * n.y * n.y + 0.64 * shine) + soft * (0.025 + 0.14 * shine);
+  half3 silver = half3(0.91, 0.94, 1.0);
+  half3 col = c.rgb * 0.89 + silver * half(film);
+  col += reflection * half(bend * (0.25 + 0.85 * shine));
+  col += silver * half(rim * edge);
+  // Transmit the rest of the page's light, including the warm horizon
+  // behind the translucent Skia canvas. The lip is optically thicker.
+  half alpha = half(0.74 + 0.26 * bend);
+  return half4(min(col, half3(1.0)) * alpha, alpha) * half(cover);
 }
 `
 
@@ -115,8 +128,10 @@ export interface GlassPane {
   r: number
   /** A round lens (the orb): it bends far more, and hardly frosts. */
   lens?: boolean
-  /** 0..1: how brass it is, for what's selected. */
-  warm?: number
+  /** Current CSS scale and the direction to the shared light. */
+  scale?: number
+  lightX?: number
+  lightY?: number
   /** The canvas inside the pane's element, sized w x h. */
   ctx?: CanvasRenderingContext2D
 }
@@ -153,7 +168,8 @@ export interface Scene {
  * the page, which needs its frames for the glass.
  */
 export async function warmScene(canvas: OffscreenCanvas, opts: { wasm: string; scene: BackdropId; width: number; height: number }): Promise<void> {
-  const scene = await mountScene(canvas, { ...opts, reduced: true })
+  // Compile the same two-texture shader as the page, using an empty star map.
+  const scene = await mountScene(canvas, { ...opts, reduced: true, stars: new ImageData(2, 2) })
   scene?.setGlass(() => [{ x: 20, y: 20, w: 120, h: 40, r: 20 }])
   scene?.setScene(opts.scene) // reduced motion: this draws it straight away
   // Wait for the graphics card to really be done.
@@ -163,7 +179,7 @@ export async function warmScene(canvas: OffscreenCanvas, opts: { wasm: string; s
 
 export async function mountScene(
   canvas: HTMLCanvasElement | OffscreenCanvas,
-  opts: { wasm: string; scene?: BackdropId; reduced?: boolean; width?: number; height?: number },
+  opts: { wasm: string; scene?: BackdropId; reduced?: boolean; width?: number; height?: number; stars?: HTMLCanvasElement | ImageData },
 ): Promise<Scene | null> {
   /** The page's canvas; null in the warm-up worker, which has no page. */
   const page = typeof document === 'undefined' ? null : (canvas as HTMLCanvasElement)
@@ -229,6 +245,10 @@ export async function mountScene(
   let acc = 0
   let last = performance.now()
 
+  // The star trail is a separate, static canvas above the sky. Upload it
+  // once per size, never read it back from the page during a frame.
+  let stars: ReturnType<NonNullable<typeof surface>['makeImageFromTextureSource']> = null
+  let sheet: typeof fieldSurface = null
   function size() {
     // The width sets the scene; the height is the tallest the window gets, so a
     // phone's toolbar sliding away never rebuilds it.
@@ -244,6 +264,10 @@ export async function mountScene(
     sdpr = sd
     canvas.width = Math.round(W * sdpr)
     canvas.height = Math.round(H * sdpr)
+    stars?.delete()
+    stars = null
+    sheet?.delete()
+    sheet = null
     surface?.delete()
     surface = CK.MakeWebGLCanvasSurface(canvas as HTMLCanvasElement, undefined, { alpha: 1, antialias: 0, premultipliedAlpha: 1, preserveDrawingBuffer: 0 } as never)
     if (!surface) return
@@ -306,9 +330,6 @@ export async function mountScene(
     for (const cb of listeners) cb()
   }
 
-  const BRASS = [194 / 255, 161 / 255, 95 / 255]
-  /** The sheet the glass is shaded on, as wide and tall as it has needed to be. */
-  let sheet: typeof fieldSurface = null
   function glass() {
     const panes = glassOf?.() ?? []
     if (!surface || !panes.length) return
@@ -341,7 +362,11 @@ export async function mountScene(
       sheet = surface.makeSurface({ width: w, height: h, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Premul, colorSpace: CK.ColorSpace.SRGB })
     }
     const img = surface.makeImageSnapshot()
-    const sky = img.makeShaderOptions(CK.TileMode.Clamp, CK.TileMode.Clamp, CK.FilterMode.Linear, CK.MipmapMode.None)
+    const scene = img.makeShaderOptions(CK.TileMode.Clamp, CK.TileMode.Clamp, CK.FilterMode.Linear, CK.MipmapMode.None)
+    if (!stars && opts.stars?.width) stars = surface.makeImageFromTextureSource(opts.stars)
+    const trail = stars?.makeShaderOptions(CK.TileMode.Clamp, CK.TileMode.Clamp, CK.FilterMode.Linear, CK.MipmapMode.None,
+      CK.Matrix.scaled(img.width() / stars.width(), img.height() / stars.height()))
+    const sky = trail ? CK.Shader.MakeBlend(CK.BlendMode.SrcOver, scene, trail) : scene
     const ck = sheet.getCanvas()
     ck.clear(CK.TRANSPARENT)
     panes.forEach((g, i) => {
@@ -349,9 +374,14 @@ export async function mountScene(
       const gx = g.x * dpr
       const gy = g.y * dpr
       const { w, h } = spot
-      const u = g.lens
-        ? [gx, gy, w, h, g.r * dpr, dpr, w * 0.5, w * 0.16, dpr, 0.02, 0.35, 1, ...BRASS, 0, sdpr / dpr]
-        : [gx, gy, w, h, g.r * dpr, dpr, Math.min(h * 0.5, 16 * dpr), 12 * dpr, 2.5 * dpr, 0.085, 1, 0, ...BRASS, g.warm ?? 0, sdpr / dpr]
+      const angle = Math.atan2(g.lightY ?? -1, g.lightX ?? 0.45) + 0.12 * Math.sin(atmosT * 0.47)
+      const u = [
+        gx, gy, w, h, g.r * dpr, dpr,
+        ...(g.lens
+          ? [w * 0.5, w * 0.16, dpr, 0.02, 0.35, 1]
+          : [Math.min(h * 0.38, 18 * dpr), 18 * dpr, 3 * dpr, 0.095, 1, 0]),
+        Math.cos(angle), Math.sin(angle), g.scale ?? 1, sdpr / dpr,
+      ]
       const shader = glassEffect!.makeShaderWithChildren(u, [sky])
       glassPaint.setShader(shader)
       ck.save()
@@ -363,6 +393,10 @@ export async function mountScene(
     })
     sheet.flush()
     const pixels = ck.readPixels(0, 0, { width: wide, height: tall, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB })
+    if (trail) {
+      trail.delete()
+      scene.delete()
+    }
     sky.delete()
     img.delete()
     if (!pixels) return
@@ -375,6 +409,7 @@ export async function mountScene(
         ctx.canvas.height = h
       }
       ctx.putImageData(data, -x, -y, x, y, w, h)
+      if (!ctx.canvas.classList.contains('drawn')) ctx.canvas.classList.add('drawn')
     })
   }
 

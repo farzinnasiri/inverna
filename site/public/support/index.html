@@ -4,61 +4,137 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>Support · Inverna</title>
-<meta name="description" content="Help with Inverna, and how to reach me.">
+<title>Help and support · Inverna</title>
+<meta name="description" content="Find answers about sleep sounds, games, bedtime reminders, naps and Inverna Premium.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Inverna">
 <meta property="og:url" content="https://inverna.app/support/">
-<meta property="og:title" content="Support · Inverna">
-<meta property="og:description" content="Help with Inverna, and how to reach me.">
+<meta property="og:title" content="Help and support · Inverna">
+<meta property="og:description" content="Find answers about sleep sounds, games, bedtime reminders, naps and Inverna Premium.">
 <meta property="og:image" content="https://inverna.app/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/mark.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/style.css">
+<link rel="canonical" href="https://inverna.app/support/">
+<link rel="stylesheet" href="/styles.css?v=67">
+<link rel="stylesheet" href="/support/help.css">
+<script type="module" src="/support/help.js"></script>
 </head>
 <body>
+<div class="sky-wrap" aria-hidden="true"><canvas class="stardust"></canvas></div>
 <main>
-  <header><a href="/"><img src="/mark.svg" alt=""><span>Inverna</span></a></header>
-
-  <h1>Help and support</h1>
-  <p class="lead">Something not working, or an idea for Inverna? I’d like to hear it.</p>
-
-  <section class="card warm" id="contact">
-    <h2>Write to me</h2>
-    <p><a href="mailto:support@inverna.app">support@inverna.app</a></p>
-    <p>Tell me what you were doing and what happened. Your iPhone model and iOS version help too.</p>
-  </section>
-
-  <section class="card">
-    <h2>I bought Inverna but it’s asking me to buy again</h2>
-    <p>On the purchase screen, tap <strong>Restore</strong>. Use the same Apple Account you bought it with. If Family Sharing is on, a family member’s purchase works too.</p>
-  </section>
-
-  <section class="card">
-    <h2>I don’t get bedtime reminders</h2>
-    <p>Check that <strong>Bedtime reminder</strong> is on in Inverna’s Settings. If it says notifications are off, tap it to allow them in iPhone Settings; the reminder starts once you come back. Focus modes like Sleep can hold them back too.</p>
-  </section>
-
-  <section class="card">
-    <h2>The sound stops, or keeps playing</h2>
-    <p>The Sound timer on Sounds decides when the sound fades out: at the <strong>End of my sleep time</strong>, after a set time, or never (<strong>All night</strong>). Going to sleep changes that. When you tap the moon, or getting ready for bed ends and the screen goes dark, the sound keeps playing for 30 more minutes and then fades. All night still plays all night. A call or Siri pauses the sound, and it comes back afterwards unless the timer has run out.</p>
-  </section>
-
-  <section class="card">
-    <h2>I woke up and the sound had stopped</h2>
-    <p>Open Inverna. If the dark Goodnight screen is still there, tap <strong>Play</strong> with your sound’s name: it plays for another 30 minutes (or all night, if that’s your Sound timer), and the screen stays dark. Otherwise, play it from Sounds.</p>
-  </section>
-
-  <section class="card">
-    <h2>Starting over</h2>
-    <p>Settings → Erase all data clears everything on your phone and takes you back to the start. Your purchase isn’t affected.</p>
-  </section>
-
-  <nav><a href="/privacy/">Privacy</a><a href="/">Inverna</a></nav>
-  <footer>Inverna is made by Farzin.</footer>
+<header><a href="/"><img src="/mark.svg" width="30" height="30" alt="">Inverna</a><a href="#contact">Contact Farzin ↗</a></header>
+<div class="intro">
+<h1>Help and support</h1>
+<form role="search" hidden class="glass">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+<input type="search" aria-label="Search help" placeholder="Search for a problem or feature" autocomplete="off">
+</form>
+<p role="status"></p>
+</div>
+<div class="guide">
+<nav aria-label="Help topics">
+<a href="#sounds">Sounds &amp; timers</a>
+<a href="#bedtime">Bedtime &amp; naps</a>
+<a href="#play">Games</a>
+<a href="#settings">Light &amp; reminders</a>
+<a href="#premium">Premium &amp; data</a>
+</nav>
+<div class="answers">
+<section id="sounds">
+<h2>Sounds &amp; timers</h2>
+<details id="silent" data-keywords="silent no audio airpods mute volume">
+  <summary>Why can’t I hear anything?</summary>
+  <div class="answer"><div><p>Open <strong>Sounds</strong>, choose a sound and tap the large orb to play it. Turn up the volume while it’s playing.</p><p>If it’s still quiet, open Control Centre on your iPhone and check where the audio is playing. It may be going to headphones or a Bluetooth speaker.</p><a href="#silent">Link to this answer</a></div>
+    <a class="screen" href="/img/app/sounds-hearth.webp"><img src="/img/app/sounds-hearth.webp" loading="lazy" alt="Hearth &amp; drift with the playback orb above the sound choices"><span>View full screen ↗</span></a></div>
+</details>
+<details id="timer" data-keywords="loop continuous background locked screen">
+  <summary>How do I keep a sound playing all night?</summary>
+  <div class="answer"><div><p>In <strong>Sounds</strong>, open the timer and choose <strong>Keep playing all night</strong>. You can lock your phone. To stop the sound yourself, tap the orb again.</p><a href="#timer">Link to this answer</a></div></div>
+</details>
+<details id="fade" data-keywords="fade out stops cut off">
+  <summary>Why did my sound stop early or keep playing?</summary>
+  <div class="answer"><div><p>Check <strong>Sounds → Sound timer</strong>. <strong>End of my sleep time</strong> uses the end of your bedtime range. A timer in minutes counts down from when you start playback.</p><p>When you go to sleep, the sound plays for another 30 minutes after the screen goes dark, unless you chose <strong>All night</strong>. During a nap, the sound follows the nap instead.</p><p>A call or Siri can pause playback. If the timer ran out during the interruption, start the sound again.</p><a href="#fade">Link to this answer</a></div></div>
+</details>
+<details id="mix" data-keywords="composer rain noise custom">
+  <summary>How do I make or edit my own sound?</summary>
+  <div class="answer"><div><p>In <strong>Sounds</strong>, tap <strong>Create</strong> to start a mix. Raise a slider to hear that layer. To change a sound you already like, touch and hold its tile and choose <strong>Fine-tune</strong>.</p><p>You can save one sound for free and keep editing it. Premium lets you save more.</p><a href="#mix">Link to this answer</a></div>
+    <a class="screen" href="/img/app/your-mix.webp"><img src="/img/app/your-mix.webp" loading="lazy" alt="Sounds with Your mix selected and the Create button at bottom right"><span>View full screen ↗</span></a></div>
+</details>
+</section>
+<section id="bedtime">
+<h2>Bedtime &amp; naps</h2>
+<details id="moon" data-keywords="wind down sleep now">
+  <summary>How do I go to sleep from a game?</summary>
+  <div class="answer"><div><p>Tap the moon in the game. Hold the moon on the next screen as you breathe in, then let go when prompted. When Goodnight appears, you can lock your phone.</p><a href="#moon">Link to this answer</a></div></div>
+</details>
+<details id="wake" data-keywords="stuck frozen blank restart wake up">
+  <summary>I woke up to a black screen. How do I get back?</summary>
+  <div class="answer"><div><p>Tap anywhere on the Goodnight screen to return to Inverna. If you only want the sound back, tap <strong>Play</strong> with the sound’s name to hear it again while the screen stays dark.</p><a href="#wake">Link to this answer</a></div>
+    <a class="screen" href="/img/app/goodnight.webp"><img src="/img/app/goodnight.webp" loading="lazy" alt="Goodnight screen with the instruction to tap to come back"><span>View full screen ↗</span></a></div>
+</details>
+<details id="nap" data-keywords="alarm ringing no notification">
+  <summary>How do I set an alarm for a nap?</summary>
+  <div class="answer"><div><p>Choose your nap length and turn on <strong>Wake me up</strong>. Check the wake-up time before you start. The nap alarm is a Premium feature.</p><p>If Inverna says alarms are off, allow them in iPhone Settings. If the app says the alarm is a notification, it sounds once and follows silent mode.</p><a href="#nap">Link to this answer</a></div>
+    <a class="screen" href="/img/app/nap.webp"><img src="/img/app/nap.webp" loading="lazy" alt="Nap setup with the duration and wake-up time"><span>View full screen ↗</span></a></div>
+</details>
+</section>
+<section id="play">
+<h2>Games</h2>
+<details id="find-game" data-keywords="missing unlock puzzle favorites library">
+  <summary>Where are the other games?</summary>
+  <div class="answer"><div><p>Swipe sideways through the games on <strong>Play</strong>. Touch and hold a game to see its description. With Premium, choose <strong>Pin</strong> to keep a favourite on the first page.</p><a href="#find-game">Link to this answer</a></div>
+    <a class="screen" href="/img/app/play-until-bed.webp"><img src="/img/app/play-until-bed.webp" loading="lazy" alt="Play showing the game grid and page indicator"><span>View full screen ↗</span></a></div>
+</details>
+<details id="play-timer" data-keywords="stop countdown disable">
+  <summary>How do I change the timer in a game?</summary>
+  <div class="answer"><div><p>Touch and hold the moon in the game to change the <strong>Play timer</strong>. Choose <strong>No timer</strong> to turn it off. This timer prompts you to take a break. To change when the audio fades, use the timer in <strong>Sounds</strong>.</p><a href="#play-timer">Link to this answer</a></div></div>
+</details>
+</section>
+<section id="settings">
+<h2>Light &amp; reminders</h2>
+<details id="light" data-keywords="yellow dark bright red night filter color">
+  <summary>Why is my screen so dim or orange?</summary>
+  <div class="answer"><div><p>Open <strong>Settings → Light &amp; colour</strong>. Adaptive light warms and dims the screen as bedtime approaches. Tap <strong>Calibrate</strong> or <strong>Recalibrate</strong> in the room where you use Inverna at night.</p><p>With Premium, you can also adjust brightness and warmth manually.</p><a href="#light">Link to this answer</a></div></div>
+</details>
+<details id="schedule" data-keywords="sleep schedule time range">
+  <summary>How do I change my bedtime?</summary>
+  <div class="answer"><div><p>In <strong>Settings → Asleep between</strong>, set <strong>Around</strong> to the time you usually fall asleep. Adjust <strong>Give or take</strong> to make the range wider or narrower.</p><a href="#schedule">Link to this answer</a></div></div>
+</details>
+<details id="reminder" data-keywords="notifications missing alert">
+  <summary>Why didn’t I get a bedtime reminder?</summary>
+  <div class="answer"><div><p>Turn on <strong>Bedtime reminder notification</strong> in Inverna’s Settings. It arrives an hour before bed.</p><p>If notifications are off, tap the row to allow them in iPhone Settings, then return to Inverna. Check whether a Focus such as Sleep is silencing the reminder.</p><a href="#reminder">Link to this answer</a></div></div>
+</details>
+</section>
+<section id="premium">
+<h2>Premium &amp; data</h2>
+<details id="restore" data-keywords="family sharing lost purchase new phone locked">
+  <summary>I already paid. Why am I asked to buy again?</summary>
+  <div class="answer"><div><p>On the purchase screen, tap <strong>Restore</strong>. Check that you’re using the Apple Account that bought Inverna. For a family purchase, check that purchase sharing is on.</p><p>If Restore still finds nothing, email me with the message you see. Please leave out your password and payment details.</p><a href="#restore">Link to this answer</a></div></div>
+</details>
+<details id="price" data-keywords="cost monthly lifetime free">
+  <summary>Is Premium a subscription?</summary>
+  <div class="answer"><div><p>Premium is a one-time purchase. It unlocks all 14 games and 12 sounds, unlimited saved mixes, pins, manual light controls, additional sound timers and the nap alarm.</p><a href="#price">Link to this answer</a></div></div>
+</details>
+<details id="offline" data-keywords="wifi airplane mode sync privacy">
+  <summary>Do I need an account or internet access?</summary>
+  <div class="answer"><div><p>Games and sounds work offline. Inverna keeps your settings, mixes and game progress on your iPhone. There’s no Inverna account to sign in to. Connect to the internet to buy or restore Premium.</p><a href="#offline">Link to this answer</a></div></div>
+</details>
+<details id="erase" data-keywords="reset delete clear">
+  <summary>How do I start over?</summary>
+  <div class="answer"><div><p><strong>Settings → Erase all data</strong> removes your saved sounds, game progress, bedtime history, light settings and reminders from this phone. This can’t be undone.</p><p>To confirm, tap <strong>Erase</strong> and hold the moon until it fills. Premium stays with your Apple Account.</p><a href="#erase">Link to this answer</a></div></div>
+</details>
+</section>
+<aside id="contact" class="glass">
+<h2>Still stuck?</h2>
+<p>Tell me what you tried and what happened. If you can, include your iPhone model and iOS version.</p>
+<a href="mailto:support@inverna.app">support@inverna.app ↗</a>
+</aside>
+</div>
+</div>
+<footer><a href="/">Inverna</a><a href="/privacy/">Privacy</a><a href="#top">Back to top ↑</a></footer>
 </main>
 </body>
 </html>

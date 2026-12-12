@@ -28,38 +28,39 @@
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preload" as="image" href="/img/app/play-until-bed.webp">
-  <link rel="modulepreload" href="/js/scene.js?v=65">
-  <link rel="stylesheet" href="/styles.css?v=65">
+  <link rel="modulepreload" href="/js/home.js?v=67">
+  <link rel="stylesheet" href="/styles.css?v=67">
   <script>
     // The page opens on 1:37 AM, unless this visit has already been through it
     // or someone followed a link to a section.
     (function () {
       var d = document.documentElement, seen = false;
-      d.classList.add('js');
       try { seen = sessionStorage.getItem('inverna.gate') === 'done'; } catch (e) {}
       if (/[?&]gate\b/.test(location.search)) seen = false;
       else if (location.hash.length > 1) seen = true;
       if (!seen) d.classList.add('gated');
     })();
   </script>
-  <script type="module" src="/js/home.js?v=65"></script>
+  <noscript><style>.orb-wrap { display: none !important; }</style></noscript>
+  <script type="module">
+    // If a script fails to download, never trap someone behind a dead hold button.
+    import('/js/home.js?v=67').catch((error) => {
+      console.error(error);
+      document.documentElement.classList.remove('gated');
+      document.querySelector('.skip-link').inert = false;
+      document.querySelector('.orb-wrap').hidden = true;
+    });
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <!-- Icons: Lucide (ISC), the same set the app uses. -->
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="i-layout-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
-  <symbol id="i-audio-lines" viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
-  <symbol id="i-cloud-rain" viewBox="0 0 24 24"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></symbol>
-  <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 12q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 19q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 5q2.5 2 5 0t5 0 5 0 5 0"/></symbol>
   <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></symbol>
-  <symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></symbol>
   <symbol id="i-megaphone-off" viewBox="0 0 24 24"><path d="M11.636 6A13 13 0 0 0 19.4 3.2 1 1 0 0 1 21 4v11.344"/><path d="M14.378 14.357A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h1"/><path d="m2 2 20 20"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 8v6"/></symbol>
   <symbol id="i-user-round-x" viewBox="0 0 24 24"><path d="m16.5 16.5 5 5"/><path d="M2 21a8 8 0 0 1 11.531-7.18"/><path d="m21.5 16.5-5 5"/><circle cx="10" cy="8" r="5"/></symbol>
   <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
   <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></symbol>
-  <symbol id="i-smartphone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
   <symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
@@ -69,79 +70,93 @@
   <symbol id="i-tv" viewBox="0 0 24 24"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></symbol>
   <symbol id="i-newspaper" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
-  <symbol id="i-piano" viewBox="0 0 24 24"><path d="M18.5 8c-1.4 0-2.6-.8-3.2-2A6.87 6.87 0 0 0 2 9v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-8.5C22 9.6 20.4 8 18.5 8"/><path d="M2 14h20"/><path d="M6 14v4"/><path d="M10 14v4"/><path d="M14 14v4"/><path d="M18 14v4"/></symbol>
-  <symbol id="i-arrow-down-to-line" viewBox="0 0 24 24"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
   <symbol id="i-apple" viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+  <!-- GameGlyph and SoundGlyph, in the order of the app catalogues. -->
+  <symbol id="i-kumiko" viewBox="0 0 32 32"><path d="M16 4 L28 16 L16 28 L4 16 Z" stroke="#545B68" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 10 A6 6 0 0 1 16 16 A6 6 0 0 1 10 22" stroke="#BE9A56" stroke-width="1.8" stroke-linecap="round"/><path d="M22 10 A6 6 0 0 0 16 16 A6 6 0 0 0 22 22" stroke="#BE9A56" stroke-width="1.8" stroke-linecap="round"/><path d="M10 10 A6 6 0 0 0 16 4 A6 6 0 0 0 22 10" stroke="#C2A15F" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="16" r="2.1" fill="#000000" stroke="#C2A15F" stroke-width="1.3"/></symbol>
+  <symbol id="i-pond" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11.5" stroke="#545B68" stroke-width="1.2"/><circle cx="16" cy="16" r="7.5" stroke="#446582" stroke-width="1.2"/><path d="M10.5 20 C12.5 13, 18.5 11, 22 12.5 C20.5 17, 15 19, 10.5 20 Z" fill="#A6AEBA"/><circle cx="18" cy="14" r="1.4" fill="#BE9A56"/></symbol>
+  <symbol id="i-hue" viewBox="0 0 32 32"><rect x="4" y="4" width="7" height="7" rx="1.8" fill="#A6AEBA"/><rect x="12.5" y="4" width="7" height="7" rx="1.8" fill="#BE9A56"/><rect x="21" y="4" width="7" height="7" rx="1.8" fill="#9A4C53"/><rect x="4" y="12.5" width="7" height="7" rx="1.8" fill="#767E8A"/><rect x="12.5" y="12.5" width="7" height="7" rx="1.8" fill="#4E7C69"/><rect x="21" y="12.5" width="7" height="7" rx="1.8" fill="#67608C"/><rect x="4" y="21" width="7" height="7" rx="1.8" fill="#446582"/><rect x="12.5" y="21" width="7" height="7" rx="1.8" fill="#545B68"/><rect x="21" y="21" width="7" height="7" rx="1.8" fill="#1E2127"/></symbol>
+  <symbol id="i-thread" viewBox="0 0 32 32"><path d="M8 9 H21 A3 3 0 0 1 24 12 V23" stroke="#BE9A56" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M8 23 V16 H16 V23" stroke="#4E7C69" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/><circle cx="8" cy="9" r="3" fill="#BE9A56"/><circle cx="24" cy="23" r="3" fill="#BE9A56"/><rect x="5.5" y="20.5" width="5" height="5" rx="1.2" fill="#4E7C69"/><rect x="13.5" y="20.5" width="5" height="5" rx="1.2" fill="#4E7C69"/></symbol>
+  <symbol id="i-drift" viewBox="0 0 32 32"><rect x="2.5" y="2.5" width="8.4" height="8.4" rx="1.8" fill="#446582"/><rect x="11.8" y="2.5" width="8.4" height="8.4" rx="1.8" fill="#446582"/><rect x="21.1" y="2.5" width="8.4" height="8.4" rx="1.8" fill="#BE9A56"/><rect x="2.5" y="11.8" width="8.4" height="8.4" rx="1.8" fill="#545B68"/><rect x="11.8" y="11.8" width="8.4" height="8.4" rx="1.8" fill="#BE9A56"/><rect x="21.1" y="11.8" width="8.4" height="8.4" rx="1.8" fill="#545B68"/><rect x="2.5" y="21.1" width="8.4" height="8.4" rx="1.8" fill="#4E7C69"/><rect x="11.8" y="21.1" width="8.4" height="8.4" rx="1.8" fill="#4E7C69"/><rect x="21.6" y="21.6" width="7.4" height="7.4" rx="1.6" stroke="#545B68" stroke-width="1.1" stroke-dasharray="2 1.8"/></symbol>
+  <symbol id="i-nine" viewBox="0 0 32 32"><rect x="3.5" y="3.5" width="25" height="25" rx="3.5" stroke="#545B68" stroke-width="1.4"/><path d="M11.8 3.5 V28.5 M20.2 3.5 V28.5 M3.5 11.8 H28.5 M3.5 20.2 H28.5" stroke="#545B68" stroke-width="1"/><text x="7.7" y="10.4" font-size="7" font-weight="700" text-anchor="middle" fill="#BE9A56">5</text><text x="16" y="18.8" font-size="7" font-weight="700" text-anchor="middle" fill="#E2E6EC">3</text><text x="24.3" y="10.4" font-size="7" font-weight="700" text-anchor="middle" fill="#A8B0BC">9</text><text x="24.3" y="27.2" font-size="7" font-weight="700" text-anchor="middle" fill="#BE9A56">8</text></symbol>
+  <symbol id="i-weave" viewBox="0 0 32 32"><text x="15" y="6" font-size="5.5" font-weight="700" text-anchor="middle" fill="#808896">1</text><text x="21.5" y="6" font-size="5.5" font-weight="700" text-anchor="middle" fill="#808896">3</text><text x="28" y="6" font-size="5.5" font-weight="700" text-anchor="middle" fill="#808896">1</text><text x="5" y="14.5" font-size="5.5" font-weight="700" text-anchor="middle" fill="#808896">1</text><text x="5" y="21" font-size="5.5" font-weight="700" text-anchor="middle" fill="#808896">3</text><text x="5" y="27.5" font-size="5.5" font-weight="700" text-anchor="middle" fill="#808896">1</text><rect x="12" y="9" width="6" height="6" rx="1" fill="#1E2127"/><rect x="18.5" y="9" width="6" height="6" rx="1" fill="#BE9A56"/><rect x="25" y="9" width="6" height="6" rx="1" fill="#1E2127"/><rect x="12" y="15.5" width="6" height="6" rx="1" fill="#4E7C69"/><rect x="18.5" y="15.5" width="6" height="6" rx="1" fill="#4E7C69"/><rect x="25" y="15.5" width="6" height="6" rx="1" fill="#4E7C69"/><rect x="12" y="22" width="6" height="6" rx="1" fill="#1E2127"/><rect x="18.5" y="22" width="6" height="6" rx="1" fill="#BE9A56"/><rect x="25" y="22" width="6" height="6" rx="1" fill="#1E2127"/></symbol>
+  <symbol id="i-dim" viewBox="0 0 32 32"><rect x="4" y="4" width="7" height="7" rx="1.8" fill="#1E2127"/><rect x="12.5" y="4" width="7" height="7" rx="1.8" fill="#C2A15F" opacity="0.9"/><rect x="21" y="4" width="7" height="7" rx="1.8" fill="#1E2127"/><rect x="4" y="12.5" width="7" height="7" rx="1.8" fill="#C2A15F" opacity="0.9"/><rect x="12.5" y="12.5" width="7" height="7" rx="1.8" fill="#C2A15F"/><rect x="21" y="12.5" width="7" height="7" rx="1.8" fill="#C2A15F" opacity="0.9"/><rect x="4" y="21" width="7" height="7" rx="1.8" fill="#1E2127"/><rect x="12.5" y="21" width="7" height="7" rx="1.8" fill="#C2A15F" opacity="0.9"/><rect x="21" y="21" width="7" height="7" rx="1.8" fill="#545B68"/></symbol>
+  <symbol id="i-lanterns" viewBox="0 0 32 32"><path d="M16 27 V16 M16 16 H9 V9 M16 16 H23 V7" stroke="#545B68" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 27 V16 M16 16 H9 V9" stroke="#C2A15F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="27" r="2.6" fill="#E2E6EC"/><circle cx="9" cy="8" r="2.6" fill="#C2A15F"/><circle cx="23" cy="6.5" r="2.6" fill="#1E2127" stroke="#545B68" stroke-width="1.2"/></symbol>
+  <symbol id="i-settle" viewBox="0 0 32 32"><rect x="11" y="2" width="5.5" height="5.5" rx="1.2" fill="#BE9A56"/><rect x="11" y="8" width="5.5" height="5.5" rx="1.2" fill="#BE9A56"/><rect x="17" y="8" width="5.5" height="5.5" rx="1.2" fill="#BE9A56"/><rect x="2" y="20" width="5.5" height="5.5" rx="1.2" fill="#446582"/><rect x="2" y="26" width="5.5" height="5.5" rx="1.2" fill="#446582"/><rect x="8" y="26" width="5.5" height="5.5" rx="1.2" fill="#545B68"/><rect x="14" y="26" width="5.5" height="5.5" rx="1.2" fill="#545B68"/><rect x="26" y="20" width="5.5" height="5.5" rx="1.2" fill="#9A4C53"/><rect x="26" y="26" width="5.5" height="5.5" rx="1.2" fill="#9A4C53"/></symbol>
+  <symbol id="i-kindle" viewBox="0 0 32 32"><rect x="3" y="3" width="12" height="12" rx="2.6" fill="#1E2127"/><rect x="17" y="3" width="12" height="12" rx="2.6" fill="#4E7C69"/><rect x="3" y="17" width="12" height="12" rx="2.6" fill="#BE9A56"/><rect x="17" y="17" width="12" height="12" rx="2.6" fill="#446582"/><text x="23" y="12.6" font-size="9" font-weight="700" text-anchor="middle" fill="#12100B">4</text><text x="9" y="26.6" font-size="9" font-weight="700" text-anchor="middle" fill="#12100B">8</text><text x="23" y="26.2" font-size="7.5" font-weight="700" text-anchor="middle" fill="#12100B">16</text></symbol>
+  <symbol id="i-cascade" viewBox="0 0 32 32"><rect x="4" y="4" width="7" height="7" rx="1.6" fill="#446582"/><rect x="12.5" y="4" width="7" height="7" rx="1.6" fill="#4E7C69"/><rect x="21" y="4" width="7" height="7" rx="1.6" fill="#4E7C69"/><rect x="4" y="12.5" width="7" height="7" rx="1.6" fill="#446582"/><rect x="13" y="14" width="7" height="7" rx="1.6" fill="#BE9A56" transform="rotate(14 16.5 17.5)"/><rect x="21.5" y="19.5" width="7" height="7" rx="1.6" fill="#9A4C53" transform="rotate(-18 25 23)"/><rect x="5" y="22" width="7" height="7" rx="1.6" fill="#A6AEBA" transform="rotate(24 8.5 25.5)"/></symbol>
+  <symbol id="i-chime" viewBox="0 0 32 32"><rect x="4" y="5" width="7" height="4" rx="1.2" fill="#9A4C53"/><rect x="12.5" y="5" width="7" height="4" rx="1.2" fill="#BE9A56"/><rect x="21" y="5" width="7" height="4" rx="1.2" fill="#4E7C69"/><rect x="4" y="10.5" width="7" height="4" rx="1.2" fill="#446582"/><rect x="21" y="10.5" width="7" height="4" rx="1.2" fill="#67608C"/><circle cx="16" cy="18.5" r="2.3" fill="#BE9A56"/><rect x="10" y="24.5" width="12" height="3" rx="1.5" fill="#A6AEBA"/></symbol>
+  <symbol id="i-rally" viewBox="0 0 32 32"><rect x="11" y="5" width="10" height="3" rx="1.5" fill="#446582"/><line x1="6" y1="16" x2="26" y2="16" stroke="#545B68" stroke-width="1.2" stroke-dasharray="3 3"/><circle cx="19" cy="12" r="2.5" fill="#BE9A56"/><rect x="10" y="24" width="12" height="3" rx="1.5" fill="#A6AEBA"/></symbol>
+  <symbol id="i-theta-rain" viewBox="0 0 24 24"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></symbol>
+  <symbol id="i-nocturne" viewBox="0 0 24 24"><path d="m19 6-5.2-3.9a.5.5 0 0 0-.8.4V18"/><circle cx="9" cy="18" r="4"/></symbol>
+  <symbol id="i-hearth" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></symbol>
+  <symbol id="i-low-tide" viewBox="0 0 24 24"><path d="M2 12q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 19q2.5 2 5 0t5 0 5 0 5 0"/><path d="M2 5q2.5 2 5 0t5 0 5 0 5 0"/></symbol>
+  <symbol id="i-deep-drift" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+  <symbol id="i-still-horizon" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></symbol>
+  <symbol id="i-ink-reverie" viewBox="0 0 24 24"><path d="M14.086 18.412A2 2 0 0112.67 19H5v-7.672a2 2 0 01.586-1.414L11.75 3.75a6 6 0 118.49 8.49z"/><path d="M16 8 2 22"/><path d="M17.488 15H9"/></symbol>
+  <symbol id="i-adagio-dusk" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/></symbol>
+  <symbol id="i-starfield" viewBox="0 0 24 24"><path d="M20.341 6.484A10 10 0 0 1 10.266 21.85"/><path d="M3.659 17.516A10 10 0 0 1 13.74 2.152"/><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/></symbol>
+  <symbol id="i-amber-study" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></symbol>
+  <symbol id="i-mist-pine" viewBox="0 0 24 24"><path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z"/><path d="M7 16v6"/><path d="M13 19v3"/><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5"/></symbol>
+  <symbol id="i-midnight-cove" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/></symbol>
   </svg>
 
-  <!-- 1:37 AM, the phone you can't put down. It sits under the night sky, so the
-       rain lands on it. Seen once per visit; a link to a section skips it. -->
+  <!-- The sky stays in place as the feed gives way to the app. -->
+  <div class="sky-wrap" aria-hidden="true">
+    <canvas class="sky" id="sky"></canvas>
+    <canvas class="stardust"></canvas>
+  </div>
   <div class="gate-feed" aria-hidden="true">
     <div class="feed"><div class="feed-tilt"></div></div>
     <div class="toasts"></div>
   </div>
 
-  <!-- The app's own night sky: its scene simulation, drawing and shader (site/scene/scene.ts). -->
-  <div class="sky-wrap" aria-hidden="true"><canvas class="sky" id="sky"></canvas></div>
-
   <div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-line">
     <div class="gate-center">
+      <div class="signature"><img src="/mark.svg" alt="" width="24" height="24">Inverna</div>
       <p class="gate-clock" aria-hidden="true"><span class="gc-time">1:37</span><span class="gc-ampm">AM</span></p>
-      <p class="gate-line" id="gate-line"><span class="gl-a">You said you’d be asleep by&nbsp;11.</span><span class="gl-b">Let’s try tonight again.</span></p>
+      <p class="gate-line" id="gate-line">You said you’d be asleep by&nbsp;11.</p>
       <button class="hold glass" id="hold" type="button" aria-label="Hold to put the phone down">
         <span class="hold-ping" aria-hidden="true"></span>
         <svg class="hold-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" pathLength="1"/></svg>
-        <svg class="i hold-phone" aria-hidden="true"><use href="#i-smartphone"/></svg>
+        <img class="hold-mark" src="/mark.svg" alt="" width="34" height="34">
       </button>
       <p class="hold-label" aria-hidden="true">Hold to put it down</p>
     </div>
-    <button class="gate-skip" type="button">Skip</button>
+    <button class="gate-skip glass" type="button">Skip</button>
   </div>
 
   <!-- The notch: once the first screen is gone, Inverna drops in at the top, like the
        island on an iPhone. It shows the sound that's playing, and the way to get it. -->
-  <header class="notch glass" aria-label="Inverna">
-    <a class="notch-home" href="#top" aria-label="Inverna, back to top"><img src="/mark.svg" alt="" width="22" height="22"><span class="notch-time" aria-hidden="true">10:30 PM</span></a>
-    <button class="notch-sound" type="button" aria-label="Pause the sound">
+  <header class="notch glass" inert aria-label="Inverna">
+    <a class="notch-home" href="#top" aria-label="Inverna, back to top"><img src="/mark.svg" alt="" width="22" height="22"><span>Inverna</span></a>
+    <button class="notch-sound" type="button" aria-label="Pause Nocturne">
       <canvas class="notch-ribbon" aria-hidden="true"></canvas>
-      <span class="notch-name">Theta rain</span>
+      <span class="notch-name">Nocturne</span>
       <svg class="i" aria-hidden="true"><use href="#i-pause"/></svg>
     </button>
     <a class="notch-get glass" href="https://testflight.apple.com/join/BKW15sdC"><svg class="i apple" aria-hidden="true"><use href="#i-apple"/></svg>Try it free</a>
   </header>
 
-  <!-- The app's night light: as the night on the page goes on, everything warms and dims a little. -->
-  <div class="night-light" aria-hidden="true"></div>
-
   <main id="main">
     <section class="hero" id="top" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <!-- The page is one night, told by the clock: the gate's 10:30 PM lands here,
-             and the notch keeps the time as you scroll (home.js, The clock). -->
-        <div class="when" data-at="22:30"><span>10:30</span> PM</div>
-        <!-- The app's sound orb, with real recordings of its sounds. The gate's hold button turns into it. -->
         <div class="orb-wrap">
-          <button class="orb" id="orb" type="button" aria-pressed="false" aria-label="Play Theta rain">
+          <button class="orb" id="orb" type="button" aria-pressed="false" aria-label="Play Nocturne">
             <canvas aria-hidden="true"></canvas>
             <svg class="i orb-play" aria-hidden="true"><use href="#i-play"/></svg>
-            <svg class="i orb-glyph" aria-hidden="true"><use href="#i-cloud-rain"/></svg>
+            <svg class="i orb-glyph" aria-hidden="true"><use href="#i-nocturne"/></svg>
           </button>
-          <p class="orb-name" aria-live="polite">Theta rain</p>
+          <p class="orb-name" aria-live="polite">Nocturne</p>
         </div>
         <h1 id="hero-title" tabindex="-1">The last app you open tonight.</h1>
-        <p class="lede">Easy games and sleep sounds for your last hour before bed. Then the screen goes dark.</p>
+        <p class="lede">Easy games and sleep sounds for your last hour before bed.</p>
         <div class="cta" id="hero-cta">
           <a class="get glass" href="https://testflight.apple.com/join/BKW15sdC"><svg class="i apple" aria-hidden="true"><use href="#i-apple"/></svg><span>Try Inverna free</span></a>
-          <p class="get-note">For iPhone. It’s in beta on TestFlight.</p>
+          <p class="get-note">iPhone beta on TestFlight</p>
         </div>
-        <ul class="nots" aria-label="What Inverna doesn’t do">
-          <li><svg class="i" aria-hidden="true"><use href="#i-megaphone-off"/></svg>No ads</li>
-          <li><svg class="i" aria-hidden="true"><use href="#i-user-round-x"/></svg>No account</li>
-          <li><svg class="i" aria-hidden="true"><use href="#i-eye-off"/></svg>No data collected</li>
-          <li><svg class="i" aria-hidden="true"><use href="#i-wifi-off"/></svg>Works offline</li>
-        </ul>
       </div>
+      <div class="signature"><img src="/mark.svg" alt="" width="24" height="24">Inverna</div>
       <div class="stage" aria-label="Inverna on iPhone">
         <figure class="phone" style="--side:-1;--back:1"><div class="phone-screen"><img src="/img/app/kumiko.webp" alt="Kumiko, one of the games" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
         <figure class="phone" style="--side:-1;--back:0"><div class="phone-screen"><img src="/img/app/play-until-bed.webp" alt="The Play screen: 17 minutes until bed, a sound playing, and the games." width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
@@ -150,60 +165,99 @@
       </div>
     </section>
 
-    <section class="games" id="games" aria-labelledby="games-title">
-      <div class="head">
-        <div class="when" data-at="22:40"><span>10:40</span> PM</div>
-        <h2 id="games-title">Play something easy. <em>It slows down when you do.</em></h2>
-        <p>14 games with no ads, streaks or timers. When you start to get sleepy, the moon asks: “Sleepy? Let’s sleep.”</p>
+    <!-- One phone stays still while the games fold away, the library opens
+         on either side, and the moon takes over the screen. -->
+    <div class="tour">
+      <div class="showcase">
+        <div class="fan">
+          <figure class="phone" style="--k:-3;--a:3"><div class="phone-screen"><img src="/img/app/thread.webp" loading="lazy" alt="Thread" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+          <figure class="phone" style="--k:-2;--a:2"><div class="phone-screen"><img src="/img/app/pond.webp" loading="lazy" alt="Pond" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+          <figure class="phone" style="--k:-1;--a:1"><div class="phone-screen"><img src="/img/app/lanterns.webp" loading="lazy" alt="Lanterns" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+          <figure class="phone" style="--k:1;--a:1"><div class="phone-screen"><img src="/img/app/ember.webp" loading="lazy" alt="Ember" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+          <figure class="phone" style="--k:2;--a:2"><div class="phone-screen"><img src="/img/app/settle.webp" loading="lazy" alt="Settle" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+          <figure class="phone" style="--k:3;--a:3"><div class="phone-screen"><img src="/img/app/chime.webp" loading="lazy" alt="Chime" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
+        </div>
+        <section class="collection games" id="games" aria-labelledby="games-title">
+          <h2 id="games-title"><span>14</span> games</h2>
+          <ul class="wing left">
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-kumiko"/></svg>Kumiko</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-pond"/></svg>Pond</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-hue"/></svg>Hue</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-thread"/></svg>Thread</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-drift"/></svg>Drift</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-nine"/></svg>Nine</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-weave"/></svg>Weave</li>
+          </ul>
+          <ul class="wing right">
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-dim"/></svg>Dim</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-lanterns"/></svg>Lanterns</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-settle"/></svg>Settle</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-kindle"/></svg>Ember</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-cascade"/></svg>Cascade</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-chime"/></svg>Chime</li>
+            <li class="glass"><svg aria-hidden="true" class="i"><use href="#i-rally"/></svg>Rally</li>
+          </ul>
+        </section>
+        <section class="collection sounds" id="sounds" aria-labelledby="sounds-title">
+          <h2 id="sounds-title"><span>12</span> sleep sounds</h2>
+          <ul class="wing left">
+            <li class="glass rain"><svg aria-hidden="true" class="i"><use href="#i-theta-rain"/></svg>Theta rain</li>
+            <li class="glass classical"><svg aria-hidden="true" class="i"><use href="#i-nocturne"/></svg>Nocturne</li>
+            <li class="glass fire"><svg aria-hidden="true" class="i"><use href="#i-hearth"/></svg>Hearth &amp; drift</li>
+            <li class="glass waves"><svg aria-hidden="true" class="i"><use href="#i-low-tide"/></svg>Lunar tide</li>
+            <li class="glass delta"><svg aria-hidden="true" class="i"><use href="#i-deep-drift"/></svg>Deep delta</li>
+            <li class="glass wind"><svg aria-hidden="true" class="i"><use href="#i-still-horizon"/></svg>Still horizon</li>
+          </ul>
+          <ul class="wing right">
+            <li class="glass reverie"><svg aria-hidden="true" class="i"><use href="#i-ink-reverie"/></svg>Ink reverie</li>
+            <li class="glass classical"><svg aria-hidden="true" class="i"><use href="#i-adagio-dusk"/></svg>Adagio dusk</li>
+            <li class="glass delta"><svg aria-hidden="true" class="i"><use href="#i-starfield"/></svg>Starfield</li>
+            <li class="glass fire"><svg aria-hidden="true" class="i"><use href="#i-amber-study"/></svg>Amber study</li>
+            <li class="glass wind"><svg aria-hidden="true" class="i"><use href="#i-mist-pine"/></svg>Mist &amp; pine</li>
+            <li class="glass waves"><svg aria-hidden="true" class="i"><use href="#i-midnight-cove"/></svg>Midnight cove</li>
+          </ul>
+        </section>
+        <section class="bedtime" id="bedtime" aria-labelledby="bedtime-title">
+          <h2 id="bedtime-title">Wind down</h2>
+        </section>
+        <figure class="phone handset">
+          <div class="phone-screen">
+            <img src="/img/app/kumiko-torii.webp" loading="lazy" alt="Kumiko" width="720" height="1565">
+            <img src="/img/app/sounds-hearth.webp" loading="lazy" alt="Hearth &amp; drift in Sounds" width="720" height="1565">
+            <img src="/img/app/sleepy-prompt.webp" loading="lazy" alt="The moon in a game asks “Sleepy? Let’s sleep.”" width="720" height="1565">
+            <img src="/img/app/how-sleepy.webp" loading="lazy" alt="The bedtime sheet asks how sleepy you are." width="720" height="1565">
+          </div>
+          <img class="phone-frame" src="/img/frame.webp" alt="">
+          <!-- The face from BedtimePictures.tsx leaves the phone as the screen dims. -->
+          <svg class="moon-face" viewBox="-200 -200 400 400" aria-hidden="true">
+            <circle r="190" fill="#d9e0ff" opacity=".06"/>
+            <circle r="100" fill="#d9e0ff"/>
+            <g fill="#2a3358" opacity=".1">
+              <circle cx="42" cy="-50" r="13"/><circle cx="-55" cy="-38" r="8"/>
+            </g>
+            <g fill="#c2a15f" opacity=".3">
+              <circle cx="-52" cy="20" r="11"/><circle cx="52" cy="20" r="11"/>
+            </g>
+            <path d="M-47 2q13 10 26 0M21 2q13 10 26 0M-15 36q15 6 30 0" fill="none" stroke="#2a3358" stroke-linecap="round" stroke-width="5"/>
+            <path class="snooze" d="M100 -55h18l-18 18h18m12 -70h23l-23 23h23m8 -83h28l-28 28h28" fill="none" stroke="#d9e0ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </figure>
+        <svg class="water" viewBox="0 0 1000 130" preserveAspectRatio="none" aria-hidden="true">
+          <g fill="none" stroke="#a8b8d8" stroke-opacity=".3"></g>
+          <path d="M439 12h122M453 28h91M434 44h109M472 60h82M461 76h70M478 92h50M477 108h30" fill="none" stroke="#d9e0ff" stroke-width="2" stroke-linecap="round" opacity=".45"/>
+        </svg>
       </div>
-      <div class="fan" role="list">
-        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/thread.webp" alt="Thread" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/pond.webp" alt="Pond" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/lanterns.webp" alt="Lanterns" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/kumiko-torii.webp" alt="Kumiko" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/ember.webp" alt="Ember" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/settle.webp" alt="Settle" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-        <figure class="phone" role="listitem"><div class="phone-screen"><img src="/img/app/chime.webp" alt="Chime" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-      </div>
-    </section>
-
-    <section class="bedtime" id="bedtime" aria-labelledby="bedtime-title">
-      <div class="head">
-        <div class="when" data-at="22:52"><span>10:52</span> PM</div>
-        <h2 id="bedtime-title">Almost bedtime. <em>Inverna keeps the time for you.</em></h2>
-        <p>An hour before bed, the screen starts to get warmer and darker. Tap Get ready for bed, say how sleepy you are, and it slowly winds down until the screen goes dark.</p>
-      </div>
-      <div class="trio">
-        <figure class="phone"><div class="phone-screen"><img src="/img/app/sleepy-prompt.webp" alt="In a game: “Sleepy? Let’s sleep.”" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-        <figure class="phone"><div class="phone-screen"><img src="/img/app/busy-mind.webp" alt="Getting ready for bed: “How busy is your mind?”" loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-        <figure class="phone"><div class="phone-screen"><img src="/img/app/goodnight.webp" alt="Goodnight. You can lock your phone now." loading="lazy" width="720" height="1557"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-      </div>
-    </section>
-
-    <section class="sounds" id="sounds" aria-labelledby="sounds-title">
-      <div class="pair">
-        <figure class="phone"><div class="phone-screen"><img src="/img/app/sounds-for-you.webp" alt="Sounds for you: three sounds picked for a busy mind." loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-        <figure class="phone"><div class="phone-screen"><img src="/img/app/your-mix.webp" alt="The Sounds screen: the sound orb and twelve sounds." loading="lazy" width="720" height="1565"></div><img class="phone-frame" src="/img/frame.webp" alt=""></figure>
-      </div>
-      <div class="sounds-copy">
-        <div class="when" data-at="23:00"><span>11:00</span> PM</div>
-        <h2 id="sounds-title">The screen goes dark. <em>Your sound plays on.</em></h2>
-        <p>It keeps playing for half an hour, then fades out. These are real recordings from the app. Tap one to listen.</p>
-        <!-- Six of the app's twelve sounds, recorded from its own sound engine. -->
-        <ul class="chips">
-          <li><button class="chip glass" type="button" data-sound="theta-rain" aria-pressed="false"><svg class="i"><use href="#i-cloud-rain"/></svg><b>Theta rain</b><small>Rain &amp; quiet chords</small></button></li>
-          <li><button class="chip glass" type="button" data-sound="nocturne" aria-pressed="false"><svg class="i"><use href="#i-piano"/></svg><b>Nocturne</b><small>Slow piano &amp; strings</small></button></li>
-          <li><button class="chip glass" type="button" data-sound="hearth" aria-pressed="false"><svg class="i"><use href="#i-flame"/></svg><b>Hearth &amp; drift</b><small>Low fire &amp; warm cello</small></button></li>
-          <li><button class="chip glass" type="button" data-sound="low-tide" aria-pressed="false"><svg class="i"><use href="#i-waves"/></svg><b>Lunar tide</b><small>Surf &amp; glass chimes</small></button></li>
-          <li><button class="chip glass" type="button" data-sound="still-horizon" aria-pressed="false"><svg class="i"><use href="#i-wind"/></svg><b>Still horizon</b><small>Night wind &amp; soft harp</small></button></li>
-          <li><button class="chip glass" type="button" data-sound="deep-drift" aria-pressed="false"><svg class="i"><use href="#i-moon"/></svg><b>Deep delta</b><small>Dark hum &amp; slow pulse</small></button></li>
-        </ul>
-      </div>
-    </section>
+    </div>
 
     <section class="price" id="get" aria-labelledby="get-title">
-      <h2 id="get-title">Try it tonight. <em>Pay once, keep it for life.</em></h2>
-      <p>Start free with 3 games and 4 sounds. There’s no subscription.</p>
+      <h2 id="get-title">Pay once. Keep it for life.</h2>
+      <p>Start free with 3 games and 4 sounds.</p>
+      <ul class="nots" aria-label="Included">
+        <li><svg class="i" aria-hidden="true"><use href="#i-megaphone-off"/></svg>No ads</li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-user-round-x"/></svg>No account</li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-eye-off"/></svg>No data collected</li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-wifi-off"/></svg>Works offline</li>
+      </ul>
       <a class="get glass" href="https://testflight.apple.com/join/BKW15sdC"><svg class="i apple" aria-hidden="true"><use href="#i-apple"/></svg><span>Try Inverna free</span></a>
     </section>
 
@@ -247,7 +301,7 @@
         <small>© 2026 Inverna</small>
         <p class="maker">Made by <a href="https://farzin.space/">Farzin</a>, who couldn’t sleep either.</p>
       </div>
-      <h2 class="night-line" id="night-title" data-at="23:30"><small>11:30 PM</small>Goodnight.</h2>
+      <h2 class="night-line" id="night-title">Goodnight.</h2>
     </footer>
   </main>
 </body>
