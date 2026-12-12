@@ -7,68 +7,60 @@ permissions:
   actions: read
 env:
   BASE_RUN: "48976489948"
-  MAESTRO_CLI_NO_ANALYTICS: "1"
 jobs:
   look:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-26, os: "26.2" }
-          - { runner: macos-26, os: "26.5" }
-          - { runner: xcode-27, os: "27" }
+          - { runner: macos-26, os: "26.2", v: before }
+          - { runner: macos-26, os: "26.2", v: after }
+          - { runner: macos-26, os: "26.5", v: before }
+          - { runner: macos-26, os: "26.5", v: after }
+          - { runner: macos-26, os: "26.5", v: bare }
+          - { runner: macos-26, os: "26.5", v: clear }
+          - { runner: xcode-27, os: "27", v: before }
+          - { runner: xcode-27, os: "27", v: after }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Fetch the base simulator build
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          gh run download "$BASE_RUN" -D base
-          find base -maxdepth 4 | head -20
-          tar -xzf "$(find base -name '*.tar.gz' | head -1)" -C base
-          APP=$(find "$PWD/base" -name '*.app' -maxdepth 5 | head -1); echo "APP=$APP" >> "$GITHUB_ENV"
-          ls "$APP" | head -60
-      - name: Make the app with this branch's screens
-        run: |
-          npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
-          pnpm install --frozen-lockfile
-          for v in after bare clear; do
-            cp -R "$APP" "$PWD/$v.app"
-            EXPO_PUBLIC_GLASS=$v APP_VARIANT=production npx expo export:embed --platform ios --dev false --minify true --bytecode true --reset-cache \
-              --entry-file node_modules/expo-router/entry.js --bundle-output "$PWD/$v.app/main.jsbundle" --assets-dest "$PWD/$v.app"
-            codesign -f -s - --preserve-metadata=entitlements "$v.app"
-          done
-          xcrun -sdk iphonesimulator clang -dynamiclib -arch arm64 -mios-simulator-version-min=16.4 -fobjc-arc \
-            -framework UIKit -framework AVFoundation -framework Foundation ios-check/tabs.m -o "$PWD/ios-check/tabs.dylib"
-          codesign -f -s - ios-check/tabs.dylib
       - name: Boot an iPhone 16
         run: |
-          xcrun simctl list runtimes
           RT=$(xcrun simctl list runtimes -j | python3 -c "
           import json,sys
           w='${{ matrix.os }}'
-          r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable'] and x['version'].startswith(w)]
+          r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable'] and x['version'].startswith(w) and 'iPhone' not in x['identifier']]
           print(r[-1]['identifier'])")
+          echo "$RT"
           U=$(xcrun simctl create check com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$RT")
           echo "U=$U" >> "$GITHUB_ENV"
-          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
-          xcrun simctl status_bar "$U" override --time 22:10 || true
-          curl -fsSL https://get.maestro.mobile.dev | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: Before
-        run: CHECK_DIR="$PWD/ios-check" ios-check/run.sh "$APP" "$U" "$PWD/out/before"
-      - name: After
-        run: >-
-          CHECK_DIR="$PWD/ios-check" ios-check/run.sh "$PWD/after.app" "$U" "$PWD/out/after"
-          DYLD_INSERT_LIBRARIES="$PWD/ios-check/tabs.dylib" INSTANT_TABS=1 LOW_VOLUME=1
-      - name: Other glass
+          xcrun simctl boot "$U"
+      - name: Fetch the base simulator build
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          for v in bare clear; do
-            CHECK_DIR="$PWD/ios-check" KEEP=1 ios-check/run.sh "$PWD/$v.app" "$U" "$PWD/out/$v" DYLD_INSERT_LIBRARIES="$PWD/ios-check/tabs.dylib" INSTANT_TABS=1
-          done
+          gh run download "$BASE_RUN" -n application-archive -D base
+          tar -xzf "$(find base -name '*.tar.gz' | head -1)" -C base
+          echo "APP=$(find "$PWD/base" -name '*.app' -maxdepth 5 | head -1)" >> "$GITHUB_ENV"
+      - name: Put this branch's screens in the app
+        if: matrix.v != 'before'
+        run: |
+          npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+          pnpm install --frozen-lockfile
+          EXPO_PUBLIC_GLASS=${{ matrix.v }} APP_VARIANT=production npx expo export:embed --platform ios --dev false --minify true --bytecode true --reset-cache \
+            --entry-file node_modules/expo-router/entry.js --bundle-output "$APP/main.jsbundle" --assets-dest "$APP"
+          codesign -f -s - --preserve-metadata=entitlements "$APP"
+          xcrun -sdk iphonesimulator clang -dynamiclib -arch arm64 -mios-simulator-version-min=16.4 -fobjc-arc \
+            -framework UIKit -framework AVFoundation -framework Foundation ios-check/tabs.m -o "$PWD/ios-check/tabs.dylib"
+          codesign -f -s - ios-check/tabs.dylib
+          echo "EXTRA=DYLD_INSERT_LIBRARIES=$PWD/ios-check/tabs.dylib INSTANT_TABS=1 ${{ matrix.v == 'after' && 'LOW_VOLUME=1' || 'TABS_ONLY=1' }}" >> "$GITHUB_ENV"
+      - name: Walk the app
+        run: |
+          brew install cameroncooke/axe/axe
+          xcrun simctl bootstatus "$U" -b
+          python3 ios-check/drive.py "$APP" "$U" "$PWD/out" $EXTRA
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "look-${{ matrix.os }}", path: out, retention-days: 5 }
+        with: { name: "${{ matrix.os }}-${{ matrix.v }}", path: out, retention-days: 5 }
